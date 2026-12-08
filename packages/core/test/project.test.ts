@@ -23,18 +23,12 @@ describe("parseProject", () => {
     expect(parseProject("me/q4-expenses")).toEqual({ kind: "named", key: "me/q4-expenses" });
   });
 
-  test.each([
-    undefined,
-    null,
-    42,
-    "",
-    "billing",
-    "github.com/acme",
-    "github.com/a/b/c",
-    "/home/me/code/api",
-  ])("refuses %j", (input) => {
-    expect(parseProject(input)).toBeNull();
-  });
+  test.each([undefined, null, 42, "", "billing", "github.com/acme", "/home/me/code/api"])(
+    "refuses %j",
+    (input) => {
+      expect(parseProject(input)).toBeNull();
+    },
+  );
 });
 
 describe("a remote as git prints it", () => {
@@ -76,6 +70,46 @@ describe("a remote as git prints it", () => {
   });
 
   test.each([
+    ["gitlab.com/orbit-labs/platform/tideclock", "gitlab.com/orbit-labs/platform/tideclock"],
+    ["GitLab.com/G/S/P.git/", "gitlab.com/g/s/p"],
+    ["github.com/acme/api/tree/main", "github.com/acme/api"],
+    ["host.example/a/b/c/d", "host.example/a/b/c/d"],
+  ])("the bare %s is the project %s", (input, key) => {
+    expect(parseProject(input)).toEqual({ kind: "repository", key });
+  });
+
+  test.each([
+    "gitlab.com/g/s/p/-/merge_requests/3",
+    "gitlab.com/g/p/tree/main",
+    "host.example/a/../b",
+    "host.example/a/./b",
+    "gitlab.com/onlyone",
+    "../a/b",
+  ])("the bare %j names none", (input) => {
+    expect(parseProject(input)).toBeNull();
+  });
+
+  // A key whose host has no dot (`gitserver/team/repo`) is not read back bare: it cannot be told from a folder.
+  test("every key it gives is read back as itself", () => {
+    const inputs = [
+      "https://gitlab.com/orbit-labs/platform/tideclock.git",
+      "git@gitlab.com:Group/Sub/Deep/Proj.git",
+      "ssh://git@gitlab.com:2222/g/s/p/",
+      "https://git.sr.ht/~user/repo",
+      "https://acme@dev.azure.com/acme/Platform/_git/api",
+      "git@ssh.dev.azure.com:v3/acme/Platform/api",
+      "git+ssh://git@host.example/a/b/c.git",
+      "https://github.com/Acme/api/pull/3",
+      "https://github.com/acme/api",
+    ];
+    for (const input of inputs) {
+      const key = parseProject(input)?.key ?? "";
+      expect(key).not.toBe("");
+      expect(parseProject(key)).toEqual({ kind: "repository", key });
+    }
+  });
+
+  test.each([
     "https://gitlab.com/g/s/p/-/merge_requests/3",
     "https://gitlab.com/g/p/tree/main",
     "https://gitlab.com/g/p/blob/main/a.md",
@@ -90,7 +124,6 @@ describe("a remote as git prints it", () => {
   });
 
   test.each([
-    "github.com/acme/api/tree/main",
     "packages/core/src",
     "scratch",
     "../sibling",
@@ -145,7 +178,6 @@ const REFUSED = [
   "",
   "billing",
   "github.com/acme",
-  "github.com/a/b/c",
   "/home/me/code/api",
   "file:///x",
   "file:///srv/git/api.git",
