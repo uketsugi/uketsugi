@@ -3,6 +3,7 @@ import { scopeOf } from "./context.ts";
 import type { Caller, PersonProject, Project, ProjectRef } from "./domain.ts";
 import { invalidInput, notFound, projectRequired, ToolFailure } from "./failure.ts";
 import type { CorePorts } from "./ports.ts";
+import { remoteKey } from "./remote.ts";
 import { canShare, namedGroup, standing } from "./sharing.ts";
 
 const REPOSITORY = /^[a-z0-9._-]+\.[a-z0-9._-]+(\/[a-z0-9._-]+){2}$/;
@@ -16,6 +17,8 @@ const PATH_PROJECT = /^file:\/\/([^/\s]+)(\/[\s\S]*)$/i;
  * A repository is `host/owner/name`. Its HTTPS and SSH remotes are accepted too
  * (`https://host/owner/name.git`, `git@host:owner/name`, `ssh://git@host:22/owner/name`), in any
  * case, with or without `.git` or a trailing slash, so two clones of one origin name one project.
+ * Where that rule fails, a remote in git's own syntax with a host and two or more path segments
+ * names one too (`remoteKey`): a GitLab subgroup, a host with no dot, sourcehut, Azure DevOps.
  * A named project is `<owner>/<slug>`: lower case, digits and hyphens. This is the spelling rule
  * the recording experiments ran with; a wider rule needs a recording run.
  *
@@ -41,7 +44,9 @@ export function parseProject(input: unknown): ProjectRef | null {
     .replace(/\/+$/, "")
     .replace(/\.git$/i, "")
     .toLowerCase();
-  return REPOSITORY.test(key) ? { kind: "repository", key } : null;
+  if (REPOSITORY.test(key)) return { kind: "repository", key };
+  const remote = remoteKey(trimmed);
+  return remote === null ? null : { kind: "repository", key: remote };
 }
 
 function pathProject(machine: string, directory: string): ProjectRef | null {

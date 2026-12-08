@@ -1,5 +1,5 @@
 import { BLOCK_TEXT, type ClaudeCodeHookOutput } from "@uketsugi/contracts";
-import { acceptToken } from "@uketsugi/core";
+import { acceptToken, listProjects } from "@uketsugi/core";
 import { expect, test } from "vitest";
 import { composeServer, openLocalPorts } from "../src/index.ts";
 
@@ -70,7 +70,9 @@ async function folderServer() {
     await server.close();
     await local.close();
   };
-  return { send, sessionIn, close };
+  const keys = async () =>
+    (await listProjects(local.ports, local.owner)).projects.map((project) => project.key);
+  return { send, sessionIn, close, keys };
 }
 
 const FOLDERS = [
@@ -139,6 +141,27 @@ test("with no machine, no folder's project is made and the session starts with t
       { "x-uketsugi-directory": asSent("/srv/api") },
     );
     expect(started.hookSpecificOutput?.additionalContext).toBe(BLOCK_TEXT);
+  } finally {
+    await close();
+  }
+});
+
+test("a session in a subgroup repository begins in its project, and no key holds the remote's userinfo", async () => {
+  const { send, sessionIn, close, keys } = await folderServer();
+  try {
+    const folder = {
+      "x-uketsugi-machine": asSent("box"),
+      "x-uketsugi-directory": asSent("/srv/tideclock"),
+    };
+    const origin = "https://ci:secret@gitlab.com/orbit-labs/platform/tideclock.git";
+    await send({ hook_event_name: "SessionStart" }, { ...folder, "x-uketsugi-origin": origin });
+    expect(await sessionIn("gitlab.com/orbit-labs/platform/tideclock")).not.toBeNull();
+    expect(await sessionIn("file://box/srv/tideclock")).toBeNull();
+    const stop = { hook_event_name: "Stop", last_assistant_message: "Did the thing." };
+    await send(stop, { ...folder, "x-uketsugi-origin": origin });
+    const stored = await keys();
+    expect(stored).toEqual(["gitlab.com/orbit-labs/platform/tideclock"]);
+    expect(JSON.stringify(stored)).not.toContain("secret");
   } finally {
     await close();
   }

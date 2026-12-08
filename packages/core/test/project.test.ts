@@ -37,6 +37,76 @@ describe("parseProject", () => {
   });
 });
 
+describe("a remote as git prints it", () => {
+  test.each([
+    [
+      "https://gitlab.com/orbit-labs/platform/tideclock.git",
+      "gitlab.com/orbit-labs/platform/tideclock",
+    ],
+    ["git@gitlab.com:Group/Sub/Deep/Proj.git", "gitlab.com/group/sub/deep/proj"],
+    ["ssh://git@gitlab.com:2222/g/s/p/", "gitlab.com/g/s/p"],
+    ["git@gitserver:team/repo.git", "gitserver/team/repo"],
+    ["https://gitserver/team/repo", "gitserver/team/repo"],
+    ["https://git.sr.ht/~user/repo", "git.sr.ht/~user/repo"],
+    ["git@git.sr.ht:~user/repo", "git.sr.ht/~user/repo"],
+    ["https://acme@dev.azure.com/acme/Platform/_git/api", "dev.azure.com/acme/platform/api"],
+    ["git@ssh.dev.azure.com:v3/acme/Platform/api", "dev.azure.com/acme/platform/api"],
+    ["git+ssh://git@host.example/a/b/c.git", "host.example/a/b/c"],
+  ])("%s is the project %s", (input, key) => {
+    expect(parseProject(input)).toEqual({ kind: "repository", key });
+  });
+
+  test.each([
+    "https://user:secret@gitlab.com/g/s/p.git",
+    "https://us%40er:p%40ss@gitlab.com/g/s/p.git",
+    "https://user:p@ss@gitlab.com/g/s/p.git",
+    "deploy@gitlab.com:g/s/p.git",
+    "ssh://deploy:secret@gitlab.com:22/g/s/p",
+  ])("the key of %s holds no userinfo", (input) => {
+    expect(parseProject(input)).toEqual({ kind: "repository", key: "gitlab.com/g/s/p" });
+  });
+
+  test.each([
+    ["https://github.com/acme/api/tree/main", "github.com/acme/api"],
+    ["https://github.com/Acme/api/pull/3", "github.com/acme/api"],
+    ["https://bitbucket.org/acme/api/src/main/x", "bitbucket.org/acme/api"],
+    ["https://codeberg.org/acme/api/blob/main/a.md", "codeberg.org/acme/api"],
+  ])("the browser URL %s is the repository %s", (input, key) => {
+    expect(parseProject(input)).toEqual({ kind: "repository", key });
+  });
+
+  test.each([
+    "https://gitlab.com/g/s/p/-/merge_requests/3",
+    "https://gitlab.com/g/p/tree/main",
+    "https://gitlab.com/g/p/blob/main/a.md",
+    "https://gitlab.com/g/p/pull/3",
+    "c:/work/api",
+    "D:/x/y",
+    "https://host/a/../b",
+    "https://host/a/./b",
+    "git@host:a/../b",
+  ])("%j names none", (input) => {
+    expect(parseProject(input)).toBeNull();
+  });
+
+  test.each([
+    "github.com/acme/api/tree/main",
+    "packages/core/src",
+    "scratch",
+    "../sibling",
+    "/home/x",
+    "/srv/git/api.git",
+    "file:///srv/git/api.git",
+    "https://gitlab.com/onlyone",
+    "https://gitlab.com/",
+    "git@gitlab.com:onlyone",
+    "https://user:pa/ss@gitlab.com/g/s/p",
+    "C:\\work\\api",
+  ])("%j names none", (input) => {
+    expect(parseProject(input)).toBeNull();
+  });
+});
+
 /** What `parseProject` was before path projects: every input it accepted is held to its key. */
 function parsedBefore(input: string): ProjectRef | null {
   const named = /^[a-z0-9][a-z0-9-]*\/[a-z0-9][a-z0-9-]*$/;

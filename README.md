@@ -146,7 +146,10 @@ has no lead: it is listed, and marked, only where it is among the project's newe
 a model chose for the brief, and otherwise your agent finds it by searching.
 
 A project is its repository's origin remote, `host/owner/name`, and an agent passes it on every
-call. A directory without one needs [a name of its own](#a-directory-with-no-origin-remote).
+call. Any remote as git prints it with a host and at least two path segments names one, so a GitLab
+subgroup (`gitlab.com/group/sub/project`), a host with no dot, sourcehut and Azure DevOps are
+projects too; the key is lower case and has no user name, password, port or `.git`. A directory
+without one needs [a name of its own](#a-directory-with-no-origin-remote).
 
 <p align="center">
   <picture>
