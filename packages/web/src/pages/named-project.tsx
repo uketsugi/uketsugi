@@ -123,8 +123,9 @@ export function NamedProjects({ projects }: { projects: ApiProject[] }) {
           <h2 className="font-semibold">{TITLE}</h2>
           <p>
             Most people never need this. An agent names the project it works in by the repository’s
-            origin remote. A directory that is not a repository, or a repository with no origin
-            remote, gives it no name, and the agent gets no memory and no tasks there.
+            origin remote or, where there is none, by this machine’s name and the directory it
+            started in, and it uses memory there with nothing typed. A name of your own is for work
+            you want kept under a name and not a path.
           </p>
           <p>
             For work in such a directory, make a named project here, then tell your agent its name:

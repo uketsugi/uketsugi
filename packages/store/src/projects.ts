@@ -61,15 +61,20 @@ export class SqlProjects extends Repo implements ProjectsRepo {
       .where((eb) =>
         eb.or([
           eb("c.principalId", "is not", null),
-          eb.exists(
-            eb
-              .selectFrom("sessions as s")
-              .select("s.id")
-              .whereRef("s.orgId", "=", "p.orgId")
-              .whereRef("s.project", "=", "p.key")
-              .where("s.principalId", "=", principalId)
-              .where(didSomething("s")),
-          ),
+          // A folder's project is its person's once they chose it, which a write does: a
+          // session that only searched there leaves nothing on the list.
+          eb.and([
+            eb("p.kind", "<>", "path"),
+            eb.exists(
+              eb
+                .selectFrom("sessions as s")
+                .select("s.id")
+                .whereRef("s.orgId", "=", "p.orgId")
+                .whereRef("s.project", "=", "p.key")
+                .where("s.principalId", "=", principalId)
+                .where(didSomething("s")),
+            ),
+          ]),
         ]),
       )
       .orderBy(inByteOrder("p.key"))

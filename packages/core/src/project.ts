@@ -112,8 +112,9 @@ type ProjectPorts = Pick<CorePorts, "store" | "clock">;
 
 /**
  * The project's record, or null when a named project is unknown to the caller. A repository
- * exists once it is named, and so does a folder's: the first call makes it, private and the
- * caller's own, as each caller's call makes theirs. A named project is its maker's own: one another person made reads as
+ * exists once it is named, and so does a folder's, as a record; a folder's becomes its caller's
+ * own project, private, only when they write there (`keepFolder`), so a search leaves nothing on
+ * their list. A named project is its maker's own: one another person made reads as
  * unknown, exactly as one nobody made. Nothing is asked: a project met for the first time is used
  * here and kept private, and on a server with several people it stays private until its person
  * chooses to share it.
@@ -128,16 +129,25 @@ export async function resolveProject(
   const joined = await projects.nameFor(caller.orgId, caller.principalId, ref.key);
   if (joined !== null) return projects.find(caller.orgId, joined);
   if (ref.kind === "repository") return projects.ensure(caller.orgId, ref);
-  if (ref.kind === "path") {
-    const folder = await projects.ensure(caller.orgId, ref);
-    const { orgId, principalId } = caller;
-    if ((await projects.choice(orgId, principalId, ref.key)) === null) {
-      await projects.choose(orgId, principalId, ref.key, null);
-    }
-    return folder;
-  }
+  if (ref.kind === "path") return projects.ensure(caller.orgId, ref);
   const made = await projects.choice(caller.orgId, caller.principalId, ref.key);
   return made === null ? null : projects.find(caller.orgId, ref.key);
+}
+
+/**
+ * Makes a folder's project its caller's own, private, when what they did there was a write: a
+ * publish, a task, a note. Any other project is left as it is.
+ */
+export async function keepFolder(
+  ports: Pick<CorePorts, "store">,
+  caller: Caller,
+  key: string,
+): Promise<void> {
+  const { projects } = ports.store;
+  const { orgId, principalId } = caller;
+  if (parseProject(key)?.kind !== "path" || (await projects.choice(orgId, principalId, key)))
+    return;
+  await projects.choose(orgId, principalId, key, null);
 }
 
 /** The project a request names, which must be one the person works in: nothing else is theirs to count, delete or join. */

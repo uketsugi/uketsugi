@@ -25,6 +25,7 @@ import type { CorePorts, Identity } from "./ports.ts";
 import {
   isPersonal,
   parseProject,
+  keepFolder,
   projectNamed,
   projectRefusal,
   resolveProject,
@@ -107,6 +108,7 @@ function prepare<N extends ToolName>(name: N, args: unknown) {
   const input = validateInput(name, args);
   return {
     mark: tool.mark,
+    writes: tool.writes,
     async run(ports: CorePorts, ctx: CallContext): Promise<Rendered> {
       const outcome = await tool.run(ports, ctx, input);
       // Read once the call has done its work: what the result says is what holds as it is made.
@@ -191,6 +193,7 @@ async function run(
   const prepared = prepare(name, args);
   const project = await resolveProject(ports, caller, ref);
   if (project === null) return refuse();
+  if (prepared.writes) await keepFolder(ports, caller, project.key);
   const { session, owesBrief } = await sessions.enter(caller, client, project.key, prepared.mark);
   const ctx: CallContext = { caller, project, session };
   const call = () => prepared.run(ports, ctx);

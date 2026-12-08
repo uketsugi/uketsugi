@@ -1,7 +1,7 @@
 import { replaceTokens, scopeOf, type Caller, type Store, type UnitTarget } from "@uketsugi/core";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { everyoneOf, FakeClock, FakeIdGen } from "../fakes.ts";
-import { content, event, person, PROJECT, targetOf, type StoreHarness } from "./support.ts";
+import { content, event, person, PROJECT, targetOf, UNREAD, type StoreHarness } from "./support.ts";
 
 /**
  * What a Store must do for a server of several people: one shared audience per organization that
@@ -138,6 +138,41 @@ export function describeMoveConformance(name: string, harness: StoreHarness): vo
       await projects.ensure(alice.orgId, elsewhere);
       expect(await projects.find(alice.orgId, elsewhere.key)).toMatchObject(elsewhere);
       expect(await projects.choice(alice.orgId, alice.principalId, elsewhere.key)).toBeNull();
+    });
+
+    test("a folder's project is listed once its person chose it, and not for a session that only searched there", async () => {
+      const { projects, sessions } = store;
+      const folder = { kind: "path" as const, key: "file://box/home/ann/Searched" };
+      const repository = { kind: "repository" as const, key: "github.com/acme/searched" };
+      const at = clock.now();
+      for (const ref of [folder, repository]) {
+        await projects.ensure(alice.orgId, ref);
+        await sessions.open({
+          orgId: alice.orgId,
+          principalId: alice.principalId,
+          conversationId: null,
+          clientName: "claude-code",
+          clientVersion: null,
+          project: ref.key,
+          id: ids.uuid(),
+          displayId: "s-0002",
+          firstCallAt: at,
+          lastCallAt: at,
+          lastSearchAt: at,
+          lastPublishAt: null,
+          refusedCalls: 0,
+          calls: 1,
+          briefedAt: null,
+          note: null,
+          ...UNREAD,
+        });
+      }
+      const listed = async () =>
+        (await projects.listOf(alice.orgId, alice.principalId)).map(({ key }) => key);
+      expect(await listed()).toContain(repository.key);
+      expect(await listed()).not.toContain(folder.key);
+      await projects.choose(alice.orgId, alice.principalId, folder.key, null);
+      expect(await listed()).toContain(folder.key);
     });
 
     test("a move takes a fact with its chain and all that hangs off it, a task with its notes, and leaves the log", async () => {

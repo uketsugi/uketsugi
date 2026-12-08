@@ -15,7 +15,7 @@ import type { ProjectJoin, ProjectJoined } from "@uketsugi/contracts";
 import type { Caller } from "../domain.ts";
 import { invalidInput, ToolFailure } from "../failure.ts";
 import type { CorePorts } from "../ports.ts";
-import { ownProject, parseProject, resolveProject } from "../project.ts";
+import { keepFolder, ownProject, parseProject, resolveProject } from "../project.ts";
 import { asPerson } from "../sharing.ts";
 
 type Ports = Pick<CorePorts, "store" | "clock" | "ids" | "embedder">;
@@ -46,6 +46,8 @@ export async function joinProjects(
       "Choose a different project to join it into.",
     );
   }
+  // What is joined into a folder is written there, which makes the folder the person's own.
+  await keepFolder(ports, caller, into.key);
   const who = { caller, project: from, at: ports.clock.now() };
   const joined = await asPerson(ports, who, (place) => place.own.joinProject(from, into.key));
   if ("shared" in joined) {

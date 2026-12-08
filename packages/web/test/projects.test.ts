@@ -230,7 +230,7 @@ describe("Projects", () => {
     await screen.findByRole("table", { name: /Your projects/ });
     expect(
       section.getByText(
-        /Most people never need this\. .* A directory that is not a repository, or a repository with no origin remote, gives it no name, and the agent gets no memory and no tasks there\./,
+        /Most people never need this\. .* or, where there is none, by this machine’s name and the directory it started in, and it uses memory there with nothing typed\. A name of your own is for work you want kept under a name and not a path\./,
       ),
     ).toBeTruthy();
     expect(

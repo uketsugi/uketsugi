@@ -20,7 +20,7 @@ import { servedByModel } from "../context.ts";
 import { armDigest } from "../digest/arm.ts";
 import type { Caller, Session, SessionNote } from "../domain.ts";
 import type { CorePorts } from "../ports.ts";
-import { projectNamed } from "../project.ts";
+import { keepFolder, projectNamed } from "../project.ts";
 import { scanText } from "../scan/scanner.ts";
 import { sessionState, type ClientInfo, type SessionInference } from "../sessions.ts";
 
@@ -113,7 +113,7 @@ export async function noteSession(
   const session = await sessionOf(ports, caller, of, true);
   if (session === null) return null;
   // On a server with a model, the note is something for it to read once the session is over.
-  return writeNote(ports, session, { text, final: false, at: ports.clock.now() }, "quiet");
+  return writeNote(ports, caller, session, { text, final: false, at: ports.clock.now() }, "quiet");
 }
 
 /**
@@ -122,11 +122,13 @@ export async function noteSession(
  */
 async function writeNote(
   ports: NotePorts,
+  caller: Caller,
   session: Session,
   note: SessionNote,
   when: "quiet" | "now",
 ): Promise<Session> {
   await ports.store.sessions.setNote(session.orgId, session.id, note);
+  if (session.project !== null) await keepFolder(ports, caller, session.project);
   await armDigest(ports, session, when);
   return { ...session, note };
 }
@@ -180,5 +182,5 @@ export async function endSession(
   if (session === null || (session.note === null && session.calls === 0)) return null;
   const note = { text: session.note?.text ?? "", final: true, at: ports.clock.now() };
   // The session is over: on a server with a model, what it left is read now.
-  return writeNote(ports, session, note, "now");
+  return writeNote(ports, caller, session, note, "now");
 }

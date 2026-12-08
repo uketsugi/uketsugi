@@ -171,10 +171,14 @@ describe("Connect", () => {
     ).toBeTruthy();
   });
 
-  it("says where a directory with no origin remote gets a project name", async () => {
+  it("says how a directory with no origin remote is named, and where to make a name of your own", async () => {
     open("/connect");
     const panel = within(await screen.findByRole("tabpanel"));
-    expect(panel.getByText(/a repository with no origin remote/)).toBeTruthy();
+    expect(
+      panel.getByText(
+        /for a directory with no origin remote, by this machine.s name and the directory/,
+      ),
+    ).toBeTruthy();
     expect(panel.getByRole("link", { name: "Projects" }).getAttribute("href")).toBe("/projects");
   });
 

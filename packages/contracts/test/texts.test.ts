@@ -6,7 +6,7 @@ import { describe, expect, test } from "vitest";
 import { BLOCK_TEXT, FENCED_BLOCK, promptText, SERVER_NAME } from "../src/index.ts";
 
 const BLOCK = `This session uses uketsugi, the shared memory for this project (MCP server \`uketsugi\`).
-Every uketsugi call takes \`project\`: this repository's origin remote as host/owner/name (run \`git remote get-url origin\` once).
+Every uketsugi call takes \`project\`: this repository's origin remote as host/owner/name (run \`git remote get-url origin\` once), or, where there is no origin, file:// followed by this machine's name (run \`uname -n\` once) and the absolute path of the directory this session started in.
 
 For this session:
 1. Before you investigate how or why something works, call search_facts with your question.

@@ -38,7 +38,7 @@ export const SERVER_NAME = "uketsugi";
 
 /** The instruction-file block: the one source of the `activate` prompt, the `setup` prompt and the Connect page. */
 export const BLOCK_TEXT = `This session uses uketsugi, the shared memory for this project (MCP server \`${SERVER_NAME}\`).
-Every uketsugi call takes \`project\`: this repository's origin remote as host/owner/name (run \`git remote get-url origin\` once).
+Every uketsugi call takes \`project\`: this repository's origin remote as host/owner/name (run \`git remote get-url origin\` once), or, where there is no origin, file:// followed by this machine's name (run \`uname -n\` once) and the absolute path of the directory this session started in.
 
 For this session:
 1. Before you investigate how or why something works, call search_facts with your question.

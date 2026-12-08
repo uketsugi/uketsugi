@@ -1,6 +1,12 @@
 import { describe, expect, test } from "vitest";
 import type { Caller, Project, ProjectRef } from "../src/domain.ts";
-import { hookProject, isPersonal, parseProject, resolveProject } from "../src/project.ts";
+import {
+  hookProject,
+  isPersonal,
+  keepFolder,
+  parseProject,
+  resolveProject,
+} from "../src/project.ts";
 
 describe("parseProject", () => {
   test.each([
@@ -286,13 +292,21 @@ function projectsOf() {
 const person = (id: string) => ({ orgId: "org", principalId: id }) as Caller;
 
 describe("resolving a path project", () => {
-  test("the first call makes it private and its caller's own; another person's call makes their own", async () => {
+  test("a read only finds its record; a write makes it private and its caller's own, as another person's makes theirs", async () => {
     const { ports, choices } = projectsOf();
     const ref: ProjectRef = { kind: "path", key: "file://box/x" };
     expect(await resolveProject(ports, person("ann"), ref)).toMatchObject(ref);
+    expect(choices.has("ann|file://box/x")).toBe(false);
+    await keepFolder(ports, person("ann"), ref.key);
     expect(choices.get("ann|file://box/x")).toEqual({ groupId: null });
     expect(choices.has("bo|file://box/x")).toBe(false);
-    await resolveProject(ports, person("bo"), ref);
+    await keepFolder(ports, person("bo"), ref.key);
     expect(choices.get("bo|file://box/x")).toEqual({ groupId: null });
+  });
+
+  test("a repository's key is left as it is", async () => {
+    const { ports, choices } = projectsOf();
+    await keepFolder(ports, person("ann"), "github.com/acme/api");
+    expect(choices.size).toBe(0);
   });
 });

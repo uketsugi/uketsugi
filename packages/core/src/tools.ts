@@ -24,6 +24,8 @@ import { updateTask } from "./usecases/tasks/update.ts";
 
 export interface Tool<N extends ToolName> {
   readonly mark: SessionMark;
+  /** Whether a call changes what the project holds; a call that does makes a folder's project its caller's. */
+  readonly writes: boolean;
   /** Answers a call whose arguments are validated, without what every result carries. */
   run(ports: CorePorts, ctx: CallContext, input: ToolInputs[N]): Promise<Outcome<ToolResults[N]>>;
   /** The result as the agent reads it. */
@@ -31,11 +33,11 @@ export interface Tool<N extends ToolName> {
 }
 
 export const TOOL_TABLE: { readonly [N in ToolName]: Tool<N> } = {
-  search_facts: { mark: "search", run: searchFacts, render: renderSearch },
-  publish_fact: { mark: "publish", run: publishFact, render: renderPublish },
-  update_fact: { mark: "other", run: updateFact, render: renderUpdate },
-  search_tasks: { mark: "other", run: searchTasks, render: renderSearchTasks },
-  publish_task: { mark: "other", run: publishTask, render: renderPublishTask },
-  claim_task: { mark: "other", run: claimTask, render: renderClaimTask },
-  update_task: { mark: "other", run: updateTask, render: renderUpdateTask },
+  search_facts: { writes: false, mark: "search", run: searchFacts, render: renderSearch },
+  publish_fact: { writes: true, mark: "publish", run: publishFact, render: renderPublish },
+  update_fact: { writes: true, mark: "other", run: updateFact, render: renderUpdate },
+  search_tasks: { writes: false, mark: "other", run: searchTasks, render: renderSearchTasks },
+  publish_task: { writes: true, mark: "other", run: publishTask, render: renderPublishTask },
+  claim_task: { writes: true, mark: "other", run: claimTask, render: renderClaimTask },
+  update_task: { writes: true, mark: "other", run: updateTask, render: renderUpdateTask },
 };

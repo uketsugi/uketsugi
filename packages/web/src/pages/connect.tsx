@@ -266,8 +266,10 @@ function Steps({ harness, info }: { harness: ConnectHarness; info: ConnectInfo }
       {harness.note === undefined ? null : <p className="text-ink-muted">{harness.note}</p>}
       <p className="text-ink-muted">How this is known: {harness.known}.</p>
       <p className="border-t border-line pt-4 text-ink-muted">
-        An agent names its project by the repository&apos;s origin remote. For a directory that is
-        not a repository, or a repository with no origin remote, make a project name of your own on{" "}
+        An agent names its project by the repository&apos;s origin remote, or, for a directory with
+        no origin remote, by this machine&apos;s name and the directory, as the block says; that
+        project appears on Projects once an agent writes there. To keep such work under a name of
+        your own, make a project name on{" "}
         <Link to="/projects" className="font-medium underline">
           Projects
         </Link>
