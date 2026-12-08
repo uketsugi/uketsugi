@@ -16,7 +16,7 @@
   "dependencies": {
     "@uketsugi/core": "workspace:*",
     "ssri": "14.0.0",
-    "tar": "8.0.2"
+    "tar": "8.1.5"
   },
   "devDependencies": {
     "@types/ssri": "7.1.5",
