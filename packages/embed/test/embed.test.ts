@@ -1,10 +1,13 @@
 import { existsSync } from "node:fs";
-import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { readlink, lstat, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { gzipSync } from "node:zlib";
 import { EmbedError } from "@uketsugi/core";
 import { installModel, openLocalEmbedder, verifyModel, type LocalEmbedder } from "@uketsugi/embed";
 import { describeEmbedderConformance } from "@uketsugi/testkit";
+import ssri from "ssri";
+import { Header } from "tar";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { makeFixture, type Fixture } from "./fixture.ts";
 
@@ -52,6 +55,44 @@ describe("installing the model", () => {
       ok: true,
       model: "fixture-model@test",
     });
+  });
+
+  test("unpacks nothing outside the package directory, and no link that leads out of it", async () => {
+    const entry = (path: string, type: "File" | "SymbolicLink", linkpath?: string) => {
+      const body = type === "File" ? Buffer.from("x") : Buffer.alloc(0);
+      const header = Buffer.alloc(512);
+      new Header({ path, type, size: body.length, ...(linkpath && { linkpath }) }).encode(header);
+      return Buffer.concat([header, body, Buffer.alloc(type === "File" ? 511 : 0)]);
+    };
+    const archive = gzipSync(
+      Buffer.concat([
+        entry("package/package.json", "File"),
+        entry("package/../../escaped.txt", "File"),
+        entry("package/s1", "SymbolicLink", "."),
+        entry("package/s2", "SymbolicLink", "s1/../secret.txt"),
+        entry("package/abs", "SymbolicLink", "/etc/passwd"),
+        Buffer.alloc(1024),
+      ]),
+    );
+    const [url] = [...fixture.served.keys()];
+    fixture.served.set(url!, archive);
+    const [first] = fixture.catalog.runtime;
+    const catalog = {
+      ...fixture.catalog,
+      runtime: [
+        { ...first!, integrity: ssri.fromData(archive).toString() },
+        ...fixture.catalog.runtime.slice(1),
+      ],
+    };
+
+    await installModel(root, { catalog, fetch: fixture.fetch });
+
+    const package_ = join(root, "node_modules", first!.name);
+    expect(existsSync(join(root, "node_modules", "escaped.txt"))).toBe(false);
+    expect(existsSync(join(root, "escaped.txt"))).toBe(false);
+    expect(await lstat(join(package_, "s2")).catch(() => null)).toBeNull();
+    const absolute = await readlink(join(package_, "abs")).catch(() => "");
+    expect(absolute.startsWith("/")).toBe(false);
   });
 
   test("leaves a directory that already verifies alone", async () => {
