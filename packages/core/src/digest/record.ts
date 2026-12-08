@@ -28,8 +28,9 @@ export const RUNNING_TURN_MS = 12 * 3_600_000;
 const CHORE_CHARS = 48_000;
 
 /**
- * A session whose agent said less than this left nothing worth a model's call: a call's
- * instructions alone are several times as long. A one-sentence answer that names a file is longer.
+ * A session whose answered turns, the person's request and the agent's answer together, hold
+ * less than this left nothing worth a model's call: a call's instructions alone are several times
+ * as long. A person's rule in a sentence, acknowledged in a sentence, is longer.
  */
 const WORTH_READING_CHARS = 100;
 
@@ -53,7 +54,9 @@ export function saidIn(
       : unread
         ? [{ request: null, answer: note.text }]
         : [];
-  const answered = said.reduce((sum, each) => sum + (each.answer?.length ?? 0), 0);
+  const answered = said
+    .filter((each) => (each.answer?.length ?? 0) > 0)
+    .reduce((sum, each) => sum + sizeOf(each), 0);
   return answered < WORTH_READING_CHARS ? [] : said;
 }
 
@@ -77,6 +80,11 @@ export function piecesOf(said: readonly Said[]): Said[][] {
 /** Everything the record says, as one text: what a citation is held against. */
 export function textOf(said: readonly Said[]): string {
   return said.flatMap((each) => [each.request ?? "", each.answer ?? ""]).join("\n");
+}
+
+/** What the person wrote in the record, as one text: what the person's words are held against. */
+export function requestsOf(said: readonly Said[]): string {
+  return said.map((each) => each.request ?? "").join("\n");
 }
 
 /** Characters a path or an address is made of: a name found between two of these is part of a longer name. */
@@ -145,4 +153,14 @@ export function bornOut(record: string, citation: Citation): Citation | null {
     default:
       return null;
   }
+}
+
+/**
+ * The person's words as the record bears them out: `told` copied from a request, whitespace
+ * aside. A model that cites the person with words they never wrote makes the person say it.
+ */
+export function bornOutTold(requests: string, told: string): string | null {
+  const squeeze = (text: string): string => text.replace(/\s+/g, " ").trim();
+  const words = squeeze(told);
+  return words !== "" && squeeze(requests).includes(words) ? words : null;
 }

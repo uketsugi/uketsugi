@@ -8,7 +8,7 @@ import {
   judgeChore,
   verdictsIn,
 } from "../src/digest/chores.ts";
-import { bornOut, piecesOf, saidIn, textOf, type Said } from "../src/digest/record.ts";
+import { bornOut, bornOutTold, piecesOf, saidIn, textOf, type Said } from "../src/digest/record.ts";
 import type { Citation, Turn } from "../src/domain.ts";
 import { ModelError } from "../src/ports.ts";
 
@@ -19,6 +19,21 @@ const LONG = "The queue retries a failed delivery five times, see src/queue/retr
 function turn(n: number, answer: string | null, request: string | null = "What next?"): Turn {
   return { id: `turn-${n}`, request, answer, at: later(n) };
 }
+
+describe("the person's words a model cites", () => {
+  const requests = "Why is it slow?  Also,\nfrom now on always use UTC in job logs.";
+
+  test("are kept when a request holds them, whitespace aside, and not otherwise", () => {
+    expect(bornOutTold(requests, "from now on always use UTC in job logs.")).toBe(
+      "from now on always use UTC in job logs.",
+    );
+    expect(bornOutTold(requests, "Also, from now on always use UTC")).toBe(
+      "Also, from now on always use UTC",
+    );
+    expect(bornOutTold(requests, "always use local time in job logs")).toBeNull();
+    expect(bornOutTold(requests, "   ")).toBeNull();
+  });
+});
 
 describe("what a model reads of a session", () => {
   const note = { text: LONG, final: true, at: later(30) };
@@ -37,6 +52,11 @@ describe("what a model reads of a session", () => {
     expect(saidIn([], note, later(29))).toHaveLength(1);
     expect(saidIn([], null, null)).toEqual([]);
     expect(saidIn([turn(1, "Done."), turn(2, null, LONG)], null, null)).toEqual([]);
+  });
+
+  test("holds a short answer to a long request: the person's rule may stand in the request alone", () => {
+    const said = [{ request: LONG, answer: "Noted." }];
+    expect(saidIn([turn(1, "Noted.", LONG)], null, null)).toEqual(said);
   });
 
   test("goes in pieces that keep every turn whole and drop none", () => {
@@ -152,7 +172,7 @@ describe("what a session's record bears out of a citation", () => {
 });
 
 describe("how a model's answer is read", () => {
-  const fact = { claim: "c", question: "", citations: ["a.ts"], detail: "" };
+  const fact = { claim: "c", question: "", citations: ["a.ts"], told: "", detail: "" };
 
   test("candidates that are not one are counted and left out, and the rest are kept", () => {
     const answer = { facts: [fact, { claim: "no citations" }, "text", { ...fact, extra: 1 }] };

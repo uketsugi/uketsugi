@@ -33,6 +33,7 @@ const FACT = {
   claim: "The webhook queue retries a failed delivery five times with exponential backoff",
   question: "How often does the webhook queue retry a failed delivery?",
   citations: ["src/queue/retry.ts:40-62"],
+  told: "",
   detail: "",
 };
 

@@ -18,10 +18,10 @@ import { sharedWorld } from "./sharing-world.ts";
 import { CLIENT, describeUseCases } from "./use-case-world.ts";
 
 /**
- * What one reading of `FOUND` is held to by the estimate: about thirteen thousand tokens with the
+ * What one reading of `FOUND` is held to by the estimate: about fourteen thousand tokens with the
  * reserve, and it costs about a thousand when it is made. A limit of this makes room for one.
  */
-const ONE_READING = 13_000;
+const ONE_READING = 14_000;
 
 describeUseCases("the model step's limits for a person and an organization", (w) => {
   const s = sharedWorld(w);

@@ -49,7 +49,7 @@ import {
   type Subject,
 } from "../digest/judge.ts";
 import { choosePicks } from "../digest/picks.ts";
-import { piecesOf, RUNNING_TURN_MS, saidIn, textOf, type Said } from "../digest/record.ts";
+import { piecesOf, RUNNING_TURN_MS, saidIn, type Said } from "../digest/record.ts";
 import { isLive, type LiveFact } from "../facts/duplicates.ts";
 import { AnswerError, ModelError, type Chore, type CorePorts, type ModelRunner } from "../ports.ts";
 import { sessionState } from "../sessions.ts";
@@ -196,9 +196,8 @@ async function extract(
     const { candidates, malformed } = candidatesIn(answer);
     read += 1;
     refused.invalid += malformed;
-    const shown = textOf(piece);
     for (const candidate of candidates) {
-      const draft = await draftOf(run.ports, run.reading, shown, candidate);
+      const draft = await draftOf(run.ports, run.reading, piece, candidate);
       if (typeof draft === "string") refused[draft] += 1;
       else if (drafts.some((other) => other.claimHash === draft.claimHash)) refused.repeat += 1;
       else drafts.push(draft);
