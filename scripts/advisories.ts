@@ -145,10 +145,45 @@ interface Entry {
 export interface Env {
   fetch: typeof fetch;
   now: () => number;
-  /** The cache file, inside the tree's own ignored folder. */
+  /** The cache file (see `cachePathFor`). */
   cachePath: string;
   token?: string | undefined;
+  /** How long a cached list is trusted; `FRESH_MS` when absent. 0 revalidates every list by its ETag. */
+  freshMs?: number | undefined;
 }
+
+/** The real environment of a run on `root`: `UKT_ADVISORIES_FRESH_MS=0` is how the push guard revalidates. */
+export const envFrom = (root: URL, environ: Record<string, string | undefined>): Env => ({
+  fetch,
+  now: Date.now,
+  cachePath: cachePathFor(root, environ),
+  token: environ["GITHUB_TOKEN"],
+  freshMs: environ["UKT_ADVISORIES_FRESH_MS"]
+    ? Number(environ["UKT_ADVISORIES_FRESH_MS"])
+    : undefined,
+});
+
+/**
+ * Every file in a tree the check's answer depends on, as git pathspecs: the manifests and the
+ * catalog it reads its pins from, and what decides what gets installed. A gate that asks GitHub only
+ * when one of them changed reads this list (`--inputs`), so the two cannot drift.
+ */
+export const INPUTS = [
+  "package.json",
+  "packages/*/package.json",
+  "packages/embed/src/catalog.ts",
+  "pnpm-lock.yaml",
+  "pnpm-workspace.yaml",
+  ".npmrc",
+];
+
+/**
+ * Where the cache lives: the file `UKT_ADVISORIES_CACHE` names, so that every tree on a machine
+ * asks GitHub once between them, else the tree's own ignored folder.
+ */
+export const cachePathFor = (root: URL, environ: Record<string, string | undefined>): string =>
+  environ["UKT_ADVISORIES_CACHE"] ||
+  fileURLToPath(new URL("node_modules/.cache/advisories.json", root));
 
 class Refused extends Error {}
 
@@ -176,7 +211,7 @@ function getter(env: Env, cache: Record<string, Entry>) {
   return async function getJson<T>(url: string): Promise<T> {
     const github = url.startsWith("https://api.github.com/");
     const hit = github ? cache[url] : undefined;
-    if (hit && env.now() - hit.at < FRESH_MS) return hit.body as T;
+    if (hit && env.now() - hit.at < (env.freshMs ?? FRESH_MS)) return hit.body as T;
     let res: Response;
     try {
       res = await env.fetch(url, {
@@ -300,14 +335,13 @@ export async function check(
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const root = new URL("../", import.meta.url);
+  if (process.argv.includes("--inputs")) {
+    console.log(INPUTS.join("\n"));
+    process.exit(0);
+  }
   const { ok, lines } = await check(
     root,
-    {
-      fetch,
-      now: Date.now,
-      cachePath: fileURLToPath(new URL("node_modules/.cache/advisories.json", root)),
-      token: process.env["GITHUB_TOKEN"],
-    },
+    envFrom(root, process.env),
     Boolean(process.env["UKT_ADVISORIES_OFFLINE"]),
   );
   (ok ? console.log : console.error)(lines.join("\n"));

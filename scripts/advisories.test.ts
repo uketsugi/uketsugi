@@ -4,7 +4,17 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import { CATALOG } from "../packages/embed/src/catalog.ts";
-import { check, covering, inRange, pins, type Advisory, type Env } from "./advisories.ts";
+import {
+  cachePathFor,
+  check,
+  covering,
+  envFrom,
+  INPUTS,
+  inRange,
+  pins,
+  type Advisory,
+  type Env,
+} from "./advisories.ts";
 
 const advisory = (
   id: string,
@@ -258,5 +268,46 @@ describe("the check", () => {
       const r = await check(a.root, stub(a, () => list("<= 4.13.17", "4.13.18")).env, false);
       expect(r.ok).toBe(false);
     });
+  });
+});
+
+describe("the cache file", () => {
+  const root = pathToFileURL("/work/tree/");
+  it("is the tree's own ignored file when nothing is set", () => {
+    expect(cachePathFor(root, {})).toBe("/work/tree/node_modules/.cache/advisories.json");
+  });
+  it("is the one the environment names, so that every tree on a machine shares it", () => {
+    expect(cachePathFor(root, { UKT_ADVISORIES_CACHE: "/shared/adv.json" })).toBe(
+      "/shared/adv.json",
+    );
+  });
+});
+
+describe("revalidation", () => {
+  it("UKT_ADVISORIES_FRESH_MS=0 reaches the check's environment", () => {
+    const root = pathToFileURL("/work/tree/");
+    expect(envFrom(root, {}).freshMs).toBeUndefined();
+    expect(envFrom(root, { UKT_ADVISORIES_FRESH_MS: "0" }).freshMs).toBe(0);
+  });
+  it("a zero freshness fetches a list the cache holds fresh", async () => {
+    const a = tree({ hono: "4.13.16" });
+    const s = stub(a, () => list("< 1.0.0", "1.0.0"));
+    await check(a.root, s.env, false);
+    const github = () => s.calls.filter((c) => c.startsWith("https://api.github.com/")).length;
+    const first = github();
+    await check(a.root, s.env, false);
+    expect(github()).toBe(first);
+    await check(a.root, { ...s.env, freshMs: 0 }, false);
+    expect(github()).toBe(first * 2);
+  });
+});
+
+describe("the files the check depends on", () => {
+  it("include the runtime catalog it reads pins from, and every manifest", () => {
+    expect(INPUTS).toContain("packages/embed/src/catalog.ts");
+    expect(
+      readFileSync(new URL("../packages/embed/src/catalog.ts", import.meta.url), "utf8"),
+    ).toContain(CATALOG.runtime[0]?.version ?? "");
+    expect(INPUTS).toEqual(expect.arrayContaining(["package.json", "packages/*/package.json"]));
   });
 });
