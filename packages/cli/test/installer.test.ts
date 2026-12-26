@@ -47,7 +47,8 @@ describe.runIf(here)("deploy/install.sh, as a person's first command", () => {
       });
     const bin = join(home, ".local", "bin");
 
-    const { stdout } = await install("/usr/bin/zsh");
+    const { stdout, stderr } = await install("/usr/bin/zsh");
+    expect(stderr).toContain(`Installing uketsugi from the file ${file}`);
     expect(stdout).toContain(
       `Installed uketsugi 0.0.0 in ${join(home, ".local", "lib", "uketsugi")}`,
     );

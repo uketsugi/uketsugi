@@ -259,8 +259,10 @@ to your server everything Claude Code handed it, unchanged. The hook cuts nothin
   the directory the session started in. It can tell for a plain `owner/name` remote over https, ssh
   or git, and for those it sends neither. Where there is no origin, or it is a path on this machine,
   the server names the [folder project](#a-directory-with-no-origin-remote) from the two and keeps
-  both in its name. For any other remote, such as a GitLab subgroup, the two are sent, and the
-  server uses the origin and neither keeps nor uses them.
+  both in its name. For any other remote, such as a GitLab subgroup, the two are sent, and where
+  the server takes the origin as a project it uses that and neither keeps nor uses them. A remote
+  it does not take either (`https://github.com/api`) is treated as no origin: the folder project,
+  with both kept.
 
 What you type is not sent unless you turn on [`capture`](#reading-the-whole-conversation). The hooks need
 `sh`, `curl` and `git`. A session that starts while the server is still starting waits up to ten
@@ -410,16 +412,23 @@ service this shell cannot reach (one entered with `su`). An older release over a
 made is refused with the reason, and the release you had keeps running. `ukt --version` says
 `<version>` for a release and `<version>+<commit>` for any other build.
 
+To upgrade from an earlier release, run the install line again: your facts and tasks are kept, the
+store is migrated after a copy is saved in `backups/before-<migration>.tgz` (the upgrade names the
+file), and `ukt rollback` goes back to the release you had and to that copy. The block in an
+instruction file may lack the newest lines: delete what lies between `<!-- uketsugi:start -->` and
+`<!-- uketsugi:end -->` and add it again. A Claude Code plugin installed from the release's folder is
+read from it, so only an Antigravity plugin needs `agy plugin install` again.
+
 ## Your data
 
 Everything is on your machine:
 
-| Path                                      | What it holds                                                                                                                                                                                                                                         |
-| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `~/.local/share/uketsugi`                 | The store, the token, how the server is set to run (`settings.json`), the embedding model, `backups/` and, where you named a language model, its key. It is `$XDG_DATA_HOME/uketsugi` where that is set, and `--data-dir` or `UKT_DATA_DIR` moves it. |
-| `~/.local/lib/uketsugi`                   | The installed release, and beside it `uketsugi.previous`, the one before it, which `ukt rollback` puts back.                                                                                                                                          |
-| `~/.local/bin/ukt`                        | The command.                                                                                                                                                                                                                                          |
-| `~/.config/systemd/user/uketsugi.service` | The service's unit, where set-up installed one (under `$XDG_CONFIG_HOME` where that is set). It names the release's launcher and the data directory, and nothing else.                                                                                |
+| Path                                      | What it holds                                                                                                                                                                                                                                                                                                                                                                          |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `~/.local/share/uketsugi`                 | The store, the token, how the server is set to run (`settings.json`, which is there once you have given set-up or `ukt serve` an address, port, database or other setting of its own, and not before), the embedding model, `backups/` and, where you named a language model, its key. It is `$XDG_DATA_HOME/uketsugi` where that is set, and `--data-dir` or `UKT_DATA_DIR` moves it. |
+| `~/.local/lib/uketsugi`                   | The installed release, and beside it `uketsugi.previous`, the one before it, which `ukt rollback` puts back.                                                                                                                                                                                                                                                                           |
+| `~/.local/bin/ukt`                        | The command.                                                                                                                                                                                                                                                                                                                                                                           |
+| `~/.config/systemd/user/uketsugi.service` | The service's unit, where set-up installed one (under `$XDG_CONFIG_HOME` where that is set). It names the release's launcher and the data directory, and nothing else.                                                                                                                                                                                                                 |
 
 A harness keeps what you add to it in its own configuration: `~/.claude` for Claude Code and
 `~/.gemini/config` for Antigravity. Set-up writes nothing there. The server listens on `127.0.0.1`

@@ -109,6 +109,7 @@ fetch() {
 
 case "$tarball" in
   http://* | https://*) printf 'Downloading uketsugi%s from %s\n' "${BUILT_SIZE:+ ($BUILT_SIZE)}" "$tarball" >&2 ;;
+  *) printf 'Installing uketsugi from the file %s\n' "$tarball" >&2 ;;
 esac
 fetch "$tarball" "$work/release.tar.gz" shown || fail "the release could not be fetched from $tarball." "Check the path or the network and run the script again."
 

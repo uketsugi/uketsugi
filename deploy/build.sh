@@ -64,6 +64,22 @@ rm -rf "$stage/app/src" "$stage/app/test"
 find "$stage/app" -type f \( -name '*.map' -o -name '*.d.ts' -o -name '*.d.mts' -o -name '*.d.cts' \
   -o -name 'tsconfig*.json' -o -name '*.tsbuildinfo' \) -delete
 
+# Nor pnpm's own record of the install (`.modules.yaml` names this machine's store) or the
+# `.bin` shims (scripts that name the build folder): the launcher runs node on the program's
+# entry file, and nothing runs a package's command by name.
+find "$stage/app" -type d -name .bin -prune -exec rm -rf {} +
+rm -f "$stage/app/node_modules/.modules.yaml"
+# A link that leads out of the release (`@uketsugi/cli`, the package itself, reaches the source tree
+# the build ran in) leads nowhere once unpacked, and its length says how deep the build was.
+outside_links() {
+  local inside link
+  inside=$(realpath "$stage")
+  while IFS= read -r link; do
+    case "$(realpath -m "$link")/" in "$inside"/*) ;; *) printf '%s\n' "$link" ;; esac
+  done < <(find "$stage" -type l)
+}
+outside_links | xargs -r rm -f
+
 # The server serves the dashboard from the `web` package's dist beside its own package.
 mkdir -p "$server_package/../web"
 cp -R "$root/packages/web/dist" "$server_package/../web/dist"
@@ -78,12 +94,30 @@ printf 'uketsugi %s\nnode %s\nplatform linux-x64\n' "$label" "$node_version" >"$
 # Where `ukt upgrade` fetches this release's install script: where the build was told it is served.
 if [ -n "${UKT_RELEASE_URL:-}" ]; then printf '%s\n' "${UKT_RELEASE_URL%/}" >"$stage/INSTALL_URL"; fi
 
+# A release holds nothing of the machine that built it. Text files and links are searched for this
+# build's folder, the home of whoever built it and their user and host name, so that no later
+# change to the build can carry one into a release. Node's own binary is a program, not searched.
+patterns=()
+for trace in "$root" "$HOME" "/tmp/claude-" "$(id -un)@" "$(uname -n)"; do
+  if [ "${#trace}" -ge 4 ]; then patterns+=(-e "$trace"); fi
+done
+traces=$(grep -rIlF "${patterns[@]}" "$stage" || true)
+linked=$(outside_links; find "$stage" -xtype l -o -type l -lname '/*')
+if [ -n "$traces$linked" ]; then
+  echo "build.sh: the release holds something of this machine, and is not packed:" >&2
+  printf '%s\n' "$traces" "$linked" | sed '/^$/d;s/^/build.sh:   /' >&2
+  exit 1
+fi
+
 # The launcher must start on the shipped runtime before anything is packed.
 "$stage/bin/ukt" --version >/dev/null
 
 echo "build.sh: packing"
-tar -C "$out" --sort=name --owner=0 --group=0 --numeric-owner --hard-dereference \
-  -cf - "$name" | gzip -9 >"$out/$name.tar.gz"
+# Files carry the commit's time and the archive no name or time of its own, so that the same commit
+# built in another folder gives the same archive (given the same Node runtime and pnpm).
+stamp=$(git -C "$root" log -1 --format=%ct 2>/dev/null || date +%s)
+tar -C "$out" --sort=name --owner=0 --group=0 --numeric-owner --hard-dereference --mtime="@$stamp" \
+  -cf - "$name" | gzip -9n >"$out/$name.tar.gz"
 (cd "$out" && sha256sum "$name.tar.gz" >"$name.tar.gz.sha256")
 sum=$(cut -d' ' -f1 "$out/$name.tar.gz.sha256")
 megabytes=$(( ($(stat -c %s "$out/$name.tar.gz") + 500000) / 1000000 ))
