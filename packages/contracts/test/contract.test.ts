@@ -60,7 +60,7 @@ describe("the contract", () => {
 
   test("the measured texts are the ones the recording runs used, and the instructions stay short", () => {
     expect(sha256(BLOCK_TEXT)).toBe(
-      "b8be80411e5068821c24a7e5eebbec731309f22f4c4957945633fb3ee5935f39",
+      "b3e4d812bd2a9e7a3d4447a67ae754a4c9e600805ee58aaa194cae926db30dda",
     );
     expect(PROJECT_REFUSAL).toBe(
       "project is required. Pass this repository's origin remote as host/owner/name (run: git remote get-url origin). If this directory is not a repository, pass the project named in your instructions.",

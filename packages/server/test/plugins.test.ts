@@ -6,7 +6,7 @@
 import { execFile, spawn } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer, type IncomingMessage } from "node:http";
-import type { AddressInfo } from "node:net";
+import { createServer as createNetServer, type AddressInfo, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -114,23 +114,33 @@ describe("the script a hook runs", () => {
    */
   function hook(
     input: string,
-    options: { event?: string; url?: string; token?: string; capture?: string } = {},
+    options: {
+      event?: string;
+      url?: string;
+      token?: string;
+      capture?: string;
+      path?: string;
+    } = {},
   ) {
     return new Promise<{ code: number | null; out: string }>((resolve, reject) => {
-      const child = spawn("sh", [SCRIPT, ...(options.event === undefined ? [] : [options.event])], {
-        env: {
-          PATH: process.env["PATH"],
-          HOME: home,
-          CLAUDE_PROJECT_DIR: work,
-          CLAUDE_PLUGIN_OPTION_URL: options.url ?? `${url}/`,
-          CLAUDE_PLUGIN_OPTION_TOKEN: options.token ?? TOKEN,
-          // Claude Code hands a hook only the options its person set.
-          ...(options.capture === undefined
-            ? {}
-            : { CLAUDE_PLUGIN_OPTION_CAPTURE: options.capture }),
+      const child = spawn(
+        "/bin/sh",
+        [SCRIPT, ...(options.event === undefined ? [] : [options.event])],
+        {
+          env: {
+            PATH: options.path ?? process.env["PATH"],
+            HOME: home,
+            CLAUDE_PROJECT_DIR: work,
+            CLAUDE_PLUGIN_OPTION_URL: options.url ?? `${url}/`,
+            CLAUDE_PLUGIN_OPTION_TOKEN: options.token ?? TOKEN,
+            // Claude Code hands a hook only the options its person set.
+            ...(options.capture === undefined
+              ? {}
+              : { CLAUDE_PLUGIN_OPTION_CAPTURE: options.capture }),
+          },
+          stdio: ["pipe", "pipe", "inherit"],
         },
-        stdio: ["pipe", "pipe", "inherit"],
-      });
+      );
       let out = "";
       child.stdout.on("data", (chunk: Buffer) => (out += chunk.toString("utf8")));
       child.on("error", reject);
@@ -247,21 +257,125 @@ describe("the script a hook runs", () => {
       answer = { status: 200, body };
       expect(await hook("{}", { event: "SessionStart" }), body).toEqual({ code: 0, out: "" });
     }
-    // A redirect is not followed, and what it says of itself is no context.
+    // A redirect is not followed, and what it says of itself is no context: the person is told
+    // the server's answer was an error.
     answer = { status: 301, body: "Moved Permanently" };
-    expect(await hook("{}", { event: "SessionStart" })).toEqual({ code: 0, out: "" });
+    const { out } = await hook("{}", { event: "SessionStart" });
+    expect(Object.keys(JSON.parse(out) as object)).toEqual(["systemMessage"]);
   });
 
-  test("stays out of the session's way: a server that refuses, one that is not there and a plugin not yet set up all end in nothing", async () => {
+  test("tells its person, in one line of its own, when a session starts with memory off: a server that refuses, one with an error and one that is not there", async () => {
     const start = { event: "SessionStart" };
+    const told = (out: string) => (JSON.parse(out) as { systemMessage: string }).systemMessage;
     answer = { status: 401, body: '{"error":{"code":"unauthorized"}}' };
-    expect(await hook("{}", start)).toEqual({ code: 0, out: "" });
+    expect(told((await hook("{}", start)).out)).toMatch(
+      /refused the token.*`ukt token`.*`\/plugin configure uketsugi@uketsugi`/,
+    );
     answer = { status: 500, body: "no" };
-    expect(await hook("{}", start)).toEqual({ code: 0, out: "" });
+    expect(told((await hook("{}", start)).out)).toMatch(/error \(HTTP 500\).*`ukt doctor`/);
     const before = received.length;
-    expect(await hook("{}", { ...start, url: "http://127.0.0.1:9" })).toEqual({ code: 0, out: "" });
+    const down = await hook("{}", { ...start, url: "http://127.0.0.1:9" });
+    expect(down.code).toBe(0);
+    expect(told(down.out)).toMatch(
+      /could not be reached.*`ukt serve`.*address in the plugin's options/,
+    );
+    // A plugin not yet set up has nothing to say.
     expect(await hook("{}", { ...start, url: "" })).toEqual({ code: 0, out: "" });
     expect(received).toHaveLength(before);
+    // The warning is the script's own: every other event stays silent whatever happens.
+    answer = { status: 401, body: "{}" };
+    expect(await hook('{"hook_event_name":"Stop"}')).toEqual({ code: 0, out: "" });
+    expect(await hook("{}", { url: "http://127.0.0.1:9" })).toEqual({ code: 0, out: "" });
+  });
+
+  test("a session that starts while the server is still opening its store is handed the block and the brief once it answers, and told if it does not", async () => {
+    const start = { event: "SessionStart" };
+    const before = received.length;
+    // The server's answer changes under the script: three 503s, then the context.
+    answer = { status: 503, body: '{"error":{"code":"unavailable"}}' };
+    const opening = (): void => {
+      if (received.length - before >= 3) answer = { status: 200, body: context("The block.") };
+    };
+    listener.on("request", opening);
+    const out = (await hook("{}", start)).out;
+    listener.off("request", opening);
+    // The block and the brief arrive as the server gave them, beside one line that says the
+    // harness may have given up on the server's tools while this waited.
+    const printed = JSON.parse(out) as { systemMessage: string; hookSpecificOutput: object };
+    const served = JSON.parse(context("The block.")) as { hookSpecificOutput: object };
+    expect(printed.hookSpecificOutput).toEqual(served.hookSpecificOutput);
+    expect(printed.systemMessage).toMatch(/still starting.*`\/mcp`.*reconnect/);
+    expect(received.length - before).toBeGreaterThanOrEqual(4);
+    // One that never opens is waited for a while, and then said so.
+    answer = { status: 503, body: "{}" };
+    const began = Date.now();
+    const late = (await hook("{}", start)).out;
+    expect(Date.now() - began).toBeGreaterThan(9000);
+    expect((JSON.parse(late) as { systemMessage: string }).systemMessage).toMatch(/still starting/);
+    // Every other event is tried once and is quick, whatever answers: a hook's timeout is five seconds.
+    const quick = async (event: string, address = url) => {
+      const started = Date.now();
+      const result = await hook(`{"hook_event_name":"${event}"}`, { url: address });
+      expect(result, event).toEqual({ code: 0, out: "" });
+      expect(Date.now() - started, event).toBeLessThan(4500);
+    };
+    for (const event of ["Stop", "SessionEnd", "PreToolUse"]) await quick(event);
+  }, 30_000);
+
+  test("a server that accepts the connection and does not answer is one that is still starting, not one to start", async () => {
+    const held: Socket[] = [];
+    const silent = createNetServer((socket) => held.push(socket));
+    await new Promise<void>((resolve) => silent.listen(0, "127.0.0.1", resolve));
+    const address = `http://127.0.0.1:${(silent.address() as AddressInfo).port}`;
+    try {
+      const began = Date.now();
+      const { out } = await hook("{}", { event: "SessionStart", url: address });
+      expect(Date.now() - began).toBeGreaterThan(9000);
+      const said = (JSON.parse(out) as { systemMessage: string }).systemMessage;
+      expect(said).toMatch(/still starting/);
+      expect(said).not.toMatch(/ukt serve/);
+    } finally {
+      for (const socket of held) socket.destroy();
+      await new Promise((resolve) => silent.close(resolve));
+    }
+  }, 30_000);
+
+  test("an address nothing can be reached at is told quickly as that, not as a server that is starting: one that does not resolve and one that nothing answers at", async () => {
+    for (const address of ["http://no-such-host.invalid:7410", "http://10.255.255.1:81"]) {
+      const began = Date.now();
+      const { out } = await hook("{}", { event: "SessionStart", url: address });
+      const said = (JSON.parse(out) as { systemMessage: string }).systemMessage;
+      expect(Date.now() - began, address).toBeLessThan(5000);
+      expect(said, address).toMatch(/could not be reached.*address in the plugin's options/);
+      expect(said, address).not.toMatch(/still starting/);
+    }
+  }, 30_000);
+
+  test("a connection that is made and then fails, by a handshake that does not complete or a reset, is told quickly as unreachable, not as a server that is starting", async () => {
+    const reset = createNetServer((socket) => socket.destroy());
+    await new Promise<void>((resolve) => reset.listen(0, "127.0.0.1", resolve));
+    const resetAt = (reset.address() as AddressInfo).port;
+    try {
+      // The test's own server speaks plain HTTP, so addressed as https its handshake fails.
+      const plain = new URL(url);
+      const addresses = [`https://127.0.0.1:${plain.port}`, `http://127.0.0.1:${resetAt}`];
+      for (const address of addresses) {
+        const began = Date.now();
+        const { out } = await hook("{}", { event: "SessionStart", url: address });
+        const said = (JSON.parse(out) as { systemMessage: string }).systemMessage;
+        expect(Date.now() - began, address).toBeLessThan(5000);
+        expect(said, address).toMatch(/could not be reached.*`ukt serve`.*`ukt doctor`.*address/);
+        expect(said, address).not.toMatch(/still starting/);
+      }
+    } finally {
+      await new Promise((resolve) => reset.close(resolve));
+    }
+  }, 30_000);
+
+  test("says so when curl is not there, instead of an error from a server that never answered", async () => {
+    const { out } = await hook("{}", { event: "SessionStart", path: "/nonexistent" });
+    expect((JSON.parse(out) as { systemMessage: string }).systemMessage).toMatch(/needs `curl`/);
+    expect(await hook("{}", { path: "/nonexistent" })).toEqual({ code: 0, out: "" });
   });
 
   test("sends no Authorization header where it was given no token: a server its person alone uses takes none", async () => {

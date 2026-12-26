@@ -83,7 +83,9 @@ harnesses by their address alone.
 A harness that has the server does not use it until its agent is told to. Start a new session in
 a repository (one open before step 3 does not have the server).
 
-- **Claude Code:** type `/uketsugi:activate`. It tells the agent in that session to search
+- **Claude Code:** type `/uketsugi:activate` (if Claude Code answers "Unknown command", the server
+  did not answer when the session started, so its commands are not there: start it and start a
+  new session). It tells the agent in that session to search
   Uketsugi before investigating and to publish what it establishes; it writes nothing, and you type
   it again next time. To have every later session do it without a command, type
   `/uketsugi:setup` once: the agent puts a short block at the top of your user-level instruction
@@ -100,6 +102,22 @@ a repository (one open before step 3 does not have the server).
   ```sh
   agy plugin install ~/.local/lib/uketsugi/plugins/antigravity
   ```
+
+Antigravity in print mode (`agy -p`) cannot ask you to approve a tool, so it refuses every call to
+the server until `~/.gemini/antigravity-cli/settings.json` allows them. The rule that works is
+`mcp(uketsugi/*)`, the server's name and `/*` (`mcp(*)` allows every server, and
+`mcp(uketsugi/search_facts)` one tool). Other spellings of it do not work; `mcp(uketsugi)`,
+`mcp(uketsugi:*)`, `mcp(uketsugi.*)` and a bare `mcp` were each tried alone and refused:
+
+```json
+{ "permissions": { "allow": ["mcp(uketsugi/*)"] } }
+```
+
+That file exists once Antigravity has run (it already holds `trustedWorkspaces`): add the
+`permissions` key to what is there, and keep the rest.
+
+Without it the answer is empty and a line on standard error says a tool required the `mcp`
+permission.
 
 Then ask the agent something about your code. It is told to search first; finding nothing, it
 works the answer out and publishes it. In a new session, in either harness, ask again: it finds
@@ -233,8 +251,15 @@ to your server what Claude Code handed it, with the repository's origin remote, 
 project. The server reads from it the session, which tool call belongs to it and, as a turn ends,
 the agent's last message, of which it keeps the first 4,000 characters the scan leaves. What you
 type is not sent unless you turn on [`capture`](#reading-the-whole-conversation). The hooks need
-`sh`, `curl` and `git`. A hook that cannot reach the server does nothing, and the session goes on
-without it. On your own machine none of this goes further than your own server.
+`sh`, `curl` and `git`. A session that starts while the server is still starting waits up to ten
+seconds for it, so that it begins with its brief. If the server does not answer, refuses the token
+or fails, the session goes on without memory and Claude Code shows one line at its start that says
+so and what to do (the server cannot be reached: start a new session if it was only just started,
+otherwise `ukt serve`, and check `ukt doctor` and the address in the plugin's options; the token is
+refused: `ukt token`, and give it to the plugin as below); every other hook then does nothing. Claude Code connects to the server's
+tools at the same moment as the hook waits, so a server that was starting can leave the session
+with the brief but without the tools. The hook then says so, and `/mcp` in the session reconnects
+the server. On your own machine none of this goes further than your own server.
 
 Where the server asks for a token, a second line gives it to the plugin on standard input, so that
 it is never on a command line:

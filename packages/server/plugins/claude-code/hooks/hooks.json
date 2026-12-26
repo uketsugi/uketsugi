@@ -8,7 +8,7 @@
             "type": "command",
             "command": "sh",
             "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/to-server.sh", "SessionStart"],
-            "timeout": 5
+            "timeout": 15
           }
         ]
       }
