@@ -275,7 +275,7 @@ export async function requireName(
     throw new ToolFailure("invalid_input", {
       what: "Your teammates do not know what to call you yet, and a name is needed first.",
       meaning: undone,
-      next: "The person gives their name on the dashboard's Groups page, in the box called Your name; then this can be done.",
+      next: "The person gives their name on the dashboard's Groups page, in the box that asks what name their teammates should see; then this can be done.",
     });
   }
   await namePerson(ports, caller, given);
