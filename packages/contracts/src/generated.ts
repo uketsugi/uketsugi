@@ -1998,6 +1998,17 @@ export interface AccountContents {
     tasks: number;
   }[];
   /**
+   * The teams the person has left, oldest first: what they shared there is still there under their name, in the downloads, and goes with the account.
+   */
+  left_teams: {
+    /**
+     * ISO 8601, UTC.
+     */
+    left_at: string;
+    facts: number;
+    tasks: number;
+  }[];
+  /**
    * Other people's facts in the same projects, which stay.
    */
   others_facts: number;

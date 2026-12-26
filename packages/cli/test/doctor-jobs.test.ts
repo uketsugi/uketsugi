@@ -73,7 +73,20 @@ describe("ukt doctor on a server that holds jobs", () => {
     const { jobs } = local.ports.store;
     const { orgId } = local.owner;
     const now = new Date();
-    await jobs.armDigest(orgId, "00000000-0000-7000-8000-000000000001", now);
+    // A reading of a session of another project, which is given up.
+    await toolCaller(
+      app,
+      local.owner,
+      client,
+      "github.com/acme/other",
+    )("search_facts", { query: "gateway" });
+    const other = await local.ports.store.sessions.latest(
+      orgId,
+      local.owner.principalId,
+      "github.com/acme/other",
+    );
+    if (other === null) throw new Error("the call left no session");
+    await jobs.armDigest(orgId, other.id, now);
     const [given] = await jobs.claim(now, 1_000, 1);
     if (given === undefined) throw new Error("the reading was not claimed");
     await jobs.fail(given, null);

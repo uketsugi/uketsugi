@@ -1,10 +1,18 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { sql } from "kysely";
-import type { Move, Store, Unit, UnitTarget, UnitWrites } from "@uketsugi/core";
+import {
+  MemoryMoved,
+  type Move,
+  type Store,
+  type Unit,
+  type UnitTarget,
+  type UnitWrites,
+} from "@uketsugi/core";
 import { behindOf } from "./chain.ts";
 import { actorColumns, scoped, uuidsOf, type Db } from "./codec.ts";
 import { groupIdsOf } from "./audiences.ts";
 import { SqlDirectory } from "./directory.ts";
+import { audienceMoved } from "./moved.ts";
 import type { StoreExtension } from "./extension.ts";
 import { SqlProjects } from "./projects.ts";
 import { SqlFacts, SqlUnitFacts } from "./facts.ts";
@@ -46,7 +54,11 @@ class Heads {
     if (last !== undefined && audienceId < last)
       throw new Error("a unit takes the heads of groups in the order of their ids");
     const head = await this.head(audienceId).select("lastSeq").forUpdate().executeTakeFirst();
-    if (head === undefined) throw new Error("a unit was opened on an audience that does not exist");
+    if (head === undefined) {
+      // The person's own audience moved with them to another organization: the call is refused, not faulted.
+      if (await audienceMoved(this.trx, this.orgId, audienceId)) throw new MemoryMoved();
+      throw new Error("a unit was opened on an audience that does not exist");
+    }
     this.held.set(audienceId, { stored: head.lastSeq, last: head.lastSeq });
   }
 

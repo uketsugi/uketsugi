@@ -17,7 +17,7 @@ import type {
 import { EVERYONE, type Caller, type Group } from "./domain.ts";
 import { forbidden, invalidInput, ToolFailure } from "./failure.ts";
 import { sha256Hex, toHex } from "./hash.ts";
-import { principalSeed, removePerson } from "./identity.ts";
+import { leaveOrganization, principalSeed, removePerson, stillHere } from "./identity.ts";
 import type { CorePorts } from "./ports.ts";
 import type { GroupMembers } from "./store-port.ts";
 
@@ -80,6 +80,7 @@ export async function handOver(
 
 /** The groups the person is in; the administrator sees every group, and everyone they could add. */
 export async function listGroups(ports: Ports, caller: Caller): Promise<GroupList> {
+  await stillHere(ports, caller);
   const administrator = (await administratorOf(ports, caller)) === caller.principalId;
   const mine = new Set(caller.groups.map((group) => group.id));
   const all = await ports.store.directory.groups(caller.orgId);
@@ -195,14 +196,16 @@ export function addToGroup(
 
 /**
  * Takes a person out of a group: they see none of its projects from then on, and what they
- * published there stays, under their name. Out of `everyone` is out of the organization, as
- * `ukt remove` does it.
+ * published there stays, under their name. Out of `everyone` is out of the organization: as
+ * `ukt remove` does it, or, where people sign in through a provider (`moves`), by their leaving,
+ * which takes what is theirs alone to an organization of their own.
  */
 export function removeFromGroup(
   ports: Ports,
   caller: Caller,
   groupName: string,
   personId: string,
+  moves: boolean,
 ): Promise<GroupChanged> {
   return changeGroup(
     ports,
@@ -215,10 +218,23 @@ export function removeFromGroup(
           "Take someone else out.",
         );
       }
-      if (group.name === EVERYONE) await removePerson(ports, caller, person);
-      else await ports.store.directory.removeMember(caller.orgId, group.id, person);
+      if (group.name !== EVERYONE) {
+        await ports.store.directory.removeMember(caller.orgId, group.id, person);
+      } else if (moves) {
+        const name =
+          (await ports.store.directory.names(caller.orgId, [person])).get(person) ?? person;
+        await leaveOrganization(ports, caller.orgId, { id: person, name, self: false });
+      } else {
+        await removePerson(ports, caller, person);
+      }
     },
   );
+}
+
+/** The caller leaves their organization for one of their own, as they asked on the dashboard; they are returned as they are there. */
+export function leaveTeam(ports: Ports, caller: Caller): Promise<Caller> {
+  const { principalId: id, displayName: name } = caller;
+  return leaveOrganization(ports, caller.orgId, { id, name, self: true });
 }
 
 /** The secret in an invitation's link begins so that a person can tell what it is. */

@@ -253,6 +253,23 @@ export interface ErasedAccount {
   readonly tasks: number;
 }
 
+/** A person's departure from the organization they are live in (`DirectoryRepo.leave`). */
+export interface Leaving {
+  readonly orgId: string;
+  readonly principalId: string;
+  /** The organization their own rows move to, made here. */
+  readonly newOrgId: string;
+  readonly at: Date;
+  /** Ids for what the departure itself writes: the flags on facts whose source moved or stayed. */
+  readonly id: () => string;
+}
+
+/** An organization a person has left, and when. */
+export interface LeftTeam {
+  readonly orgId: string;
+  readonly leftAt: Date;
+}
+
 /** What a join moved to the project it joined into. */
 export type JoinedProject = ForgottenProject;
 
@@ -585,7 +602,7 @@ export interface ProjectsRepo {
   /** The person's other names, by the project each means, in byte order. */
   otherNames(orgId: string, principalId: string): Promise<Map<string, string[]>>;
   /** The project with this key, created if it does not exist yet. */
-  ensure(orgId: string, ref: ProjectRef): Promise<Project>;
+  ensure(orgId: string, principalId: string, ref: ProjectRef): Promise<Project>;
   /**
    * The projects one person works in, by key: those a session of theirs made a call in or left a
    * note in, and those they made a choice for. A project where a session only began is not one
@@ -698,6 +715,16 @@ export interface DirectoryRepo {
     tokenHash: string,
     at: Date,
   ): Promise<boolean>;
+  /**
+   * The person leaves their organization for a new one of their own, taking everything that is
+   * theirs alone; what they shared with a group stays there. "already" when they are not live in
+   * the organization (a second departure changes nothing), "administrator" when they run it.
+   */
+  leave(leaving: Leaving): Promise<"left" | "already" | "administrator">;
+  /** The organizations other than `except` that hold a row of the person, oldest first: the teams they have left. */
+  leftTeams(principalId: string, except: string): Promise<LeftTeam[]>;
+  /** Whether the person has left this organization for another, where they are live now. */
+  movedFrom(orgId: string, principalId: string): Promise<boolean>;
   /** The organization's people, in the order they were added. */
   people(orgId: string): Promise<Person[]>;
   rename(orgId: string, principalId: string, displayName: string): Promise<void>;
@@ -714,9 +741,12 @@ export interface DirectoryRepo {
    * audience's head: whatever they wrote that is still anywhere, in whichever audience, with the
    * log's entries about it, their confirmations and task notes, sessions, choices, names and
    * credentials are deleted; the row stays as a removed person with no name and only a hash of its
-   * subject, so that the subject is refused when it signs in again.
+   * subject, so that the subject is refused when it signs in again. The same is done in every
+   * organization the person has left, where the row keeps neither the subject nor its hash. Null,
+   * and nothing changed, when the person is the administrator of an organization that has other
+   * people, read under their row's lock.
    */
-  eraseAccount(orgId: string, principalId: string, at: Date): Promise<ErasedAccount>;
+  eraseAccount(orgId: string, principalId: string, at: Date): Promise<ErasedAccount | null>;
   /**
    * The caller a live secret's hash belongs to, when it is a credential of this kind, with the
    * credential stamped as used at `usedAt` (at most once a minute). Looks across organizations:

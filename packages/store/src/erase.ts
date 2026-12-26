@@ -4,11 +4,14 @@
  * holds only a hash of the subject and a name that names nobody.
  */
 import { createHash } from "node:crypto";
-import type { ErasedAccount } from "@uketsugi/core";
-import { groupIdsOf, lockHeads } from "./audiences.ts";
+import { MemoryMoved, type ErasedAccount, type LeftTeam } from "@uketsugi/core";
+import type { Kysely } from "kysely";
+import { groupIdsOf, groupRows, lockHeads } from "./audiences.ts";
 import { endCredentials } from "./credentials.ts";
 import type { Db } from "./codec.ts";
+import type { StoreExtension } from "./extension.ts";
 import { forgetAuthored } from "./forget.ts";
+import { movedOn } from "./moved.ts";
 
 /** What the name of an account that was deleted reads as, wherever a name is shown. */
 export const DELETED_NAME = "deleted account";
@@ -18,13 +21,8 @@ export function erasedSubject(subject: string): string {
   return `erased:${createHash("sha256").update(subject).digest("hex")}`;
 }
 
-/**
- * Under the head of the person's own audience, which every write of theirs takes first: deletes
- * whatever they wrote that is still anywhere (a record in a group they have left, a write that
- * came after their projects were deleted), what they wrote on other people's records, what no
- * project holds, and their credentials, then replaces the subject by its hash and the name.
- */
-export async function eraseResidue(db: Db, orgId: string, id: string): Promise<ErasedAccount> {
+/** Takes the heads of the person's own audiences in an organization: the first lock of every write of theirs. */
+export async function lockOwnHeads(db: Db, orgId: string, id: string): Promise<void> {
   const own = await db
     .selectFrom("audiences")
     .select("id")
@@ -36,6 +34,45 @@ export async function eraseResidue(db: Db, orgId: string, id: string): Promise<E
     orgId,
     own.map((audience) => audience.id),
   );
+}
+
+/**
+ * Whether the person is the administrator of an organization that has other people, read under
+ * their row's lock: an account is not deleted then, whatever was read before the lock.
+ */
+export async function runsATeam(db: Db, orgId: string, id: string): Promise<boolean> {
+  const row = await db
+    .selectFrom("principals")
+    .select("administrator")
+    .where("orgId", "=", orgId)
+    .where("id", "=", id)
+    .forUpdate()
+    .executeTakeFirst();
+  if (row?.administrator !== true) return false;
+  const others = await db
+    .selectFrom("principals")
+    .select("id")
+    .where("orgId", "=", orgId)
+    .where("id", "<>", id)
+    .where("removedAt", "is", null)
+    .limit(1)
+    .execute();
+  return others.length > 0;
+}
+
+/**
+ * Under the head of the person's own audience (`lockOwnHeads`): deletes whatever they wrote that
+ * is still anywhere (a record in a group they have left, a write that came after their projects
+ * were deleted), what they wrote on other people's records, what no project holds, and their
+ * credentials, then replaces the name. The subject is replaced by its hash in the organization
+ * they are live in; in one they have left it is a mark of the departure, and stays.
+ */
+export async function eraseResidue(
+  db: Db,
+  orgId: string,
+  id: string,
+  live: boolean,
+): Promise<ErasedAccount> {
   const { facts, tasks } = await forgetAuthored(db, orgId, id);
   await db
     .deleteFrom("confirmations")
@@ -66,7 +103,7 @@ export async function eraseResidue(db: Db, orgId: string, id: string): Promise<E
     .executeTakeFirstOrThrow();
   await db
     .updateTable("principals")
-    .set({ displayName: DELETED_NAME, subject: erasedSubject(row.subject) })
+    .set({ displayName: DELETED_NAME, subject: live ? erasedSubject(row.subject) : row.subject })
     .where("orgId", "=", orgId)
     .where("id", "=", id)
     .execute();
@@ -90,4 +127,52 @@ export async function removeIn(trx: Db, orgId: string, id: string, at: Date): Pr
     .where("principalId", "=", id)
     .execute();
   return endCredentials(trx, orgId, id, at);
+}
+
+/**
+ * Ends an account in one transaction, under the heads and the row in the order of `move.ts`: the
+ * organization the person is live in, and then every team they have left, where what they wrote
+ * is deleted too, with their name. Null when they run a team that has other people.
+ */
+export async function eraseAccountIn(
+  trx: Db,
+  extension: StoreExtension | undefined,
+  orgId: string,
+  id: string,
+  at: Date,
+): Promise<ErasedAccount | null> {
+  await lockOwnHeads(trx, orgId, id);
+  // A request that names where the person was, once they have left it, deletes nothing there: it is refused.
+  if (await movedOn(trx, orgId, id)) throw new MemoryMoved();
+  if (await runsATeam(trx, orgId, id)) return null;
+  await removeIn(trx, orgId, id, at);
+  let erased = await eraseResidue(trx, orgId, id, true);
+  await extension?.erasing?.(trx as Kysely<unknown>, orgId, id);
+  for (const left of await leftTeamsIn(trx, id, orgId)) {
+    // What they wrote there is deleted under the groups' heads, as any write there is made, so that
+    // a member's write at the same moment waits for it or finds it done.
+    await lockHeads(
+      trx,
+      left.orgId,
+      (await groupRows(trx, left.orgId).orderBy("id").execute()).map((group) => group.id),
+    );
+    const there = await eraseResidue(trx, left.orgId, id, false);
+    await extension?.erasing?.(trx as Kysely<unknown>, left.orgId, id);
+    erased = { ...erased, facts: erased.facts + there.facts, tasks: erased.tasks + there.tasks };
+  }
+  return erased;
+}
+
+/** The organizations other than `except` that hold a row of the person, whom they have left, oldest first. */
+export function leftTeamsIn(db: Db, principalId: string, except: string): Promise<LeftTeam[]> {
+  return db
+    .selectFrom("principals")
+    .select(["orgId", "removedAt as leftAt"])
+    .where("id", "=", principalId)
+    .where("orgId", "<>", except)
+    .where("removedAt", "is not", null)
+    .orderBy("removedAt")
+    .orderBy("orgId")
+    .$castTo<LeftTeam>()
+    .execute();
 }

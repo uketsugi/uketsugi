@@ -131,6 +131,21 @@ export function changedMeanwhile(id: string): ToolFailure {
   });
 }
 
+/**
+ * The failure of a write that began before its person moved to another organization (`leave`): it
+ * found their rows gone from where it was sent, wrote nothing, and is good as it was when sent again.
+ */
+export class MemoryMoved extends ToolFailure {
+  constructor() {
+    super("unavailable", {
+      what: "Your person's memory moved to another organization while this call was running.",
+      meaning: "Nothing was written.",
+      next: "Send the call again.",
+    });
+    this.name = "MemoryMoved";
+  }
+}
+
 export function forbidden(what: string, next: string): ToolFailure {
   return new ToolFailure("forbidden", { what, meaning: "Nothing was changed.", next });
 }

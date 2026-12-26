@@ -21,6 +21,7 @@ const HELD: AccountContents = {
   groups: [{ name: "everyone", other_members: 4, facts: 9, tasks: 1 }],
   others_facts: 30,
   others_tasks: 6,
+  left_teams: [],
   blocked: null,
 };
 
@@ -88,5 +89,46 @@ describe("Your data", () => {
     open("/your-data");
     expect(await screen.findByText("Remove them first.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Delete my account…" })).toBeNull();
+  });
+
+  it("says of a team the person left how much of what they shared is still there, and that the downloads and the deletion reach it", async () => {
+    api.use(
+      answer("/api/capabilities", hostedCapabilities),
+      answer("/api/account/contents", {
+        ...HELD,
+        left_teams: [
+          { left_at: "2027-03-03T12:00:00.000Z", facts: 12, tasks: 3 },
+          { left_at: "2027-03-03T12:00:00.000Z", facts: 0, tasks: 2 },
+          { left_at: "2027-03-03T12:00:00.000Z", facts: 0, tasks: 0 },
+          { left_at: "2027-03-03T12:00:00.000Z", facts: 1, tasks: 0 },
+        ],
+      }),
+    );
+    open("/your-data");
+    const card = within(await screen.findByRole("region", { name: "Teams you are no longer in" }));
+    expect(
+      card.getByText(
+        "You are no longer in a team, since 3 March 2027. 12 facts and 3 tasks you shared are still there, under your name. The downloads above include them, and deleting your account deletes them.",
+      ),
+    ).toBeTruthy();
+    // A count of nothing is not said, two teams left at one instant are two lines, and nothing shared says so.
+    expect(
+      card.getByText(
+        "You are no longer in a team, since 3 March 2027. 2 tasks you shared are still there, under your name. The downloads above include them, and deleting your account deletes them.",
+      ),
+    ).toBeTruthy();
+    expect(
+      card.getByText(
+        "You are no longer in a team, since 3 March 2027. You had shared nothing there.",
+      ),
+    ).toBeTruthy();
+    expect(await violations()).toEqual([]);
+  });
+
+  it("says nothing of teams to a person who has left none", async () => {
+    api.use(answer("/api/capabilities", hostedCapabilities), answer("/api/account/contents", HELD));
+    open("/your-data");
+    await screen.findByRole("region", { name: "Delete your account" });
+    expect(screen.queryByRole("region", { name: "Teams you are no longer in" })).toBeNull();
   });
 });

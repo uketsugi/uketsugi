@@ -34,6 +34,44 @@ function Download() {
   );
 }
 
+/** The calendar day a person left a team, as they read it. */
+const dayOf = (at: string) =>
+  new Date(at).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+
+/** What stays of a team left, said plainly: a count of nothing is not said, and nothing at all says so. */
+function Shared({ team }: { team: AccountContents["left_teams"][number] }) {
+  const parts = [
+    team.facts > 0 ? count(team.facts, "fact") : null,
+    team.tasks > 0 ? count(team.tasks, "task") : null,
+  ].filter((part) => part !== null);
+  if (parts.length === 0) return <>You had shared nothing there.</>;
+  const single = parts.length === 1 && team.facts + team.tasks === 1;
+  return (
+    <>
+      {parts.join(" and ")} you shared {single ? "is" : "are"} still there, under your name. The
+      downloads above include them, and deleting your account deletes them.
+    </>
+  );
+}
+
+/** Where the person has left a team: what they shared there is still under their name. */
+function LeftTeams() {
+  const held = useQuery(accountContentsQuery).data;
+  if (held === undefined || held.left_teams.length === 0) return null;
+  return (
+    <Card label="Teams you are no longer in">
+      <div className="space-y-3 p-4">
+        <h2 className="font-semibold">Teams you are no longer in</h2>
+        {held.left_teams.map((team, n) => (
+          <p key={`${team.left_at}-${n}`}>
+            You are no longer in a team, since {dayOf(team.left_at)}. <Shared team={team} />
+          </p>
+        ))}
+      </div>
+    </Card>
+  );
+}
+
 function Retention({ backups }: { backups: string }) {
   return (
     <Card label="How long it is kept">
@@ -129,7 +167,9 @@ function Delete() {
 }
 
 export function YourDataPage() {
-  const data = useQuery(capabilitiesQuery).data?.data;
+  const capabilities = useQuery(capabilitiesQuery).data;
+  const data = capabilities?.data;
+  const signsIn = capabilities !== undefined && !capabilities.dashboard.key_form;
   return (
     <Page
       title="Your data"
@@ -137,6 +177,7 @@ export function YourDataPage() {
     >
       <div className="space-y-4">
         <Download />
+        {signsIn ? <LeftTeams /> : null}
         {data === undefined ? null : <Retention backups={data.backups} />}
         {data?.delete_account === true ? <Delete /> : null}
       </div>

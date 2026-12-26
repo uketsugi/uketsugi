@@ -173,7 +173,7 @@ describeUseCases("a person's data after they left a group", (w) => {
       claim: "ANNGRP rests on Bob's ledger fact",
       citations: [{ kind: "fact", fact: fact.id }, "src/ledger.ts:12"],
     });
-    await removeFromGroup(g.ports, ann, "design", g.bob.principalId);
+    await removeFromGroup(g.ports, ann, "design", g.bob.principalId, false);
     return {
       citing: citing.id,
       project,

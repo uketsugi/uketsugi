@@ -96,7 +96,7 @@ describeUseCases("groups", (w) => {
     });
     expect(await s.claimsOf(s.bob, project)).toHaveLength(2);
 
-    await removeFromGroup(s.ports, await s.again(s.ann), "design", s.bob.principalId);
+    await removeFromGroup(s.ports, await s.again(s.ann), "design", s.bob.principalId, false);
     const left = await s.again(s.bob);
     expect(left.groups.map((group) => group.name)).toEqual(["everyone"]);
     expect(await s.claimsOf(left, project)).toEqual([]);
@@ -132,7 +132,7 @@ describeUseCases("groups", (w) => {
       "design",
       "everyone",
     ]);
-    await removeFromGroup(s.ports, await s.again(s.ann), "everyone", deeCaller.principalId);
+    await removeFromGroup(s.ports, await s.again(s.ann), "everyone", deeCaller.principalId, false);
     expect(
       await s.ports.store.directory.callerOf(deeCaller.orgId, deeCaller.principalId),
     ).toBeNull();
@@ -160,9 +160,9 @@ describeUseCases("groups", (w) => {
     await expect(
       addToGroup(s.ports, theirs, "design", { person: s.cy.principalId }),
     ).rejects.toThrow(/Only the person who made/);
-    await expect(removeFromGroup(s.ports, mine, "everyone", mine.principalId)).rejects.toThrow(
-      /cannot be taken out/,
-    );
+    await expect(
+      removeFromGroup(s.ports, mine, "everyone", mine.principalId, false),
+    ).rejects.toThrow(/cannot be taken out/);
     await expect(
       addToGroup(s.ports, mine, "nonesuch", { person: s.cy.principalId }),
     ).rejects.toThrow(/no group called/);
@@ -266,7 +266,7 @@ describeUseCases("handing an organization over", (w) => {
     });
     const gone = await invitePerson(s.ports, w.owner, { name: "eve", operator_name: "ann" });
     const eve = await createTokenIdentity(s.ports).authenticate(gone.issued[0]?.secret);
-    await removeFromGroup(s.ports, ann, "everyone", eve.principalId);
+    await removeFromGroup(s.ports, ann, "everyone", eve.principalId, false);
     await expect(handOver(s.ports, ann, { person: eve.principalId })).rejects.toThrow(
       /Nobody with the id/,
     );

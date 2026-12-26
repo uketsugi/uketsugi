@@ -15,6 +15,7 @@
  * whichever session the person has open in the project: two harnesses at work in one project each
  * keep their own.
  */
+import { stillHere } from "../identity.ts";
 import { LIMITS } from "@uketsugi/contracts";
 import { servedByModel } from "../context.ts";
 import { armDigest } from "../digest/arm.ts";
@@ -108,6 +109,7 @@ export async function noteSession(
   of: Conversation,
   message: string,
 ): Promise<Session | null> {
+  await stillHere(ports, caller);
   const text = keptOf(message, LIMITS.closing_note_chars);
   if (text === "") return null;
   const session = await sessionOf(ports, caller, of, true);
@@ -148,6 +150,8 @@ export async function keepTurn(
   of: Conversation,
   side: TurnSide,
 ): Promise<boolean> {
+  // Said before anything else: a turn dropped as if kept is the one thing a caller cannot tell.
+  await stillHere(ports, caller);
   if (!servedByModel(ports, caller)) return false;
   const text =
     "request" in side
@@ -178,6 +182,7 @@ export async function endSession(
   caller: Caller,
   of: Conversation,
 ): Promise<Session | null> {
+  await stillHere(ports, caller);
   const session = await sessionOf(ports, caller, of, false);
   if (session === null || (session.note === null && session.calls === 0)) return null;
   const note = { text: session.note?.text ?? "", final: true, at: ports.clock.now() };

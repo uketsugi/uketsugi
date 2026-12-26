@@ -105,8 +105,8 @@ export function describeMoveConformance(name: string, harness: StoreHarness): vo
     test("a person's choice for a project is theirs: kept, replaced, and listed with their own projects only", async () => {
       const { projects } = store;
       const [here, named] = [PROJECT, "me/notes"];
-      await projects.ensure(alice.orgId, { kind: "repository", key: here });
-      await projects.ensure(alice.orgId, { kind: "named", key: named });
+      await projects.ensure(alice.orgId, alice.principalId, { kind: "repository", key: here });
+      await projects.ensure(alice.orgId, alice.principalId, { kind: "named", key: named });
       const of = (who: Caller) => [who.orgId, who.principalId] as const;
       expect(await projects.choice(...of(alice), here)).toBeNull();
       await projects.choose(...of(alice), here, shared);
@@ -125,7 +125,10 @@ export function describeMoveConformance(name: string, harness: StoreHarness): vo
     test("a folder's project is stored with its own kind, and each person's choice for it is their own", async () => {
       const { projects } = store;
       const folder = { kind: "path" as const, key: "file://box/home/ann/Work Dir" };
-      expect(await projects.ensure(alice.orgId, folder)).toEqual({ orgId: alice.orgId, ...folder });
+      expect(await projects.ensure(alice.orgId, alice.principalId, folder)).toEqual({
+        orgId: alice.orgId,
+        ...folder,
+      });
       await projects.choose(alice.orgId, alice.principalId, folder.key, null);
       const folders = async (who: Caller) =>
         (await projects.listOf(who.orgId, who.principalId)).filter(({ kind }) => kind === "path");
@@ -135,7 +138,7 @@ export function describeMoveConformance(name: string, harness: StoreHarness): vo
       expect(await folders(carol)).toEqual([]);
       expect(await projects.choice(carol.orgId, carol.principalId, folder.key)).toBeNull();
       const elsewhere = { kind: "path" as const, key: "file://other/home/ann/Work Dir" };
-      await projects.ensure(alice.orgId, elsewhere);
+      await projects.ensure(alice.orgId, alice.principalId, elsewhere);
       expect(await projects.find(alice.orgId, elsewhere.key)).toMatchObject(elsewhere);
       expect(await projects.choice(alice.orgId, alice.principalId, elsewhere.key)).toBeNull();
     });
@@ -146,7 +149,7 @@ export function describeMoveConformance(name: string, harness: StoreHarness): vo
       const repository = { kind: "repository" as const, key: "github.com/acme/searched" };
       const at = clock.now();
       for (const ref of [folder, repository]) {
-        await projects.ensure(alice.orgId, ref);
+        await projects.ensure(alice.orgId, alice.principalId, ref);
         await sessions.open({
           orgId: alice.orgId,
           principalId: alice.principalId,
@@ -290,7 +293,7 @@ export function describeMoveConformance(name: string, harness: StoreHarness): vo
 
     test("a choice made in a unit is that person's, and commits or fails with the unit", async () => {
       const key = "github.com/acme/chosen-in-a-unit";
-      await store.projects.ensure(alice.orgId, { kind: "repository", key });
+      await store.projects.ensure(alice.orgId, alice.principalId, { kind: "repository", key });
       const mine = [alice.orgId, alice.principalId, key] as const;
       await store.unit(asAlice(), async (unit) => {
         expect(await unit.choice(key)).toBeNull();

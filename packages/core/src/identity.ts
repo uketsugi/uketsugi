@@ -15,7 +15,7 @@ import type {
 } from "@uketsugi/contracts";
 import type { Caller, Credential, CredentialKind, Person } from "./domain.ts";
 import type { NewCredential, PrincipalSeed } from "./store-port.ts";
-import { invalidInput, ToolFailure } from "./failure.ts";
+import { invalidInput, MemoryMoved, ToolFailure } from "./failure.ts";
 import { sha256Hex, toHex } from "./hash.ts";
 import { AuthError, type CorePorts, type Identity, type IdGen } from "./ports.ts";
 
@@ -374,4 +374,57 @@ export async function removePerson(
   }
   const ended = await directory.removePerson(operator.orgId, person.id, ports.clock.now());
   return { id: person.id, name: person.displayName, credentials_ended: ended };
+}
+
+/**
+ * A person leaves their organization, for themselves or because its administrator took them out
+ * of `everyone`, where people sign in through a provider: everything that is theirs alone moves
+ * to a new organization of their own, and what they shared stays with the groups, under their
+ * name. Their harnesses go on, with the same sign-in, in the new one. Returns the person there.
+ * A second departure changes nothing and says they have left.
+ */
+export async function leaveOrganization(
+  ports: Pick<CorePorts, "store" | "clock" | "ids">,
+  orgId: string,
+  person: { readonly id: string; readonly name: string; readonly self: boolean },
+): Promise<Caller> {
+  const { directory } = ports.store;
+  const newOrgId = ports.ids.uuid();
+  const outcome = await directory.leave({
+    orgId,
+    principalId: person.id,
+    newOrgId,
+    at: ports.clock.now(),
+    id: () => ports.ids.uuid(),
+  });
+  const who = person.self ? "You have" : `${person.name} has`;
+  if (outcome === "already") {
+    throw new ToolFailure("conflict", {
+      what: `${who} left this team already.`,
+      meaning: "Nothing was changed.",
+      next: person.self
+        ? "Sign in again: your memory is in a team of your own."
+        : "Reload the page.",
+    });
+  }
+  if (outcome === "administrator") {
+    throw new ToolFailure("forbidden", {
+      what: `${person.self ? "You are" : `${person.name} is`} the administrator of this team.`,
+      meaning: "Nothing was changed.",
+      next: "The administrator hands the team over to another of its people first, on the Groups page.",
+    });
+  }
+  const now = await directory.callerOf(newOrgId, person.id);
+  if (now === null) throw new Error(`the person ${person.id} was not found where they moved to`);
+  return now;
+}
+
+/**
+ * Refuses a request made for a person where they no longer are, so that it never succeeds on
+ * nothing: their memory moved to another organization (`leaveTeam`) after the caller was resolved.
+ */
+export async function stillHere(ports: Pick<CorePorts, "store">, caller: Caller): Promise<void> {
+  if (await ports.store.directory.movedFrom(caller.orgId, caller.principalId)) {
+    throw new MemoryMoved();
+  }
 }

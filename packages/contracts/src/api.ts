@@ -36,6 +36,7 @@
  * | POST   | `/api/groups/:name/members/:person/remove` | cookie | none              | `GroupChanged`         |
  * | POST   | `/api/administrator`      | cookie             | `AdministratorHandover` | `GroupList`           |
  * | POST   | `/api/join-links`         | cookie             | none                   | `JoinLink`             |
+ * | POST   | `/api/team/leave`         | cookie             | none                   | 204, new cookie set    |
  *   (only on a server whose edition signs people in itself)
  * | GET    | `/api/export`             | cookie or token    | `ExportParams`         | `text/markdown`        |
  * | GET    | `/api/export/mine`        | cookie or token    | `ExportMineParams`     | `MyData` or `text/markdown` |

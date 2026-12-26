@@ -50,6 +50,7 @@ import {
   exportMarkdown,
   factDetail,
   invitePerson,
+  leaveTeam,
   listFacts,
   listGroups,
   listPeople,
@@ -180,7 +181,7 @@ function signInRoutes(api: Hono<AuthEnv>, deps: ApiDeps): void {
 /** The groups of an organization: made, filled and emptied by its administrator, and its invitation link where the edition has one. */
 function groupRoutes(
   api: Hono<AuthEnv>,
-  { ports, edition }: Pick<ApiDeps, "ports" | "edition">,
+  { ports, edition, signIn }: Pick<ApiDeps, "ports" | "edition" | "signIn">,
   inPerson: MiddlewareHandler<AuthEnv>,
 ): void {
   const { joinLink } = edition;
@@ -189,6 +190,15 @@ function groupRoutes(
       const { secret, expires_at } = await makeInvitation(ports, c.get("caller"));
       const link: JoinLink = { link: joinLink(secret), expires_at };
       return c.json(link, 201);
+    });
+    // Where people sign in through a provider, leaving takes a person's own memory to an
+    // organization of their own. This browser goes on there with a session of its own: the
+    // value the old one held, which any other tab of the browser still sends, opens nothing.
+    api.post("/team/leave", inPerson, async (c) => {
+      const now = await leaveTeam(ports, c.get("caller"));
+      signIn.end(c);
+      signIn.open(c, now);
+      return c.body(null, 204);
     });
   }
   api.post(
@@ -209,8 +219,17 @@ function groupRoutes(
     body("AdministratorHandover"),
     onRequest("json", (caller, _id, said: AdministratorHandover) => handOver(ports, caller, said)),
   );
+  const moves = joinLink !== undefined;
   api.post("/groups/:id/members/:person/remove", inPerson, async (c) =>
-    c.json(await removeFromGroup(ports, c.get("caller"), c.req.param("id"), c.req.param("person"))),
+    c.json(
+      await removeFromGroup(
+        ports,
+        c.get("caller"),
+        c.req.param("id"),
+        c.req.param("person"),
+        moves,
+      ),
+    ),
   );
 }
 
@@ -231,7 +250,7 @@ function inPersonRoutes(api: Hono<AuthEnv>, { ports, signIn, edition }: ApiDeps)
       chooseTreatment(ports, caller, said),
     ),
   );
-  groupRoutes(api, { ports, edition }, inPerson);
+  groupRoutes(api, { ports, edition, signIn }, inPerson);
   api.post(
     "/projects/join",
     inPerson,

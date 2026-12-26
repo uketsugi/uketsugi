@@ -10,7 +10,8 @@ import type {
 } from "@uketsugi/core";
 import { authoredIn, holdingsIn } from "./forget.ts";
 import { inByteOrder, Repo } from "./codec.ts";
-import { didSomething } from "./sessions.ts";
+import { holding } from "./moved.ts";
+import { didSomething } from "./session-rows.ts";
 
 /** An organization's projects, each known by its key, and each person's choice for theirs. */
 export class SqlProjects extends Repo implements ProjectsRepo {
@@ -33,14 +34,16 @@ export class SqlProjects extends Repo implements ProjectsRepo {
     return (await this.of(orgId).where("key", "=", key).executeTakeFirst()) ?? null;
   }
 
-  async ensure(orgId: string, ref: ProjectRef): Promise<Project> {
+  async ensure(orgId: string, principalId: string, ref: ProjectRef): Promise<Project> {
     const known = await this.find(orgId, ref.key);
     if (known !== null) return known;
-    await this.db
-      .insertInto("projects")
-      .values({ orgId, key: ref.key, kind: ref.kind })
-      .onConflict((conflict) => conflict.columns(["orgId", "key"]).doNothing())
-      .execute();
+    await holding(this.db, orgId, principalId, (trx) =>
+      trx
+        .insertInto("projects")
+        .values({ orgId, key: ref.key, kind: ref.kind })
+        .onConflict((conflict) => conflict.columns(["orgId", "key"]).doNothing())
+        .execute(),
+    );
     const stored = await this.find(orgId, ref.key);
     if (stored === null) throw new Error(`the project ${ref.key} could not be created`);
     return stored;
@@ -128,14 +131,16 @@ export class SqlProjects extends Repo implements ProjectsRepo {
     displayName?: string,
   ): Promise<void> {
     const named = displayName === undefined ? {} : { displayName };
-    await this.db
-      .insertInto("projectChoices")
-      .values({ orgId, principalId, project, audienceId: group, ...named })
-      .onConflict((conflict) =>
-        conflict
-          .columns(["orgId", "principalId", "project"])
-          .doUpdateSet({ audienceId: group, ...named }),
-      )
-      .execute();
+    await holding(this.db, orgId, principalId, (trx) =>
+      trx
+        .insertInto("projectChoices")
+        .values({ orgId, principalId, project, audienceId: group, ...named })
+        .onConflict((conflict) =>
+          conflict
+            .columns(["orgId", "principalId", "project"])
+            .doUpdateSet({ audienceId: group, ...named }),
+        )
+        .execute(),
+    );
   }
 }

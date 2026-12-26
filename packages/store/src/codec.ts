@@ -30,6 +30,11 @@ export function connect(dialect: Dialect, plugins: readonly KyselyPlugin[] = [])
   return new Kysely<Database>({ dialect, plugins: [names, ...plugins] });
 }
 
+/** Runs `work` in a transaction: the one `db` is in, or a new one. */
+export function within<T>(db: Db, work: (trx: Db) => Promise<T>): Promise<T> {
+  return db.isTransaction ? work(db) : db.transaction().execute(work);
+}
+
 /** A repository outside units: its statements run on the store's connection. */
 export abstract class Repo {
   protected readonly db: Db;

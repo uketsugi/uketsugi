@@ -3,6 +3,7 @@
  * person can read it and another tool can take it in. A fact's text, its citations, its standing
  * and its id are all there; a redacted fact has no text and is left out.
  */
+import { stillHere } from "../../identity.ts";
 import { CITATION_WORD, type ApiFact } from "@uketsugi/contracts";
 import { scopeOf } from "../../context.ts";
 import type { Caller, Fact, ReadScope } from "../../domain.ts";
@@ -73,6 +74,18 @@ export async function exportMarkdown(
   ports: ReadPorts,
   caller: Caller,
   project?: string,
+): Promise<ExportFile[]> {
+  await stillHere(ports, caller);
+  const files = await exportedFiles(ports, caller, project);
+  // A departure in the middle of the reading leaves files without the private memory: refused.
+  await stillHere(ports, caller);
+  return files;
+}
+
+async function exportedFiles(
+  ports: ReadPorts,
+  caller: Caller,
+  project: string | undefined,
 ): Promise<ExportFile[]> {
   const only = project === undefined ? undefined : (parseProject(project)?.key ?? project);
   const stored = await allFacts(ports, scopeOf(caller), { project: only });

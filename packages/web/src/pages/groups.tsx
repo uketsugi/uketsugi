@@ -2,17 +2,19 @@
  * Groups: the people of the organization a project can be shared with. Everyone is in `everyone`.
  * The person who made the organization makes other groups, says who is in them and, where people
  * sign in through a provider, makes the link that invites a person, and can hand the organization
- * to another of its people; everyone else sees the groups
- * they are in and who is in them.
+ * to another of its people; everyone else sees the groups they are in and who is in them and,
+ * where people sign in through a provider, can leave the team.
  */
 import type { GroupList } from "@uketsugi/contracts";
 import { useMutation, useQuery, type QueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import {
+  accountContentsQuery,
   addToGroup,
   capabilitiesQuery,
   groupsQuery,
   handOver,
+  leaveTeam,
   makeGroup,
   makeJoinLink,
   removeFromGroup,
@@ -22,6 +24,7 @@ import {
   Button,
   Card,
   CodeBlock,
+  count,
   Empty,
   ChangeDialog,
   ErrorPanel,
@@ -39,9 +42,38 @@ const refreshGroups = (client: QueryClient) =>
     client.invalidateQueries({ queryKey: ["facts"] }),
   ]);
 
-/** Takes one person out of a group. Out of `everyone` is out of the organization, and the question says so. */
-function Remove({ group, person, name }: { group: string; person: string; name: string }) {
+/**
+ * Takes one person out of a group. Out of `everyone` is out of the organization: where people
+ * sign in through a provider the person goes on alone with what is private, and the question says so.
+ */
+function Remove({
+  group,
+  person,
+  name,
+  signsIn,
+}: {
+  group: string;
+  person: string;
+  name: string;
+  signsIn: boolean;
+}) {
   const removed = useChange((csrf) => removeFromGroup(group, person, csrf), refreshGroups);
+  const out = group === "everyone";
+  if (out && signsIn) {
+    return (
+      <ChangeDialog
+        mutation={removed}
+        trigger={<Button size="sm" tone="danger" aria-label={`Take ${name} out of ${group}`} />}
+        triggerText="Remove"
+        title={`Remove ${name}?`}
+        keep="Keep them"
+        text={`Remove ${name}`}
+      >
+        {name} keeps what is private and goes on alone, in an organization of their own, with the
+        same sign-in. What they shared stays here, under their name.
+      </ChangeDialog>
+    );
+  }
   return (
     <Button
       size="sm"
@@ -50,7 +82,7 @@ function Remove({ group, person, name }: { group: string; person: string; name: 
       aria-label={`Take ${name} out of ${group}`}
       onClick={() => removed.mutate()}
     >
-      {group === "everyone" ? "Remove" : "Take out"}
+      {out ? "Remove" : "Take out"}
     </Button>
   );
 }
@@ -108,7 +140,7 @@ function Add({ group, people }: { group: Group; people: GroupList["people"] }) {
   );
 }
 
-function GroupCard({ group, data }: { group: Group; data: GroupList }) {
+function GroupCard({ group, data, signsIn }: { group: Group; data: GroupList; signsIn: boolean }) {
   return (
     <Card label={group.name}>
       <div className="space-y-3 p-4">
@@ -117,8 +149,13 @@ function GroupCard({ group, data }: { group: Group; data: GroupList }) {
           {group.members.map((member) => (
             <li key={member.id} className="flex items-center gap-3">
               <span>{member.name}</span>
-              {data.administrator ? (
-                <Remove group={group.name} person={member.id} name={member.name} />
+              {data.administrator && member.id !== data.you ? (
+                <Remove
+                  group={group.name}
+                  person={member.id}
+                  name={member.name}
+                  signsIn={signsIn}
+                />
               ) : null}
             </li>
           ))}
@@ -193,6 +230,44 @@ function HandOver({ people }: { people: GroupList["people"] }) {
   );
 }
 
+/**
+ * Leaving the team, asked about first. What the person shared stays with the team under their
+ * name; the question says how much, from what the account holds, and how to take it back.
+ */
+function Leave() {
+  const held = useQuery(accountContentsQuery).data;
+  const left = useChange(
+    (csrf) => leaveTeam(csrf),
+    // The browser goes on in the organization of its own: everything it knew is asked again.
+    (client) => client.invalidateQueries(),
+  );
+  const stays = (held?.groups ?? []).reduce(
+    (sum, group) => ({ facts: sum.facts + group.facts, tasks: sum.tasks + group.tasks }),
+    { facts: 0, tasks: 0 },
+  );
+  return (
+    <Card label="Leave this team">
+      <div className="flex flex-wrap items-center gap-2 p-4">
+        <h2 className="font-semibold">Leave this team</h2>
+        <ChangeDialog
+          mutation={left}
+          trigger={<Button tone="danger" disabled={held === undefined} />}
+          triggerText="Leave this team…"
+          title="Leave this team?"
+          keep="Stay"
+          text="Leave the team"
+        >
+          {count(stays.facts, "fact")} and {count(stays.tasks, "task")} you shared stay with the
+          team, under your name. You will not see them in the dashboard or in your agents’ answers
+          any more, but you can still download them from Your data. Everything private leaves with
+          you. If you want to take back what you shared, first make those projects private on the
+          Projects page.
+        </ChangeDialog>
+      </div>
+    </Card>
+  );
+}
+
 /** Where people sign in through a provider, the link that brings a person into this organization. */
 function Invite() {
   const { csrf } = useSession();
@@ -226,7 +301,9 @@ function Listed({ data }: { data: GroupList }) {
       {data.groups.length === 0 ? (
         <Empty sentence="You are in no group: nobody else is on this server yet" />
       ) : (
-        data.groups.map((group) => <GroupCard key={group.name} group={group} data={data} />)
+        data.groups.map((group) => (
+          <GroupCard key={group.name} group={group} data={data} signsIn={signsIn} />
+        ))
       )}
       {data.administrator ? (
         <div className="space-y-4">
@@ -234,6 +311,8 @@ function Listed({ data }: { data: GroupList }) {
           {signsIn ? <Invite /> : null}
           {others.length === 0 ? null : <HandOver people={others} />}
         </div>
+      ) : signsIn ? (
+        <Leave />
       ) : null}
     </div>
   );

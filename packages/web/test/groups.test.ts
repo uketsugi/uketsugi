@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { API_CSRF_HEADER, type GroupChanged, type GroupList } from "@uketsugi/contracts";
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
-import { groups, session } from "./fixtures.ts";
+import { groups, hostedCapabilities, session } from "./fixtures.ts";
 import { answer, api, mockApi, open, violations } from "./support.ts";
 
 const ANN = { id: "0197a000-0000-7000-8000-000000000001", name: "Ann" };
@@ -116,5 +116,87 @@ describe("Groups", () => {
     open("/groups");
     await screen.findByRole("region", { name: "everyone" });
     expect(screen.queryByRole("region", { name: "Hand the organization over" })).toBeNull();
+  });
+
+  it("asks the administrator before a person is removed from the organization, says what happens to them, and offers no Remove beside their own name", async () => {
+    const sent: string[] = [];
+    api.use(
+      answer("/api/capabilities", hostedCapabilities),
+      answer("/api/groups", administered),
+      http.post("*/api/groups/everyone/members/:person/remove", ({ params }) => {
+        sent.push(String(params["person"]));
+        return HttpResponse.json({ group: administered.groups[0] });
+      }),
+    );
+    const user = open("/groups");
+    const everyone = within(await screen.findByRole("region", { name: "everyone" }));
+    expect(everyone.queryByRole("button", { name: "Take Ann out of everyone" })).toBeNull();
+    await user.click(everyone.getByRole("button", { name: "Take Bo out of everyone" }));
+    expect(
+      await screen.findByText(
+        /Bo keeps what is private and goes on alone, in an organization of their own, with the same sign-in\. What they shared stays here, under their name\./,
+      ),
+    ).toBeTruthy();
+    expect(sent).toEqual([]);
+    await user.click(screen.getByRole("button", { name: "Remove Bo" }));
+    await waitFor(() => expect(sent).toEqual([BO.id]));
+  });
+
+  describe("leaving the team", () => {
+    const held = {
+      facts: 20,
+      tasks: 4,
+      sessions: 1,
+      task_notes: 0,
+      confirmations: 0,
+      groups: [
+        { name: "everyone", other_members: 2, facts: 9, tasks: 1 },
+        { name: "design", other_members: 1, facts: 3, tasks: 2 },
+      ],
+      others_facts: 0,
+      others_tasks: 0,
+      left_teams: [],
+      blocked: null,
+    };
+
+    it("asks first, in words that say how much stays and what to do to take it back, and sends nothing until the person agrees", async () => {
+      const sent: { csrf: string | null }[] = [];
+      api.use(
+        answer("/api/capabilities", hostedCapabilities),
+        answer("/api/account/contents", held),
+        http.post("*/api/team/leave", ({ request }) => {
+          sent.push({ csrf: request.headers.get(API_CSRF_HEADER) });
+          return new HttpResponse(null, { status: 204 });
+        }),
+      );
+      const user = open("/groups");
+      const card = within(await screen.findByRole("region", { name: "Leave this team" }));
+      await user.click(await card.findByRole("button", { name: "Leave this team…" }));
+      const dialog = within(await screen.findByRole("alertdialog"));
+      expect(dialog.getByText("Leave this team?")).toBeTruthy();
+      expect(
+        dialog.getByText(
+          "12 facts and 3 tasks you shared stay with the team, under your name. You will not see them in the dashboard or in your agents’ answers any more, but you can still download them from Your data. Everything private leaves with you. If you want to take back what you shared, first make those projects private on the Projects page.",
+        ),
+      ).toBeTruthy();
+      await user.click(dialog.getByRole("button", { name: "Stay" }));
+      expect(sent).toEqual([]);
+      await user.click(await card.findByRole("button", { name: "Leave this team…" }));
+      await user.click(await screen.findByRole("button", { name: "Leave the team" }));
+      await waitFor(() => expect(sent).toEqual([{ csrf: session.csrf }]));
+    });
+
+    it("is not offered to the administrator, nor where a server has no provider to sign in through", async () => {
+      api.use(answer("/api/capabilities", hostedCapabilities), answer("/api/groups", administered));
+      open("/groups");
+      await screen.findByRole("region", { name: "everyone" });
+      expect(screen.queryByRole("region", { name: "Leave this team" })).toBeNull();
+    });
+
+    it("is not offered on a server with no provider", async () => {
+      open("/groups");
+      await screen.findByRole("region", { name: "everyone" });
+      expect(screen.queryByRole("region", { name: "Leave this team" })).toBeNull();
+    });
   });
 });

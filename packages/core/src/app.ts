@@ -7,6 +7,7 @@
  * when the session began. A failure the caller can act on is a result with the one error shape,
  * never a throw.
  */
+import { stillHere } from "./identity.ts";
 import {
   TOOL_NAMES,
   TOOLS,
@@ -224,6 +225,7 @@ export function createApp(ports: AppPorts, options: AppOptions = {}): App {
     signIn: (key) => ports.identity.signIn(key),
     current: (caller) => ports.identity.current(caller),
     async beginSession(caller, client, named) {
+      await stillHere(ports, caller);
       const project = await projectNamed(ports, caller, named);
       if (project === null) return null;
       const session = await pipeline.sessions.begin(caller, client, project.key);

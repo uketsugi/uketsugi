@@ -7,15 +7,19 @@ import type {
   Group,
   GroupMembers,
   InvitationRecord,
+  Leaving,
+  LeftTeam,
   NewCredential,
   NewInvitation,
   Person,
   PrincipalSeed,
 } from "@uketsugi/core";
-import type { Kysely, Selectable } from "kysely";
+import type { Selectable } from "kysely";
 import type { StoreExtension } from "./extension.ts";
 import { handOverIn } from "./administrator.ts";
-import { eraseResidue, erasedSubject, removeIn } from "./erase.ts";
+import { eraseAccountIn, erasedSubject, leftTeamsIn, removeIn } from "./erase.ts";
+import { leaveIn } from "./move.ts";
+import { movedOn } from "./moved.ts";
 import { insertCredential, endCredentials } from "./credentials.ts";
 import { addMembers, lockHeads, groupRows, insertAudience, joinEveryone } from "./audiences.ts";
 import { inByteOrder, Repo, toBytes, uuidsOf, type Db } from "./codec.ts";
@@ -301,14 +305,23 @@ export class SqlDirectory extends Repo implements DirectoryRepo {
     return this.ofPerson(principalId, 0, (trx, id) => removeIn(trx, orgId, id, at));
   }
 
-  eraseAccount(orgId: string, person: string, at: Date): Promise<ErasedAccount> {
+  eraseAccount(orgId: string, person: string, at: Date): Promise<ErasedAccount | null> {
     const nobody = { credentials: 0, facts: 0, tasks: 0 };
-    return this.ofPerson(person, nobody, async (trx, id) => {
-      await removeIn(trx, orgId, id, at);
-      const erased = await eraseResidue(trx, orgId, id);
-      await this.extension?.erasing?.(trx as Kysely<unknown>, orgId, id);
-      return erased;
-    });
+    return this.ofPerson<ErasedAccount | null>(person, nobody, (trx, id) =>
+      eraseAccountIn(trx, this.extension, orgId, id, at),
+    );
+  }
+
+  leave(leaving: Leaving): Promise<"left" | "already" | "administrator"> {
+    return leaveIn(this.db, leaving);
+  }
+
+  movedFrom(orgId: string, principalId: string): Promise<boolean> {
+    return movedOn(this.db, orgId, principalId);
+  }
+
+  leftTeams(principalId: string, except: string): Promise<LeftTeam[]> {
+    return leftTeamsIn(this.db, principalId, except);
   }
 
   /** A transaction of work on a person; `none` for an id that is no uuid. */

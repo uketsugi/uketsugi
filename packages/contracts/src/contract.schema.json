@@ -1781,6 +1781,19 @@
               "required": ["name", "other_members", "facts", "tasks"]
             }
           },
+          "left_teams": {
+            "type": "array",
+            "description": "The teams the person has left, oldest first: what they shared there is still there under their name, in the downloads, and goes with the account.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "left_at": { "type": "string", "description": "ISO 8601, UTC." },
+                "facts": { "type": "integer" },
+                "tasks": { "type": "integer" }
+              },
+              "required": ["left_at", "facts", "tasks"]
+            }
+          },
           "others_facts": {
             "type": "integer",
             "description": "Other people's facts in the same projects, which stay."
@@ -1801,6 +1814,7 @@
           "task_notes",
           "confirmations",
           "groups",
+          "left_teams",
           "others_facts",
           "others_tasks",
           "blocked"

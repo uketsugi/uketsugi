@@ -19,10 +19,12 @@ import type {
   ProjectContents,
 } from "@uketsugi/contracts";
 import { scopeOf } from "../context.ts";
-import type { Caller, ReadScope } from "../domain.ts";
+import type { Caller, Group, ReadScope } from "../domain.ts";
 import { forbidden, invalidInput } from "../failure.ts";
+import { stillHere } from "../identity.ts";
 import { apiFacts } from "../facts/views.ts";
 import type { CorePorts } from "../ports.ts";
+import type { LeftTeam } from "../store-port.ts";
 import { listProjects } from "../project.ts";
 import { allFacts, factSection } from "./facts/export.ts";
 import { flagCiting } from "./facts/write.ts";
@@ -43,22 +45,42 @@ async function wherever(ports: Pick<CorePorts, "store">, caller: Caller): Promis
   };
 }
 
-/** Everything the person wrote, as the document they download. */
-export async function exportMine(ports: Ports, caller: Caller): Promise<MyData> {
+/**
+ * A team the person has left, as the person who wrote there: the groups it holds are all the
+ * records of theirs it has (their own audience moved with them), none of them one they are in.
+ */
+async function leftTeam(
+  ports: Pick<CorePorts, "store">,
+  caller: Caller,
+  orgId: string,
+): Promise<{ as: Caller; scope: ReadScope }> {
+  const groups = await ports.store.directory.groups(orgId);
+  const audienceIds = groups.map((group) => group.id);
+  const as = { ...caller, orgId, groups: [], visibleAudienceIds: audienceIds };
+  return { as, scope: { orgId, audienceIds } };
+}
+
+/** Reads each team the person has left, with how they read what they wrote there. */
+async function inEachTeamLeft<T>(
+  ports: Pick<CorePorts, "store">,
+  caller: Caller,
+  read: (left: { team: LeftTeam; as: Caller; scope: ReadScope }) => Promise<T>,
+): Promise<T[]> {
+  const teams = await ports.store.directory.leftTeams(caller.principalId, caller.orgId);
+  return Promise.all(
+    teams.map(async (team) => read({ team, ...(await leftTeam(ports, caller, team.orgId)) })),
+  );
+}
+
+/** What the person wrote in one organization, in the document's shape. */
+async function writtenIn(ports: Ports, as: Caller, scope: ReadScope, groups: readonly Group[]) {
   const { store } = ports;
-  const scope = await wherever(ports, caller);
-  // A record in a group the person has left is labelled with that group, as the contents page does.
-  const groups = (await store.directory.groups(caller.orgId)).map(({ id, name }) => ({ id, name }));
-  const me = caller.principalId;
+  const me = as.principalId;
   const mine = (await allFacts(ports, scope, {})).filter((fact) => fact.author === me);
   const asked = { person: me, limit: await store.tasks.count(scope, { person: me }) };
   const tasks = (await store.tasks.list(scope, asked)).filter((task) => task.publisher === me);
-  const sessions = await store.sessions.recent(caller.orgId, me, Number.MAX_SAFE_INTEGER);
   return {
-    version: 1,
-    exported_at: ports.clock.now().toISOString(),
-    projects: (await listProjects(ports, caller)).projects,
-    facts: await apiFacts(ports, { ...caller, groups }, mine),
+    facts: await apiFacts(ports, { ...as, groups }, mine),
     tasks: tasks.map((task) => ({
       id: task.id,
       project: task.project,
@@ -74,6 +96,39 @@ export async function exportMine(ports: Ports, caller: Caller): Promise<MyData> 
       text: note.text,
       at: note.at.toISOString(),
     })),
+  };
+}
+
+/** Everything the person wrote, as the document they download: in their organization and in every team they have left. */
+export async function exportMine(ports: Ports, caller: Caller): Promise<MyData> {
+  await stillHere(ports, caller);
+  const data = await exportHere(ports, caller);
+  // A departure in the middle of the reading leaves a document with the private memory missing: refused.
+  await stillHere(ports, caller);
+  return data;
+}
+
+async function exportHere(ports: Ports, caller: Caller): Promise<MyData> {
+  const { store } = ports;
+  // A record in a group the person has left is labelled with that group, as the contents page does.
+  const groups = (await store.directory.groups(caller.orgId)).map(({ id, name }) => ({ id, name }));
+  const here = await writtenIn(ports, caller, await wherever(ports, caller), groups);
+  const left = await inEachTeamLeft(ports, caller, async ({ team, as, scope }) => {
+    const named = (await store.directory.groups(team.orgId)).map(({ id, name }) => ({ id, name }));
+    return writtenIn(ports, as, scope, named);
+  });
+  const sessions = await store.sessions.recent(
+    caller.orgId,
+    caller.principalId,
+    Number.MAX_SAFE_INTEGER,
+  );
+  return {
+    version: 1,
+    exported_at: ports.clock.now().toISOString(),
+    projects: (await listProjects(ports, caller)).projects,
+    facts: [here, ...left].flatMap((written) => written.facts),
+    tasks: [here, ...left].flatMap((written) => written.tasks),
+    task_notes: [here, ...left].flatMap((written) => written.task_notes),
     session_notes: sessions.flatMap(({ project, clientName, note }) =>
       note === null || note.text === ""
         ? []
@@ -134,16 +189,26 @@ export function renderMine(data: MyData): string {
   ].join("\n");
 }
 
+const BLOCKED =
+  "You are the administrator of this organization and other people are in it. Hand the organization over to one of them on the Groups page, then delete your account.";
+
 /** Why the account cannot be deleted now; null when it can. */
 async function blockedBy(ports: Pick<CorePorts, "store">, caller: Caller): Promise<string | null> {
   const people = await ports.store.directory.people(caller.orgId);
   const first = people.find((person) => person.administrator);
   if (first?.id !== caller.principalId || people.length < 2) return null;
-  return "You are the administrator of this organization and other people are in it. Hand the organization over to one of them on the Groups page, then delete your account.";
+  return BLOCKED;
 }
 
 /** What deleting the account takes, what it takes from each group, and what of other people's stays. */
 export async function accountContents(ports: Ports, caller: Caller): Promise<AccountContents> {
+  await stillHere(ports, caller);
+  const contents = await contentsHere(ports, caller);
+  await stillHere(ports, caller);
+  return contents;
+}
+
+async function contentsHere(ports: Ports, caller: Caller): Promise<AccountContents> {
   const { store } = ports;
   const held = await store.projects.authored(await wherever(ports, caller), caller.principalId);
   const groups = (await store.directory.groups(caller.orgId)).flatMap((group) => {
@@ -158,13 +223,25 @@ export async function accountContents(ports: Ports, caller: Caller): Promise<Acc
       store.projects.holdings(scopeOf(caller), caller.principalId, project.key),
     ),
   );
+  // What they wrote in a team they have left is still there, under their name, and goes with the account.
+  const left = await inEachTeamLeft(ports, caller, async ({ team, scope }) => ({
+    team,
+    wrote: await store.projects.authored(scope, caller.principalId),
+  }));
+  const elsewhere = (field: "facts" | "tasks" | "taskNotes" | "confirmations") =>
+    left.reduce((sum, one) => sum + one.wrote[field], 0);
   return {
-    facts: held.facts,
-    tasks: held.tasks,
+    facts: held.facts + elsewhere("facts"),
+    tasks: held.tasks + elsewhere("tasks"),
     sessions: held.sessions,
-    task_notes: held.taskNotes,
-    confirmations: held.confirmations,
+    task_notes: held.taskNotes + elsewhere("taskNotes"),
+    confirmations: held.confirmations + elsewhere("confirmations"),
     groups,
+    left_teams: left.map(({ team, wrote }) => ({
+      left_at: team.leftAt.toISOString(),
+      facts: wrote.facts,
+      tasks: wrote.tasks,
+    })),
     others_facts: there.reduce((sum, one) => sum + one.othersFacts, 0),
     others_tasks: there.reduce((sum, one) => sum + one.othersTasks, 0),
     blocked: await blockedBy(ports, caller),
@@ -172,20 +249,30 @@ export async function accountContents(ports: Ports, caller: Caller): Promise<Acc
 }
 
 /**
- * What the person shared with a group they have since left sits in that group, out of their
- * reach as a person; the facts there that cite it are flagged as `deleteProject` flags the ones
- * in the groups they are in.
+ * What the person shared with a group they have since left, or with the groups of a team they
+ * left, sits there out of their reach as a person; the facts there that cite it are flagged as
+ * `deleteProject` flags the ones in the groups they are in.
  */
 async function flagWhatCitedLeftGroups(ports: Ports, caller: Caller): Promise<void> {
-  const groups = await ports.store.directory.groups(caller.orgId);
-  const left = groups.filter((group) => !caller.groups.some((member) => member.id === group.id));
-  for (const group of left) {
-    const scope = { orgId: caller.orgId, audienceIds: [group.id] };
-    const mine = (await allFacts(ports, scope, {})).filter((f) => f.author === caller.principalId);
-    const target = { orgId: caller.orgId, audienceId: group.id, at: ports.clock.now() };
-    await ports.store.unit(target, async (unit) => {
-      for (const fact of mine) await flagCiting(ports, unit, null, fact.id);
-    });
+  const teams = [
+    { orgId: caller.orgId, mine: new Set(caller.groups.map((group) => group.id)) },
+    ...(await ports.store.directory.leftTeams(caller.principalId, caller.orgId)).map((team) => ({
+      orgId: team.orgId,
+      mine: new Set<string>(),
+    })),
+  ];
+  for (const { orgId, mine } of teams) {
+    const left = (await ports.store.directory.groups(orgId)).filter((group) => !mine.has(group.id));
+    for (const group of left) {
+      const scope = { orgId, audienceIds: [group.id] };
+      const written = (await allFacts(ports, scope, {})).filter(
+        (f) => f.author === caller.principalId,
+      );
+      const target = { orgId, audienceId: group.id, at: ports.clock.now() };
+      await ports.store.unit(target, async (unit) => {
+        for (const fact of written) await flagCiting(ports, unit, null, fact.id);
+      });
+    }
   }
 }
 
@@ -195,6 +282,7 @@ export async function deleteAccount(
   caller: Caller,
   input: AccountDeletion,
 ): Promise<AccountDeleted> {
+  await stillHere(ports, caller);
   const blocked = await blockedBy(ports, caller);
   if (blocked !== null) throw forbidden(blocked, "Remove the other people, then try again.");
   if (input.name.trim() !== caller.displayName) {
@@ -221,6 +309,8 @@ export async function deleteAccount(
     caller.principalId,
     ports.clock.now(),
   );
+  // Read again under the person's row, where a handing over cannot slip in: nothing was deleted of the account itself.
+  if (erased === null) throw forbidden(BLOCKED, "Remove the other people, then try again.");
   return {
     facts: gone.facts + erased.facts,
     tasks: gone.tasks + erased.tasks,

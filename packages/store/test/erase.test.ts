@@ -45,12 +45,13 @@ describe.runIf(TEST_POSTGRES_URL !== "")("an erased account on a PostgreSQL serv
       principalId: fakeUuid(0, 10 + n),
       audienceId: fakeUuid(0, 20 + n),
     });
-    const [leaving, staying] = [person(1), person(2)];
+    // The first person of an organization runs it, and an account that runs a team is not erased.
+    const [staying, leaving] = [person(1), person(2)];
     const at = new Date("2100-01-01T00:00:00Z");
     const since = new Date(at.getTime() - 60_000);
     for (const [n, who, tokens] of [
-      [1, leaving, 300],
-      [2, staying, 50],
+      [1, staying, 50],
+      [2, leaving, 300],
     ] as const) {
       await store.directory.ensurePrincipal(who);
       const key = {

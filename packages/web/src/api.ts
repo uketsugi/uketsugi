@@ -353,6 +353,11 @@ export function removeFromGroup(
   return request<GroupChanged>(path, {}, { method: "POST", csrf });
 }
 
+/** Leaves the team: the person's own memory goes with them to an organization of their own, and this browser goes on there. */
+export function leaveTeam(csrf: string): Promise<void> {
+  return request<void>("/api/team/leave", {}, { method: "POST", csrf });
+}
+
 /** Makes an invitation link to the person's organization, where the server signs people in through a provider. */
 export function makeJoinLink(csrf: string): Promise<JoinLink> {
   return request<JoinLink>("/api/join-links", {}, { method: "POST", csrf });

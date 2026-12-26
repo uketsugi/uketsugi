@@ -1,6 +1,7 @@
 import { isUuid, type ClaimedJob, type JobCounts, type JobsRepo } from "@uketsugi/core";
 import { sql } from "kysely";
 import { live, Repo } from "./codec.ts";
+import { refuseIfSessionMoved } from "./moved.ts";
 
 /** The outbox as a worker sees it. A claim takes rows no other claim holds, across organizations. */
 export class SqlJobs extends Repo implements JobsRepo {
@@ -122,22 +123,15 @@ export class SqlJobs extends Repo implements JobsRepo {
 
   async armDigest(orgId: string, sessionId: string, dueAt: Date): Promise<void> {
     // A session has one such job at a time, by its own id; a claim that holds it keeps its lock.
-    await this.db
-      .insertInto("outbox")
-      .values({
-        orgId,
-        id: sessionId,
-        audienceId: null,
-        kind: "digest",
-        subject: sessionId,
-        runAfter: dueAt,
-      })
-      .onConflict((conflict) =>
-        conflict
-          .columns(["orgId", "id"])
-          .doUpdateSet({ runAfter: dueAt, attempts: 0, dead: false }),
-      )
-      .execute();
+    // It is left only for a session that is here, which the statement holds against a departure:
+    // one that moved with its person to another organization is refused (`moved.ts`).
+    const armed = await sql`insert into outbox (org_id, id, audience_id, kind, subject, run_after)
+      select org_id, id, null, 'digest', id, ${dueAt} from sessions
+      where org_id = ${orgId} and id = ${sessionId} for key share
+      on conflict (org_id, id) do update set run_after = ${dueAt}, attempts = 0, dead = false`.execute(
+      this.db,
+    );
+    if (armed.numAffectedRows === 0n) await refuseIfSessionMoved(this.db, orgId, sessionId);
   }
 
   async hastenDigest(orgId: string, sessionId: string, now: Date): Promise<void> {

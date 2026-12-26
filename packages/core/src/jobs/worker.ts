@@ -10,6 +10,7 @@
  * server cuts short.
  */
 import type { ClaimedJob } from "../domain.ts";
+import { MemoryMoved } from "../failure.ts";
 import type { CorePorts } from "../ports.ts";
 import type { JobsRepo, Store } from "../store-port.ts";
 import type { DigestReport } from "./digest.ts";
@@ -84,6 +85,8 @@ function passOver(
     } catch (error) {
       // A job the server's stopping cut short did not fail: it is due again when the server is back.
       if (halt.aborted) return jobs.fail(job, ports.clock.now());
+      // Its person moved to another organization, and the job moved with them: it runs there.
+      if (error instanceof MemoryMoved) return;
       const dead = job.attempts >= MAX_ATTEMPTS || isFinal(error);
       const retryAt = new Date(ports.clock.now().getTime() + backoffMs(job.attempts));
       await jobs.fail(job, dead ? null : retryAt);

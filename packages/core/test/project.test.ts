@@ -271,7 +271,7 @@ function projectsOf() {
   const choices = new Map<string, { groupId: string | null }>();
   const store = {
     projects: {
-      ensure: (_org: string, ref: ProjectRef) => {
+      ensure: (_org: string, _who: string, ref: ProjectRef) => {
         const project = known.get(ref.key) ?? { orgId: "org", ...ref };
         known.set(ref.key, project);
         return Promise.resolve(project);

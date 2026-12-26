@@ -1,4 +1,5 @@
 import type { ApiProject, NewProjectRequest, ProjectList } from "@uketsugi/contracts";
+import { stillHere } from "./identity.ts";
 import { scopeOf } from "./context.ts";
 import type { Caller, PersonProject, Project, ProjectRef } from "./domain.ts";
 import { invalidInput, notFound, projectRequired, ToolFailure } from "./failure.ts";
@@ -128,8 +129,8 @@ export async function resolveProject(
   // A key the person joined into another project means that project for them.
   const joined = await projects.nameFor(caller.orgId, caller.principalId, ref.key);
   if (joined !== null) return projects.find(caller.orgId, joined);
-  if (ref.kind === "repository") return projects.ensure(caller.orgId, ref);
-  if (ref.kind === "path") return projects.ensure(caller.orgId, ref);
+  if (ref.kind === "repository") return projects.ensure(caller.orgId, caller.principalId, ref);
+  if (ref.kind === "path") return projects.ensure(caller.orgId, caller.principalId, ref);
   const made = await projects.choice(caller.orgId, caller.principalId, ref.key);
   return made === null ? null : projects.find(caller.orgId, ref.key);
 }
@@ -245,7 +246,7 @@ export async function createNamedProject(
     });
   }
   const displayName = input.name?.trim() || null;
-  const project = await projects.ensure(caller.orgId, ref);
+  const project = await projects.ensure(caller.orgId, caller.principalId, ref);
   // Its maker's choice is what makes it one of their projects before any session names it.
   const { orgId, principalId } = caller;
   await projects.choose(orgId, principalId, project.key, null, displayName ?? undefined);
@@ -279,6 +280,7 @@ export async function listProjects(
   ports: Pick<CorePorts, "store">,
   caller: Caller,
 ): Promise<ProjectList> {
+  await stillHere(ports, caller);
   const { projects, facts } = ports.store;
   const scope = scopeOf(caller);
   const listed = await projects.listOf(caller.orgId, caller.principalId);
