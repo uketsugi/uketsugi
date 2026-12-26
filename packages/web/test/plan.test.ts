@@ -28,7 +28,16 @@ const OFFERS: BillingPage["offers"] = [
 ];
 
 const FREE: BillingPage = {
-  plan: { id: "free", name: "Free", price_cents: 0, per_seat: false, seats: 1, held_by: "person" },
+  plan: {
+    id: "free",
+    name: "Free",
+    price_cents: 0,
+    per_seat: false,
+    seats: 1,
+    min_seats: 1,
+    held_by: "person",
+  },
+  people: 1,
   limits: { per_minute: 60, reads: 300, writes: 50, stored: 500 },
   used: { this_minute: 0, reads_today: 120, writes_today: 7, stored: 31 },
   day_resets_at: "2026-03-03T00:00:00.000Z",
@@ -46,8 +55,10 @@ const TEAM: BillingPage = {
     price_cents: 2000,
     per_seat: true,
     seats: 3,
+    min_seats: 2,
     held_by: "organization",
   },
+  people: 3,
   limits: { per_minute: 120, reads: 9000, writes: 1500, stored: 10000 },
   subscription: {
     name: "Team",
@@ -129,6 +140,18 @@ describe("Plan", () => {
     expect(screen.queryByRole("button", { name: "Buy Team" })).toBeNull();
   });
 
+  it("tells the buyer, beside Buy Team, what buying it ends and what goes back", async () => {
+    const ends =
+      "Your Personal plan ends when Team is paid for. The unused part of this month, $11.60, goes back to your card.";
+    const offers = [OFFERS[0], { ...OFFERS[1], ends }] as BillingPage["offers"];
+    api.use(answer("/api/capabilities", selling), answer("/api/billing", { ...FREE, offers }));
+    open("/plan");
+    const note = await screen.findByRole("note");
+    expect(note.textContent).toBe(ends);
+    expect(screen.getByRole("button", { name: "Buy Team" })).toBeTruthy();
+    expect(screen.queryAllByRole("note")).toHaveLength(1);
+  });
+
   it("shows what a paid plan costs and when it renews, and opens the provider's page to manage it", async () => {
     const sent: Sent[] = [];
     api.use(answer("/api/capabilities", selling), answer("/api/billing", TEAM), ...provider(sent));
@@ -138,6 +161,40 @@ describe("Plan", () => {
     await user.click(screen.getByRole("button", { name: "Manage billing" }));
     await waitFor(() => expect(leaveFor).toHaveBeenCalledWith("https://pay.example/portal"));
     expect(sent[0]?.csrf).toBe(session.csrf);
+  });
+
+  it("shows a team's administrator the people beside the seats, and says nothing of empty seats while they are all in use", async () => {
+    api.use(answer("/api/capabilities", selling), answer("/api/billing", TEAM));
+    open("/plan");
+    expect(await screen.findByText("3 people in your team, 3 seats paid for.")).toBeTruthy();
+    expect(screen.queryByText(/empty/)).toBeNull();
+  });
+
+  it("says that seats stand empty when somebody has left, that they are paid for, and how to lower them", async () => {
+    api.use(answer("/api/capabilities", selling), answer("/api/billing", { ...TEAM, people: 2 }));
+    open("/plan");
+    expect(await screen.findByText("2 people in your team, 3 seats paid for.")).toBeTruthy();
+    expect(
+      screen.getByText(
+        "1 seat stands empty, and you are paying for it. To pay for fewer, choose Manage billing and set the seats to 2.",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("does not offer to lower seats below the fewest the plan bills, and says when there are more people than seats", async () => {
+    const two = { ...TEAM, plan: { ...TEAM.plan, seats: 2 }, people: 1 };
+    api.use(answer("/api/capabilities", selling), answer("/api/billing", two));
+    open("/plan");
+    expect(await screen.findByText("1 person in your team, 2 seats paid for.")).toBeTruthy();
+    expect(screen.queryByText(/empty/)).toBeNull();
+  });
+
+  it("says when there are more people than seats, and that nobody new can join", async () => {
+    api.use(answer("/api/capabilities", selling), answer("/api/billing", { ...TEAM, people: 5 }));
+    open("/plan");
+    expect(
+      await screen.findByText(/more people than seats, so nobody new can join.*seats to 5 or more/),
+    ).toBeTruthy();
   });
 
   it("says no renewal date under a payment that failed, and puts each use above its figure at phone width", async () => {

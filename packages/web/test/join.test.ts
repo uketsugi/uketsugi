@@ -14,6 +14,7 @@ const offered: JoinLook = {
   people: 3,
   your_name: "Bob",
   unreadable_facts: 0,
+  ends: null,
   refusal: null,
 };
 
@@ -77,6 +78,16 @@ describe("Join", () => {
       /plan|pay|price|billing|subscription|trial|free/i,
     );
     expect(await violations()).toEqual([]);
+  });
+
+  it("tells a person what joining ends of their own plan, before they press and in a sentence the server wrote", async () => {
+    const ends =
+      "Your Personal plan ends when you join, because the team’s plan covers you. The unused part of this month, $7.20, goes back to your card.";
+    const server = serving({ ...offered, ends });
+    open(ADDRESS);
+    const note = await screen.findByText(ends);
+    expect(note.getAttribute("role")).toBe("note");
+    expect(server.pressed).toEqual([]);
   });
 
   it("tells a person who will lose facts how many", async () => {
@@ -171,7 +182,16 @@ describe("Join", () => {
           people: 0,
           your_name: null,
           unreadable_facts: 0,
+          ends: null,
           refusal: "This link does not work. Ask for a new one.",
+        },
+      ],
+      [
+        "Ana’s team has no free seat for you. Ana can add one on the Plan page, and this link will work then.",
+        {
+          ...offered,
+          refusal:
+            "Ana’s team has no free seat for you. Ana can add one on the Plan page, and this link will work then.",
         },
       ],
     ];

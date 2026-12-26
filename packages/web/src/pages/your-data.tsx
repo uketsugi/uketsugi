@@ -13,7 +13,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { accountContentsQuery, capabilitiesQuery, deleteAccount } from "../api.ts";
 import { Page, useChange } from "../shell.tsx";
-import { Button, Card, ChangeDialog, count, QueryState, TextBox } from "../ui.tsx";
+import { Button, Card, count, QueryState, TextBox } from "../ui.tsx";
+import { ChangeDialog } from "../dialog.tsx";
 
 const DOWNLOAD = "inline-block rounded-md border border-line-strong px-3 py-1.5 hover:bg-sunken";
 

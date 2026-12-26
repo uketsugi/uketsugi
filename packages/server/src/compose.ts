@@ -23,7 +23,7 @@ import {
   type AppPorts,
   type Caller,
   type ClaimedJob,
-  type Holds,
+  type JoinTerms,
   type DigestReport,
   type ToolFailure,
 } from "@uketsugi/core";
@@ -101,14 +101,15 @@ export interface Edition {
    */
   readonly joinLink?: (secret: string) => string;
   /**
-   * Whether the person who made an invitation still counts: an edition that can end that (the
-   * operator cutting somebody off) says so, and a link of one who does not count is a link that does
-   * not work, to look at and to press, the press asking it under the locks of the move, inside
-   * the join's transaction. It is given the store's handle on that transaction as its second
-   * argument and must read through it, with no lock: another connection would hold a second one of
-   * the pool for every join at once, and wait on rows the join holds. Left out, everybody counts.
+   * What the edition asks of a join, beside who may invite (`JoinTerms`): whether the person who
+   * made an invitation still counts (the operator cutting somebody off ends it; a link of one who
+   * does not count is a link that does not work), whether the team has a seat, and what joining
+   * ends for the person. The press asks them under the locks of the move, inside the join's
+   * transaction, and each is given the store's handle on it as its last argument and must read
+   * through it, with no lock: another connection would hold a second one of the pool for every
+   * join at once, and wait on rows the join holds. Left out, everybody counts and everybody fits.
    */
-  readonly holds?: Holds;
+  readonly joining?: JoinTerms;
   /**
    * Where a person may delete their own account (`DELETE /api/account`), what the edition says of
    * its backups beside it. Left out, the edition has no such route: the person who runs the

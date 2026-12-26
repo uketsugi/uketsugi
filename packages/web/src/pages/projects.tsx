@@ -28,19 +28,8 @@ import {
 } from "../api.ts";
 import { Page, useChange, useSession } from "../shell.tsx";
 import { columnsFor, DataTable, features } from "../table.tsx";
-import {
-  Button,
-  Card,
-  ChangeDialog,
-  ConfirmDialog,
-  count,
-  Empty,
-  ErrorPanel,
-  Said,
-  Mark,
-  QueryState,
-  SEEN_BY,
-} from "../ui.tsx";
+import { Button, Card, count, Empty, ErrorPanel, Said, Mark, QueryState, SEEN_BY } from "../ui.tsx";
+import { ChangeDialog, ConfirmDialog } from "../dialog.tsx";
 import { NamedProjects } from "./named-project.tsx";
 
 type Treatment = ProjectChoiceRequest["treatment"];

@@ -11,7 +11,7 @@ import { useState } from "react";
 import { billingQuery, openPortal, startCheckout } from "../api.ts";
 import { leaveFor } from "../leave.ts";
 import { Page, useChange } from "../shell.tsx";
-import { Button, Card, ErrorPanel, QueryState, submitOnce, TextBox } from "../ui.tsx";
+import { Button, Card, count, ErrorPanel, QueryState, submitOnce, TextBox } from "../ui.tsx";
 
 type Offer = BillingPage["offers"][number];
 
@@ -78,6 +78,37 @@ function Also({ other }: { other: Subscription }) {
   );
 }
 
+/**
+ * What a team's administrator pays for beside who is in the team: the seats against the people,
+ * and where seats stand empty, that they do, are billed, and how to lower them.
+ */
+function Seats({ page }: { page: BillingPage }) {
+  const { plan, people } = page;
+  const lowest = Math.max(people, plan.min_seats);
+  const empty = plan.seats - lowest;
+  return (
+    <div className="space-y-1">
+      <p>
+        {people === 1 ? "1 person" : `${people} people`} in your team, {count(plan.seats, "seat")}{" "}
+        paid for.
+      </p>
+      {people > plan.seats ? (
+        <p role="note">
+          There are more people than seats, so nobody new can join until you add seats. Choose
+          Manage billing and set the seats to {people} or more.
+        </p>
+      ) : null}
+      {empty > 0 ? (
+        <p role="note">
+          {count(empty, "seat")} {empty === 1 ? "stands" : "stand"} empty, and you are paying for{" "}
+          {empty === 1 ? "it" : "them"}. To pay for fewer, choose Manage billing and set the seats
+          to {lowest}.
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 function Standing({ page }: { page: BillingPage }) {
   const { plan, subscription } = page;
   return (
@@ -88,6 +119,9 @@ function Standing({ page }: { page: BillingPage }) {
           {plan.held_by === "organization" ? " (your organization’s)" : ""}
         </h2>
         <p>{price(page)}</p>
+        {plan.held_by === "organization" && plan.per_seat && subscription?.can_manage === true ? (
+          <Seats page={page} />
+        ) : null}
         {subscription?.ends_at != null ? (
           <p>This plan ends on {day(subscription.ends_at)}. You will not be charged again.</p>
         ) : subscription?.renews_at != null && !subscription.payment_failed ? (
@@ -165,6 +199,9 @@ function Buy({ offer }: { offer: Offer }) {
                 />
               </label>
             ) : null}
+            {offer.ends === undefined || offer.ends === null ? null : (
+              <p role="note">{offer.ends}</p>
+            )}
             <Button type="submit" tone="primary" disabled={bought.isPending || !enough}>
               Buy {offer.name}
             </Button>

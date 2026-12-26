@@ -128,7 +128,7 @@ const WORDS_OF: Record<
   merged_word: (to, showable) =>
     showable
       ? `a duplicate merged into it rests on what they told you. They can show it to ${to} from the fact's page on the dashboard. You cannot do it for them.`
-      : `a duplicate merged into it has nothing anyone else can open to check it.`,
+      : `a duplicate merged into it has nothing anyone else can open to check it. Your person can redact that duplicate, or undo the merge on the dashboard's Activity page, and then ${to} can see this fact.`,
 };
 
 /** What a shared fact says of the words of its person in it, which no one else is given until they show them. */

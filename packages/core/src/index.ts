@@ -58,7 +58,7 @@ export {
   makeInvitation,
   removeFromGroup,
 } from "./groups.ts";
-export { joinTeam, lookAtInvitation, type Holds } from "./join.ts";
+export { joinTeam, lookAtInvitation, type Holds, type JoinTerms } from "./join.ts";
 export { newSession, SESSION_IDLE_MS, type ClientInfo } from "./sessions.ts";
 export { DEFAULT_TASK_LEASE_MS } from "./tasks/lease.ts";
 export { createNamedProject, hookProject, listProjects } from "./project.ts";

@@ -74,6 +74,13 @@ async function standing(db: Db, from: string, me: Row): Promise<Joined | null> {
   return others.rows.length === 0 ? null : { outcome: "runs", others: others.rows.length };
 }
 
+/** How many people are live in the organization. */
+async function peopleIn(db: Db, orgId: string): Promise<number> {
+  const counted = await sql<{ n: number }>`select count(*)::int as n from principals
+    where org_id = ${orgId} and removed_at is null`.execute(db);
+  return counted.rows[0]?.n ?? 0;
+}
+
 /** The name of a person of the team that the joiner's would be taken for, or null. */
 async function holderOf(db: Db, joining: Joining, to: string): Promise<string | null> {
   const people = await sql<{ displayName: string }>`select display_name from principals
@@ -106,11 +113,46 @@ async function whereTo(db: Db, person: string, to: string): Promise<Joined> {
 }
 
 /**
+ * What the link and the team say against the join, under the locks: the link is not one, was used
+ * or has expired; the edition does not hold its inviter; a teammate has the name; or the team has
+ * no seat. Every refusal that does not depend on the person's shares comes before the shares are
+ * asked about: a caller brings them home only when nothing else stands in the way.
+ */
+async function linkRefusal(
+  db: Db,
+  joining: Joining,
+  to: string,
+  administrator: Row,
+): Promise<Joined | null> {
+  const claim = await sql<{
+    usedAt: Date | null;
+    expiresAt: Date;
+    createdBy: string;
+  }>`select used_at, expires_at, created_by from invitations
+    where token_hash = ${toBytes(joining.tokenHash)}`.execute(db);
+  const link = claim.rows[0];
+  if (link === undefined) return { outcome: "gone" };
+  // Asked with every lock of the move held: an inviter the edition has cut off since is not one.
+  if (joining.holds && !(await joining.holds({ orgId: to, principalId: link.createdBy }, db))) {
+    return { outcome: "gone" };
+  }
+  if (link.usedAt !== null) return { outcome: "used" };
+  if (link.expiresAt.getTime() <= joining.at.getTime()) return { outcome: "expired" };
+  const holder = await holderOf(db, joining, to);
+  if (holder !== null) return { outcome: "named", holder };
+  // The administrator's row is locked, so the people counted are the ones this join joins.
+  if (joining.seat && !(await joining.seat({ orgId: to, people: await peopleIn(db, to) }, db))) {
+    return { outcome: "full", administrator: administrator.displayName };
+  }
+  return null;
+}
+
+/**
  * Takes the locks and reads, under them, everything that decides the join: the answer that refuses
  * it, or what it needs to go on.
  */
 async function ready(db: Db, joining: Joining): Promise<Joined | Ready> {
-  const { orgId: from, principalId, at, tokenHash } = joining;
+  const { orgId: from, principalId, tokenHash } = joining;
   const invitation = await sql<{ orgId: string }>`select org_id from invitations
     where token_hash = ${toBytes(tokenHash)}`.execute(db);
   const to = invitation.rows[0]?.orgId;
@@ -125,24 +167,8 @@ async function ready(db: Db, joining: Joining): Promise<Joined | Ready> {
   const refused = await standing(db, from, me);
   if (refused !== null) return refused;
   if (administrator === undefined) return { outcome: "gone" };
-  const claim = await sql<{
-    usedAt: Date | null;
-    expiresAt: Date;
-    createdBy: string;
-  }>`select used_at, expires_at, created_by from invitations
-    where token_hash = ${toBytes(tokenHash)}`.execute(db);
-  const link = claim.rows[0];
-  if (link === undefined) return { outcome: "gone" };
-  // Asked with every lock of the move held: an inviter the edition has cut off since is not one.
-  if (joining.holds && !(await joining.holds({ orgId: to, principalId: link.createdBy }, db))) {
-    return { outcome: "gone" };
-  }
-  if (link.usedAt !== null) return { outcome: "used" };
-  if (link.expiresAt.getTime() <= at.getTime()) return { outcome: "expired" };
-  // Every refusal that does not depend on the person's shares comes before the shares are asked
-  // about: a caller brings them home only when nothing else stands in the way.
-  const holder = await holderOf(db, joining, to);
-  if (holder !== null) return { outcome: "named", holder };
+  const refusal = await linkRefusal(db, joining, to, administrator);
+  if (refusal !== null) return refusal;
   const shared = await sql`select 1 from project_choices
     where org_id = ${from} and principal_id = ${principalId} and audience_id is not null`.execute(
     db,
@@ -155,7 +181,7 @@ async function ready(db: Db, joining: Joining): Promise<Joined | Ready> {
  * The person's joining. "joined" once they are live in the team; every other answer changed
  * nothing: `already` (they are in it), `moved` (they were not where the caller said), `gone`,
  * `used`, `expired`, `member`, `runs`, `shared` (a project of theirs is shared with a group, which
- * the caller brings home first) and `named`.
+ * the caller brings home first), `named` and `full` (the edition says the team has no seat).
  */
 export async function joinIn(db: Db, joining: Joining): Promise<Joined> {
   const { orgId: from, principalId, at } = joining;
@@ -173,6 +199,7 @@ export async function joinIn(db: Db, joining: Joining): Promise<Joined> {
     );
     await sql`update invitations set used_at = ${at}
       where token_hash = ${toBytes(joining.tokenHash)}`.execute(trx);
+    await joining.joined?.({ from, to, principalId, at }, trx);
     return { outcome: "joined" };
   });
 }

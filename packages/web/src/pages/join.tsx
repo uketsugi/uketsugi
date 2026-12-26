@@ -103,6 +103,11 @@ function Offer({ shown, secret }: { shown: JoinLook; secret: string }) {
           {unreadable(shown.unreadable_facts)}
         </p>
       ) : null}
+      {shown.ends === null ? null : (
+        <p role="note" className="font-medium">
+          {shown.ends}
+        </p>
+      )}
       {joining.isError ? <ErrorPanel brief error={joining.error} /> : null}
       <div className="flex gap-2">
         <Button type="submit" tone="primary" disabled={busy}>

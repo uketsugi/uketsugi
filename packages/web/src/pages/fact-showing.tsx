@@ -6,7 +6,8 @@ import type { ApiFact, ShownWords, Showing } from "@uketsugi/contracts";
 import { useQueryClient } from "@tanstack/react-query";
 import { refreshFacts, showFact, takeBackFact } from "../api.ts";
 import { useChange } from "../shell.tsx";
-import { Ago, Button, ChangeDialog } from "../ui.tsx";
+import { Ago, Button } from "../ui.tsx";
+import { ChangeDialog } from "../dialog.tsx";
 import { Citations } from "./fact-citations.tsx";
 
 /** Everything the group would read of one fact: the page draws it from the words the server names, and from nothing else. */
@@ -66,9 +67,9 @@ export function Show({ fact, showing }: { fact: ApiFact; showing: Showing }) {
       title={whole ? `Show this fact to ${group}?` : `Show your words in this fact to ${group}?`}
       keep="Keep it private"
       text="Show it"
+      detail={<Said showing={showing} />}
     >
       Everyone in the group will see all of this, under your name:
-      <Said showing={showing} />
     </ChangeDialog>
   );
 }

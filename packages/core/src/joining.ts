@@ -1,5 +1,13 @@
 /** What a person's joining a team is asked, and what it comes to: the store's side of `joinTeam`. */
 
+/** What a joining left behind: the organization the person came from, and where they are now. */
+export interface Left {
+  readonly from: string;
+  readonly to: string;
+  readonly principalId: string;
+  readonly at: Date;
+}
+
 /** A person's joining the team an invitation is to (`DirectoryRepo.join`). */
 export interface Joining {
   /** The organization the caller is in: their own, where they are alone. */
@@ -16,6 +24,10 @@ export interface Joining {
     inviter: { orgId: string; principalId: string },
     using: unknown,
   ) => Promise<boolean>;
+  /** Whether the team has a seat for one more person, given the people in it now; asked under the move's locks (`JoinTerms.seat`). */
+  readonly seat?: (team: { orgId: string; people: number }, using: unknown) => Promise<boolean>;
+  /** What the edition does of its own once the person is in, in the join's own transaction (`JoinTerms.joined`). */
+  readonly joined?: (change: Left, using: unknown) => Promise<void>;
   readonly at: Date;
   /** The id of the team's group `everyone`, if the join makes it. */
   readonly everyoneId: string;
@@ -39,4 +51,6 @@ export type Joined =
   /** They run a team that has other people. */
   | { readonly outcome: "runs"; readonly others: number }
   /** A person of the team has the name they gave. */
-  | { readonly outcome: "named"; readonly holder: string };
+  | { readonly outcome: "named"; readonly holder: string }
+  /** The team has no seat for one more person; its administrator is named. */
+  | { readonly outcome: "full"; readonly administrator: string };

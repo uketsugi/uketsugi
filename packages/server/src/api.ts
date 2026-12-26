@@ -120,9 +120,9 @@ type PersonRouteArgs = [
 
 /** The groups of an organization: made, filled and emptied by its administrator, and its invitation link where the edition has one. */
 function groupRoutes(...[api, { ports, edition, signIn }, inPerson]: PersonRouteArgs): void {
-  const { joinLink, holds, metering } = edition;
+  const { joinLink, joining, metering } = edition;
   if (joinLink !== undefined)
-    teamRoutes(api, { ports, signIn, joinLink, holds, metering }, inPerson);
+    teamRoutes(api, { ports, signIn, joinLink, joining, metering }, inPerson);
   api.post(
     "/groups",
     inPerson,

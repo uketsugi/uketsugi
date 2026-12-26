@@ -148,6 +148,56 @@ describe("Groups", () => {
     await waitFor(() => expect(sent).toEqual([BO.id]));
   });
 
+  describe("seats, where the server sells them", () => {
+    const selling = {
+      ...hostedCapabilities,
+      features: { ...hostedCapabilities.features, billing: true },
+    };
+
+    it("tells the administrator that a removed person's seat is free at once and what they pay is not lowered for them", async () => {
+      api.use(answer("/api/capabilities", selling), answer("/api/groups", administered));
+      const user = open("/groups");
+      const everyone = within(await screen.findByRole("region", { name: "everyone" }));
+      await user.click(everyone.getByRole("button", { name: "Take Bo out of everyone" }));
+      expect(
+        await screen.findByText(
+          /Their seat is free at once for the next person\. What you pay does not go down until you lower the seats on the Plan page\./,
+        ),
+      ).toBeTruthy();
+    });
+
+    it("tells a member that their seat is free at once, and says nothing of seats where none is sold", async () => {
+      const held = {
+        facts: 0,
+        tasks: 0,
+        sessions: 0,
+        task_notes: 0,
+        confirmations: 0,
+        groups: [],
+        others_facts: 0,
+        others_tasks: 0,
+        left_teams: [],
+        blocked: null,
+      };
+      api.use(answer("/api/capabilities", selling), answer("/api/account/contents", held));
+      const user = open("/groups");
+      const card = within(await screen.findByRole("region", { name: "Leave this team" }));
+      await user.click(await card.findByRole("button", { name: "Leave this team…" }));
+      expect(
+        await screen.findByText(/Your seat is free at once for the next person\./),
+      ).toBeTruthy();
+    });
+
+    it("says nothing of seats in a removal question where the server sells none", async () => {
+      api.use(answer("/api/capabilities", hostedCapabilities), answer("/api/groups", administered));
+      const user = open("/groups");
+      const everyone = within(await screen.findByRole("region", { name: "everyone" }));
+      await user.click(everyone.getByRole("button", { name: "Take Bo out of everyone" }));
+      await screen.findByText(/keeps what is private/);
+      expect(screen.queryByText(/seat/)).toBeNull();
+    });
+  });
+
   describe("leaving the team", () => {
     const held = {
       facts: 20,
@@ -182,7 +232,7 @@ describe("Groups", () => {
       expect(dialog.getByText("Leave this team?")).toBeTruthy();
       expect(
         dialog.getByText(
-          "12 facts and 3 tasks you shared stay with the team, under your name. You will not see them in the dashboard or in your agents’ answers any more, but you can still download them from Your data. Everything private leaves with you. If you want to take back what you shared, first make those projects private on the Projects page.",
+          "12 facts and 3 tasks you shared stay with the team, under your name. You will not see them in the dashboard or in your agents’ answers any more, but you can still download them from Your data. Everything private leaves with you. What you showed the team, one fact at a time, stays shown, and after you have left you cannot take it back. If you want to take back what you shared or showed, do it first: make those projects private on the Projects page, and use “Take it back” on a fact you showed.",
         ),
       ).toBeTruthy();
       await user.click(dialog.getByRole("button", { name: "Stay" }));
@@ -301,6 +351,24 @@ describe("Groups", () => {
         /^This link works until \d{1,2} [A-Z][a-z]+ \d{4}, \d\d:\d\d \(.+\)\.$/,
       );
       expect(document.body.textContent).not.toContain("T14:30");
+    });
+
+    it("says at once, beside the link, that nobody can use it yet, where the edition says so, and nothing otherwise", async () => {
+      const note =
+        "Nobody can join with this link yet: every seat of your Team plan is taken. Add a seat on the Plan page, and the link will work then.";
+      serving(() => HttpResponse.json({ ...LINK, note }, { status: 201 }));
+      const user = open("/groups");
+      await user.click(await screen.findByRole("button", { name: "Make an invitation link" }));
+      expect(await screen.findByText(LINK.link)).toBeTruthy();
+      expect(screen.getByRole("note").textContent).toBe(note);
+    });
+
+    it("says nothing of seats where the edition has nothing to say", async () => {
+      serving(ok);
+      const user = open("/groups");
+      await user.click(await screen.findByRole("button", { name: "Make an invitation link" }));
+      expect(await screen.findByText(LINK.link)).toBeTruthy();
+      expect(screen.queryByRole("note")).toBeNull();
     });
 
     it("lets the person change the name, which the top bar then shows", async () => {

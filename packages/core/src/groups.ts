@@ -20,6 +20,7 @@ import { forbidden, invalidInput, ToolFailure } from "./failure.ts";
 import { sha256Hex, toHex } from "./hash.ts";
 import { leaveOrganization, removePerson, requireName, shownTo, stillHere } from "./identity.ts";
 import type { CorePorts } from "./ports.ts";
+import type { JoinTerms } from "./join.ts";
 import type { GroupMembers } from "./store-port.ts";
 
 type Ports = Pick<CorePorts, "store" | "clock" | "ids">;
@@ -248,13 +249,15 @@ const INVITATION_PREFIX = "ukv_";
  * Makes an invitation to the caller's organization, as its administrator asks. The secret is
  * returned once and only its hash is kept. Nothing is sent: the administrator hands the link to
  * the person however they like. The teammates read the administrator's name beside what they
- * share, so one who has none yet gives it first, and without it no link is made.
+ * share, so one who has none yet gives it first, and without it no link is made. Where the
+ * edition says nobody can use the link yet (`JoinTerms.invited`), the link is made and that is returned with it.
  */
 export async function makeInvitation(
   ports: Ports,
   caller: Caller,
   input: JoinLinkRequest,
-): Promise<{ secret: string } & Pick<JoinLink, "expires_at">> {
+  terms: Pick<JoinTerms, "invited"> = {},
+): Promise<{ secret: string } & Pick<JoinLink, "expires_at" | "note">> {
   await requireAdministrator(ports, caller);
   await requireName(ports, caller, input.name, "No invitation link was made.");
   const secret = `${INVITATION_PREFIX}${toHex(ports.ids.bytes(24))}`;
@@ -268,5 +271,8 @@ export async function makeInvitation(
     createdAt,
     expiresAt,
   });
-  return { secret, expires_at: expiresAt.toISOString() };
+  // The link is made whatever is said: an administrator may buy the seat after, and the link waits.
+  const people = (await ports.store.directory.people(caller.orgId)).length;
+  const note = await terms.invited?.({ orgId: caller.orgId, people });
+  return { secret, expires_at: expiresAt.toISOString(), ...(note ? { note } : {}) };
 }

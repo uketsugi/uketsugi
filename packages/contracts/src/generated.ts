@@ -1837,6 +1837,10 @@ export interface BillingPage {
     per_seat: boolean;
     seats: number;
     /**
+     * The fewest seats the plan bills.
+     */
+    min_seats: number;
+    /**
      * Whose plan it is: the person's own or their organization's.
      */
     held_by: "person" | "organization";
@@ -1863,6 +1867,10 @@ export interface BillingPage {
    * ISO 8601, UTC.
    */
   day_resets_at: string;
+  /**
+   * How many people are in the person's organization now, for a team's administrator to read beside the seats the plan bills.
+   */
+  people: number;
   subscription: null | {
     /**
      * The plan's name.
@@ -1943,6 +1951,10 @@ export interface BillingPage {
      * Why this person cannot buy it now, in words; null where they can.
      */
     why_not: string | null;
+    /**
+     * What buying it ends of what the person pays for now, and what goes back to their card, in words; null or absent where it ends nothing.
+     */
+    ends?: string | null;
   }[];
 }
 /**
@@ -1954,6 +1966,10 @@ export interface JoinLink {
    * ISO 8601, UTC.
    */
   expires_at: string;
+  /**
+   * Said to the administrator with the link where nobody can use it yet: the team has no free seat, or no plan with seats, and where to buy. Absent where somebody can.
+   */
+  note?: string;
 }
 /**
  * `POST /api/team/join`: the person is in the team, and this browser has a session there. `already` is true when they were in it before this press, as a second press of the button finds them.
@@ -1981,6 +1997,10 @@ export interface JoinLook {
    * How many facts of the organization the person is in now were written by people who have left it, and cannot be read after the join.
    */
   unreadable_facts: number;
+  /**
+   * What joining ends for the person, in a sentence they read before they press (the plan of their own that the team's covers, and what goes back to their card); null where it ends nothing.
+   */
+  ends: string | null;
   refusal: string | null;
 }
 /**

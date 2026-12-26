@@ -29,13 +29,13 @@ import {
   CodeBlock,
   count,
   Empty,
-  ChangeDialog,
   ErrorPanel,
   Said,
   QueryState,
   submitOnce,
   TextBox,
 } from "../ui.tsx";
+import { ChangeDialog } from "../dialog.tsx";
 
 type Group = GroupList["groups"][number];
 
@@ -53,6 +53,11 @@ const refreshNames = (client: QueryClient) =>
     client.invalidateQueries({ queryKey: sessionQuery.queryKey }),
   ]);
 
+/** Whether the server sells seats: where it does, leaving and removing say what becomes of one. */
+function useSeats(): boolean {
+  return useQuery(capabilitiesQuery).data?.features.billing === true;
+}
+
 /**
  * Takes one person out of a group. Out of `everyone` is out of the organization: where people
  * sign in through a provider the person goes on alone with what is private, and the question says so.
@@ -69,6 +74,7 @@ function Remove({
   signsIn: boolean;
 }) {
   const removed = useChange((csrf) => removeFromGroup(group, person, csrf), refreshGroups);
+  const seats = useSeats();
   const out = group === "everyone";
   if (out && signsIn) {
     return (
@@ -82,6 +88,13 @@ function Remove({
       >
         {name} keeps what is private and goes on alone, in an organization of their own, with the
         same sign-in. What they shared stays here, under their name.
+        {seats ? (
+          <>
+            {" "}
+            Their seat is free at once for the next person. What you pay does not go down until you
+            lower the seats on the Plan page.
+          </>
+        ) : null}
       </ChangeDialog>
     );
   }
@@ -247,6 +260,7 @@ function HandOver({ people }: { people: GroupList["people"] }) {
  */
 function Leave() {
   const held = useQuery(accountContentsQuery).data;
+  const seats = useSeats();
   const left = useChange(
     (csrf) => leaveTeam(csrf),
     // The browser goes on in the organization of its own: everything it knew is asked again.
@@ -271,8 +285,11 @@ function Leave() {
           {count(stays.facts, "fact")} and {count(stays.tasks, "task")} you shared stay with the
           team, under your name. You will not see them in the dashboard or in your agents’ answers
           any more, but you can still download them from Your data. Everything private leaves with
-          you. If you want to take back what you shared, first make those projects private on the
-          Projects page.
+          you. What you showed the team, one fact at a time, stays shown, and after you have left
+          you cannot take it back. If you want to take back what you shared or showed, do it first:
+          make those projects private on the Projects page, and use “Take it back” on a fact you
+          showed.
+          {seats ? " Your seat is free at once for the next person." : null}
         </ChangeDialog>
       </div>
     </Card>
@@ -341,6 +358,11 @@ function Invite() {
         <>
           <CodeBlock text={link.data.link} label="the invitation link" />
           <p>This link works until {endsWords(link.data.expires_at)}.</p>
+          {link.data.note === undefined ? null : (
+            <p role="note" className="font-medium">
+              {link.data.note}
+            </p>
+          )}
           <p className="text-ink-muted">
             Send it to the person yourself. It works once, for the person who opens it and signs in.
             Whoever runs this service has to have invited them to it first.

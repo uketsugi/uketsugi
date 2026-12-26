@@ -10,7 +10,8 @@ import { closeTask, taskQuery } from "../api.ts";
 import { SeenByMark } from "../by-project.tsx";
 import { useChange } from "../shell.tsx";
 import { Detail, Details, Lead, Section, SideDrawer } from "../drawer.tsx";
-import { Ago, Button, ChangeDialog, inWords, QueryState, sentence, TaskStateMark } from "../ui.tsx";
+import { Ago, Button, inWords, QueryState, sentence, TaskStateMark } from "../ui.tsx";
+import { ChangeDialog } from "../dialog.tsx";
 
 /** Someone and the client their agent worked from: "Lee via claude-code". */
 function from(who: string, client: string | undefined): string {

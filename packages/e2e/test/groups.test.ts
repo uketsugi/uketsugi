@@ -319,11 +319,13 @@ describeUseCases("handing an organization over", (w) => {
       return Promise.resolve(holding);
     };
     const input = { invitation: link.secret, name: "dan-holds" };
-    expect((await lookAtInvitation(s.ports, dan, input, holds)).refusal).toMatch(/does not work/);
-    await expect(joinTeam(s.ports, dan, input, holds)).rejects.toThrow(/does not work/);
+    expect((await lookAtInvitation(s.ports, dan, input, { holds })).refusal).toMatch(
+      /does not work/,
+    );
+    await expect(joinTeam(s.ports, dan, input, { holds })).rejects.toThrow(/does not work/);
     holding = true;
-    expect((await lookAtInvitation(s.ports, dan, input, holds)).refusal).toBeNull();
-    expect((await joinTeam(s.ports, dan, input, holds)).caller).toMatchObject({
+    expect((await lookAtInvitation(s.ports, dan, input, { holds })).refusal).toBeNull();
+    expect((await joinTeam(s.ports, dan, input, { holds })).caller).toMatchObject({
       orgId: admin.orgId,
     });
   });

@@ -16,7 +16,6 @@ import { useChange } from "../shell.tsx";
 import {
   Ago,
   Button,
-  ChangeDialog,
   ErrorPanel,
   FlagMarks,
   QueryState,
@@ -24,6 +23,7 @@ import {
   StatusMark,
   TrustMark,
 } from "../ui.tsx";
+import { ChangeDialog } from "../dialog.tsx";
 
 /**
  * Who checked the fact. Only another person's check confirms it; its author's own refreshes it,

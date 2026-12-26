@@ -1553,12 +1553,16 @@
               "seats": {
                 "type": "integer"
               },
+              "min_seats": {
+                "type": "integer",
+                "description": "The fewest seats the plan bills."
+              },
               "held_by": {
                 "enum": ["person", "organization"],
                 "description": "Whose plan it is: the person's own or their organization's."
               }
             },
-            "required": ["id", "name", "price_cents", "per_seat", "seats", "held_by"]
+            "required": ["id", "name", "price_cents", "per_seat", "seats", "min_seats", "held_by"]
           },
           "limits": {
             "type": "object",
@@ -1601,6 +1605,10 @@
           "day_resets_at": {
             "type": "string",
             "description": "ISO 8601, UTC."
+          },
+          "people": {
+            "type": "integer",
+            "description": "How many people are in the person's organization now, for a team's administrator to read beside the seats the plan bills."
           },
           "subscription": {
             "anyOf": [
@@ -1729,6 +1737,10 @@
                 "why_not": {
                   "type": ["string", "null"],
                   "description": "Why this person cannot buy it now, in words; null where they can."
+                },
+                "ends": {
+                  "type": ["string", "null"],
+                  "description": "What buying it ends of what the person pays for now, and what goes back to their card, in words; null or absent where it ends nothing."
                 }
               },
               "required": ["plan", "name", "price_cents", "per_seat", "min_seats", "why_not"]
@@ -1740,6 +1752,7 @@
           "limits",
           "used",
           "day_resets_at",
+          "people",
           "subscription",
           "other_subscription",
           "notice",
@@ -1756,6 +1769,10 @@
           "expires_at": {
             "type": "string",
             "description": "ISO 8601, UTC."
+          },
+          "note": {
+            "type": "string",
+            "description": "Said to the administrator with the link where nobody can use it yet: the team has no free seat, or no plan with seats, and where to buy. Absent where somebody can."
           }
         },
         "required": ["link", "expires_at"]
@@ -1790,11 +1807,15 @@
             "type": "integer",
             "description": "How many facts of the organization the person is in now were written by people who have left it, and cannot be read after the join."
           },
+          "ends": {
+            "type": ["string", "null"],
+            "description": "What joining ends for the person, in a sentence they read before they press (the plan of their own that the team's covers, and what goes back to their card); null where it ends nothing."
+          },
           "refusal": {
             "type": ["string", "null"]
           }
         },
-        "required": ["team", "people", "your_name", "unreadable_facts", "refusal"]
+        "required": ["team", "people", "your_name", "unreadable_facts", "ends", "refusal"]
       },
       "ClaudeCodeHookOutput": {
         "type": "object",

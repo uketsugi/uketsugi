@@ -101,7 +101,7 @@ describe("showing what the person told their agent", () => {
       }),
     );
     const dialog = await screen.findByRole("alertdialog");
-    const scrolling = dialog.querySelector<HTMLElement>("[tabindex='0']");
+    const scrolling = dialog.querySelector<HTMLElement>("[role='region']");
     expect(scrolling?.className).toContain("overflow-y-auto");
     expect(scrolling?.textContent).toContain(SAID);
     expect(within(scrolling as HTMLElement).queryByRole("button", { name: "Show it" })).toBeNull();

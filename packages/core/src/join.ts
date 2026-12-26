@@ -10,7 +10,7 @@ import { invalidInput, MemoryMoved, ToolFailure, type FailureText } from "./fail
 import { sha256Hex } from "./hash.ts";
 import { chosenName, sameName, stillHere, UNNAMED } from "./identity.ts";
 import type { CorePorts } from "./ports.ts";
-import type { Joined } from "./store-port.ts";
+import type { Joined, Joining } from "./store-port.ts";
 import { chooseTreatment } from "./usecases/sharing.ts";
 
 type Ports = Pick<CorePorts, "store" | "clock" | "ids" | "embedder">;
@@ -37,6 +37,8 @@ const SAYS = {
   already: (team: string) => `You are already in ${team}'s team.`,
   member: (team: string) =>
     `You are already in ${team}'s team, and you can be in only one at a time. To join this one, leave ${team}'s team on the Groups page, then open this link again.`,
+  full: (team: string) =>
+    `${team}’s team has no free seat for you. ${team} can add one on the Plan page, and this link will work then.`,
   runs: (others: number) =>
     `You are the administrator of a team with ${others} other ${others === 1 ? "person" : "people"} in it. To join this one, hand your team over to one of them on the Groups page and leave it, then open this link again.`,
 } as const;
@@ -51,6 +53,28 @@ export type Holds = (
   /** The store's own handle on the join's transaction, when it is asked inside one: read through it, and no other connection is taken. */
   using?: unknown,
 ) => Promise<boolean>;
+
+/**
+ * What an edition that charges for seats asks of a join, beside who may invite (`Edition.joining`).
+ * Each is left out where the edition has nothing to say.
+ */
+export interface JoinTerms {
+  readonly holds?: Holds;
+  /**
+   * Whether the team has a seat for one more person, given how many are in it. Asked by the look,
+   * and by the press under the move's locks, in the join's transaction (`using`, as for `Holds`).
+   */
+  readonly seat?: (team: { orgId: string; people: number }, using?: unknown) => Promise<boolean>;
+  /**
+   * What an administrator who has just made a link is told at once about who can use it, where
+   * nobody can yet (no seat, no plan that has any) and where to buy; null where somebody can.
+   */
+  readonly invited?: (team: { orgId: string; people: number }) => Promise<string | null>;
+  /** What joining ends for the person, in a sentence they read before they press; null where it ends nothing. */
+  readonly ends?: (person: { orgId: string; principalId: string }) => Promise<string | null>;
+  /** Writes down what joining ends, in the join's own transaction: the join stands or falls with it. */
+  readonly joined?: Joining["joined"];
+}
 
 async function linkOf(ports: Ports, tokenHash: string, holds?: Holds): Promise<Link> {
   const { directory } = ports.store;
@@ -94,7 +118,12 @@ function ofTheLink(link: Link): string | null {
 }
 
 /** What stops the caller, from the rows: their being in the team already, where they are now, or the link. */
-async function blockedBy(ports: Ports, caller: Caller, link: Link): Promise<string | null> {
+async function blockedBy(
+  ports: Ports,
+  caller: Caller,
+  link: Link,
+  terms: JoinTerms,
+): Promise<string | null> {
   if (link.orgId === caller.orgId && link.team !== null) return SAYS.already(link.team);
   const people = await ports.store.directory.people(caller.orgId);
   const me = people.find((person) => person.id === caller.principalId);
@@ -104,7 +133,10 @@ async function blockedBy(ports: Ports, caller: Caller, link: Link): Promise<stri
     return SAYS.member(leader?.displayName ?? "another");
   }
   if (people.length > 1) return SAYS.runs(people.length - 1);
-  return ofTheLink(link);
+  const closed = ofTheLink(link);
+  if (closed !== null || link.orgId === null || link.team === null) return closed;
+  const room = await terms.seat?.({ orgId: link.orgId, people: link.people });
+  return room === false ? SAYS.full(link.team) : null;
 }
 
 /** What the Join page shows of the invitation to the person who opened it. Nothing is changed. */
@@ -112,17 +144,18 @@ export async function lookAtInvitation(
   ports: Ports,
   caller: Caller,
   input: JoinRequest,
-  holds?: Holds,
+  terms: JoinTerms = {},
 ): Promise<JoinLook> {
   await stillHere(ports, caller);
-  const link = await linkOf(ports, await sha256Hex(input.invitation), holds);
-  const refusal = await blockedBy(ports, caller, link);
+  const link = await linkOf(ports, await sha256Hex(input.invitation), terms.holds);
+  const refusal = await blockedBy(ports, caller, link, terms);
   const gone = await ports.store.directory.unreadableAfterJoin(caller.orgId, caller.principalId);
   return {
     team: link.team,
     people: link.people,
     your_name: sameName(caller.displayName, UNNAMED) ? null : caller.displayName,
     unreadable_facts: refusal === null ? gone : 0,
+    ends: refusal === null ? ((await terms.ends?.(caller)) ?? null) : null,
     refusal,
   };
 }
@@ -200,6 +233,8 @@ async function failureOf(
       return refused("forbidden", SAYS.member(answer.administrator), none, reload);
     case "runs":
       return refused("forbidden", SAYS.runs(answer.others), none, reload);
+    case "full":
+      return refused("forbidden", SAYS.full(answer.administrator), none, reload);
     case "named":
       return refused(
         "conflict",
@@ -220,7 +255,7 @@ export async function joinTeam(
   ports: Ports,
   caller: Caller,
   input: JoinRequest,
-  holds?: Holds,
+  terms: JoinTerms = {},
 ): Promise<{ readonly caller: Caller; readonly already: boolean }> {
   const name = nameFor(caller, input.name);
   const tokenHash = await sha256Hex(input.invitation);
@@ -239,7 +274,9 @@ export async function joinTeam(
       tokenHash,
       name,
       taken: (other) => sameName(other, name),
-      ...(holds === undefined ? {} : { holds }),
+      ...(terms.holds === undefined ? {} : { holds: terms.holds }),
+      ...(terms.seat === undefined ? {} : { seat: terms.seat }),
+      ...(terms.joined === undefined ? {} : { joined: terms.joined }),
       at: ports.clock.now(),
       everyoneId: ports.ids.uuid(),
       id: () => ports.ids.uuid(),

@@ -11,7 +11,8 @@ import { ConnectAnAgent } from "../agent-absent.tsx";
 import { activityQuery, removeNote } from "../api.ts";
 import { Page, useChange } from "../shell.tsx";
 import { columnsFor, DataTable, features } from "../table.tsx";
-import { Ago, Button, Card, ChangeDialog, FILTER_LINK, QueryState } from "../ui.tsx";
+import { Ago, Button, Card, FILTER_LINK, QueryState } from "../ui.tsx";
+import { ChangeDialog } from "../dialog.tsx";
 import { Rulings } from "./rulings.tsx";
 
 const route = getRouteApi("/activity");

@@ -18,6 +18,7 @@ import {
 import { joinedBy } from "@uketsugi/testkit";
 import { beforeAll, expect, test } from "vitest";
 import { column } from "./support/catalog.ts";
+import { wholeStore } from "./support/whole-store.ts";
 import { onEachHost, organizationOfThree, type Host, type People } from "./support/leave-world.ts";
 
 const SHARED = "github.com/acme/rules-shared";
@@ -29,22 +30,6 @@ async function world(host: Host): Promise<{ s: People; dan: Caller }> {
   made += 1;
   const s = await organizationOfThree(host.store, 600 + made, `-r${made}`);
   return { s, dan: await s.signIn(`dan-r${made}`) };
-}
-
-/** A text that is the same while nothing anywhere in the store changed: every table, in whatever order its rows are held. */
-async function wholeStore(host: Host): Promise<string> {
-  const tables = await column(
-    host,
-    "select table_name as v from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE' order by 1",
-  );
-  const parts: string[] = [];
-  for (const table of tables) {
-    const [row] = await host.rows(
-      `select md5(coalesce(string_agg(t::text, ',' order by t::text), '')) as h, count(*) as n from "${table}" t`,
-    );
-    parts.push(`${table}:${String(row?.n)}:${String(row?.h)}`);
-  }
-  return parts.join("\n");
 }
 
 /** Dan, alone in the team he ran, with a project shared with a group of his own, ready to press a link of Ann's team. */
@@ -157,7 +142,12 @@ onEachHost("who may join", (open) => {
       const { link, name, holds } = await arrange(s, mine);
       const before = await wholeStore(host);
       await expect(
-        joinTeam(s.ports, mine, { invitation: link, name }, holds),
+        joinTeam(
+          s.ports,
+          mine,
+          { invitation: link, name },
+          holds === undefined ? undefined : { holds },
+        ),
         what,
       ).rejects.toThrow(said);
       expect(await wholeStore(host), `${what}: the store after the refusal`).toBe(before);
@@ -198,7 +188,7 @@ onEachHost("who may join", (open) => {
       ).rejects.toThrow();
       return true;
     };
-    await joinTeam(s.ports, dan, { invitation: link, name: "Dan" }, holds);
+    await joinTeam(s.ports, dan, { invitation: link, name: "Dan" }, { holds });
     expect(asked).toBe(1);
   });
 
@@ -208,12 +198,12 @@ onEachHost("who may join", (open) => {
     const before = await standing(host, dan);
     const nobody = () => Promise.resolve(false);
     const none = /This link does not work\. Ask for a new one\./;
-    expect((await lookAtInvitation(s.ports, dan, { invitation: link }, nobody)).refusal).toMatch(
-      none,
-    );
-    await expect(joinTeam(s.ports, dan, { invitation: link, name: "dan" }, nobody)).rejects.toThrow(
-      none,
-    );
+    expect(
+      (await lookAtInvitation(s.ports, dan, { invitation: link }, { holds: nobody })).refusal,
+    ).toMatch(none);
+    await expect(
+      joinTeam(s.ports, dan, { invitation: link, name: "dan" }, { holds: nobody }),
+    ).rejects.toThrow(none);
     expect(await standing(host, dan)).toBe(before);
     // The same link, for an edition that still counts its inviter, brings them in.
     const inviter = { orgId: s.ann.orgId, principalId: s.ann.principalId };
@@ -222,7 +212,7 @@ onEachHost("who may join", (open) => {
       asked.push(who);
       return Promise.resolve(true);
     };
-    await joinTeam(s.ports, dan, { invitation: link, name: "dan" }, holds);
+    await joinTeam(s.ports, dan, { invitation: link, name: "dan" }, { holds });
     expect(asked).toEqual([inviter]);
   });
 
