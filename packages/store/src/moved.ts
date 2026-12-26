@@ -9,7 +9,7 @@
  * - A write to a session that matches no row asks whether the session is in another
  *   organization now (`sessionMoved`): a session deleted with its project is not.
  */
-import { MemoryMoved } from "@uketsugi/core";
+import { MemoryMoved, OrganizationChanged } from "@uketsugi/core";
 import { sql } from "kysely";
 import { within, type Db } from "./codec.ts";
 
@@ -64,4 +64,38 @@ export async function movedOn(db: Db, orgId: string, principalId: string): Promi
     where here.org_id = ${orgId} and here.id = ${principalId}
       and here.removed_at is not null and there.removed_at is null`.execute(db);
   return rows.length > 0;
+}
+
+/** The code the database gave an error, or none. */
+export function codeOf(error: unknown): string {
+  return typeof error === "object" && error !== null && "code" in error ? String(error.code) : "";
+}
+
+/** What only a race can cause: a transaction that could not be serialized, and a deadlock. */
+const RACES = new Set(["40001", "40P01"]);
+
+/** The foreign keys a move can be behind: a row written into what a deletion, a leave or a join has just taken away. Any other foreign key broken is a mistake of ours. */
+const MOVED_UNDER = new Set(["sessions_org_id_project_fkey"]);
+
+/** Whether a change that landed between a call's statements can be what this error is. */
+export function isRace(error: unknown): boolean {
+  const code = codeOf(error);
+  if (RACES.has(code)) return true;
+  const { constraint } = error as { constraint?: unknown };
+  return code === "23503" && typeof constraint === "string" && MOVED_UNDER.has(constraint);
+}
+
+/**
+ * The one place a person's call meets a change that landed between its statements, whoever made
+ * it (`isRace`): a serialization failure, a deadlock, a foreign key a move can be behind. It is
+ * refused in words and sent again it is read afresh; the server logs each one, so a race that
+ * goes on is seen. Any other database error is a mistake of ours and passes as it is, to be
+ * logged and answered as a fault. The store's repositories and units run every call through it.
+ */
+export function inWords<T>(work: () => Promise<T>): Promise<T> {
+  return Promise.resolve()
+    .then(work)
+    .catch((error: unknown) => {
+      throw isRace(error) ? new OrganizationChanged(error) : error;
+    });
 }

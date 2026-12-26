@@ -57,6 +57,8 @@ import type {
 } from "./domain.ts";
 import type { ModelVector } from "./ports.ts";
 import type { SearchRepo } from "./search-port.ts";
+import type { Joined, Joining } from "./joining.ts";
+export type { Joined, Joining } from "./joining.ts";
 
 /** The audience a unit writes in, and the instant it happens at. */
 /** A person's new name, and how to tell that another of the organization's people has it. */
@@ -268,11 +270,12 @@ export interface AccountHoldings {
   readonly byAudience: ReadonlyMap<string, { readonly facts: number; readonly tasks: number }>;
 }
 
-/** What an account's deletion took that no project's deletion had. */
+/** What an account's deletion took. */
 export interface ErasedAccount {
   readonly credentials: number;
   readonly facts: number;
   readonly tasks: number;
+  readonly sessions: number;
 }
 
 /** A person's departure from the organization they are live in (`DirectoryRepo.leave`). */
@@ -291,9 +294,6 @@ export interface LeftTeam {
   readonly orgId: string;
   readonly leftAt: Date;
 }
-
-/** What a join moved to the project it joined into. */
-export type JoinedProject = ForgottenProject;
 
 /** What a person holds in a project, and what of other people's they see there. */
 export interface ProjectHoldings extends ForgottenProject {
@@ -346,7 +346,7 @@ export interface Unit extends UnitWrites {
    * `into`, as does every name of theirs that meant `from`. Refused, and nothing changed, while
    * a group of the person's holds any record of `from`, whoever wrote it: `shared` is how many.
    */
-  joinProject(from: string, into: string): Promise<JoinedProject | { shared: number }>;
+  joinProject(from: string, into: string): Promise<ForgottenProject | { shared: number }>;
 }
 
 /** A page of facts for the dashboard and the export, newest first. Stubs are among them: a caller that shows only text leaves them out. */
@@ -735,16 +735,16 @@ export interface DirectoryRepo {
   /** The invitation a secret's hash belongs to, used or not; null when none has it. */
   invitation(tokenHash: string): Promise<InvitationRecord | null>;
   /**
-   * Makes the seed's person a member of the invitation's organization, in `everyone`, and marks
-   * the invitation used, as one step: false, and nothing changed, when it was used or expired
-   * before this step ran.
+   * The caller, alone in an organization of their own, joins the team the invitation is to, taking
+   * everything that is theirs alone, as one transaction (`join.ts` of the store holds the order of
+   * its locks); the invitation is used by it.
    */
-  joinWithInvitation(
-    seed: PrincipalSeed,
-    everyoneId: string,
-    tokenHash: string,
-    at: Date,
-  ): Promise<boolean>;
+  join(joining: Joining): Promise<Joined>;
+  /**
+   * How many facts of the organization were written by people who have left it, and are in a group
+   * the person is in: what they could read now and cannot once they have joined another team.
+   */
+  unreadableAfterJoin(orgId: string, principalId: string): Promise<number>;
   /**
    * The person leaves their organization for a new one of their own, taking everything that is
    * theirs alone; what they shared with a group stays there. "already" when they are not live in

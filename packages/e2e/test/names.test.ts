@@ -4,7 +4,6 @@
  * but the reader. Nothing of a person's is seen by another until they have one.
  */
 import {
-  acceptInvitation,
   handOver,
   listFacts,
   listGroups,
@@ -14,6 +13,7 @@ import {
   UNNAMED,
   type Caller,
 } from "@uketsugi/core";
+import { joinedBy } from "@uketsugi/testkit";
 import { expect, test } from "vitest";
 import { CHECKABLE } from "./sharing-world.ts";
 import { CLAIM, groupsWorld, P } from "./groups-world.ts";
@@ -35,12 +35,15 @@ describeUseCases("a person's name where people join through a link", (w) => {
     expect(ann?.displayName).toBe("Ann");
     // It is asked once: a named administrator makes the next link with no name.
     await makeInvitation(ports, ann ?? owner, {});
-    // A person who joins has no name either, and cannot take Ann's.
-    const joined = await acceptInvitation(ports, first.secret, {
-      displayName: UNNAMED,
-      subject: "idp#new",
-    });
-    expect(joined.displayName).toBe(UNNAMED);
+    // A person who joins gives a name, and cannot give Ann's or none.
+    await expect(
+      joinedBy(ports, first.secret, { displayName: UNNAMED, subject: "idp#unnamed" }),
+    ).rejects.toThrow(/do not know what to call you/);
+    await expect(
+      joinedBy(ports, first.secret, { displayName: "ann", subject: "idp#same" }),
+    ).rejects.toThrow("Someone in this team is already called Ann.");
+    const joined = await joinedBy(ports, first.secret, { displayName: "Zed", subject: "idp#new" });
+    expect(joined.displayName).toBe("Zed");
     await expect(namePerson(ports, joined, "ann")).rejects.toThrow(
       "Someone here is already called Ann.",
     );
@@ -56,8 +59,8 @@ describeUseCases("a person's name where people join through a link", (w) => {
   test("is one line a person can read, and is another's if only the width or case of its letters differ", async () => {
     const ports = w.portsWith(null);
     const first = await makeInvitation(ports, w.owner, { name: "Dee" });
-    const joined = await acceptInvitation(ports, first.secret, {
-      displayName: UNNAMED,
+    const joined = await joinedBy(ports, first.secret, {
+      displayName: "Zed",
       subject: "idp#lines",
     });
     for (const unreadable of [
@@ -75,7 +78,7 @@ describeUseCases("a person's name where people join through a link", (w) => {
     await expect(namePerson(ports, joined, "DEE")).rejects.toThrow(/already called Dee/);
     expect(
       (await ports.store.directory.callerOf(joined.orgId, joined.principalId))?.displayName,
-    ).toBe(UNNAMED);
+    ).toBe("Zed");
   });
 
   test("is taken by one of the people who ask for it together", async () => {
@@ -85,8 +88,8 @@ describeUseCases("a person's name where people join through a link", (w) => {
       (await ports.store.directory.callerOf(w.owner.orgId, w.owner.principalId)) ?? w.owner;
     const joiners = await Promise.all(
       ["a", "b", "c"].map(async (tag) =>
-        acceptInvitation(ports, (await makeInvitation(ports, eve, {})).secret, {
-          displayName: UNNAMED,
+        joinedBy(ports, (await makeInvitation(ports, eve, {})).secret, {
+          displayName: `joiner-${tag}`,
           subject: `idp#race-${tag}`,
         }),
       ),
@@ -104,8 +107,8 @@ describeUseCases("a person's name where people join through a link", (w) => {
     const first = await makeInvitation(ports, w.owner, { name: "Fay" });
     const fay =
       (await ports.store.directory.callerOf(w.owner.orgId, w.owner.principalId)) ?? w.owner;
-    const joined = await acceptInvitation(ports, first.secret, {
-      displayName: UNNAMED,
+    const joined = await joinedBy(ports, first.secret, {
+      displayName: "Hal",
       subject: "idp#handed",
     });
     await handOver(ports, fay, { person: joined.principalId });

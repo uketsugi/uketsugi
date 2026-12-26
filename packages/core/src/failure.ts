@@ -21,8 +21,8 @@ export class ToolFailure extends Error {
   readonly code: ErrorCode;
   readonly text: FailureText;
 
-  constructor(code: ErrorCode, text: FailureText) {
-    super(text.what);
+  constructor(code: ErrorCode, text: FailureText, options?: ErrorOptions) {
+    super(text.what, options);
     this.name = "ToolFailure";
     this.code = code;
     this.text = text;
@@ -129,6 +129,27 @@ export function changedMeanwhile(id: string): ToolFailure {
     meaning: "Another write reached the fact first, so nothing was changed by this one.",
     next: "Send the same call again.",
   });
+}
+
+/**
+ * The failure of a call whose statement the database refused because another person's change to
+ * the same organization (a person joining or leaving, a deletion of a project, a group or an
+ * account) landed between this call's statements: a row it named was taken away or put under
+ * another. The statement was rolled back, and sent again it reads the organization as it is.
+ */
+export class OrganizationChanged extends ToolFailure {
+  constructor(cause: unknown) {
+    super(
+      "unavailable",
+      {
+        what: "Your organization changed while this call was running.",
+        meaning: "The call stopped before it finished, and what it was doing was undone.",
+        next: "Send the call again.",
+      },
+      { cause },
+    );
+    this.name = "OrganizationChanged";
+  }
 }
 
 /**

@@ -37,7 +37,7 @@ import type { Context, MiddlewareHandler } from "hono";
 import { bearerAuth } from "hono/bearer-auth";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { csrf } from "hono/csrf";
-import { failed, foreign, notOperator, unauthorized, type TokenRefusals } from "./errors.ts";
+import { failed, notOperator, staleSession, unauthorized, type TokenRefusals } from "./errors.ts";
 import type { Edition } from "./compose.ts";
 import { overTls } from "./guard.ts";
 
@@ -316,8 +316,7 @@ export function createSignIn(
       c.set("caller", caller);
       if (SAFE_METHODS.has(c.req.method)) return next();
       if (!sameSecret(c.req.header(API_CSRF_HEADER) ?? "", login.csrf)) {
-        const what = `The request needs the ${API_CSRF_HEADER} header of the signed-in session.`;
-        return failed(c, foreign(what));
+        return failed(c, staleSession(API_CSRF_HEADER));
       }
       return fromOwnPage(c, next);
     },

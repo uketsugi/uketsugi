@@ -19,13 +19,13 @@ import {
 } from "@uketsugi/core";
 import { sql, type Selectable, type UpdateObject } from "kysely";
 import { inByteOrder, Repo, uuidsOf, type Db } from "./codec.ts";
-import { holding, refuseIfSessionMoved } from "./moved.ts";
+import { codeOf, holding, refuseIfSessionMoved } from "./moved.ts";
 import { COLUMNS, didSomething, noteColumns, toSession } from "./session-rows.ts";
 import type { Database } from "./schema.ts";
 
 /** A violation of a foreign key: what a row for a session that moved away runs into. */
 function isForeignKeyViolation(error: unknown): boolean {
-  return typeof error === "object" && error !== null && "code" in error && error.code === "23503";
+  return codeOf(error) === "23503";
 }
 
 export class SqlSessions extends Repo implements SessionsRepo {

@@ -4,7 +4,7 @@
  * under their lock, and refuses while a group of theirs holds anything of the first, which no
  * name of one person's could bring along.
  */
-import type { JoinedProject, UnitTarget } from "@uketsugi/core";
+import type { ForgottenProject, UnitTarget } from "@uketsugi/core";
 import { sql } from "kysely";
 import type { Db } from "./codec.ts";
 
@@ -36,7 +36,7 @@ export async function joinProject(
   person: string,
   from: string,
   key: string,
-): Promise<JoinedProject> {
+): Promise<ForgottenProject> {
   const { orgId, audienceId } = target;
   /** The rows of a table that are the person's own, in the audience the unit is open on. */
   const moved = async (table: "facts" | "tasks"): Promise<number> => {

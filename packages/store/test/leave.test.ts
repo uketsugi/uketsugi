@@ -13,6 +13,7 @@ import {
 } from "@uketsugi/core";
 import { beforeAll, expect, test } from "vitest";
 import { DEPARTURE } from "../src/move.ts";
+import { column, holding, idColumns } from "./support/catalog.ts";
 import {
   ADD_PERSON,
   onEachHost,
@@ -25,47 +26,6 @@ const SHARED = "github.com/acme/shared-repo";
 const PRIVATE = "github.com/bob/private-repo";
 const OLD_NAME = "github.com/bob/old-name";
 const FOLDER = "file://bobs-laptop/home/bob/notes";
-
-/** Every table that has an `org_id`, with its columns that can hold an id or a key. */
-async function idColumns(host: Host): Promise<Map<string, string[]>> {
-  const rows = await host.rows(`select table_name as t, column_name as c, data_type as d
-    from information_schema.columns
-    where table_schema = 'public' and table_name in (
-      select table_name from information_schema.columns
-      where table_schema = 'public' and column_name = 'org_id')
-    order by 1, ordinal_position`);
-  const tables = new Map<string, string[]>();
-  for (const row of rows) {
-    const columns = tables.get(String(row.t)) ?? [];
-    if (row.d === "uuid" || row.d === "text") columns.push(String(row.c));
-    tables.set(String(row.t), columns);
-  }
-  return tables;
-}
-
-const list = (values: readonly string[]) =>
-  `array[${values.map((v) => `'${v}'`).join(",")}]::text[]`;
-
-/** For each table, how many rows of the organization have any id or key column equal to one of `needles`. */
-async function holding(
-  host: Host,
-  org: string,
-  needles: readonly string[],
-): Promise<Record<string, number>> {
-  const found: Record<string, number> = {};
-  for (const [table, columns] of await idColumns(host)) {
-    const tests = columns.map((column) => `${column}::text = any(${list(needles)})`);
-    const [row] = await host.rows(
-      `select count(*)::int as n from ${table} where org_id = '${org}' and (${tests.join(" or ")})`,
-    );
-    if (Number(row?.n) > 0) found[table] = Number(row?.n);
-  }
-  return found;
-}
-
-async function column(host: Host, statement: string): Promise<string[]> {
-  return (await host.rows(statement)).map((row) => String(row.v));
-}
 
 onEachHost("leaving", (open) => {
   let host: Host;

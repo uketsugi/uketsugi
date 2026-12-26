@@ -771,6 +771,24 @@
         "required": ["project", "treatment"],
         "additionalProperties": false
       },
+      "JoinRequest": {
+        "type": "object",
+        "description": "`POST /api/team/join/look` and `POST /api/team/join`: the invitation the Join page showed, by the secret in its link, and for the second the name the person gives in the team.",
+        "properties": {
+          "invitation": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "The secret of the invitation's link."
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "What the person is called in the team; only the second route takes it."
+          }
+        },
+        "required": ["invitation"],
+        "additionalProperties": false
+      },
       "GroupNamed": {
         "type": "object",
         "description": "`POST /api/groups`: makes a group of the organization's people. Only the organization's administrator makes one.",
@@ -1741,6 +1759,42 @@
           }
         },
         "required": ["link", "expires_at"]
+      },
+      "JoinResult": {
+        "type": "object",
+        "description": "`POST /api/team/join`: the person is in the team, and this browser has a session there. `already` is true when they were in it before this press, as a second press of the button finds them.",
+        "properties": {
+          "already": {
+            "type": "boolean"
+          }
+        },
+        "required": ["already"]
+      },
+      "JoinLook": {
+        "type": "object",
+        "description": "`POST /api/team/join/look`: what the Join page shows of an invitation to the signed-in person, and changes nothing. `refusal` is the sentence that says why they cannot join, with what to do; `null` when they can.",
+        "properties": {
+          "team": {
+            "type": ["string", "null"],
+            "description": "The administrator's name, whose team it is; null when the link's team is not there."
+          },
+          "people": {
+            "type": "integer",
+            "description": "How many people are in the team."
+          },
+          "your_name": {
+            "type": ["string", "null"],
+            "description": "The name the person is called by now; null while they have given none."
+          },
+          "unreadable_facts": {
+            "type": "integer",
+            "description": "How many facts of the organization the person is in now were written by people who have left it, and cannot be read after the join."
+          },
+          "refusal": {
+            "type": ["string", "null"]
+          }
+        },
+        "required": ["team", "people", "your_name", "unreadable_facts", "refusal"]
       },
       "ClaudeCodeHookOutput": {
         "type": "object",

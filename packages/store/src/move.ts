@@ -12,7 +12,9 @@
  * the person's own audience (what every write of theirs takes, and what a write of a session takes
  * shared), then their row, then the heads of groups. Under them it is read that they are still
  * live here, so a second departure by either way out finds that they have left, and a handing
- * over cannot make the one who leaves the administrator.
+ * over cannot make the one who leaves the administrator. A join (`join-team.ts`) takes the same
+ * locks, with the team's live administrator's row beside the person's in one statement ordered by
+ * `(org_id, id)`, and the sessions last; it shares `relocate` with the departure.
  *
  * Foreign keys are deferred for the transaction: for a moment their rows are in an organization
  * that has not their parent row yet. A table this file forgot fails the commit, never goes
@@ -111,29 +113,44 @@ interface Held {
  * Takes the locks, in their order, and reads under them that the person is live here and does not
  * run the organization: the answer when they are not, and otherwise what is theirs to carry.
  */
+/** Locks the head of the person's own audience, and gives its id; undefined when they have none here. */
+export async function holdOwn(db: Db, orgId: string, person: string): Promise<string | undefined> {
+  const own = await sql<{ id: string }>`select id from audiences
+    where org_id = ${orgId} and owner_id = ${person} and kind = 'private'`.execute(db);
+  const audience = own.rows[0]?.id;
+  if (audience === undefined) return undefined;
+  const head = await sql`select 1 from audience_head
+    where org_id = ${orgId} and audience_id = ${audience} for update`.execute(db);
+  return head.rows.length === 0 ? undefined : audience;
+}
+
+/** Locks the person's sessions: see `hold`. */
+export async function holdSessions(db: Db, orgId: string, person: string): Promise<void> {
+  // Their sessions, before anything of theirs is changed: a write that names one, and arrives from
+  // here on, waits for the departure and finds it done (`moved.ts`). Without it a write could land
+  // between the statements that move what hangs off a session and the one that moves the session.
+  await sql`select id from sessions
+    where org_id = ${orgId} and principal_id = ${person} for update`.execute(db);
+}
+
+/**
+ * Takes the locks, in their order, and reads under them that the person is live here and does not
+ * run the organization: the answer when they are not, and otherwise what is theirs to carry.
+ */
 async function hold(
   db: Db,
   orgId: string,
   person: string,
 ): Promise<Held | "already" | "administrator"> {
-  const own = await sql<{ id: string }>`select id from audiences
-    where org_id = ${orgId} and owner_id = ${person} and kind = 'private'`.execute(db);
-  const audience = own.rows[0]?.id;
+  const audience = await holdOwn(db, orgId, person);
   if (audience === undefined) return "already";
-  const head = await sql`select 1 from audience_head
-    where org_id = ${orgId} and audience_id = ${audience} for update`.execute(db);
-  if (head.rows.length === 0) return "already";
   const found = await sql<{ displayName: string; subject: string; administrator: boolean }>`
     select display_name, subject, administrator from principals
     where org_id = ${orgId} and id = ${person} and removed_at is null for update`.execute(db);
   const me = found.rows[0];
   if (me === undefined) return "already";
   if (me.administrator) return "administrator";
-  // Their sessions, before anything of theirs is changed: a write that names one, and arrives from
-  // here on, waits for the departure and finds it done (`moved.ts`). Without it a write could land
-  // between the statements that move what hangs off a session and the one that moves the session.
-  await sql`select id from sessions
-    where org_id = ${orgId} and principal_id = ${person} for update`.execute(db);
+  await holdSessions(db, orgId, person);
   return { audience, name: me.displayName, subject: me.subject };
 }
 
@@ -155,18 +172,20 @@ async function cutCitations(db: Db, orgId: string, audience: string): Promise<Cu
   return cuts.rows;
 }
 
-/**
- * The projects the moved rows name exist in the new organization (and a repository's choice,
- * which was about the people of the old one, is dropped; a named project's or a folder's stays,
- * with no group). Returns the keys, for the old organization to drop the ones nothing there names.
- */
 /** What is carried, from one organization to another: the person and their own audience. */
-interface Carried {
+export interface Carried {
   readonly from: string;
   readonly to: string;
   readonly person: { readonly id: string; readonly audience: string };
 }
 
+/**
+ * The projects the moved rows name exist in the new organization (and a repository's choice,
+ * which was about the people of the old one, is dropped; a named project's or a folder's stays,
+ * with no group). Returns the keys, for the old organization to drop the ones nothing there names.
+ * A project the team has already is taken up by an update that changes nothing, which locks it: a
+ * teammate deleting it as the person comes in waits, and cannot take it from under the moved rows.
+ */
 async function carryProjects(db: Db, { from, to, person }: Carried): Promise<string[]> {
   const named = await sql<{ project: string }>`
     select project from facts where org_id = ${from} and audience_id = ${person.audience}
@@ -179,15 +198,22 @@ async function carryProjects(db: Db, { from, to, person }: Carried): Promise<str
   );
   const keys = named.rows.map((row) => row.project);
   await sql`insert into projects (org_id, key, kind)
-    select ${to}, key, kind from projects where org_id = ${from} and key = any(${keys}::text[])`.execute(
-    db,
-  );
+    select ${to}, key, kind from projects where org_id = ${from} and key = any(${keys}::text[])
+    on conflict (org_id, key) do update set kind = projects.kind`.execute(db);
   await sql`delete from project_choices c using projects p
     where c.org_id = ${from} and c.principal_id = ${person.id}
       and p.org_id = c.org_id and p.key = c.project and p.kind = 'repository'`.execute(db);
   await sql`update project_choices set audience_id = null
     where org_id = ${from} and principal_id = ${person.id}`.execute(db);
   return keys;
+}
+
+/** A transaction for a move: the keys name rows of an organization that has not its parent row for a moment. */
+export function inMove<T>(db: Db, run: (trx: Db) => Promise<T>): Promise<T> {
+  return db.transaction().execute(async (trx) => {
+    await sql`set constraints all deferred`.execute(trx);
+    return run(trx);
+  });
 }
 
 /** Changes `org_id` on every row of the person's, table by table as `DEPARTURE` names them. */
@@ -227,6 +253,46 @@ async function dropUnnamed(db: Db, orgId: string, keys: readonly string[]): Prom
   );
 }
 
+/** What `relocate` moves and what it writes of its own. */
+export interface Relocation extends Carried {
+  readonly at: Date;
+  /** Ids for what the move itself writes: the flags on facts whose source moved or stayed. */
+  readonly id: NewId;
+}
+
+/**
+ * Moves the person's rows from one organization to another, under the locks the caller took: the
+ * old row ends as a removed person's, `lock` takes the heads of the groups that are touched (the
+ * person's own groups, the ones a cut citation flags, and the new organization's), and `arrive`
+ * makes the person live in the new organization.
+ */
+export async function relocate(
+  trx: Db,
+  move: Relocation,
+  lock: (groups: readonly string[]) => Promise<void>,
+  arrive: () => Promise<void>,
+): Promise<void> {
+  const { from, to, person, at, id } = move;
+  const cuts = await cutCitations(trx, from, person.audience);
+  const staying = cuts.filter((cut) => cut.audience !== person.audience);
+  const groups = [
+    ...new Set([
+      ...(await groupIdsOf(trx, from, person.id)),
+      ...staying.map((cut) => cut.audience),
+    ]),
+  ].sort();
+  await lock(groups);
+  await removeIn(trx, from, person.id, at);
+  await sql`update principals set subject = ${`left:${from}:${person.id}`}
+    where org_id = ${from} and id = ${person.id}`.execute(trx);
+  await arrive();
+  const keys = await carryProjects(trx, move);
+  await carryRows(trx, move);
+  await dropUnnamed(trx, from, keys);
+  for (const cut of cuts)
+    await flagCut(trx, cut.audience === person.audience ? to : from, cut, at, id);
+}
+
 /**
  * The person's departure. "left" once they are in a new organization of their own; "already" when
  * they are not live here (they left, or were removed, before this ran); "administrator" when they
@@ -237,32 +303,19 @@ export async function leaveIn(
   leaving: Leaving,
 ): Promise<"left" | "already" | "administrator"> {
   const { orgId, principalId, newOrgId, at, id } = leaving;
-  return db.transaction().execute(async (trx) => {
-    await sql`set constraints all deferred`.execute(trx);
+  return inMove(db, async (trx) => {
     const held = await hold(trx, orgId, principalId);
     if (typeof held === "string") return held;
     const person = { id: principalId, audience: held.audience };
-    const carried = { from: orgId, to: newOrgId, person };
-    const cuts = await cutCitations(trx, orgId, held.audience);
-    const staying = cuts.filter((cut) => cut.audience !== held.audience);
-    const groups = [
-      ...new Set([
-        ...(await groupIdsOf(trx, orgId, principalId)),
-        ...staying.map((cut) => cut.audience),
-      ]),
-    ].sort();
-    await lockHeads(trx, orgId, groups);
-
-    await removeIn(trx, orgId, principalId, at);
-    await sql`update principals set subject = ${`left:${orgId}:${principalId}`}
-      where org_id = ${orgId} and id = ${principalId}`.execute(trx);
-    await sql`insert into principals (org_id, id, display_name, subject, administrator)
-      values (${newOrgId}, ${principalId}, ${held.name}, ${held.subject}, true)`.execute(trx);
-    const keys = await carryProjects(trx, carried);
-    await carryRows(trx, carried);
-    await dropUnnamed(trx, orgId, keys);
-    for (const cut of cuts)
-      await flagCut(trx, cut.audience === held.audience ? newOrgId : orgId, cut, at, id);
+    await relocate(
+      trx,
+      { from: orgId, to: newOrgId, person, at, id },
+      (groups) => lockHeads(trx, orgId, groups),
+      async () => {
+        await sql`insert into principals (org_id, id, display_name, subject, administrator)
+          values (${newOrgId}, ${principalId}, ${held.name}, ${held.subject}, true)`.execute(trx);
+      },
+    );
     return "left";
   });
 }

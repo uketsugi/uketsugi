@@ -4,7 +4,7 @@
  * middleware or a fault throws is brought to the same shape by the one error handler.
  */
 import { API_ERROR_STATUS, TOKEN_ENV, type ErrorCode } from "@uketsugi/contracts";
-import { ToolFailure } from "@uketsugi/core";
+import { OrganizationChanged, ToolFailure } from "@uketsugi/core";
 import type { Context, ErrorHandler } from "hono";
 import { HTTPException } from "hono/http-exception";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
@@ -102,6 +102,18 @@ export function foreign(what: string): ToolFailure {
   });
 }
 
+/**
+ * A change that does not carry the signed-in session's own value: a page left open while the
+ * browser's sign-in changed (a join, a leave, another account), or a client that was not given it.
+ */
+export function staleSession(header: string): ToolFailure {
+  return new ToolFailure("forbidden", {
+    what: "This page was opened for a sign-in that has changed since.",
+    meaning: `Nothing was changed. A change from this server's own page carries its sign-in's value in the ${header} header, and this one did not.`,
+    next: "Reload the page. If you came here by an invitation link, open the link again.",
+  });
+}
+
 /** A store its host cannot copy while it serves: one kept on a PostgreSQL server. */
 export function noSnapshot(): ToolFailure {
   return new ToolFailure("unsupported", {
@@ -172,7 +184,11 @@ function refusedByMiddleware(c: Context, error: HTTPException): Response {
 /** The error handler of every route. `report` is told of what no caller could act on. */
 export function errorHandler(report: (error: unknown) => void): ErrorHandler {
   return (error, c) => {
-    if (error instanceof ToolFailure) return failed(c, error);
+    if (error instanceof ToolFailure) {
+      // A race told to a caller is told to the log too: one that goes on is a fault of ours.
+      if (error instanceof OrganizationChanged) report(error);
+      return failed(c, error);
+    }
     if (error instanceof HTTPException) return refusedByMiddleware(c, error);
     report(error);
     const what = "The server failed while handling the request.";

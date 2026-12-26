@@ -209,7 +209,7 @@ function folded(name: string): string {
 }
 
 /** The same name, however it was typed. */
-function sameName(a: string, b: string): boolean {
+export function sameName(a: string, b: string): boolean {
   return folded(a) === folded(b);
 }
 
@@ -228,7 +228,7 @@ function endsLeft(name: string): boolean {
 }
 
 /** The name as it is kept, or the refusal of what cannot be one: nothing, `you`, or more than a line. */
-function chosenName(given: string, next: string): string {
+export function chosenName(given: string, next: string): string {
   const name = given.trim();
   if (name === "" || sameName(name, UNNAMED) || UNREADABLE.test(name) || endsLeft(name)) {
     throw invalidInput(`"${given.replace(UNREADABLE_ALL, " ")}" cannot be a person's name.`, next);

@@ -23,6 +23,7 @@ import {
   type AppPorts,
   type Caller,
   type ClaimedJob,
+  type Holds,
   type DigestReport,
   type ToolFailure,
 } from "@uketsugi/core";
@@ -30,7 +31,8 @@ import { Hono, type Context, type MiddlewareHandler } from "hono";
 import { getPath } from "hono/utils/url";
 import { bodyLimit } from "hono/body-limit";
 import { checkEmbedder } from "./embedding.ts";
-import { apiRoutes, body } from "./api.ts";
+import { apiRoutes } from "./api.ts";
+import { body } from "./request.ts";
 import { createSignIn, sentByHost, tokenAuth, type AuthEnv, type Operator } from "./auth.ts";
 import { errorHandler, failed, HARNESS_REFUSALS, type HarnessRefusals } from "./errors.ts";
 import {
@@ -97,6 +99,15 @@ export interface Edition {
    * administrator the link (`POST /api/join-links`); left out, there is no such route.
    */
   readonly joinLink?: (secret: string) => string;
+  /**
+   * Whether the person who made an invitation still counts: an edition that can end that (the
+   * operator cutting somebody off) says so, and a link of one who does not count is a link that does
+   * not work, to look at and to press, the press asking it under the locks of the move, inside
+   * the join's transaction. It is given the store's handle on that transaction as its second
+   * argument and must read through it, with no lock: another connection would hold a second one of
+   * the pool for every join at once, and wait on rows the join holds. Left out, everybody counts.
+   */
+  readonly holds?: Holds;
   /**
    * Where a person may delete their own account (`DELETE /api/account`), what the edition says of
    * its backups beside it. Left out, the edition has no such route: the person who runs the

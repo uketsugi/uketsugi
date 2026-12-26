@@ -8,7 +8,7 @@ import {
   type CorePorts,
 } from "@uketsugi/core";
 import type { Hono, MiddlewareHandler } from "hono";
-import { body, onRecord, onRequest } from "./api.ts";
+import { body, onRecord, onRequest } from "./request.ts";
 import type { AuthEnv } from "./auth.ts";
 
 /** What only a person does to a fact of theirs: redact it, correct it, check it, show it and take it back. */

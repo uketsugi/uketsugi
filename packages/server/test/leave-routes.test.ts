@@ -4,7 +4,8 @@
  * session it had opens nothing, and a browser that did not press it must sign in again.
  */
 import { API_CSRF_HEADER, type DashboardSession } from "@uketsugi/contracts";
-import { acceptInvitation, makeInvitation, type Caller } from "@uketsugi/core";
+import { makeInvitation, type Caller } from "@uketsugi/core";
+import { joinedBy } from "@uketsugi/testkit";
 import { Hono } from "hono";
 import { afterEach, describe, expect, test } from "vitest";
 import { composeServer, openLocalPorts, type Edition } from "../src/index.ts";
@@ -19,7 +20,7 @@ async function opened(hosted: boolean) {
   const local = await openLocalPorts({ requireToken: true });
   closing.push(() => local.close());
   const { secret } = await makeInvitation(local.ports, local.owner, { name: "ann" });
-  const bob = await acceptInvitation(local.ports, secret, {
+  const bob = await joinedBy(local.ports, secret, {
     displayName: "bob",
     subject: "https://idp.example#bob",
   });

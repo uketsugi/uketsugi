@@ -5,12 +5,12 @@
  */
 import { createHash } from "node:crypto";
 import { MemoryMoved, type ErasedAccount, type LeftTeam } from "@uketsugi/core";
-import type { Kysely } from "kysely";
+import { sql, type Kysely } from "kysely";
 import { groupIdsOf, groupRows, lockHeads } from "./audiences.ts";
 import { endCredentials } from "./credentials.ts";
 import type { Db } from "./codec.ts";
 import type { StoreExtension } from "./extension.ts";
-import { forgetAuthored } from "./forget.ts";
+import { deleteSessions, dropIfUnheld, forgetAuthored } from "./forget.ts";
 import { movedOn } from "./moved.ts";
 
 /** What the name of an account that was deleted reads as, wherever a name is shown. */
@@ -87,9 +87,18 @@ export async function eraseResidue(
     .where("orgId", "=", orgId)
     .where("principalId", "=", id)
     .execute();
-  for (const table of ["sessions", "projectChoices", "projectNames"] as const) {
+  const { rows: held } = await sql<{ project: string }>`select project from sessions
+    where org_id = ${orgId} and principal_id = ${id}
+    union select project from project_choices where org_id = ${orgId} and principal_id = ${id}
+    union select project from project_names where org_id = ${orgId} and principal_id = ${id}`.execute(
+    db,
+  );
+  const sessions = await deleteSessions(db, orgId, id);
+  for (const table of ["projectChoices", "projectNames"] as const) {
     await db.deleteFrom(table).where("orgId", "=", orgId).where("principalId", "=", id).execute();
   }
+  // A project nobody else holds is not left behind to say that it was there.
+  for (const { project } of held) await dropIfUnheld(db, orgId, project);
   const credentials = await db
     .deleteFrom("credentials")
     .where("orgId", "=", orgId)
@@ -102,7 +111,12 @@ export async function eraseResidue(
     .where("orgId", "=", orgId)
     .where("id", "=", id)
     .execute();
-  return { credentials: Number(credentials.numDeletedRows), facts, tasks };
+  return {
+    credentials: Number(credentials.numDeletedRows),
+    facts,
+    tasks,
+    sessions,
+  };
 }
 
 /** The person leaves their organization's people and its groups, and their credentials end; 0 when they had left already. */
@@ -165,21 +179,45 @@ export async function eraseAccountIn(
     );
     const there = await eraseResidue(trx, left.orgId, id, false);
     await extension?.erasing?.(trx as Kysely<unknown>, left.orgId, id, subject);
-    erased = { ...erased, facts: erased.facts + there.facts, tasks: erased.tasks + there.tasks };
+    erased = {
+      ...erased,
+      facts: erased.facts + there.facts,
+      tasks: erased.tasks + there.tasks,
+      sessions: erased.sessions + there.sessions,
+    };
   }
   return erased;
 }
 
-/** The organizations other than `except` that hold a row of the person, whom they have left, oldest first. */
-export function leftTeamsIn(db: Db, principalId: string, except: string): Promise<LeftTeam[]> {
+/**
+ * The organizations other than `except` that hold a row of the person, whom they have left, oldest
+ * first. `teams` leaves out an organization the person was alone in, which is not a team they left.
+ */
+export function leftTeamsIn(
+  db: Db,
+  principalId: string,
+  except: string,
+  teams = false,
+): Promise<LeftTeam[]> {
   return db
-    .selectFrom("principals")
-    .select(["orgId", "removedAt as leftAt"])
-    .where("id", "=", principalId)
-    .where("orgId", "<>", except)
-    .where("removedAt", "is not", null)
-    .orderBy("removedAt")
-    .orderBy("orgId")
+    .selectFrom("principals as p")
+    .select(["p.orgId", "p.removedAt as leftAt"])
+    .where("p.id", "=", principalId)
+    .where("p.orgId", "<>", except)
+    .where("p.removedAt", "is not", null)
+    .$if(teams, (query) =>
+      query.where((eb) =>
+        eb.exists(
+          eb
+            .selectFrom("principals as other")
+            .select("other.id")
+            .whereRef("other.orgId", "=", "p.orgId")
+            .whereRef("other.id", "<>", "p.id"),
+        ),
+      ),
+    )
+    .orderBy("p.removedAt")
+    .orderBy("p.orgId")
     .$castTo<LeftTeam>()
     .execute();
 }

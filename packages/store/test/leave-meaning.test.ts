@@ -261,14 +261,13 @@ onEachHost("what leaving means", (open) => {
     const rows =
       await host.rows(`select org_id as o, display_name as n, subject as s, removed_at is null as live
       from principals where id = '${s.bob.principalId}' order by live`);
-    expect(rows).toHaveLength(2);
-    const [left, was] = rows;
-    expect(left).toMatchObject({ n: "deleted account", live: false });
-    expect(was).toMatchObject({ n: "deleted account", live: false });
-    // Only the row that was live keeps the hash of the subject, the one left behind keeps neither.
+    // His own organization before he joined the team, the team, and the one he left it for.
+    expect(rows).toHaveLength(3);
+    for (const row of rows) expect(row).toMatchObject({ n: "deleted account", live: false });
+    // Only the row that was live keeps the hash of the subject, the ones left behind keep neither.
     const subjects = rows.map((row) => String(row.s));
     expect(subjects.filter((value) => value.startsWith("erased:"))).toHaveLength(1);
-    expect(subjects.filter((value) => value.startsWith("left:"))).toHaveLength(1);
+    expect(subjects.filter((value) => value.startsWith("left:"))).toHaveLength(2);
     expect(subjects.join(" ")).not.toContain(subject);
   });
 });

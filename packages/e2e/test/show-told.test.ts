@@ -3,9 +3,9 @@
  * screen, and by nothing else: the fact page's question and its answer, what the group then reads,
  * what ends the agreement, and what it never reaches.
  */
+import { joinedBy } from "@uketsugi/testkit";
 import { DELETE_ACCOUNT_WORDS } from "@uketsugi/contracts";
 import {
-  acceptInvitation,
   confirmFact,
   correctFact,
   deleteAccount,
@@ -350,7 +350,7 @@ describeUseCases("what a person who leaves shows", (w) => {
     await leaveTeam(g.ports, await g.again(g.bob));
     // Another person takes the name he had.
     const invitation = await makeInvitation(g.ports, await g.again(g.ann), {});
-    const newcomer = await acceptInvitation(g.ports, invitation.secret, {
+    const newcomer = await joinedBy(g.ports, invitation.secret, {
       displayName: "bob",
       subject: "idp#bob2",
     });

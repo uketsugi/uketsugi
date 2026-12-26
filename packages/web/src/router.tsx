@@ -14,6 +14,7 @@ import { ActivityPage, PERIODS } from "./pages/activity.tsx";
 import { ConnectPage } from "./pages/connect.tsx";
 import { FactsPage } from "./pages/facts.tsx";
 import { GroupsPage } from "./pages/groups.tsx";
+import { JoinPage } from "./pages/join.tsx";
 import { PlanPage } from "./pages/plan.tsx";
 import { ProjectsPage } from "./pages/projects.tsx";
 import { TasksPage } from "./pages/tasks.tsx";
@@ -98,6 +99,12 @@ const groups = createRoute({
   component: GroupsPage,
 });
 
+const join = createRoute({
+  getParentRoute: () => root,
+  path: "/join",
+  component: JoinPage,
+});
+
 const yourData = createRoute({
   getParentRoute: () => root,
   path: "/your-data",
@@ -128,6 +135,7 @@ const routeTree = root.addChildren([
   activity,
   projects,
   groups,
+  join,
   yourData,
   plan,
   connect,

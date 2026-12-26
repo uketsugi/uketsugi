@@ -12,7 +12,7 @@ import { behindOf } from "./chain.ts";
 import { actorColumns, scoped, uuidsOf, type Db } from "./codec.ts";
 import { groupIdsOf } from "./audiences.ts";
 import { SqlDirectory } from "./directory.ts";
-import { audienceMoved } from "./moved.ts";
+import { audienceMoved, inWords } from "./moved.ts";
 import type { StoreExtension } from "./extension.ts";
 import { SqlProjects } from "./projects.ts";
 import { SqlFacts, SqlUnitFacts } from "./facts.ts";
@@ -274,7 +274,7 @@ function outsideUnits<T extends object>(mark: UnitMark, name: string, repo: T): 
       if (typeof member !== "function") return member;
       return async (...args: unknown[]): Promise<unknown> => {
         refuseInsideUnit(mark, `store.${name}.${String(key)}`);
-        return (member as (...args: unknown[]) => unknown).apply(target, args);
+        return inWords(async () => (member as (...args: unknown[]) => unknown).apply(target, args));
       };
     },
   });
@@ -289,18 +289,20 @@ export function createStore(db: Db, close: () => Promise<void>, extension?: Stor
   return {
     async unit(target, fn) {
       refuseInsideUnit(mark, "store.unit");
-      return db.transaction().execute(async (trx) => {
-        const heads = new Heads(trx, target.orgId);
-        await heads.lock(target.audienceId);
-        const state = { open: true };
-        const result = await mark
-          .run(state, async () => fn(unitOver(trx, target, heads)))
-          .finally(() => {
-            state.open = false;
-          });
-        await heads.save();
-        return result;
-      });
+      return inWords(() =>
+        db.transaction().execute(async (trx) => {
+          const heads = new Heads(trx, target.orgId);
+          await heads.lock(target.audienceId);
+          const state = { open: true };
+          const result = await mark
+            .run(state, async () => fn(unitOver(trx, target, heads)))
+            .finally(() => {
+              state.open = false;
+            });
+          await heads.save();
+          return result;
+        }),
+      );
     },
     facts: outsideUnits(mark, "facts", new SqlFacts(db)),
     search: outsideUnits(mark, "search", new SqlSearch(db)),

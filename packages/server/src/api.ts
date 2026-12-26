@@ -15,10 +15,8 @@ import { getConnInfo } from "@hono/node-server/conninfo";
 import {
   SIGN_IN_PATH,
   type AccountDeletion,
-  type ApiRequests,
   type HostProof,
   type NewProjectRequest,
-  type JoinLink,
   type AdministratorHandover,
   type GroupMember,
   type GroupNamed,
@@ -45,7 +43,6 @@ import {
   exportMarkdown,
   factDetail,
   invitePerson,
-  leaveTeam,
   listFacts,
   listGroups,
   listPeople,
@@ -53,7 +50,6 @@ import {
   listRulings,
   listTasks,
   makeGroup,
-  makeInvitation,
   namePerson,
   projectContents,
   removeFromGroup,
@@ -63,17 +59,14 @@ import {
   revertRuling,
   revokeToken,
   taskDetail,
-  validateRequest,
   type App,
   type AppPorts,
-  type Caller,
 } from "@uketsugi/core";
 import { factRoutes } from "./fact-routes.ts";
 import { Hono, type Context, type MiddlewareHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { every, some } from "hono/combine";
 import { ipRestriction } from "hono/ip-restriction";
-import { validator } from "hono/validator";
 import {
   hostAuth,
   hostProof,
@@ -84,6 +77,8 @@ import {
   type SignIn,
 } from "./auth.ts";
 import type { Edition } from "./compose.ts";
+import { onRecord, onRequest, query, body } from "./request.ts";
+import { teamRoutes } from "./team-routes.ts";
 import { connectInfo, withoutToken } from "./connect.ts";
 import { signInRoutes } from "./session-routes.ts";
 import { signsIn, wordsOf } from "./dashboard-words.ts";
@@ -122,36 +117,6 @@ export interface ApiDeps {
 /** The largest request body `/api` reads: what a hook sends holds an agent's last message, not a file. */
 const MAX_BODY_BYTES = 256 * 1024;
 
-/** Checks a request's query against its schema in the contract; a mismatch is a failure in the one shape. */
-function query<N extends keyof ApiRequests>(name: N) {
-  return validator("query", (sent) => validateRequest(name, "query", sent));
-}
-
-/** The same for a JSON body. */
-export function body<N extends keyof ApiRequests>(name: N) {
-  return validator("json", (sent) => validateRequest(name, "body", sent));
-}
-
-/**
- * One use case for the person the request is signed in as, given the id its path names and what
- * the request sent (its JSON body or its query, already checked against its schema).
- */
-export const onRequest =
-  <S, R>(
-    from: "json" | "query" | null,
-    use: (caller: Caller, id: string, sent: S) => Promise<R>,
-    status: 200 | 201 = 200,
-  ) =>
-  async (c: Context<AuthEnv>): Promise<Response> => {
-    const sent: unknown =
-      from === null ? undefined : from === "json" ? await c.req.json() : c.req.query();
-    return c.json(await use(c.get("caller"), c.req.param("id") ?? "", sent as S), status);
-  };
-
-/** The same for a use case that needs nothing but the record the path names. */
-export const onRecord = <R>(use: (caller: Caller, id: string) => Promise<R>) =>
-  onRequest(null, (caller, id) => use(caller, id));
-
 /** A caller on this machine, by the address the connection comes from. */
 const onThisMachine = ipRestriction(getConnInfo, { allowList: [...LOOPBACK_ADDRESSES] });
 
@@ -164,26 +129,8 @@ type PersonRouteArgs = [
 
 /** The groups of an organization: made, filled and emptied by its administrator, and its invitation link where the edition has one. */
 function groupRoutes(...[api, { ports, edition, signIn }, inPerson]: PersonRouteArgs): void {
-  const { joinLink } = edition;
-  if (joinLink !== undefined) {
-    api.post("/join-links", inPerson, body("JoinLinkRequest"), async (c) => {
-      const { secret, expires_at } = await makeInvitation(
-        ports,
-        c.get("caller"),
-        c.req.valid("json"),
-      );
-      return c.json({ link: joinLink(secret), expires_at } satisfies JoinLink, 201);
-    });
-    // Where people sign in through a provider, leaving takes a person's own memory to an
-    // organization of their own. This browser goes on there with a session of its own: the
-    // value the old one held, which any other tab of the browser still sends, opens nothing.
-    api.post("/team/leave", inPerson, async (c) => {
-      const now = await leaveTeam(ports, c.get("caller"));
-      signIn.end(c);
-      signIn.open(c, now);
-      return c.body(null, 204);
-    });
-  }
+  const { joinLink, holds } = edition;
+  if (joinLink !== undefined) teamRoutes(api, { ports, signIn, joinLink, holds }, inPerson);
   api.post(
     "/groups",
     inPerson,

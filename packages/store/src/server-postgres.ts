@@ -238,6 +238,10 @@ function connectPool(connectionString: string): Db {
   // A connection the server cut while it sat idle. The pool has dropped it and the next statement
   // opens another; without a listener Node would end the process over it.
   pool.on("error", () => undefined);
+  // A connection a request is using when its backend goes (a managed database that restarts, an
+  // administrator's session kill). The request is told through its own statement; the connection's
+  // event is heard here, and without a listener it ends the server.
+  pool.on("connect", (client) => client.on("error", () => undefined));
   return connect(new PostgresDialect({ pool }));
 }
 

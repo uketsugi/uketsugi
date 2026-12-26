@@ -245,6 +245,7 @@ export interface ContractTypes {
   NewProjectRequest?: NewProjectRequest;
   ClaudeCodeHook?: ClaudeCodeHook;
   ProjectChoiceRequest?: ProjectChoiceRequest;
+  JoinRequest?: JoinRequest;
   GroupNamed?: GroupNamed;
   PersonName?: PersonName;
   CheckoutRequest?: CheckoutRequest;
@@ -280,6 +281,8 @@ export interface ContractTypes {
   BillingLink?: BillingLink;
   BillingPage?: BillingPage;
   JoinLink?: JoinLink;
+  JoinResult?: JoinResult;
+  JoinLook?: JoinLook;
   ClaudeCodeHookOutput?: ClaudeCodeHookOutput;
   ProjectChoice?: ProjectChoice;
   PeopleList?: PeopleList;
@@ -910,6 +913,19 @@ export interface ProjectChoiceRequest {
    * With `shared`: the group of the person's to share with. Left out, `everyone`. A project shared with a group is made private before it is shared with another.
    */
   group?: string;
+}
+/**
+ * `POST /api/team/join/look` and `POST /api/team/join`: the invitation the Join page showed, by the secret in its link, and for the second the name the person gives in the team.
+ */
+export interface JoinRequest {
+  /**
+   * The secret of the invitation's link.
+   */
+  invitation: string;
+  /**
+   * What the person is called in the team; only the second route takes it.
+   */
+  name?: string;
 }
 /**
  * `POST /api/groups`: makes a group of the organization's people. Only the organization's administrator makes one.
@@ -1940,6 +1956,34 @@ export interface JoinLink {
   expires_at: string;
 }
 /**
+ * `POST /api/team/join`: the person is in the team, and this browser has a session there. `already` is true when they were in it before this press, as a second press of the button finds them.
+ */
+export interface JoinResult {
+  already: boolean;
+}
+/**
+ * `POST /api/team/join/look`: what the Join page shows of an invitation to the signed-in person, and changes nothing. `refusal` is the sentence that says why they cannot join, with what to do; `null` when they can.
+ */
+export interface JoinLook {
+  /**
+   * The administrator's name, whose team it is; null when the link's team is not there.
+   */
+  team: string | null;
+  /**
+   * How many people are in the team.
+   */
+  people: number;
+  /**
+   * The name the person is called by now; null while they have given none.
+   */
+  your_name: string | null;
+  /**
+   * How many facts of the organization the person is in now were written by people who have left it, and cannot be read after the join.
+   */
+  unreadable_facts: number;
+  refusal: string | null;
+}
+/**
  * `POST /api/hooks/claude-code`: the hook's output, as Claude Code reads it. Empty for every event but `SessionStart`.
  */
 export interface ClaudeCodeHookOutput {
@@ -2383,6 +2427,7 @@ export interface ApiRequests {
   NewProjectRequest: NewProjectRequest;
   ClaudeCodeHook: ClaudeCodeHook;
   ProjectChoiceRequest: ProjectChoiceRequest;
+  JoinRequest: JoinRequest;
   GroupNamed: GroupNamed;
   PersonName: PersonName;
   CheckoutRequest: CheckoutRequest;

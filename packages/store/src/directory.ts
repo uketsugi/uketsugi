@@ -7,6 +7,8 @@ import type {
   Group,
   GroupMembers,
   InvitationRecord,
+  Joined,
+  Joining,
   Leaving,
   LeftTeam,
   KnownSubject,
@@ -20,6 +22,7 @@ import type { Selectable } from "kysely";
 import type { StoreExtension } from "./extension.ts";
 import { handOverIn } from "./administrator.ts";
 import { eraseAccountIn, erasedSubject, leftTeamsIn, removeIn } from "./erase.ts";
+import { joinIn, unreadableIn } from "./join-team.ts";
 import { leaveIn } from "./move.ts";
 import { movedOn } from "./moved.ts";
 import { renameIn } from "./rename.ts";
@@ -268,26 +271,8 @@ export class SqlDirectory extends Repo implements DirectoryRepo {
     return row ?? null;
   }
 
-  async joinWithInvitation(
-    seed: PrincipalSeed,
-    everyoneId: string,
-    tokenHash: string,
-    at: Date,
-  ): Promise<boolean> {
-    return this.db.transaction().execute(async (trx) => {
-      const used = await trx
-        .updateTable("invitations")
-        .set({ usedAt: at })
-        .where("tokenHash", "=", toBytes(tokenHash))
-        .where("orgId", "=", seed.orgId)
-        .where("usedAt", "is", null)
-        .where("expiresAt", ">", at)
-        .executeTakeFirst();
-      if (used.numUpdatedRows === 0n) return false;
-      await insertPrincipal(trx, seed);
-      await joinEveryone(trx, seed.orgId, everyoneId, seed.principalId);
-      return true;
-    });
+  join(joining: Joining): Promise<Joined> {
+    return joinIn(this.db, joining);
   }
 
   /** The organization's people, or those removed from it; ids are UUIDv7, so their order is the order they were added in. */
@@ -311,10 +296,14 @@ export class SqlDirectory extends Repo implements DirectoryRepo {
   }
 
   eraseAccount(orgId: string, person: string, at: Date): Promise<ErasedAccount | null> {
-    const nobody = { credentials: 0, facts: 0, tasks: 0 };
+    const nobody = { credentials: 0, facts: 0, tasks: 0, sessions: 0 };
     return this.ofPerson<ErasedAccount | null>(person, nobody, (trx, id) =>
       eraseAccountIn(trx, this.extension, orgId, id, at),
     );
+  }
+
+  unreadableAfterJoin(orgId: string, principalId: string): Promise<number> {
+    return unreadableIn(this.db, orgId, principalId);
   }
 
   leave(leaving: Leaving): Promise<"left" | "already" | "administrator"> {
@@ -326,7 +315,7 @@ export class SqlDirectory extends Repo implements DirectoryRepo {
   }
 
   leftTeams(principalId: string, except: string): Promise<LeftTeam[]> {
-    return leftTeamsIn(this.db, principalId, except);
+    return leftTeamsIn(this.db, principalId, except, true);
   }
 
   /** A transaction of work on a person; `none` for an id that is no uuid. */

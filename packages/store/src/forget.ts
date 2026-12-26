@@ -42,19 +42,39 @@ export async function forgetProject(
     .where("project", "=", project)
     .execute();
   await deleteRecords(db, orgId, facts, tasks);
-  // Sessions, each with its note and turns, and the person's choice for the project.
-  const sessions = await db
-    .deleteFrom("sessions")
-    .where("orgId", "=", orgId)
-    .where("principalId", "=", person)
-    .where("project", "=", project)
-    .executeTakeFirst();
+  const sessions = await deleteSessions(db, orgId, person, project);
+  // The person's choice for the project.
   await sql`delete from project_choices
     where org_id = ${orgId} and principal_id = ${person} and project = ${project}`.execute(db);
   // Their other names for it go too: a name needs the project it means.
   await sql`delete from project_names
     where org_id = ${orgId} and principal_id = ${person} and project = ${project}`.execute(db);
-  // The project's own record, unless somebody's session or choice still names it.
+  await dropIfUnheld(db, orgId, project);
+  return {
+    facts: facts.length,
+    tasks: tasks.length,
+    sessions,
+  };
+}
+
+/** Deletes a person's sessions, each with its note and turns: those of one project, or all; returns how many. */
+export async function deleteSessions(
+  db: Db,
+  orgId: string,
+  person: string,
+  project?: string,
+): Promise<number> {
+  const gone = await db
+    .deleteFrom("sessions")
+    .where("orgId", "=", orgId)
+    .where("principalId", "=", person)
+    .$if(project !== undefined, (query) => query.where("project", "=", project ?? ""))
+    .executeTakeFirst();
+  return Number(gone.numDeletedRows);
+}
+
+/** The project's own record, unless a session, a choice or a name of somebody's still names it. */
+export async function dropIfUnheld(db: Db, orgId: string, project: string): Promise<void> {
   await db
     .deleteFrom("projects")
     .where("orgId", "=", orgId)
@@ -69,11 +89,6 @@ export async function forgetProject(
       sql<boolean>`not exists (select 1 from project_names n where n.org_id = ${orgId} and n.project = ${project})`,
     )
     .execute();
-  return {
-    facts: facts.length,
-    tasks: tasks.length,
-    sessions: Number(sessions.numDeletedRows),
-  };
 }
 
 /**

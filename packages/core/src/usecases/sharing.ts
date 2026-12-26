@@ -104,6 +104,8 @@ async function reconcile(
 
 /** Brings everything the person shared in a project home to their own audience, as keeping it private does. */
 export async function bringHome(ports: MovePorts, place: Place, project: string): Promise<void> {
+  // The group the project is shared with, and the others a move may reach, in the order of their ids.
+  await reachAll(place);
   const shared = await place.shared();
   if (shared !== null) {
     await reconcile(ports, { ...place, treatment: "private", group: null }, shared, project);

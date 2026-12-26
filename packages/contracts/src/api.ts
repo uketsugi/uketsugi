@@ -40,6 +40,8 @@
  * | POST   | `/api/name`               | cookie             | `PersonName`           | 204                    |
  * | POST   | `/api/join-links`         | cookie             | `JoinLinkRequest`      | `JoinLink`             |
  * | POST   | `/api/team/leave`         | cookie             | none                   | 204, new cookie set    |
+ * | POST   | `/api/team/join/look`     | cookie             | `JoinRequest`          | `JoinLook`             |
+ * | POST   | `/api/team/join`          | cookie             | `JoinRequest`          | `JoinResult`, new cookie set |
  *   (only on a server whose edition signs people in itself)
  * | GET    | `/api/billing`            | cookie             | none                   | `BillingPage`          |
  * | POST   | `/api/billing/checkout`   | cookie             | `CheckoutRequest`      | `BillingLink`          |

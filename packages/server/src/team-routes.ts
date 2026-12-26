@@ -1,0 +1,67 @@
+/**
+ * Where people sign in through a provider, the routes of a person's team: the link that brings
+ * someone in, and the two ways a person changes team, each taking their memory with them. The
+ * browser that presses goes on in the new organization with a session of its own: the value the
+ * old one held, which any other tab of the browser still sends, opens nothing.
+ */
+import type { JoinLink, JoinRequest, JoinResult } from "@uketsugi/contracts";
+import {
+  joinTeam,
+  leaveTeam,
+  lookAtInvitation,
+  makeInvitation,
+  type AppPorts,
+  type Holds,
+} from "@uketsugi/core";
+import type { Hono, MiddlewareHandler } from "hono";
+import type { AuthEnv, SignIn } from "./auth.ts";
+import { body, onRequest } from "./request.ts";
+
+export function teamRoutes(
+  api: Hono<AuthEnv>,
+  deps: {
+    ports: AppPorts;
+    signIn: SignIn;
+    joinLink: (secret: string) => string;
+    holds?: Holds | undefined;
+  },
+  inPerson: MiddlewareHandler<AuthEnv>,
+): void {
+  const { ports, signIn, joinLink, holds } = deps;
+  api.post("/join-links", inPerson, body("JoinLinkRequest"), async (c) => {
+    const { secret, expires_at } = await makeInvitation(
+      ports,
+      c.get("caller"),
+      c.req.valid("json"),
+    );
+    return c.json({ link: joinLink(secret), expires_at } satisfies JoinLink, 201);
+  });
+  api.post("/team/leave", inPerson, async (c) => {
+    const now = await leaveTeam(ports, c.get("caller"));
+    signIn.end(c);
+    signIn.open(c, now);
+    return c.body(null, 204);
+  });
+  // The Join page shows the invitation to the person who opened it, and their press joins them to
+  // the team that page showed. Both go through the session's own check, as every change does.
+  api.post(
+    "/team/join/look",
+    inPerson,
+    body("JoinRequest"),
+    onRequest("json", (caller, _id, said: JoinRequest) =>
+      lookAtInvitation(ports, caller, said, holds),
+    ),
+  );
+  api.post("/team/join", inPerson, body("JoinRequest"), async (c) => {
+    const { caller, already } = await joinTeam(
+      ports,
+      c.get("caller"),
+      await c.req.json<JoinRequest>(),
+      holds,
+    );
+    signIn.end(c);
+    signIn.open(c, caller);
+    const result: JoinResult = { already };
+    return c.json(result);
+  });
+}

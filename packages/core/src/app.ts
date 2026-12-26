@@ -21,7 +21,7 @@ import { sessionBrief } from "./brief-sources.ts";
 import type { ComposedBrief } from "./brief.ts";
 import type { CallContext } from "./context.ts";
 import type { Caller, Session } from "./domain.ts";
-import { ToolFailure, internal } from "./failure.ts";
+import { OrganizationChanged, ToolFailure, internal } from "./failure.ts";
 import type { CorePorts, Identity } from "./ports.ts";
 import {
   isPersonal,
@@ -249,7 +249,9 @@ export function createApp(ports: AppPorts, options: AppOptions = {}): App {
           isError: false,
         };
       } catch (error) {
-        if (!(error instanceof ToolFailure)) options.onError?.(error);
+        if (!(error instanceof ToolFailure) || error instanceof OrganizationChanged) {
+          options.onError?.(error);
+        }
         return failedResult(error instanceof ToolFailure ? error : internal());
       }
     },

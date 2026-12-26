@@ -164,6 +164,14 @@ const SWEEP: Record<string, { outcome: Outcome; call?: (c: Ctx) => Promise<unkno
   },
   listPeople: { outcome: "shows", call: (c) => core.listPeople(ports(c), c.s.bob) },
   "app.current": { outcome: "shows", call: (c) => c.s.app.current(c.s.bob) },
+  joinTeam: {
+    outcome: "refused",
+    call: (c) => core.joinTeam(ports(c), c.s.bob, { invitation: "ukv_none" }),
+  },
+  lookAtInvitation: {
+    outcome: "moved",
+    call: (c) => core.lookAtInvitation(ports(c), c.s.bob, { invitation: "ukv_none" }),
+  },
   // Where a person's sign-in is a token of the server's own: nobody there can leave.
   acceptToken: { outcome: "personal server" },
   ensureOwner: { outcome: "personal server" },
@@ -187,6 +195,7 @@ const SWEEP: Record<string, { outcome: Outcome; call?: (c: Ctx) => Promise<unkno
       "UnknownToolError",
       "servedByModel",
       "MemoryMoved",
+      "OrganizationChanged",
       "ToolFailure",
       "validateRequest",
       "createWorker",
@@ -194,7 +203,6 @@ const SWEEP: Record<string, { outcome: Outcome; call?: (c: Ctx) => Promise<unkno
       "createTokenIdentity",
       "principalSeed",
       "RevokedTokenError",
-      "acceptInvitation",
       "newSession",
       "hookProject",
       "isUuid",

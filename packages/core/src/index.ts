@@ -22,7 +22,7 @@ export type {
 export { createApp, failedResult, UnknownToolError } from "./app.ts";
 export type { App, AppPorts, ToolCallResult } from "./app.ts";
 export { scopeOf, servedByModel } from "./context.ts";
-export { MemoryMoved, ToolFailure } from "./failure.ts";
+export { MemoryMoved, OrganizationChanged, ToolFailure } from "./failure.ts";
 export { validateRequest } from "./validate.ts";
 export { createWorker } from "./jobs/worker.ts";
 export { armDigest } from "./digest/arm.ts";
@@ -49,7 +49,6 @@ export {
   UNNAMED,
 } from "./identity.ts";
 export {
-  acceptInvitation,
   addToGroup,
   handOver,
   INVITATION_DAYS,
@@ -59,6 +58,7 @@ export {
   makeInvitation,
   removeFromGroup,
 } from "./groups.ts";
+export { joinTeam, lookAtInvitation, type Holds } from "./join.ts";
 export { newSession, SESSION_IDLE_MS, type ClientInfo } from "./sessions.ts";
 export { DEFAULT_TASK_LEASE_MS } from "./tasks/lease.ts";
 export { createNamedProject, hookProject, listProjects } from "./project.ts";

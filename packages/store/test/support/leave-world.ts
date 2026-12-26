@@ -4,7 +4,6 @@
  * provider: Ann made it and runs it, Bob and Cy came with her invitations.
  */
 import {
-  acceptInvitation,
   createApp,
   type App,
   createTokenIdentity,
@@ -19,6 +18,7 @@ import {
   FakeClock,
   FakeEmbedder,
   FakeIdGen,
+  joinedBy,
   onTestServer,
   TEST_POSTGRES_URL,
   toolCaller,
@@ -82,6 +82,8 @@ export interface People {
   readonly join: (name: string) => Promise<Caller>;
   /** What the provider's token makes of a subject: the person live now. */
   readonly signIn: (name: string) => Promise<Caller>;
+  /** The secret of a new link of the administrator's. */
+  readonly invite: () => Promise<string>;
 }
 
 /** `tag` makes the three people's subjects this organization's own, so that a host can hold several. */
@@ -95,7 +97,7 @@ export async function organizationOfThree(store: Store, seed = 41, tag = ""): Pr
   const ann = await signIn(`ann${tag}`);
   const join = async (name: string): Promise<Caller> => {
     const { secret } = await makeInvitation(ports, ann, {});
-    return acceptInvitation(ports, secret, {
+    return joinedBy(ports, secret, {
       displayName: name,
       subject: `https://idp.example#${name}`,
     });
@@ -113,6 +115,7 @@ export async function organizationOfThree(store: Store, seed = 41, tag = ""): Pr
     join: (name) => join(`${name}${tag}`),
     calls: (who, project) => toolCaller(app, who, CLIENT, project),
     signIn,
+    invite: async () => (await makeInvitation(ports, ann, {})).secret,
   };
 }
 

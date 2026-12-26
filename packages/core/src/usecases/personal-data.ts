@@ -4,9 +4,11 @@
  * notes their agents left on tasks and in sessions, and their choices of projects. What they only
  * read is not.
  *
- * Deleting an account is deleting each project the person works in (`deleteProject`, which brings
- * what they shared home first and flags the facts that cited it), then what no project holds: their
- * confirmations and notes on other people's records, their credentials, and their name. The row of
+ * Deleting an account flags the facts that cite what the person shared, then deletes everything of
+ * theirs in one transaction under their own row (`eraseAccount`): their facts and tasks wherever
+ * they now are, their projects, sessions and choices, their confirmations and notes on other
+ * people's records, their credentials, and their name. It is done in full or it changes nothing,
+ * whatever a leave, a join, a removal or a hand-over does at the same time. The row of
  * the account stays with no name, so a person removed this way is refused at sign-in as one an
  * operator removed is. The log keeps what it holds of acts they did on other people's records, which
  * are ids and codes and no text, under that row.
@@ -17,7 +19,6 @@ import {
   type AccountDeleted,
   type AccountDeletion,
   type MyData,
-  type ProjectContents,
 } from "@uketsugi/contracts";
 import { scopeOf } from "../context.ts";
 import type { Caller, Group, ReadScope } from "../domain.ts";
@@ -29,7 +30,6 @@ import type { LeftTeam } from "../store-port.ts";
 import { listProjects } from "../project.ts";
 import { allFacts, factSection } from "./facts/export.ts";
 import { flagCiting } from "./facts/write.ts";
-import { deleteProject } from "./forget-project.ts";
 
 type Ports = Pick<CorePorts, "store" | "clock" | "ids" | "embedder">;
 
@@ -250,31 +250,38 @@ async function contentsHere(ports: Ports, caller: Caller): Promise<AccountConten
 }
 
 /**
- * What the person shared with a group they have since left, or with the groups of a team they
- * left, sits there out of their reach as a person; the facts there that cite it are flagged as
- * `deleteProject` flags the ones in the groups they are in.
+ * Flags the facts that cite what the person wrote in a group, one they are in or one they have
+ * left, or in a group of a team they left: doubt travels one step, as it does when a project is
+ * deleted. It runs before the deletion, since a deleted fact takes the citations to it, and it
+ * changes nothing the person holds: a deletion that is then refused leaves flags on facts that
+ * cite what is still there, which the next try finds raised already.
  */
-async function flagWhatCitedLeftGroups(ports: Ports, caller: Caller): Promise<void> {
+async function flagWhatCitedTheirGroups(ports: Ports, caller: Caller): Promise<void> {
   const teams = [
-    { orgId: caller.orgId, mine: new Set(caller.groups.map((group) => group.id)) },
-    ...(await ports.store.directory.leftTeams(caller.principalId, caller.orgId)).map((team) => ({
-      orgId: team.orgId,
-      mine: new Set<string>(),
-    })),
+    caller.orgId,
+    ...(await ports.store.directory.leftTeams(caller.principalId, caller.orgId)).map(
+      (team) => team.orgId,
+    ),
   ];
-  for (const { orgId, mine } of teams) {
-    const left = (await ports.store.directory.groups(orgId)).filter((group) => !mine.has(group.id));
-    for (const group of left) {
+  for (const orgId of teams) {
+    for (const group of await ports.store.directory.groups(orgId)) {
       const scope = { orgId, audienceIds: [group.id] };
       const written = (await allFacts(ports, scope, {})).filter(
         (f) => f.author === caller.principalId,
       );
+      if (written.length === 0) continue;
       const target = { orgId, audienceId: group.id, at: ports.clock.now() };
       await ports.store.unit(target, async (unit) => {
         for (const fact of written) await flagCiting(ports, unit, null, fact.id);
       });
     }
   }
+}
+
+/** Refuses, in the words a deletion gives before it begins, when there are other people in the organization. */
+async function refuseIfOthers(ports: Ports, caller: Caller): Promise<void> {
+  const blocked = await blockedBy(ports, caller);
+  if (blocked !== null) throw forbidden(blocked, "Remove the other people, then try again.");
 }
 
 /** Deletes the account as `accountContents` showed it, once the person has typed the words that confirm it. */
@@ -284,38 +291,27 @@ export async function deleteAccount(
   input: AccountDeletion,
 ): Promise<AccountDeleted> {
   await stillHere(ports, caller);
-  const blocked = await blockedBy(ports, caller);
-  if (blocked !== null) throw forbidden(blocked, "Remove the other people, then try again.");
+  await refuseIfOthers(ports, caller);
   if (input.confirm.trim() !== DELETE_ACCOUNT_WORDS) {
     throw invalidInput(
       "The words typed are not the ones that delete an account.",
       `Type ${DELETE_ACCOUNT_WORDS} to confirm.`,
     );
   }
-  const gone: Pick<ProjectContents, "facts" | "tasks" | "sessions"> = {
-    facts: 0,
-    tasks: 0,
-    sessions: 0,
-  };
-  const projects = await ports.store.projects.listOf(caller.orgId, caller.principalId);
-  for (const project of projects) {
-    const one = await deleteProject(ports, caller, { project: project.key });
-    gone.facts += one.facts;
-    gone.tasks += one.tasks;
-    gone.sessions += one.sessions;
-  }
-  await flagWhatCitedLeftGroups(ports, caller);
+  await flagWhatCitedTheirGroups(ports, caller);
+  // One transaction under the person's row deletes all of it, or nothing: a call that meets a
+  // move, or a team with other people in it, changes nothing and says so.
   const erased = await ports.store.directory.eraseAccount(
     caller.orgId,
     caller.principalId,
     ports.clock.now(),
   );
-  // Read again under the person's row, where a handing over cannot slip in: nothing was deleted of the account itself.
+  // Read under the person's row, where a handing over cannot slip in: nothing was deleted.
   if (erased === null) throw forbidden(BLOCKED, "Remove the other people, then try again.");
   return {
-    facts: gone.facts + erased.facts,
-    tasks: gone.tasks + erased.tasks,
-    sessions: gone.sessions,
+    facts: erased.facts,
+    tasks: erased.tasks,
+    sessions: erased.sessions,
     credentials_ended: erased.credentials,
   };
 }

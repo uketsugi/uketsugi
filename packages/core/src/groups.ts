@@ -18,14 +18,7 @@ import type {
 import { EVERYONE, type Caller, type Group } from "./domain.ts";
 import { forbidden, invalidInput, ToolFailure } from "./failure.ts";
 import { sha256Hex, toHex } from "./hash.ts";
-import {
-  leaveOrganization,
-  principalSeed,
-  removePerson,
-  requireName,
-  shownTo,
-  stillHere,
-} from "./identity.ts";
+import { leaveOrganization, removePerson, requireName, shownTo, stillHere } from "./identity.ts";
 import type { CorePorts } from "./ports.ts";
 import type { GroupMembers } from "./store-port.ts";
 
@@ -276,54 +269,4 @@ export async function makeInvitation(
     expiresAt,
   });
   return { secret, expires_at: expiresAt.toISOString() };
-}
-
-function unusable(what: string): ToolFailure {
-  return new ToolFailure("forbidden", {
-    what,
-    meaning: "Nobody was added.",
-    next: "Ask the person who invited you for a new link.",
-  });
-}
-
-/**
- * Makes the person a member of the organization an invitation is to, in `everyone`, when their
- * invitation can still be used. A subject that has an account already is refused: it would have to
- * leave its own organization's memory behind, and nothing here moves it.
- */
-export async function acceptInvitation(
-  ports: Ports,
-  secret: string,
-  person: { displayName: string; subject: string },
-  /** Whether the person who made the invitation may still invite: an edition that can end that says so. */
-  holds: (inviter: { orgId: string; principalId: string }) => Promise<boolean> = () =>
-    Promise.resolve(true),
-): Promise<Caller> {
-  const tokenHash = await sha256Hex(secret);
-  const { directory } = ports.store;
-  const invitation = await directory.invitation(tokenHash);
-  const at = ports.clock.now();
-  if (
-    invitation === null ||
-    !(await holds({ orgId: invitation.orgId, principalId: invitation.createdBy }))
-  ) {
-    throw unusable("That link is not an invitation this server made.");
-  }
-  if (invitation.usedAt !== null) throw unusable("That invitation was used already.");
-  if (invitation.expiresAt.getTime() <= at.getTime())
-    throw unusable("That invitation has expired.");
-  if ((await directory.knownSubject(person.subject)) !== null) {
-    throw unusable("You already have an account on this service, in an organization of your own.");
-  }
-  const seed = principalSeed(ports.ids, {
-    displayName: person.displayName,
-    orgId: invitation.orgId,
-    subject: () => person.subject,
-  });
-  if (!(await directory.joinWithInvitation(seed, ports.ids.uuid(), tokenHash, at))) {
-    throw unusable("That invitation was used or has expired.");
-  }
-  const caller = await directory.callerOf(seed.orgId, seed.principalId);
-  if (caller === null) throw new Error(`the person ${person.subject} could not be added`);
-  return caller;
 }

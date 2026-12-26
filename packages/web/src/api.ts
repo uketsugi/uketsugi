@@ -31,6 +31,9 @@ import {
   type GroupNamed,
   type JoinLink,
   type JoinLinkRequest,
+  type JoinLook,
+  type JoinRequest,
+  type JoinResult,
   type PersonName,
   type NewProjectRequest,
   type NoteRemoved,
@@ -387,6 +390,16 @@ export function leaveTeam(csrf: string): Promise<void> {
 /** Makes an invitation link to the person's organization, where the server signs people in through a provider. */
 export function makeJoinLink(asked: JoinLinkRequest, csrf: string): Promise<JoinLink> {
   return request<JoinLink>("/api/join-links", {}, { method: "POST", csrf, body: asked });
+}
+
+/** What the Join page shows of an invitation to the person who opened it: nothing is changed by asking. */
+export function lookAtInvitation(asked: JoinRequest, csrf: string): Promise<JoinLook> {
+  return request<JoinLook>("/api/team/join/look", {}, { method: "POST", csrf, body: asked });
+}
+
+/** Joins the team the invitation is to; this browser goes on there with a new session. */
+export function joinTeam(asked: JoinRequest, csrf: string): Promise<JoinResult> {
+  return request<JoinResult>("/api/team/join", {}, { method: "POST", csrf, body: asked });
 }
 
 /** Gives the person the name their organization knows them by, or changes it. */

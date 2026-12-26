@@ -4,7 +4,6 @@
  * after her. Everyone is in `everyone`; `design` is Ann and Bob.
  */
 import {
-  acceptInvitation,
   addToGroup,
   createTokenIdentity,
   handOver,
@@ -12,14 +11,18 @@ import {
   listFacts,
   listGroups,
   listProjects,
-  listTasks,
   joinProjects,
+  joinTeam,
+  listTasks,
+  lookAtInvitation,
   makeGroup,
   makeInvitation,
+  principalSeed,
   removeFromGroup,
   removePerson,
   scopeOf,
 } from "@uketsugi/core";
+import { joinedBy } from "@uketsugi/testkit";
 import { expect, test } from "vitest";
 import { CHECKABLE } from "./sharing-world.ts";
 import { describeUseCases } from "./use-case-world.ts";
@@ -225,36 +228,36 @@ describeUseCases("groups", (w) => {
     expect(joined).toMatchObject({ from: plain, into, facts: 1 });
   });
 
-  test("an invitation is used once, expires after seven days, and is not for a subject that has an account", async () => {
+  test("an invitation is used once, expires after seven days, and and pressed again by someone in the team changes nothing", async () => {
     const admin = await s.again(s.ann);
     const first = await makeInvitation(s.ports, admin, {});
     await expect(makeInvitation(s.ports, await s.again(s.bob), {})).rejects.toThrow(
       /Only the person who made/,
     );
-    const joined = await acceptInvitation(s.ports, first.secret, {
+    const joined = await joinedBy(s.ports, first.secret, {
       displayName: "eve",
       subject: "idp#eve",
     });
     expect(joined.orgId).toBe(admin.orgId);
     expect(joined.groups.map((group) => group.name)).toEqual(["everyone"]);
     await expect(
-      acceptInvitation(s.ports, first.secret, { displayName: "fay", subject: "idp#fay" }),
-    ).rejects.toThrow(/used already/);
+      joinedBy(s.ports, first.secret, { displayName: "fay", subject: "idp#fay" }),
+    ).rejects.toThrow(/already been used/);
     const second = await makeInvitation(s.ports, admin, {});
+    expect(
+      (await joinedBy(s.ports, second.secret, { displayName: "eve", subject: "idp#eve" })).orgId,
+    ).toBe(admin.orgId);
     await expect(
-      acceptInvitation(s.ports, second.secret, { displayName: "eve", subject: "idp#eve" }),
-    ).rejects.toThrow(/already have an account/);
-    await expect(
-      acceptInvitation(s.ports, "ukv_nothing", { displayName: "x", subject: "idp#x" }),
-    ).rejects.toThrow(/not an invitation/);
+      joinedBy(s.ports, "ukv_nothing", { displayName: "x", subject: "idp#x" }),
+    ).rejects.toThrow(/does not work/);
     w.clock.advance(7 * 24 * 60 * 60 * 1000 + 1);
     await expect(
-      acceptInvitation(s.ports, second.secret, { displayName: "gus", subject: "idp#gus" }),
-    ).rejects.toThrow(/expired/);
+      joinedBy(s.ports, second.secret, { displayName: "gus", subject: "idp#gus" }),
+    ).rejects.toThrow(/stopped working/);
     const third = await makeInvitation(s.ports, admin, {});
     await removePerson(s.ports, admin, joined.principalId);
     expect(
-      await acceptInvitation(s.ports, third.secret, { displayName: "hal", subject: "idp#hal" }),
+      await joinedBy(s.ports, third.secret, { displayName: "hal", subject: "idp#hal" }),
     ).toMatchObject({
       orgId: admin.orgId,
     });
@@ -307,22 +310,21 @@ describeUseCases("handing an organization over", (w) => {
   test("an invitation whose maker the edition no longer holds is not an invitation, and is one again when it does", async () => {
     const admin = await s.again(s.ann);
     const link = await makeInvitation(s.ports, admin, {});
+    const dan = await s.ports.store.directory.ensurePrincipal(
+      principalSeed(s.ports.ids, { displayName: "dan-holds", subject: () => "idp#dan-holds" }),
+    );
     let holding = false;
     const holds = (inviter: { orgId: string; principalId: string }) => {
       expect(inviter).toEqual({ orgId: admin.orgId, principalId: admin.principalId });
       return Promise.resolve(holding);
     };
-    await expect(
-      acceptInvitation(s.ports, link.secret, { displayName: "ivy", subject: "idp#ivy" }, holds),
-    ).rejects.toThrow(/not an invitation this server made/);
+    const input = { invitation: link.secret, name: "dan-holds" };
+    expect((await lookAtInvitation(s.ports, dan, input, holds)).refusal).toMatch(/does not work/);
+    await expect(joinTeam(s.ports, dan, input, holds)).rejects.toThrow(/does not work/);
     holding = true;
-    expect(
-      await acceptInvitation(
-        s.ports,
-        link.secret,
-        { displayName: "ivy", subject: "idp#ivy" },
-        holds,
-      ),
-    ).toMatchObject({ orgId: admin.orgId });
+    expect((await lookAtInvitation(s.ports, dan, input, holds)).refusal).toBeNull();
+    expect((await joinTeam(s.ports, dan, input, holds)).caller).toMatchObject({
+      orgId: admin.orgId,
+    });
   });
 });
