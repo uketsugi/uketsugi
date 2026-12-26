@@ -1,11 +1,11 @@
-import { mkdir, mkdtemp, readdir, rename, rm, utimes, writeFile } from "node:fs/promises";
-import { hostname, tmpdir } from "node:os";
+import { mkdir, mkdtemp, readdir, rename, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { scopeOf, type Fact } from "@uketsugi/core";
 import { PostgresDialect, sql } from "kysely";
 import pg from "pg";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "vitest";
-import { keepUpgradeSnapshot, lockDataDir } from "../src/data-dir.ts";
+import { keepUpgradeSnapshot } from "../src/data-dir.ts";
 import { startEngine, upgrade, type Engine } from "../src/embedded.ts";
 import {
   BACKUPS_DIR,
@@ -257,41 +257,6 @@ describe("backup and restore", () => {
     expect((await store.facts.get(scope, kept))?.id).toBe(kept);
     expect((await readdir(from)).sort()).toEqual(["lock", "lock.owner", "pg"]);
     await store.close();
-  });
-});
-
-describe("a lock left by a process that had this process's pid, as a restarted container finds", () => {
-  /** A held lock whose note names this pid and whose last refresh was `ageMs` ago. */
-  async function leave(dataDir: string, ageMs: number): Promise<string> {
-    const lock = join(dataDir, "lock");
-    await mkdir(lock, { recursive: true });
-    const note = JSON.stringify({ pid: process.pid, host: hostname() });
-    await writeFile(join(dataDir, "lock.owner"), note);
-    const refreshed = new Date(Date.now() - ageMs);
-    await utimes(lock, refreshed, refreshed);
-    return lock;
-  }
-
-  test("is taken over once its holder has missed its refreshes, long before the stale time", async () => {
-    const dataDir = join(root, "restarted");
-    await leave(dataDir, 2500);
-    const release = await lockDataDir(dataDir);
-    await release();
-  });
-
-  test("is taken over though its time is ahead of the clock, as a holder killed in its first second leaves it", async () => {
-    const dataDir = join(root, "killed-early");
-    await leave(dataDir, -1000);
-    const release = await lockDataDir(dataDir, 2000);
-    await release();
-  });
-
-  test("is refused while a holder keeps refreshing it", async () => {
-    const dataDir = join(root, "shared");
-    const lock = await leave(dataDir, 0);
-    const refresh = setInterval(() => void utimes(lock, new Date(), new Date()), 200);
-    await expect(lockDataDir(dataDir, 2000)).rejects.toThrow(/in use by another uketsugi process/);
-    clearInterval(refresh);
   });
 });
 

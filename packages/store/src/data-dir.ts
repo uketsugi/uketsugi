@@ -17,10 +17,13 @@ import {
   realpath,
   rename,
   rm,
+  stat,
+  utimes,
   writeFile,
 } from "node:fs/promises";
 import { hostname } from "node:os";
 import { dirname, join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import lockfile from "proper-lockfile";
 import writeFileAtomic from "write-file-atomic";
 
@@ -163,21 +166,47 @@ function isRunningHere(owner: Owner | null): boolean {
   return owner?.pid !== process.pid && processRuns(owner) === true;
 }
 
-function refusal(
-  dataDir: string,
-  owner: Owner | null,
-  staleMs: number,
-  cause: unknown,
-): StoreInUseError {
+/**
+ * The refusal of an opener. `owner` is named only where it is known to be the one that holds the
+ * lock: the lock's note says who took it last, and that is not who holds it once another has won.
+ */
+function refusal(dataDir: string, owner: Owner | null, cause: unknown): StoreInUseError {
   const where = owner?.host === hostname() ? "this machine" : (owner?.host ?? "");
-  const who = owner === null ? "its lock names no process" : `process ${owner.pid} on ${where}`;
-  const seconds = Math.ceil((staleMs + STAMP_AHEAD_MS) / 1000);
+  const who = owner === null ? "" : ` (process ${owner.pid} on ${where})`;
   return new StoreInUseError(
-    `The data directory ${dataDir} is in use by another uketsugi process (${who}). ` +
-      `Stop that process, or give this one its own directory with --data-dir or UKT_DATA_DIR. ` +
-      `If that process is gone, its lock expires ${seconds} seconds after it stopped: try again then.`,
+    `The data directory ${dataDir} is in use by another uketsugi process${who}. ` +
+      `Stop that process, or give this one its own directory with --data-dir or UKT_DATA_DIR.`,
     { cause },
   );
+}
+
+/**
+ * Makes a lock the library will take over, where its time lies ahead of the clock (a clock set
+ * back since a server was killed leaves one, and the library takes a lock over only when it is old
+ * by the clock). The lock is watched for `waitMs` by this process's own timer; if its time has not
+ * changed, it is set to a time long past, and the library decides who takes it, as it does for any
+ * stale lock. A lock that is renewed, or gone, is left to the library. Call only where the lock's
+ * owner is not running here.
+ */
+async function ageLockFromTheFuture(lockPath: string, waitMs: number): Promise<void> {
+  const ahead = async (): Promise<number | null> => {
+    const mtime = await stat(lockPath).then(
+      (stats) => stats.mtimeMs,
+      () => null,
+    );
+    return mtime !== null && mtime > Date.now() + STAMP_AHEAD_MS ? mtime : null;
+  };
+  const seen = await ahead();
+  if (seen === null) return;
+  const began = performance.now();
+  while (performance.now() - began < waitMs) {
+    await sleep(RETRY_EVERY_MS);
+    if ((await ahead()) !== seen) return;
+  }
+  // Only a lock still as it was seen: another taker may have taken it since, and is not to be aged.
+  if ((await ahead()) !== seen) return;
+  const past = new Date(Date.now() - waitMs - 1000);
+  await utimes(lockPath, past, past).catch(() => undefined);
 }
 
 /**
@@ -189,6 +218,7 @@ function refusal(
 export async function lockDataDir(
   dataDir: string,
   staleMs: number = LOCK_STALE_MS,
+  onWait: (seconds: number) => void = () => undefined,
 ): Promise<() => Promise<void>> {
   await mkdir(dataDir, { recursive: true });
   const key = await realpath(dataDir);
@@ -210,13 +240,16 @@ export async function lockDataDir(
   } catch (error) {
     const owner = await lockOwner(dataDir);
     if (!isLocked(error) || held.has(key) || isRunningHere(owner))
-      throw refusal(dataDir, owner, staleMs, error);
+      throw refusal(dataDir, owner, error);
     const stale = isThisPid(owner) ? Math.min(staleMs, OWN_PID_STALE_MS) : staleMs;
+    onWait(Math.ceil((stale + STAMP_AHEAD_MS) / 1000));
+    await ageLockFromTheFuture(options.lockfilePath, stale);
     const retries = Math.ceil((stale + STAMP_AHEAD_MS) / RETRY_EVERY_MS) + 2;
     const patient = { retries, factor: 1, minTimeout: RETRY_EVERY_MS, maxTimeout: RETRY_EVERY_MS };
     const waiting = lockfile.lock(dataDir, { ...options, stale, retries: patient });
     release = await waiting.catch((again: unknown) => {
-      throw refusal(dataDir, owner, stale, again);
+      // Another process took the directory while this one waited: it is not the one the note names.
+      throw refusal(dataDir, null, again);
     });
   }
   held.add(key);

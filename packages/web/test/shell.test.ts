@@ -26,6 +26,8 @@ describe("the shell and sign-in", () => {
       page.getByText("From any other computer, paste the dashboard key you were given."),
     ).toBeTruthy();
     expect(page.getByLabelText("Your dashboard key")).toBeTruthy();
+    // The field itself says what to paste, before any error and without a line of its own.
+    expect(page.getByPlaceholderText("The whole key from your invitation")).toBeTruthy();
     // The server's refusal of a request nobody signed is not this page's to show, and nothing has ended.
     const { what, meaning, next } = unauthorized.error;
     for (const part of [what, meaning, next]) expect(page.queryByText(part)).toBeNull();

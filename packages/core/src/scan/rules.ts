@@ -185,7 +185,9 @@ const ASSIGNED =
 export const RULES: readonly Rule[] = [
   rule(
     "aws-secret-key",
-    ["(?i)aws.{0,20}(?:secret|private).{0,20}['\"=: ]\\s*([A-Za-z0-9/+=]{40})\\b"],
+    [
+      "(?i)(?:aws.{0,20}(?:secret|private)|secret_?access_?key).{0,20}['\"=: ]\\s*([A-Za-z0-9/+=]{40})\\b",
+    ],
     { group: 1 },
   ),
   // GitHub names its tokens by prefix and promises no length: a refresh token is longer than a

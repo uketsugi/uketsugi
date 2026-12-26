@@ -35,7 +35,7 @@ The name is Japanese, 受け継ぎ: handing on, taking over from someone.
 
 ## Quickstart
 
-You need Linux on x86-64 (glibc 2.28 or newer), with `curl`, `tar` and `sha256sum`. No root, and
+You need Linux on x86-64 (glibc 2.28 or newer), with `tar` and `sha256sum`, and `curl` for the install line below. No root, and
 no Node.js: the release brings its own runtime and leaves any Node you have alone.
 
 ### 1. Install
@@ -47,6 +47,9 @@ curl -fsSL https://github.com/uketsugi/uketsugi/releases/latest/download/install
 It downloads one archive of about 60 MB, checks it against the SHA-256 the script carries,
 unpacks it to `~/.local/lib/uketsugi` and puts the `ukt` command in `~/.local/bin`. Nothing else
 is written. If it says `~/.local/bin` is not on your `PATH`, run the two lines it prints.
+
+With the release's files in one folder instead, `sh install.sh` there installs the archive beside
+it, with no network and no `curl`.
 
 ### 2. Set up
 
@@ -91,9 +94,10 @@ a repository (one open before step 3 does not have the server).
   `/uketsugi:setup` once: the agent puts a short block at the top of your user-level instruction
   file, `~/.claude/CLAUDE.md` (or `CLAUDE.md` in the folder `CLAUDE_CONFIG_DIR` names). Claude
   Code may ask you to approve the edit. It is the agent that writes the file, so look afterwards
-  and see that the block is there. In print mode (`claude -p`) the two commands are
-  `/mcp__uketsugi__activate` and `/mcp__uketsugi__setup`, and the server's tools must be allowed
-  with `--allowedTools mcp__uketsugi`.
+  and see that the block is there. In print mode (`claude -p`) type `/mcp__uketsugi__activate` and allow the tools with
+  `--allowedTools mcp__uketsugi` and the ones the agent works with, such as `Bash` and `Read`.
+  `/mcp__uketsugi__setup` cannot write `~/.claude/CLAUDE.md` there: use `/uketsugi:setup` in an
+  interactive session, or put the Connect page's block at the top of that file yourself.
 - **Antigravity** offers no server commands. Either put the block at the top of
   `~/.gemini/GEMINI.md` (`ukt ui` opens the dashboard, whose Connect page shows the block to
   copy), or install the plugin that ships with the release, which is the same block as a rule that
@@ -135,15 +139,18 @@ code, even when told to.
 
 - **An agent writes down what it establishes.** A fact is one claim with at least one citation (a
   file and its lines, a commit, a URL) and the question it answers. Before a fact is stored it is
-  scanned, and anything recognised as a credential is replaced with a marker such as
-  `[redacted:github-token]`.
+  scanned, and a credential of a known shape (a GitHub or cloud-provider token, an AWS key, a
+  private key, a password in a URL or after `password=`) is replaced with a marker such as
+  `[redacted:github-token]`. A secret with no shape of its own, such as a bare 40-character string
+  that only the word "secret" stands near, is not recognised.
 - **The next agent looks before it digs.** A search returns the facts that match, their citations
   to check, and how confident the match is. With the embedding model installed, a question can
   find a fact that answers it in other words.
-- **Unfinished work becomes a task.** An agent that takes a task holds a lease on it, so a second
+- **Unfinished work can be left as a task.** An agent that takes a task holds a lease on it, so a second
   agent is told it is taken rather than doing it twice. It can leave notes, hand the task over
   with a note for whoever is next, or finish it. A task can also be left in another repository's
-  project, for a later session there to find in its brief.
+  project, for a later session there to find in its brief. An agent that stops half way does not
+  always leave a task; the facts it published are still found by searching.
 - **A new session starts with a brief.** It says what is open, how your last session here ended
   and what the project already knows. With the [Claude Code plugin](#the-claude-code-plugin) the
   agent has it before your first prompt; elsewhere it comes with the first answer it gets from
@@ -245,6 +252,9 @@ repository:
   private to you. A session you quit, or one that is killed, still tells the next one where it
   stopped.
 
+In print mode (`claude -p`), allow its tools with `--allowedTools mcp__plugin_uketsugi_uketsugi`
+(with `mcp__uketsugi`, which is for a server added by address, the agent is refused every call).
+
 What it sends, and when: Claude Code runs the plugin's hook when a session starts, before each call
 to the server's tools, as each turn ends and when the session ends. Each time, the hook passes on
 to your server everything Claude Code handed it, unchanged. The hook cuts nothing.
@@ -267,10 +277,11 @@ to your server everything Claude Code handed it, unchanged. The hook cuts nothin
 What you type is not sent unless you turn on [`capture`](#reading-the-whole-conversation). The hooks need
 `sh`, `curl` and `git`. A session that starts while the server is still starting waits up to ten
 seconds for it, so that it begins with its brief. If the server does not answer, refuses the token
-or fails, the session goes on without memory and Claude Code shows one line at its start that says
-so and what to do (the server cannot be reached: start a new session if it was only just started,
-otherwise `ukt serve`, and check `ukt doctor` and the address in the plugin's options; the token is
-refused: `ukt token`, and give it to the plugin as below); every other hook then does nothing. Claude Code connects to the server's
+or fails, the session goes on without memory. An interactive Claude Code shows one line at its
+start that says so and what to do (`claude -p` shows none): if the server cannot be reached, start
+a new session if it was only just started, otherwise `ukt serve`, and check `ukt doctor` and the
+address in the plugin's options; if the token is refused, `ukt token`, and give it to the plugin
+as below. Every other hook then does nothing. Claude Code connects to the server's
 tools at the same moment as the hook waits, so a server that was starting can leave the session
 with the brief but without the tools. The hook then says so, and `/mcp` in the session reconnects
 the server. On your own machine none of this goes further than your own server.
@@ -292,7 +303,9 @@ says to pass that key where there is no origin remote, so a session there uses m
 else typed, and with the Claude Code plugin it starts with its brief. The project appears on
 Projects, under its machine and its path, once an agent publishes there or leaves a note: a search
 alone makes nothing, and answers as an empty project. It is yours alone and cannot be shared. Two
-machines, or two people, have separate projects for one path. A session started in a subfolder is a different
+machines, or two people, have separate projects for one path. Antigravity, by default, where
+its command sandbox runs, answers `uname -n` with `sandbox`, so a folder used from both it and
+Claude Code is two projects: name one for it, as below. A session started in a subfolder is a different
 project from one started in its parent.
 
 An agent that does not pass the key is refused in such a directory. For work there you can also
@@ -308,7 +321,7 @@ The uketsugi project for this directory is `me/harbour-notes`.
 
 A project is named by its key. When a repository is renamed or transferred, or a folder is pushed
 for the first time, its key changes, and the new key starts with nothing: what was remembered is
-still stored under the old one. On Projects, choose Join on the old project and type the new key (a
+still stored under the old one, and nothing tells a session so. On Projects, choose Join on the old project and type the new key (a
 key nothing has used yet is fine, for a repository that was just renamed). Everything of yours in
 the old project, its facts, tasks and sessions, moves to the new one in one step, and the old key
 becomes another name for the new project, shown beside it. An agent that still names the old key, in
@@ -329,7 +342,8 @@ else it would do, and where, and asks once:
 
 - **The embedding model**, which lets search match meaning: a download of about 170 MB from the
   npm registry and Hugging Face, each file checked against a pinned hash, into the data directory.
-  Without it search matches words only. The service does not see a `UKT_MODEL_DIR` of your shell:
+  Without it search matches words only. With no network, copy the `model` folder of another data
+  directory into this one: set-up then finds it in place and downloads nothing. The service does not see a `UKT_MODEL_DIR` of your shell:
   set-up says so, and the model must then be in the data directory.
 - **A service**: one unit of your own systemd user manager,
   `~/.config/systemd/user/uketsugi.service` (under `$XDG_CONFIG_HOME` where that is set), which
@@ -479,7 +493,7 @@ offered where a service hosts the account.
 
 ```sh
 ukt uninstall
-rm -rf ~/.local/share/uketsugi ~/.local/lib/uketsugi ~/.local/bin/ukt
+rm -rf ~/.local/share/uketsugi ~/.local/lib/uketsugi ~/.local/lib/uketsugi.previous ~/.local/bin/ukt
 ```
 
 The first command undoes what set-up did outside the data directory: it stops and removes the

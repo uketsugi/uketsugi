@@ -93,7 +93,7 @@ export function digestLine(report: DigestReport): string {
  */
 type Say = (line: string) => void;
 const sayTo =
-  (io: Io, json: boolean | undefined, event: "recovery" | "digest"): Say =>
+  (io: Io, json: boolean | undefined, event: "recovery" | "digest" | "waiting"): Say =>
   (line) =>
     io.out(json === true ? JSON.stringify({ event, message: line }) : line);
 
@@ -334,10 +334,16 @@ async function startServing(
   const held = home.givenToken ?? onFile;
   const model = await openModel(io, home);
   const { embedder } = model;
-  const recovery = tellRecovery(sayTo(io, options.json, "recovery"));
+  const say = sayTo(io, options.json, "recovery");
+  const waitSay = sayTo(io, options.json, "waiting");
+  const recovery = tellRecovery(say);
   const server = await startLocalServer({
     ...storeOptions(home, store),
     onRecovery: recovery.tell,
+    onLockWait: (seconds) =>
+      waitSay(
+        `uketsugi is waiting for the lock the last server left on ${home.dataDir}, which it takes over once that server is seen not to be running: up to ${seconds} seconds.`,
+      ),
     onStoreOpen: options.onStoreOpen,
     host: told.host,
     port,

@@ -204,6 +204,7 @@ function KeySignIn() {
       </label>
       <Input
         id="key"
+        placeholder="The whole key from your invitation"
         type="password"
         autoComplete="off"
         required

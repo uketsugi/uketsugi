@@ -44,6 +44,8 @@ export interface EmbeddedStoreOptions {
   readonly dataDir?: string;
   /** How old an unrefreshed lock must be before it is taken over. Ten seconds unless given. */
   readonly lockStaleMs?: number;
+  /** Told, when the lock a stopped server left must be waited out, how many seconds it can take. */
+  readonly onLockWait?: (seconds: number) => void;
   /**
    * Told how far the recovery of a store that was not shut down cleanly has got. It runs off the
    * main thread, so the process keeps answering while it does; a clean store makes no report.
@@ -228,7 +230,7 @@ export async function openEmbeddedStore(
   const release =
     dataDir === undefined
       ? () => Promise.resolve()
-      : await lockDataDir(dataDir, options.lockStaleMs);
+      : await lockDataDir(dataDir, options.lockStaleMs, options.onLockWait);
   try {
     if (dataDir !== undefined) await settleRestore(dataDir);
     const engineDir = dataDir === undefined ? undefined : join(dataDir, ENGINE_DIR);

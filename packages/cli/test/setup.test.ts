@@ -35,7 +35,9 @@ describe("ukt setup on a data directory other accounts can reach", () => {
     expect(plan.lines.join("\n")).toContain(`chmod 700 ${dataDir}`);
     expect(plan.lines.join("\n")).toContain("mode 775");
     expect(await modeOf(dataDir)).toBe(0o700);
-    expect(done.lines.join("\n")).toContain(`had mode 775: now 700`);
+    expect(done.lines.join("\n")).toContain(
+      `had mode 775, which other accounts on this machine can read: now 700`,
+    );
     expect(machine.changes.length).toBeGreaterThan(0);
   });
 
@@ -331,7 +333,7 @@ describe("ukt uninstall", () => {
       `  Antigravity: agy mcp remove ${SERVER_NAME}`,
       `  Codex: codex mcp remove ${SERVER_NAME}`,
       "Your data and the program are as they were. To delete them as well:",
-      `  rm -rf ${dataDir} /opt/uketsugi`,
+      `  rm -rf ${dataDir} /opt/uketsugi /opt/uketsugi.previous`,
       "and the `ukt` command the install script made: ~/.local/bin/ukt, unless it was told another place.",
     ]);
     expect(await exists(machine.unitFile)).toBe(false);

@@ -22,6 +22,7 @@ import {
 } from "@uketsugi/core";
 import {
   openEmbeddedStore,
+  type EmbeddedStoreOptions,
   openServerStore,
   type RecoveryProgress,
   type StoreExtension,
@@ -43,7 +44,8 @@ const systemIds: IdGen = {
   bytes: (length) => new Uint8Array(randomBytes(length)),
 };
 
-export interface PortsOptions {
+/** What the server opens its store with; the embedded store's own telling of a wait for the last server's lock is passed on. */
+export interface PortsOptions extends Pick<EmbeddedStoreOptions, "onLockWait"> {
   /** The data directory of the embedded store: one process owns it. Left out, the store lives in memory, as a test wants. */
   readonly dataDir?: string;
   /**
@@ -86,6 +88,7 @@ export async function openPorts(options: PortsOptions): Promise<OpenedPorts> {
       ? await openEmbeddedStore({
           dataDir,
           onRecovery: options.onRecovery,
+          onLockWait: options.onLockWait,
           extension: options.extension,
         })
       : null;

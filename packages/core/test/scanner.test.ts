@@ -16,6 +16,21 @@ describe("the scanner", () => {
   });
 
   test.each([
+    ["aws_secret_access_key = ", "the credentials file"],
+    ["export AWS_SECRET_ACCESS_KEY=", "an environment line"],
+    ['{"SecretAccessKey": "', "what `aws sts` prints"],
+    ["secret_access_key=", "a key written with no AWS before it"],
+  ])("replaces an AWS secret key as it is written: %s (%s)", (written) => {
+    const key = `wJalrXUtnFEMI/K7MDENG/${"bPxRfiCYEXAMPLEKEY"}`;
+    expect(scanText(`${written}${key}"}`).rules).toEqual(["aws-secret-key"]);
+    expect(scanText(`${written}${key}"}`).text).not.toContain(key);
+  });
+
+  test("leaves a bare 40-character string that only the word secret stands near", () => {
+    expect(scanText("secret wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY").rules).toEqual([]);
+  });
+
+  test.each([
     [
       `The deploy token is ${GITHUB}.`,
       "The deploy token is [redacted:github-token].",

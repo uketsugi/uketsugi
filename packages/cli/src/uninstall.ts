@@ -19,7 +19,9 @@ export interface UninstallOptions {
 /** What is left once set-up is undone, and the line that deletes it. */
 function whatIsLeft(env: NodeJS.ProcessEnv, dataDir: string): string[] {
   const launcher = env["UKT_LAUNCHER"];
-  const release = launcher === undefined ? [] : [dirname(dirname(launcher))];
+  // The release, and the one before it that an upgrade keeps beside it (`ukt rollback` uses it).
+  const lib = launcher === undefined ? undefined : dirname(dirname(launcher));
+  const release = lib === undefined ? [] : [lib, `${lib}.previous`];
   return [
     "Your data and the program are as they were. To delete them as well:",
     `  rm -rf ${[dataDir, ...release].map(word).join(" ")}`,

@@ -276,7 +276,7 @@ async function runsWithoutModel(home: Home, origin: string, model: Part): Promis
 function modeLines(loose: readonly LooseMode[], done: boolean): string[] {
   return loose.map(({ path, mode, allowed }) =>
     done
-      ? `${path} had mode ${mode}: now ${allowed}`
+      ? `${path} had mode ${mode}, which other accounts on this machine can read: now ${allowed}`
       : `${path} has mode ${mode}, so other accounts can read it. Set-up runs: chmod ${allowed} ${path}`,
   );
 }
