@@ -20,7 +20,7 @@ import { pg_trgm } from "@electric-sql/pglite/contrib/pg_trgm";
 import { NodeFS } from "@electric-sql/pglite/nodefs";
 import { vector } from "@electric-sql/pglite-pgvector";
 import type { Store } from "@uketsugi/core";
-import { PGliteDialect, PGliteDriver, type Dialect, type KyselyPlugin } from "kysely";
+import { PGliteDialect, PGliteDriver, type Dialect, type Kysely, type KyselyPlugin } from "kysely";
 import type { Migration } from "kysely/migration";
 import { connect, type Db } from "./codec.ts";
 import {
@@ -33,6 +33,7 @@ import {
 } from "./data-dir.ts";
 import { migrate, migrationState, MIGRATIONS } from "./migrations.ts";
 import { recoverEngine, type RecoveryProgress } from "./recovery.ts";
+import { migrateExtension, type StoreExtension } from "./extension.ts";
 import { createStore } from "./store.ts";
 
 export interface EmbeddedStoreOptions {
@@ -48,6 +49,8 @@ export interface EmbeddedStoreOptions {
    * main thread, so the process keeps answering while it does; a clean store makes no report.
    */
   readonly onRecovery?: (progress: RecoveryProgress) => void;
+  /** Tables an edition keeps in the same database; see `StoreExtension`. */
+  readonly extension?: StoreExtension;
 }
 
 /** The embedded store: the Store port, and a snapshot of itself while it runs. */
@@ -238,6 +241,8 @@ export async function openEmbeddedStore(
     });
     try {
       await (dataDir === undefined ? migrate(engine.db) : upgrade(engine, dataDir));
+      if (options.extension !== undefined)
+        await migrateExtension(engine.db as Kysely<unknown>, options.extension);
     } catch (error) {
       await engine.close();
       throw error;
@@ -246,7 +251,10 @@ export async function openEmbeddedStore(
       await engine.close();
       await release();
     };
-    return { ...createStore(engine.db, close), snapshot: () => engine.snapshot() };
+    return {
+      ...createStore(engine.db, close, options.extension),
+      snapshot: () => engine.snapshot(),
+    };
   } catch (error) {
     await release();
     throw error;

@@ -13,16 +13,19 @@
  */
 import { setTimeout as wait } from "node:timers/promises";
 import type { Store } from "@uketsugi/core";
-import { PostgresDialect, sql } from "kysely";
+import { PostgresDialect, sql, type Kysely } from "kysely";
 import pg from "pg";
 import { connect, type Db } from "./codec.ts";
 import { StoreInUseError } from "./data-dir.ts";
+import { migrateExtension, type StoreExtension } from "./extension.ts";
 import { migrate } from "./migrations.ts";
 import { createStore } from "./store.ts";
 
 export interface ServerStoreOptions {
   /** `postgres://user:password@host:port/database`. The database must exist. */
   readonly connectionString: string;
+  /** Tables an edition keeps in the same database; see `StoreExtension`. */
+  readonly extension?: StoreExtension;
 }
 
 const INT8 = 20;
@@ -186,7 +189,10 @@ async function holdDatabase(connectionString: string): Promise<() => Promise<voi
 }
 
 /** The pool on a database this process holds, migrated; what closes both. */
-async function openHeld(connectionString: string): Promise<{ db: Db; close: () => Promise<void> }> {
+async function openHeld(
+  connectionString: string,
+  extension: StoreExtension | undefined,
+): Promise<{ db: Db; close: () => Promise<void> }> {
   const release = await holdDatabase(connectionString);
   const pool = new pg.Pool({ connectionString, types: TYPES });
   // A connection the server cut while it sat idle. The pool has dropped it and the next statement
@@ -200,6 +206,7 @@ async function openHeld(connectionString: string): Promise<{ db: Db; close: () =
   try {
     await requireExtensions(db);
     await migrate(db);
+    if (extension !== undefined) await migrateExtension(db as Kysely<unknown>, extension);
   } catch (error) {
     await close();
     throw error;
@@ -214,10 +221,12 @@ async function openHeld(connectionString: string): Promise<{ db: Db; close: () =
  */
 export async function openServerStore(options: ServerStoreOptions): Promise<Store> {
   const { connectionString } = options;
-  const { db, close } = await openHeld(connectionString).catch((error: unknown) => {
-    throw error instanceof StoreInUseError
-      ? error
-      : new StoreUnavailableError(connectionString, error);
-  });
-  return createStore(db, close);
+  const { db, close } = await openHeld(connectionString, options.extension).catch(
+    (error: unknown) => {
+      throw error instanceof StoreInUseError
+        ? error
+        : new StoreUnavailableError(connectionString, error);
+    },
+  );
+  return createStore(db, close, options.extension);
 }

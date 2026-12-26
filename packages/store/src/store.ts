@@ -5,6 +5,7 @@ import { behindOf } from "./chain.ts";
 import { actorColumns, scoped, uuidsOf, type Db } from "./codec.ts";
 import { groupIdsOf } from "./audiences.ts";
 import { SqlDirectory } from "./directory.ts";
+import type { StoreExtension } from "./extension.ts";
 import { SqlProjects } from "./projects.ts";
 import { SqlFacts, SqlUnitFacts } from "./facts.ts";
 import { forgetProject } from "./forget.ts";
@@ -271,7 +272,7 @@ function outsideUnits<T extends object>(mark: UnitMark, name: string, repo: T): 
  * The Store over a PostgreSQL connection, embedded or on a server: the statements are the same.
  * `close` releases whatever the opener holds (the engine, a pool, a data-directory lock).
  */
-export function createStore(db: Db, close: () => Promise<void>): Store {
+export function createStore(db: Db, close: () => Promise<void>, extension?: StoreExtension): Store {
   const mark: UnitMark = new AsyncLocalStorage();
   return {
     async unit(target, fn) {
@@ -296,7 +297,7 @@ export function createStore(db: Db, close: () => Promise<void>): Store {
     jobs: outsideUnits(mark, "jobs", new SqlJobs(db)),
     sessions: outsideUnits(mark, "sessions", new SqlSessions(db)),
     projects: outsideUnits(mark, "projects", new SqlProjects(db)),
-    directory: outsideUnits(mark, "directory", new SqlDirectory(db)),
+    directory: outsideUnits(mark, "directory", new SqlDirectory(db, extension)),
     close,
   };
 }

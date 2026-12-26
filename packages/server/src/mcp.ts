@@ -12,14 +12,19 @@ import {
   promptText,
   SERVER_INSTRUCTIONS,
   SERVER_NAME,
+  TOOLS,
   type PromptName,
+  type ToolName,
 } from "@uketsugi/contracts";
 import {
+  failedResult,
   UnknownToolError,
+  writesOf,
   type App,
   type Caller,
   type ClientInfo,
   type Clock,
+  type ToolCallResult,
   type IdGen,
 } from "@uketsugi/core";
 import {
@@ -33,6 +38,7 @@ import {
 } from "@modelcontextprotocol/server";
 import { CONVERSATION_ID_KEYS, instructionFileOf, toolUseOf } from "./connect.ts";
 import { createConnections, type Connections } from "./connections.ts";
+import type { Metering } from "./metering.ts";
 import type { ToolUses } from "./tool-uses.ts";
 
 /** A client's word about itself, trimmed and bounded: it becomes part of a session's key. */
@@ -67,6 +73,8 @@ interface Asked {
   readonly caller: Caller;
   readonly connections: Connections;
   readonly toolUses: ToolUses;
+  readonly metering: Metering | undefined;
+  readonly onError: (error: unknown) => void;
 }
 
 /**
@@ -97,6 +105,21 @@ function clientOf(
   const told = toolUse === undefined ? null : toolUses.of(caller.principalId, toolUse, connection);
   if (told === null) return { ...said, conversationId: connection };
   return { ...said, name: told.client, conversationId: told.conversation };
+}
+
+function isToolName(name: string): name is ToolName {
+  return TOOLS.some((tool) => tool.name === name);
+}
+
+/** What metering is asked of a call to a tool the contract holds, bound to the call; none where there is no metering. */
+function meteredCall(asked: Asked, name: string, client: ClientInfo) {
+  const { metering, caller } = asked;
+  if (metering === undefined || !isToolName(name)) return null;
+  const call = { tool: name, writes: writesOf(name), client };
+  return {
+    before: () => metering.before(caller, call),
+    after: (result: ToolCallResult) => metering.after(caller, call, result),
+  };
 }
 
 function isPromptName(name: string): name is PromptName {
@@ -146,12 +169,14 @@ function serverFor(app: App, asked: Asked): Server {
     const { name, arguments: args } = request.params;
     try {
       const sent = args ?? {};
-      const result = await app.callTool(
-        asked.caller,
-        name,
-        sent,
-        clientOf(server, ctx, asked, sent),
-      );
+      const client = clientOf(server, ctx, asked, sent);
+      const metered = meteredCall(asked, name, client);
+      const refused = (await metered?.before()) ?? null;
+      const result =
+        refused === null
+          ? await app.callTool(asked.caller, name, sent, client)
+          : failedResult(refused);
+      if (refused === null) await metered?.after(result).catch(asked.onError);
       return {
         content: result.content,
         structuredContent: result.structuredContent,
@@ -178,6 +203,7 @@ export function createMcpEndpoint(
   ports: { clock: Clock; ids: IdGen },
   toolUses: ToolUses,
   onError: (error: unknown) => void,
+  metering?: Metering,
 ): McpEndpoint {
   const connections = createConnections(ports);
   const handler: McpHttpHandler = createMcpHandler(
@@ -185,7 +211,7 @@ export function createMcpEndpoint(
       const caller = ctx.authInfo?.extra?.caller as Caller | undefined;
       if (caller === undefined)
         throw new Error("an MCP server was built for an unauthenticated request");
-      return serverFor(app, { caller, connections, toolUses });
+      return serverFor(app, { caller, connections, toolUses, metering, onError });
     },
     { legacy: "stateless", onerror: onError },
   );

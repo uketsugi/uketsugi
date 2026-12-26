@@ -41,3 +41,8 @@ export const TOOL_TABLE: { readonly [N in ToolName]: Tool<N> } = {
   claim_task: { writes: true, mark: "other", run: claimTask, render: renderClaimTask },
   update_task: { writes: true, mark: "other", run: updateTask, render: renderUpdateTask },
 };
+
+/** Whether a tool changes what its project holds. */
+export function writesOf(name: ToolName): boolean {
+  return TOOL_TABLE[name].writes;
+}

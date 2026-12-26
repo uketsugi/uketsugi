@@ -9,6 +9,8 @@ export type {
   StartingOptions,
   UketsugiServer,
 } from "./compose.ts";
+export type { Metering, MeteredCall } from "./metering.ts";
+export type { StoreExtension } from "@uketsugi/store";
 export { startingFailure, type Starting } from "./starting.ts";
 export type { HarnessRefusals, TokenNeed } from "./errors.ts";
 export type { DashboardWords } from "./dashboard-words.ts";

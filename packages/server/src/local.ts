@@ -20,7 +20,12 @@ import {
   type Embedder,
   type IdGen,
 } from "@uketsugi/core";
-import { openEmbeddedStore, openServerStore, type RecoveryProgress } from "@uketsugi/store";
+import {
+  openEmbeddedStore,
+  openServerStore,
+  type RecoveryProgress,
+  type StoreExtension,
+} from "@uketsugi/store";
 import { v7 as uuidv7 } from "uuid";
 import { composeServer, listenStarting, type StartingListener } from "./compose.ts";
 import { createModelRunner, servesOnly, type ModelConfig } from "./model-runner.ts";
@@ -58,6 +63,8 @@ export interface PortsOptions {
    * rest of the start goes on can close it and leave it clean.
    */
   readonly onStoreOpen?: (close: () => Promise<void>) => void;
+  /** Tables an edition keeps in the store's database. Left out, the store is the open one. */
+  readonly extension?: StoreExtension;
 }
 
 /** The store and the ports around it, with nobody in them yet. */
@@ -76,9 +83,15 @@ export async function openPorts(options: PortsOptions): Promise<OpenedPorts> {
   const { dataDir, databaseUrl, taskLeaseMs } = options;
   const embedded =
     databaseUrl === undefined
-      ? await openEmbeddedStore({ dataDir, onRecovery: options.onRecovery })
+      ? await openEmbeddedStore({
+          dataDir,
+          onRecovery: options.onRecovery,
+          extension: options.extension,
+        })
       : null;
-  const store = embedded ?? (await openServerStore({ connectionString: databaseUrl ?? "" }));
+  const store =
+    embedded ??
+    (await openServerStore({ connectionString: databaseUrl ?? "", extension: options.extension }));
   options.onStoreOpen?.(() => store.close());
   const embedder = options.embedder ?? null;
   return {

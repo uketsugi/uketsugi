@@ -3,6 +3,7 @@
  * and records it in `kysely_migration`. A released migration is never edited; a change is a new
  * one. The same migrations run on embedded and on server PostgreSQL.
  */
+import type { Kysely } from "kysely";
 import { Migrator, type Migration } from "kysely/migration";
 import type { Db } from "./codec.ts";
 import { INIT_0001 } from "./migrations/0001_init.ts";
@@ -54,8 +55,18 @@ export class StoreNewerError extends Error {
 }
 
 /** The migrator over a set of migrations: this package's, unless a test of an upgrade gives fewer. */
-function migratorOf(db: Db, migrations: Record<string, Migration>): Migrator {
-  return new Migrator({ db, provider: { getMigrations: () => Promise.resolve(migrations) } });
+function migratorOf(
+  db: Db | Kysely<unknown>,
+  migrations: Record<string, Migration>,
+  table?: string,
+): Migrator {
+  return new Migrator({
+    db,
+    provider: { getMigrations: () => Promise.resolve(migrations) },
+    ...(table === undefined
+      ? {}
+      : { migrationTableName: table, migrationLockTableName: `${table}_lock` }),
+  });
 }
 
 /**
@@ -64,12 +75,21 @@ function migratorOf(db: Db, migrations: Record<string, Migration>): Migrator {
  * that fails leaves the store exactly as it was, at the version it had.
  */
 export async function migrate(
-  db: Db,
+  db: Db | Kysely<unknown>,
   migrations: Record<string, Migration> = MIGRATIONS,
+  table?: string,
 ): Promise<void> {
-  const { error } = await migratorOf(db, migrations).migrateToLatest();
+  const { error } = await migratorOf(db, migrations, table).migrateToLatest();
   if (error !== undefined) {
     const why = error instanceof Error ? error.message : "the migrator gave no reason";
+    if (table !== undefined) {
+      // The store's own migrations ran first and are done: only the edition's tables are as they were.
+      throw new Error(
+        `The edition's tables could not be brought to this version's schema (${why}). ` +
+          "The store's own schema is at this version, and the edition's tables are as they were.",
+        { cause: error },
+      );
+    }
     if (why.startsWith("corrupted migrations")) throw new StoreNewerError(why, error);
     throw new Error(
       `The store could not be brought to this version's schema (${why}). ` +

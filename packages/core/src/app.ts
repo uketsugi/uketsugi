@@ -49,6 +49,15 @@ export interface ToolCallResult {
   isError: boolean;
 }
 
+/** A failed call's result: the failure as the agent reads it. */
+export function failedResult(failure: ToolFailure): ToolCallResult {
+  return {
+    content: [{ type: "text", text: failure.toText() }],
+    structuredContent: { ...failure.toToolError() },
+    isError: true,
+  };
+}
+
 /** Thrown for a tool name the contract does not hold: a protocol error, not a tool result. */
 export class UnknownToolError extends Error {
   constructor(name: string) {
@@ -239,12 +248,7 @@ export function createApp(ports: AppPorts, options: AppOptions = {}): App {
         };
       } catch (error) {
         if (!(error instanceof ToolFailure)) options.onError?.(error);
-        const failure = error instanceof ToolFailure ? error : internal();
-        return {
-          content: [{ type: "text", text: failure.toText() }],
-          structuredContent: { ...failure.toToolError() },
-          isError: true,
-        };
+        return failedResult(error instanceof ToolFailure ? error : internal());
       }
     },
   };

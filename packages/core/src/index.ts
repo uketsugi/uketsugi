@@ -5,6 +5,7 @@
 export * from "./domain.ts";
 export type * from "./store-port.ts";
 export type * from "./search-port.ts";
+export { writesOf } from "./tools.ts";
 export { AnswerError, AuthError, EmbedError, ModelError } from "./ports.ts";
 export type {
   AuthFailure,
@@ -18,8 +19,8 @@ export type {
   ModelVector,
   ModelRunner,
 } from "./ports.ts";
-export { createApp, UnknownToolError } from "./app.ts";
-export type { App, AppPorts } from "./app.ts";
+export { createApp, failedResult, UnknownToolError } from "./app.ts";
+export type { App, AppPorts, ToolCallResult } from "./app.ts";
 export { scopeOf, servedByModel } from "./context.ts";
 export { ToolFailure } from "./failure.ts";
 export { validateRequest } from "./validate.ts";

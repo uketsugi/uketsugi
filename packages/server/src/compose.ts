@@ -42,6 +42,7 @@ import {
   responseHeaders,
 } from "./guard.ts";
 import { createMcpEndpoint } from "./mcp.ts";
+import type { Metering } from "./metering.ts";
 import type { DashboardWords } from "./dashboard-words.ts";
 import { createPending, type Pending, type PendingOptions } from "./pending.ts";
 import { pluginRoutes, PLUGINS_PATH, pluginsFolder } from "./plugins.ts";
@@ -94,6 +95,8 @@ export interface Edition {
    * server holds the data and ends it.
    */
   readonly personalData?: { readonly backups: string };
+  /** What counts and limits use at each tool call (`metering.ts`). Left out, no call is counted or refused. */
+  readonly metering?: Metering;
 }
 
 /** The open edition. */
@@ -314,7 +317,7 @@ export function composeServer(options: ComposeOptions): UketsugiServer {
   checkEmbedder(ports.embedder);
   const app = createApp(ports, { onError });
   const toolUses = createToolUses(ports);
-  const mcp = createMcpEndpoint(app, ports, toolUses, onError);
+  const mcp = createMcpEndpoint(app, ports, toolUses, onError, edition.metering);
   const plugins = pluginsFolder(options.pluginsDir);
   const signIn = createSignIn(ports, app, edition);
   // An address given with a slash at its end makes `//mcp` of `/mcp`: a path is read with its

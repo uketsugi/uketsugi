@@ -15,3 +15,4 @@ export {
   usable,
   writeSnapshot,
 } from "./data-dir.ts";
+export type { StoreExtension } from "./extension.ts";

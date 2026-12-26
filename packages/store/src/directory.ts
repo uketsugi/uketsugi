@@ -12,7 +12,8 @@ import type {
   Person,
   PrincipalSeed,
 } from "@uketsugi/core";
-import type { Selectable } from "kysely";
+import type { Kysely, Selectable } from "kysely";
+import type { StoreExtension } from "./extension.ts";
 import { handOverIn } from "./administrator.ts";
 import { eraseResidue, erasedSubject, removeIn } from "./erase.ts";
 import { insertCredential, endCredentials } from "./credentials.ts";
@@ -61,6 +62,13 @@ async function insertPrincipal(db: Db, seed: PrincipalSeed): Promise<void> {
 
 /** Principals, their credentials and their audiences. */
 export class SqlDirectory extends Repo implements DirectoryRepo {
+  private readonly extension: StoreExtension | undefined;
+
+  constructor(db: Db, extension?: StoreExtension) {
+    super(db);
+    this.extension = extension;
+  }
+
   /**
    * The caller a principal is, signed in with a credential or with none. Their visible set is
    * their own audience and the groups they are a member of. A person who was removed is nobody.
@@ -297,7 +305,9 @@ export class SqlDirectory extends Repo implements DirectoryRepo {
     const nobody = { credentials: 0, facts: 0, tasks: 0 };
     return this.ofPerson(person, nobody, async (trx, id) => {
       await removeIn(trx, orgId, id, at);
-      return eraseResidue(trx, orgId, id);
+      const erased = await eraseResidue(trx, orgId, id);
+      await this.extension?.erasing?.(trx as Kysely<unknown>, orgId, id);
+      return erased;
     });
   }
 
