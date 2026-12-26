@@ -81,7 +81,7 @@ describeUseCases("groups", (w) => {
     });
     await s.choose(s.bob, P(2));
     const shared = await s.calls(s.bob, P(2))("update_fact", { id: bobs.id, citations: CHECKABLE });
-    expect(shared.text).toContain("shared · everyone on this server sees it");
+    expect(shared.text).toContain("shared · everyone in your organization sees it");
     expect(shared.group).toBeUndefined();
   });
 
@@ -143,6 +143,7 @@ describeUseCases("groups", (w) => {
     expect(await s.ports.store.directory.knownSubject(`local:${deeCaller.principalId}`)).toEqual({
       orgId: s.ann.orgId,
       removed: true,
+      deleted: false,
     });
   });
 
@@ -170,6 +171,19 @@ describeUseCases("groups", (w) => {
     expect(seenByCy).toMatchObject({ administrator: false, people: [], you: s.cy.principalId });
     expect(seenByCy.groups.map((group) => group.name)).toEqual(["everyone"]);
     expect(idOf((await listGroups(s.ports, mine)).people, "cy")).toBe(s.cy.principalId);
+  });
+
+  test("a group has the person who made it in it, who need not add themself", async () => {
+    const made = await makeGroup(s.ports, await s.again(s.ann), { name: "fresh" });
+    expect(made.group.members).toEqual([{ id: s.ann.principalId, name: "ann" }]);
+    expect(made.group).toMatchObject({ name: "fresh", mine: true });
+    const listed = (await listGroups(s.ports, await s.again(s.ann))).groups;
+    expect(listed.find((group) => group.name === "fresh")?.members.map((m) => m.name)).toEqual([
+      "ann",
+    ]);
+    expect(
+      (await listGroups(s.ports, await s.again(s.bob))).groups.map((g) => g.name),
+    ).not.toContain("fresh");
   });
 
   test("a project is shared with one group at a time, with a group the person is in, and what is written on another group's records is refused", async () => {
@@ -213,8 +227,8 @@ describeUseCases("groups", (w) => {
 
   test("an invitation is used once, expires after seven days, and is not for a subject that has an account", async () => {
     const admin = await s.again(s.ann);
-    const first = await makeInvitation(s.ports, admin);
-    await expect(makeInvitation(s.ports, await s.again(s.bob))).rejects.toThrow(
+    const first = await makeInvitation(s.ports, admin, {});
+    await expect(makeInvitation(s.ports, await s.again(s.bob), {})).rejects.toThrow(
       /Only the person who made/,
     );
     const joined = await acceptInvitation(s.ports, first.secret, {
@@ -226,7 +240,7 @@ describeUseCases("groups", (w) => {
     await expect(
       acceptInvitation(s.ports, first.secret, { displayName: "fay", subject: "idp#fay" }),
     ).rejects.toThrow(/used already/);
-    const second = await makeInvitation(s.ports, admin);
+    const second = await makeInvitation(s.ports, admin, {});
     await expect(
       acceptInvitation(s.ports, second.secret, { displayName: "eve", subject: "idp#eve" }),
     ).rejects.toThrow(/already have an account/);
@@ -237,7 +251,7 @@ describeUseCases("groups", (w) => {
     await expect(
       acceptInvitation(s.ports, second.secret, { displayName: "gus", subject: "idp#gus" }),
     ).rejects.toThrow(/expired/);
-    const third = await makeInvitation(s.ports, admin);
+    const third = await makeInvitation(s.ports, admin, {});
     await removePerson(s.ports, admin, joined.principalId);
     expect(
       await acceptInvitation(s.ports, third.secret, { displayName: "hal", subject: "idp#hal" }),

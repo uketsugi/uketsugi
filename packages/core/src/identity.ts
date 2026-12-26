@@ -23,8 +23,11 @@ type DirectoryPorts = Pick<CorePorts, "store" | "clock" | "ids">;
 
 /** The subject of a host's own person: whoever runs it. */
 const OWNER_SUBJECT = "local:owner";
-/** What the host's own person is called until they are named: on a host of one, nobody else reads it. */
-const UNNAMED = "you";
+/** What a person is called until they give a name: nobody may choose it, and nobody reads it for another. */
+export const UNNAMED = "you";
+
+/** How a person who has given no name yet is said to be, to anyone but themselves. */
+export const NOT_NAMED_YET = "someone who has not given a name yet";
 
 /**
  * The ids and names a new principal takes: a new organization's unless one is given, and the
@@ -197,9 +200,85 @@ export function createTokenIdentity(
   };
 }
 
-/** The same name, however it was typed: people are told apart by it wherever a fact says who wrote it. */
+/** A name as it is compared: the width and case of its letters aside, since a fact says who wrote it by it. */
+function folded(name: string): string {
+  return name.trim().normalize("NFKC").toLowerCase();
+}
+
+/** The same name, however it was typed. */
 function sameName(a: string, b: string): boolean {
-  return a.trim().toLowerCase() === b.trim().toLowerCase();
+  return folded(a) === folded(b);
+}
+
+/** What a reader is shown of a person's name: `you` stands for the reader alone, never for another. */
+export function shownTo(reader: Caller, principalId: string, name: string): string {
+  return principalId !== reader.principalId && sameName(name, UNNAMED) ? NOT_NAMED_YET : name;
+}
+
+/** A name is one line of what a person can read: no control, line-break or direction characters. */
+const UNREADABLE = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u;
+const UNREADABLE_ALL = new RegExp(UNREADABLE.source, "gu");
+
+/** The name as it is kept, or the refusal of what cannot be one: nothing, `you`, or more than a line. */
+function chosenName(given: string, next: string): string {
+  const name = given.trim();
+  if (name === "" || sameName(name, UNNAMED) || UNREADABLE.test(name)) {
+    throw invalidInput(`"${given.replace(UNREADABLE_ALL, " ")}" cannot be a person's name.`, next);
+  }
+  return name;
+}
+
+/**
+ * Gives a person the name their organization knows them by, or changes it. It is not `you`, which
+ * is what nobody has chosen, and it is not one that another person of the organization has,
+ * however the width and case of its letters are written: a fact says who wrote it by that name.
+ * The store takes it in one step with the check, so two people cannot take one together.
+ */
+export async function namePerson(
+  ports: DirectoryPorts,
+  caller: Caller,
+  given: string,
+): Promise<void> {
+  const name = chosenName(given, "Choose the name your teammates know you by.");
+  await stillHere(ports, caller);
+  const holder = await ports.store.directory.rename({
+    orgId: caller.orgId,
+    principalId: caller.principalId,
+    displayName: name,
+    taken: (other) => sameName(other, name),
+  });
+  if (holder !== null) {
+    throw new ToolFailure("conflict", {
+      what: `Someone here is already called ${holder}.`,
+      meaning: "Nothing was changed.",
+      next: "Choose another name.",
+    });
+  }
+}
+
+/**
+ * What a person must have before anything of theirs can be seen by another: a name, which they
+ * give here when the call brings one. Sharing a project, handing a task over and making an
+ * invitation link ask it; a Join page is to call it too (`build-5b-join`). Handing the
+ * organization to someone who has none is allowed: the one who hands it over cannot name them.
+ * The refusal is told to the person and to their agent alike: what is so (`undone`, what was left
+ * as it was) and what only the person can do.
+ */
+export async function requireName(
+  ports: DirectoryPorts,
+  caller: Caller,
+  given: string | undefined,
+  undone: string,
+): Promise<void> {
+  if (!sameName(caller.displayName, UNNAMED)) return;
+  if (given === undefined) {
+    throw new ToolFailure("invalid_input", {
+      what: "Your teammates do not know what to call you yet, and a name is needed first.",
+      meaning: undone,
+      next: "The person gives their name on the dashboard's Groups page, in the box called Your name; then this can be done.",
+    });
+  }
+  await namePerson(ports, caller, given);
 }
 
 /**
@@ -213,13 +292,13 @@ async function nameOperator(
 ): Promise<void> {
   if (operator.displayName !== UNNAMED) return;
   const name = given?.trim() ?? "";
-  if (name === "" || sameName(name, UNNAMED)) {
+  if (name === "") {
     throw invalidInput(
       "Whoever runs this server has no name yet.",
       "Say what the others should call you: pass your own name with the first invitation (`ukt invite <name> --operator-name <your name>`).",
     );
   }
-  await ports.store.directory.rename(operator.orgId, operator.principalId, name);
+  await namePerson(ports, operator, name);
 }
 
 /** What a credential is called by default: what it is and whose. */
@@ -242,10 +321,7 @@ export async function invitePerson(
   operator: Caller,
   input: InviteRequest,
 ): Promise<Invitation> {
-  const name = input.name.trim();
-  if (name === "" || sameName(name, UNNAMED)) {
-    throw invalidInput(`"${input.name}" cannot be a person's name.`, "Pass the person's own name.");
-  }
+  const name = chosenName(input.name, "Pass the person's own name.");
   const { directory } = ports.store;
   const named = (people: readonly Person[]) =>
     people.find((person) => sameName(person.displayName, name));

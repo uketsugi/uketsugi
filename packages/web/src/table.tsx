@@ -78,35 +78,43 @@ export function DataTable<TData extends RowData>({
   current,
 }: DataTableProps<TData>) {
   return (
-    <table className="w-full border-collapse text-left">
-      <caption className="sr-only">{caption}</caption>
-      <thead>
-        {table.getHeaderGroups().map((group) => (
-          <tr key={group.id}>
-            {group.headers.map((header) => (
-              <HeaderCell key={header.id} table={table} header={header} />
-            ))}
-          </tr>
-        ))}
-      </thead>
-      <tbody>
-        {table.getRowModel().rows.map((row) => (
-          <tr
-            key={row.id}
-            className={cx(
-              "border-b border-line last:border-b-0",
-              current?.(row.original) === true && "bg-accent-soft",
-            )}
-          >
-            {row.getAllCells().map((cell) => (
-              <td key={cell.id} className="px-4 py-2.5 align-top tabular-nums">
-                <table.FlexRender cell={cell} />
-              </td>
-            ))}
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <div
+      role="region"
+      aria-label={caption}
+      // A scroller has to take focus, or a keyboard cannot move it sideways where the table is wider.
+      tabIndex={0}
+      className="max-w-full overflow-x-auto"
+    >
+      <table className="w-full border-collapse text-left">
+        <caption className="sr-only">{caption}</caption>
+        <thead>
+          {table.getHeaderGroups().map((group) => (
+            <tr key={group.id}>
+              {group.headers.map((header) => (
+                <HeaderCell key={header.id} table={table} header={header} />
+              ))}
+            </tr>
+          ))}
+        </thead>
+        <tbody>
+          {table.getRowModel().rows.map((row) => (
+            <tr
+              key={row.id}
+              className={cx(
+                "border-b border-line last:border-b-0",
+                current?.(row.original) === true && "bg-accent-soft",
+              )}
+            >
+              {row.getAllCells().map((cell) => (
+                <td key={cell.id} className="px-4 py-2.5 align-top tabular-nums">
+                  <table.FlexRender cell={cell} />
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 

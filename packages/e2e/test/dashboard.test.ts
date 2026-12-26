@@ -55,7 +55,7 @@ describe("the dashboard's side of the server: sign-in, the guard, the files and 
 
     const session = await fetch(`${url}/api/session`, { headers: { cookie } });
     const { person, csrf } = (await session.json()) as DashboardSession;
-    expect(person).toBe("you");
+    expect(person).toBeNull();
     expect((await fetch(`${url}/api/session`)).status).toBe(401);
     expect((await fetch(`${url}/api/facts`, { headers: { cookie } })).status).toBe(200);
 

@@ -98,7 +98,12 @@ export function describeMoveConformance(name: string, harness: StoreHarness): vo
       expect((await again("test:stranger", stranger.orgId)).groups).toEqual([]);
       const people = await store.directory.people(alice.orgId);
       expect(people.map((entry) => entry.displayName)).toEqual(["test:alice", "carol", "dave"]);
-      await store.directory.rename(alice.orgId, alice.principalId, "alice");
+      await store.directory.rename({
+        orgId: alice.orgId,
+        principalId: alice.principalId,
+        displayName: "alice",
+        taken: () => false,
+      });
       expect((await again("test:alice", alice.orgId)).displayName).toBe("alice");
     });
 

@@ -17,6 +17,7 @@ export function signsIn(words: DashboardWords): words is SignInWords {
 
 /** The open edition's: a person runs `ukt ui` on the server's host, or pastes the key they were given. */
 export const OPEN_DASHBOARD_WORDS: TokenWords = {
+  add_person: "To add someone, run `ukt invite <name>` on the computer the server runs on.",
   sign_in: [
     "On the computer the server runs on, run `ukt ui` in a terminal: it opens the dashboard signed in, or prints a link that does.",
     "From any other computer, paste the dashboard key you were given.",
@@ -29,3 +30,8 @@ export const OPEN_DASHBOARD_WORDS: TokenWords = {
   token_change:
     "{harness} keeps the token it was added with. To give it another, after `ukt token --rotate` for one, first remove the server with `{remove}`, then run the lines above again.",
 };
+
+/** The words an edition gives, or the open edition's where it gives none. */
+export function wordsOf(edition: { readonly dashboard?: DashboardWords }): DashboardWords {
+  return edition.dashboard ?? OPEN_DASHBOARD_WORDS;
+}

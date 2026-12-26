@@ -2,7 +2,7 @@
  * A person's own data on a server of two people: taking all of it away, and having all of it
  * deleted. Bob's words carry BOBMARK and Ann's ANNMARK, so that what is found where can be said.
  */
-import { AFTER_DELETION } from "@uketsugi/contracts";
+import { AFTER_DELETION, DELETE_ACCOUNT_WORDS } from "@uketsugi/contracts";
 import {
   accountContents,
   deleteAccount,
@@ -90,22 +90,25 @@ describeUseCases("a person's own data", (w) => {
     expect(PROJECT).toContain("personal-");
   });
 
-  test("the organization's administrator is refused while others are in it, and a wrong name is refused", async () => {
+  test("the organization's administrator is refused while others are in it, and wrong words are refused", async () => {
     await setUp();
     expect((await accountContents(s.ports, s.ann)).blocked).toMatch(/hand the organization over/i);
-    await expect(deleteAccount(s.ports, s.ann, { name: s.ann.displayName })).rejects.toMatchObject({
+    await expect(
+      deleteAccount(s.ports, s.ann, { confirm: DELETE_ACCOUNT_WORDS }),
+    ).rejects.toMatchObject({
       code: "forbidden",
     });
-    await expect(deleteAccount(s.ports, s.bob, { name: "somebody else" })).rejects.toMatchObject({
-      code: "invalid_input",
-    });
+    await expect(deleteAccount(s.ports, s.bob, { confirm: "somebody else" })).rejects.toMatchObject(
+      {
+        code: "invalid_input",
+      },
+    );
     expect(await exportMine(s.ports, s.ann)).toMatchObject({ version: 1 });
   });
 
   test("deleting an account takes everything the person wrote, in their group too, and nothing of anyone else's", async () => {
     const { ann, annFact, bobFact, annTask, bobTask } = await setUp();
-    const bobName = s.bob.displayName;
-    const gone = await deleteAccount(s.ports, s.bob, { name: bobName });
+    const gone = await deleteAccount(s.ports, s.bob, { confirm: DELETE_ACCOUNT_WORDS });
     expect(gone.facts).toBeGreaterThanOrEqual(1);
     expect(gone.tasks).toBeGreaterThanOrEqual(1);
 
@@ -195,7 +198,7 @@ describeUseCases("a person's data after they left a group", (w) => {
     expect(renderMine(mine)).toContain("BOBGRP ledger table fact");
     expect(await g.claimsOf(await g.again(g.ann), project)).toContain("BOBGRP ledger table fact");
 
-    const gone = await deleteAccount(g.ports, bob, { name: bob.displayName });
+    const gone = await deleteAccount(g.ports, bob, { confirm: DELETE_ACCOUNT_WORDS });
     expect(gone).toMatchObject({ facts: 1, tasks: 1 });
     expect(await g.claimsOf(await g.again(g.ann), project)).toEqual([
       "ANNGRP rests on Bob's ledger fact",
@@ -230,12 +233,14 @@ describeUseCases("an administrator who leaves", (w) => {
 
   test("hands the organization over first, and can then delete their account", async () => {
     expect((await accountContents(s.ports, s.ann)).blocked).toMatch(/hand the organization over/i);
-    await expect(deleteAccount(s.ports, s.ann, { name: s.ann.displayName })).rejects.toMatchObject({
+    await expect(
+      deleteAccount(s.ports, s.ann, { confirm: DELETE_ACCOUNT_WORDS }),
+    ).rejects.toMatchObject({
       code: "forbidden",
     });
     await handOver(s.ports, s.ann, { person: s.bob.principalId });
     expect((await accountContents(s.ports, s.ann)).blocked).toBeNull();
-    await deleteAccount(s.ports, s.ann, { name: s.ann.displayName });
+    await deleteAccount(s.ports, s.ann, { confirm: DELETE_ACCOUNT_WORDS });
     expect(await s.ports.store.directory.callerOf(s.ann.orgId, s.ann.principalId)).toBeNull();
     expect((await accountContents(s.ports, s.bob)).blocked).toBeNull();
   });
@@ -268,9 +273,9 @@ describeUseCases("what is left of a deleted account", (w) => {
     const bobTask = await bob("publish_task", { title: "LEFTMARK task" });
     await ann("claim_task", { id: bobTask.task.id });
     await ann("update_fact", { id: bobFact.id, flag: "stale" });
-    await makeInvitation(s.ports, s.ann);
+    await makeInvitation(s.ports, s.ann, {});
     await handOver(s.ports, s.ann, { person: s.bob.principalId });
-    await deleteAccount(s.ports, s.ann, { name: s.ann.displayName });
+    await deleteAccount(s.ports, s.ann, { confirm: DELETE_ACCOUNT_WORDS });
 
     const database = w.database ?? "";
     const tables = (await onTestServer(

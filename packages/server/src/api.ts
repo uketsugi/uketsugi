@@ -59,6 +59,8 @@ import {
   listTasks,
   makeGroup,
   makeInvitation,
+  namePerson,
+  UNNAMED,
   projectContents,
   redactFact,
   removeFromGroup,
@@ -89,7 +91,7 @@ import {
 } from "./auth.ts";
 import type { Edition } from "./compose.ts";
 import { capabilityDescriptor, connectInfo, withoutToken } from "./connect.ts";
-import { signsIn } from "./dashboard-words.ts";
+import { signsIn, wordsOf } from "./dashboard-words.ts";
 import { errorHandler, failed, noSnapshot, notFound, personOnly, unauthorized } from "./errors.ts";
 import { LOOPBACK_ADDRESSES, reachedAt } from "./guard.ts";
 import {
@@ -165,8 +167,9 @@ function signInRoutes(api: Hono<AuthEnv>, deps: ApiDeps): void {
   api.get("/session", signIn.cookieAuth, (c) => {
     const login = signIn.loginOf(c);
     if (login === null) return failed(c, unauthorized());
+    const { displayName } = c.get("caller");
     const session: DashboardSession = {
-      person: c.get("caller").displayName,
+      person: displayName === UNNAMED ? null : displayName,
       csrf: login.csrf,
       expires_at: login.expiresAt.toISOString(),
     };
@@ -186,10 +189,13 @@ function groupRoutes(
 ): void {
   const { joinLink } = edition;
   if (joinLink !== undefined) {
-    api.post("/join-links", inPerson, async (c) => {
-      const { secret, expires_at } = await makeInvitation(ports, c.get("caller"));
-      const link: JoinLink = { link: joinLink(secret), expires_at };
-      return c.json(link, 201);
+    api.post("/join-links", inPerson, body("JoinLinkRequest"), async (c) => {
+      const { secret, expires_at } = await makeInvitation(
+        ports,
+        c.get("caller"),
+        c.req.valid("json"),
+      );
+      return c.json({ link: joinLink(secret), expires_at } satisfies JoinLink, 201);
     });
     // Where people sign in through a provider, leaving takes a person's own memory to an
     // organization of their own. This browser goes on there with a session of its own: the
@@ -247,10 +253,13 @@ function inPersonRoutes(api: Hono<AuthEnv>, { ports, signIn, edition }: ApiDeps)
     inPerson,
     body("ProjectChoiceRequest"),
     onRequest("json", (caller, _id, said: ProjectChoiceRequest) =>
-      chooseTreatment(ports, caller, said),
+      chooseTreatment(ports, caller, said, wordsOf(edition).add_person),
     ),
   );
   groupRoutes(api, { ports, edition, signIn }, inPerson);
+  api.post("/name", inPerson, body("PersonName"), (c) =>
+    namePerson(ports, c.get("caller"), c.req.valid("json").name).then(() => c.body(null, 204)),
+  );
   api.post(
     "/projects/join",
     inPerson,

@@ -2,6 +2,7 @@
  * What the group cases stand on: the use-case world made an organization of three. Ann made it and
  * is its administrator; Bob and Cy were added after her; `design` is Ann and Bob.
  */
+import { OPEN_DASHBOARD_WORDS } from "@uketsugi/server";
 import {
   addToGroup,
   chooseTreatment,
@@ -59,11 +60,16 @@ export function groupsWorld(w: World): Groups {
     again,
     calls,
     choose: async (who, project, group) =>
-      chooseTreatment(now(), await again(who), {
-        project,
-        treatment: "shared",
-        ...(group === undefined ? {} : { group }),
-      }),
+      chooseTreatment(
+        now(),
+        await again(who),
+        {
+          project,
+          treatment: "shared",
+          ...(group === undefined ? {} : { group }),
+        },
+        OPEN_DASHBOARD_WORDS.add_person,
+      ),
     async claimsOf(who, project) {
       const found = await calls(who, project)("search_facts", { query: "ledger table" });
       return found.facts.map((fact) => fact.claim);

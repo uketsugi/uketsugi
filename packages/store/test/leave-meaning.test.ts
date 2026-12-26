@@ -4,6 +4,7 @@
  * is flagged, their choices do not come and their names do, both ways out end the same, and a
  * second departure changes nothing.
  */
+import { DELETE_ACCOUNT_WORDS } from "@uketsugi/contracts";
 import {
   accountContents,
   chooseTreatment,
@@ -17,7 +18,13 @@ import {
   removeFromGroup,
 } from "@uketsugi/core";
 import { beforeAll, expect, test } from "vitest";
-import { onEachHost, organizationOfThree, type Host, type People } from "./support/leave-world.ts";
+import {
+  ADD_PERSON,
+  onEachHost,
+  organizationOfThree,
+  type Host,
+  type People,
+} from "./support/leave-world.ts";
 
 const SHARED = "github.com/acme/meaning-shared";
 const OWN = "github.com/bob/meaning-own";
@@ -47,7 +54,7 @@ async function bobWrites(s: People) {
     claim: "Shared: the shared ledger rests on an own fact",
     citations: ["src/rest.ts:1", { kind: "fact", fact: own.id }],
   });
-  await chooseTreatment(s.ports, s.bob, { project: SHARED, treatment: "shared" });
+  await chooseTreatment(s.ports, s.bob, { project: SHARED, treatment: "shared" }, ADD_PERSON);
   const teamTask = await mine(SHARED)("publish_task", { title: "Team task bob takes" });
   const claim = await mine(SHARED)("claim_task", { id: teamTask.task.id });
   const ownTask = await mine(OWN)("publish_task", { title: "Own task bob holds" });
@@ -85,7 +92,7 @@ onEachHost("what leaving means", (open) => {
     const w = await bobWrites(s);
     await leaveTeam(s.ports, s.bob);
     const ann = (await host.store.directory.callerOf(s.ann.orgId, s.ann.principalId)) ?? s.ann;
-    await chooseTreatment(s.ports, ann, { project: SHARED, treatment: "shared" });
+    await chooseTreatment(s.ports, ann, { project: SHARED, treatment: "shared" }, ADD_PERSON);
     const seen = await s.calls(ann, SHARED)("search_facts", {
       query: "shared ledger amounts integers rests",
     });
@@ -105,7 +112,7 @@ onEachHost("what leaving means", (open) => {
     const w = await bobWrites(s);
     await leaveTeam(s.ports, s.bob);
     const ann = (await host.store.directory.callerOf(s.ann.orgId, s.ann.principalId)) ?? s.ann;
-    await chooseTreatment(s.ports, ann, { project: SHARED, treatment: "shared" });
+    await chooseTreatment(s.ports, ann, { project: SHARED, treatment: "shared" }, ADD_PERSON);
     const take = () => s.calls(ann, SHARED)("claim_task", { id: w.teamTask.task.id });
     await expect(take()).rejects.toThrow(/lease|held|claimed/i);
     s.clock.advance(DEFAULT_TASK_LEASE_MS - 1000);
@@ -129,12 +136,12 @@ onEachHost("what leaving means", (open) => {
     const w = await bobWrites(s);
     // Ann builds on a fact of his that is shared; he takes it back before he leaves.
     const ann = (await host.store.directory.callerOf(s.ann.orgId, s.ann.principalId)) ?? s.ann;
-    await chooseTreatment(s.ports, ann, { project: SHARED, treatment: "shared" });
+    await chooseTreatment(s.ports, ann, { project: SHARED, treatment: "shared" }, ADD_PERSON);
     await s.calls(ann, SHARED)("publish_fact", {
       claim: "Ann builds on the shared rule",
       citations: ["src/ann.ts:1", { kind: "fact", fact: w.shared.id }],
     });
-    await chooseTreatment(s.ports, s.bob, { project: SHARED, treatment: "private" });
+    await chooseTreatment(s.ports, s.bob, { project: SHARED, treatment: "private" }, ADD_PERSON);
     await leaveTeam(s.ports, s.bob);
     const there = await s.calls(ann, SHARED)("search_facts", {
       query: "Ann builds on the shared rule",
@@ -210,7 +217,7 @@ onEachHost("what leaving means", (open) => {
     const s = await team(host);
     const w = await bobWrites(s);
     const ann0 = (await host.store.directory.callerOf(s.ann.orgId, s.ann.principalId)) ?? s.ann;
-    await chooseTreatment(s.ports, ann0, { project: SHARED, treatment: "shared" });
+    await chooseTreatment(s.ports, ann0, { project: SHARED, treatment: "shared" }, ADD_PERSON);
     // Ann cites Bob's shared fact, so that deleting it has something to mark.
     const annCites = await s.calls(ann0, SHARED)("publish_fact", {
       claim: "Ann builds on bob's shared rule",
@@ -244,7 +251,7 @@ onEachHost("what leaving means", (open) => {
 
     const subject = `https://idp.example#${s.bob.displayName}`;
     s.clock.advance(1000);
-    await deleteAccount(s.ports, now, { name: now.displayName });
+    await deleteAccount(s.ports, now, { confirm: DELETE_ACCOUNT_WORDS });
     const annSees = await s.calls(ann0, SHARED)("search_facts", {
       query: "shared rule ledger integers",
     });

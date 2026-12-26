@@ -7,19 +7,11 @@ import type { ActivityClient, ActivityReport, ActivitySession } from "@uketsugi/
 import { getRouteApi, Link } from "@tanstack/react-router";
 import { useTable } from "@tanstack/react-table";
 import { useQuery } from "@tanstack/react-query";
+import { ConnectAnAgent } from "../agent-absent.tsx";
 import { activityQuery, removeNote } from "../api.ts";
 import { Page, useChange } from "../shell.tsx";
 import { columnsFor, DataTable, features } from "../table.tsx";
-import {
-  Ago,
-  Button,
-  buttonClass,
-  Card,
-  ChangeDialog,
-  Empty,
-  FILTER_LINK,
-  QueryState,
-} from "../ui.tsx";
+import { Ago, Button, Card, ChangeDialog, FILTER_LINK, QueryState } from "../ui.tsx";
 import { Rulings } from "./rulings.tsx";
 
 const route = getRouteApi("/activity");
@@ -46,13 +38,7 @@ const columns = column.columns([
 function Clients({ report }: { report: ActivityReport }) {
   const table = useTable({ features, columns, data: report.clients });
   if (report.clients.length === 0) {
-    return (
-      <Empty sentence="No agent has connected yet">
-        <Link to="/connect" className={buttonClass({ tone: "primary" })}>
-          Connect an agent
-        </Link>
-      </Empty>
-    );
+    return <ConnectAnAgent />;
   }
   const since = new Date(report.since).toLocaleDateString(undefined, { dateStyle: "medium" });
   return <DataTable table={table} caption={`Sessions by client since ${since}`} />;

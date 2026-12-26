@@ -24,6 +24,8 @@ import {
   type GroupMember,
   type GroupNamed,
   type JoinLink,
+  type JoinLinkRequest,
+  type PersonName,
   type NewProjectRequest,
   type NoteRemoved,
   type ProjectChoice,
@@ -287,8 +289,8 @@ export const accountContentsQuery = queryOptions({
   gcTime: 0,
 });
 
-export function deleteAccount(name: string, csrf: string): Promise<AccountDeleted> {
-  return request<AccountDeleted>("/api/account", {}, { method: "DELETE", csrf, body: { name } });
+export function deleteAccount(confirm: string, csrf: string): Promise<AccountDeleted> {
+  return request<AccountDeleted>("/api/account", {}, { method: "DELETE", csrf, body: { confirm } });
 }
 
 /** The newest rulings, each with whether it can be reverted. */
@@ -359,8 +361,13 @@ export function leaveTeam(csrf: string): Promise<void> {
 }
 
 /** Makes an invitation link to the person's organization, where the server signs people in through a provider. */
-export function makeJoinLink(csrf: string): Promise<JoinLink> {
-  return request<JoinLink>("/api/join-links", {}, { method: "POST", csrf });
+export function makeJoinLink(asked: JoinLinkRequest, csrf: string): Promise<JoinLink> {
+  return request<JoinLink>("/api/join-links", {}, { method: "POST", csrf, body: asked });
+}
+
+/** Gives the person the name their organization knows them by, or changes it. */
+export function nameMyself(name: PersonName, csrf: string): Promise<void> {
+  return request<void>("/api/name", {}, { method: "POST", csrf, body: name });
 }
 
 /** Joins one of the person's projects into another: it cannot be undone. */

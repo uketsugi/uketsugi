@@ -366,7 +366,8 @@ export function CopyButton({ text, label, tone }: { text: string; label: string;
 }
 
 /** How a command or a name is drawn inside a sentence. */
-export const INLINE_CODE = "rounded-sm bg-neutral-soft px-1 py-0.5 font-mono text-[0.8125rem]";
+export const INLINE_CODE =
+  "rounded-sm bg-neutral-soft px-1 py-0.5 font-mono text-[0.8125rem] [overflow-wrap:anywhere]";
 
 /** A sentence the server says, with what it puts in backticks shown as code. */
 export function Said({ text }: { text: string }) {
@@ -394,7 +395,16 @@ export function CodeBlock({ text, label }: { text: string; label: string }) {
 }
 
 /** A failure in its three parts: what happened, what it means, what to do next. */
-export function ErrorPanel({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
+export function ErrorPanel({
+  error,
+  onRetry,
+  brief = false,
+}: {
+  error: unknown;
+  onRetry?: () => void;
+  /** For what is plainly the person's to mend, such as a name: only what is wrong and what to do. */
+  brief?: boolean;
+}) {
   const parts = partsOf(error);
   return (
     <div
@@ -404,7 +414,7 @@ export function ErrorPanel({ error, onRetry }: { error: unknown; onRetry?: () =>
       <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
       <div className="space-y-1">
         <p className="font-semibold">{parts.what}</p>
-        <p>{parts.meaning}</p>
+        {brief ? null : <p>{parts.meaning}</p>}
         <p>{parts.next}</p>
         {parts.retry && onRetry !== undefined ? (
           <p className="pt-1">
@@ -460,7 +470,7 @@ export function Loading({ what }: { what: string }) {
 }
 
 /** An empty page: one sentence and at most one action. */
-export function Empty({ sentence, children }: { sentence: string; children?: ReactNode }) {
+export function Empty({ sentence, children }: { sentence: ReactNode; children?: ReactNode }) {
   return (
     <div className="space-y-3 p-6 text-center">
       <p className="text-ink-muted">{sentence}</p>

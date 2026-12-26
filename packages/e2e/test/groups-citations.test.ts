@@ -3,6 +3,7 @@
  * person, is placed by its own project's group and follows what it cites when that is shared or
  * taken back, whichever group has the smaller id. The people are those of `groups-world.ts`.
  */
+import { OPEN_DASHBOARD_WORDS } from "@uketsugi/server";
 import {
   addToGroup,
   chooseTreatment,
@@ -178,10 +179,15 @@ describeUseCases("groups and citations", (w) => {
       expect(shared).toEqual([idOfGroup(now), idOfGroup(other)]);
 
       // Taking A back brings FA home, and FB with it: it cites a fact its readers can no longer open.
-      const back = await chooseTreatment(s.ports, await s.again(s.ann), {
-        project: a,
-        treatment: "private",
-      });
+      const back = await chooseTreatment(
+        s.ports,
+        await s.again(s.ann),
+        {
+          project: a,
+          treatment: "private",
+        },
+        OPEN_DASHBOARD_WORDS.add_person,
+      );
       expect(back.moved.facts, `${now} then ${other}, taken back`).toBe(2);
       expect(await places()).toEqual(start);
       expect(await read(member[other], b)).toBe(0);
@@ -222,7 +228,12 @@ describeUseCases("groups and citations", (w) => {
           (flag) => flag.kind,
         );
       expect(await flagsOf()).toEqual([]);
-      await chooseTreatment(s.ports, await s.again(s.ann), { project: a, treatment: "private" });
+      await chooseTreatment(
+        s.ports,
+        await s.again(s.ann),
+        { project: a, treatment: "private" },
+        OPEN_DASHBOARD_WORDS.add_person,
+      );
       expect(await flagsOf(), `${ours} then ${his}, taken back`).toContain("source_changed");
     }
   });

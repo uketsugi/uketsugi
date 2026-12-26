@@ -3,7 +3,12 @@
  * account takes, and the deletion itself, which only an edition that offers it has and only a
  * signed-in person, not an agent's token, may do.
  */
-import { API_CSRF_HEADER, LOCAL_BACKUPS, type DashboardSession } from "@uketsugi/contracts";
+import {
+  API_CSRF_HEADER,
+  DELETE_ACCOUNT_WORDS,
+  LOCAL_BACKUPS,
+  type DashboardSession,
+} from "@uketsugi/contracts";
 import type { CapabilityDescriptor, MyData } from "@uketsugi/contracts";
 import { acceptToken } from "@uketsugi/core";
 import { Hono } from "hono";
@@ -65,14 +70,14 @@ describe("the account's routes", () => {
     expect(local.data).toEqual({ delete_account: false, backups: LOCAL_BACKUPS });
     const refused = await open.ask(
       "/api/account",
-      asPerson(open.cookie, open.csrf, { name: "owner" }),
+      asPerson(open.cookie, open.csrf, { confirm: DELETE_ACCOUNT_WORDS }),
     );
     expect(refused.status).toBe(404);
   });
 
-  test("only a signed-in person deletes the account, who must send the token's CSRF header and type their name", async () => {
-    const { ask, cookie, csrf, local } = await opened(true);
-    const named = { name: local.owner.displayName };
+  test("only a signed-in person deletes the account, who must send the token's CSRF header and type the words that delete it", async () => {
+    const { ask, cookie, csrf } = await opened(true);
+    const named = { confirm: DELETE_ACCOUNT_WORDS };
     const byToken = await ask("/api/account", {
       method: "DELETE",
       headers: { authorization: `Bearer ${TOKEN}`, "content-type": "application/json" },
@@ -85,7 +90,7 @@ describe("the account's routes", () => {
       body: JSON.stringify(named),
     });
     expect(noCsrf.status).toBe(403);
-    const wrong = await ask("/api/account", asPerson(cookie, csrf, { name: "somebody else" }));
+    const wrong = await ask("/api/account", asPerson(cookie, csrf, { confirm: "somebody else" }));
     expect(wrong.status).toBe(422);
     const done = await ask("/api/account", asPerson(cookie, csrf, named));
     expect(done.status).toBe(200);

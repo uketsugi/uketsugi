@@ -12,6 +12,7 @@ import { EVERYONE, type Caller, type Fact, type Group } from "../domain.ts";
 import { isLive } from "../facts/duplicates.ts";
 import { invalidInput, ToolFailure, unsupported } from "../failure.ts";
 import type { CorePorts } from "../ports.ts";
+import { requireName } from "../identity.ts";
 import { isPersonal, projectNamed } from "../project.ts";
 import { asPerson, canShare, heldBack, namedGroup, reachAll, type Place } from "../sharing.ts";
 import type { UnitWrites } from "../store-port.ts";
@@ -117,6 +118,7 @@ export async function chooseTreatment(
   ports: MovePorts,
   caller: Caller,
   input: ProjectChoiceRequest,
+  addPerson: string,
 ): Promise<ProjectChoice> {
   const project = await projectNamed(ports, caller, input.project);
   if (project === null) {
@@ -127,8 +129,8 @@ export async function chooseTreatment(
   }
   if (!canShare(caller)) {
     throw unsupported(
-      "This server has one person, so there is nobody to share a project with.",
-      "Whoever runs the server adds a person with `ukt invite <name>`; projects can be shared from then on.",
+      "You are the only person here, so there is nobody to share a project with.",
+      `${addPerson} Projects can be shared from then on.`,
     );
   }
   const { treatment } = input;
@@ -138,6 +140,8 @@ export async function chooseTreatment(
       "Share a repository's project; a named project or a folder's stays private.",
     );
   }
+  if (treatment === "shared")
+    await requireName(ports, caller, undefined, "Nothing was shared: the project is as it was.");
   const group = treatment === "shared" ? groupNamed(caller, input.group) : null;
   const who = { caller, project: project.key, at: ports.clock.now() };
   const moved = await asPerson(ports, who, async (place) => {

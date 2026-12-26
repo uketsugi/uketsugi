@@ -35,7 +35,8 @@
  * | POST   | `/api/groups/:name/members` | cookie           | `GroupMember`          | `GroupChanged`         |
  * | POST   | `/api/groups/:name/members/:person/remove` | cookie | none              | `GroupChanged`         |
  * | POST   | `/api/administrator`      | cookie             | `AdministratorHandover` | `GroupList`           |
- * | POST   | `/api/join-links`         | cookie             | none                   | `JoinLink`             |
+ * | POST   | `/api/name`               | cookie             | `PersonName`           | 204                    |
+ * | POST   | `/api/join-links`         | cookie             | `JoinLinkRequest`      | `JoinLink`             |
  * | POST   | `/api/team/leave`         | cookie             | none                   | 204, new cookie set    |
  *   (only on a server whose edition signs people in itself)
  * | GET    | `/api/export`             | cookie or token    | `ExportParams`         | `text/markdown`        |
@@ -91,6 +92,12 @@ export const CITATION_WORD: Readonly<Record<CitationClass, string>> = {
 
 /** The header a cookie-signed request that changes something must carry. */
 export const API_CSRF_HEADER = "x-uketsugi-csrf";
+
+/** Who a record shared with a group is shared with, said of `everyone`: both editions hold one organization. */
+export const EVERYONE_WORDS = "everyone in your organization";
+
+/** What a person types to delete their account: the same words for everyone, since not everyone has a name. */
+export const DELETE_ACCOUNT_WORDS = "delete my account";
 
 /** The environment variable a harness reads the bearer token from. */
 export const TOKEN_ENV = "UKT_TOKEN";

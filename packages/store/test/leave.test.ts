@@ -13,7 +13,13 @@ import {
 } from "@uketsugi/core";
 import { beforeAll, expect, test } from "vitest";
 import { DEPARTURE } from "../src/move.ts";
-import { onEachHost, organizationOfThree, type Host, type People } from "./support/leave-world.ts";
+import {
+  ADD_PERSON,
+  onEachHost,
+  organizationOfThree,
+  type Host,
+  type People,
+} from "./support/leave-world.ts";
 
 const SHARED = "github.com/acme/shared-repo";
 const PRIVATE = "github.com/bob/private-repo";
@@ -112,7 +118,7 @@ onEachHost("leaving", (open) => {
       citations: ["src/c.ts:3", { kind: "fact", fact: first.id }],
     });
     await s.ports.store.directory.names(bob.orgId, [bob.principalId]);
-    await chooseTreatment(s.ports, bob, { project: SHARED, treatment: "shared" });
+    await chooseTreatment(s.ports, bob, { project: SHARED, treatment: "shared" }, ADD_PERSON);
     // A named project, a folder, and a project joined into another.
     const side = await createNamedProject(s.ports, bob, { slug: "side-notes", name: "Side notes" });
     await calls(side.key)("publish_fact", {
@@ -144,7 +150,7 @@ onEachHost("leaving", (open) => {
       session.id,
       new Date(s.clock.now().getTime() + 600_000),
     );
-    await chooseTreatment(s.ports, ann, { project: SHARED, treatment: "shared" });
+    await chooseTreatment(s.ports, ann, { project: SHARED, treatment: "shared" }, ADD_PERSON);
     const bobNow = (await host.store.directory.callerOf(bob.orgId, bob.principalId)) ?? bob;
     await confirmFact(s.ports, bobNow, annsShared.id, { checked: "read it" });
 

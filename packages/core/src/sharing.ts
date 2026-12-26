@@ -14,7 +14,7 @@
  * choice is read inside that unit, and the group is reached from it. So where a record lands,
  * and every move of it, follows the choice as it stands at that moment, in one transaction.
  */
-import type { PrivateBecause } from "@uketsugi/contracts";
+import { EVERYONE_WORDS, type PrivateBecause } from "@uketsugi/contracts";
 import { personActor, scopeOf } from "./context.ts";
 import {
   EVERYONE,
@@ -415,5 +415,5 @@ export function namedGroup(group: Group | null): { group?: string } {
 
 /** Who a group is, as a sentence says it: `everyone` is what a server with one shared audience always said. */
 export function sharedWithWords(group: Group): string {
-  return group.name === EVERYONE ? "everyone on this server" : `the group ${group.name}`;
+  return group.name === EVERYONE ? EVERYONE_WORDS : `the group ${group.name}`;
 }

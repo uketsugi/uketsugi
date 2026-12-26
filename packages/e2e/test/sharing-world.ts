@@ -3,6 +3,7 @@
  * and Bob was added, each with a token; both call tools through the pipeline, and each makes
  * their own choice for a project as the dashboard would for them.
  */
+import { OPEN_DASHBOARD_WORDS } from "@uketsugi/server";
 import {
   chooseTreatment,
   createApp,
@@ -20,6 +21,9 @@ import {
 import { everyoneOf, toolCaller, type ToolCaller } from "@uketsugi/testkit";
 import { beforeAll } from "vitest";
 import { CLIENT, type World } from "./use-case-world.ts";
+
+/** How the open edition says a person is added, for the refusals of a choice that has nobody to share with. */
+export const ADD_PERSON = OPEN_DASHBOARD_WORDS.add_person;
 
 /** A citation anyone with the repository can open, and one that is only somebody's word. */
 export const CHECKABLE = "src/retry.ts:10-20";
@@ -76,7 +80,8 @@ export function sharedWorld(w: World): Shared {
       return now().ports;
     },
     calls: (who, project) => toolCaller(app(now().ports), who, CLIENT, project),
-    choose: (who, project, treatment) => chooseTreatment(now().ports, who, { project, treatment }),
+    choose: (who, project, treatment) =>
+      chooseTreatment(now().ports, who, { project, treatment }, ADD_PERSON),
     seenBy: (who, id) => now().ports.store.facts.get(scopeOf(who), id),
     async logged(audienceId, subject) {
       const scope = { orgId: now().ann.orgId, audienceIds: [audienceId] };

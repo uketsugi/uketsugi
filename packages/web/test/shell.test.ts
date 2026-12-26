@@ -65,6 +65,9 @@ describe("the shell and sign-in", () => {
       "Connect",
     ]);
     expect(await pages.findByRole("link", { name: "Facts", current: "page" })).toBeTruthy();
+    const menu = within(screen.getByRole("navigation", { name: "Pages" }));
+    expect(menu.getByText("Manage")).toBeTruthy();
+    expect(menu.queryByText(/this install/i)).toBeNull();
     const banner = within(screen.getByRole("banner"));
     expect(await banner.findByText("community")).toBeTruthy();
     expect(banner.getByText(session.person)).toBeTruthy();
@@ -72,6 +75,16 @@ describe("the shell and sign-in", () => {
     expect(state.getByText("no model").querySelector("svg")).not.toBeNull();
     expect(state.getByText("contract 0.3.0")).toBeTruthy();
     expect(document.title).toBe("Facts · Uketsugi");
+  });
+
+  it("shows no name in the top bar until the person has given one", async () => {
+    api.use(answer("/api/session", { ...session, person: null }));
+    open("/");
+    const banner = within(await screen.findByRole("banner"));
+    expect(banner.getByRole("button", { name: "Sign out" })).toBeTruthy();
+    expect(banner.queryByText("Dana")).toBeNull();
+    expect(banner.queryByText("null")).toBeNull();
+    expect(banner.queryByText("you")).toBeNull();
   });
 
   it("moves between pages from the keyboard, starting at a skip link", async () => {

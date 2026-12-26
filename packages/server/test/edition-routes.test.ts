@@ -82,6 +82,30 @@ describe("a session for a person the edition verified", () => {
       new Request("http://127.0.0.1/api/session", { headers: { host: "127.0.0.1", cookie } }),
     );
     expect(session.status).toBe(200);
+    // The store's own owner has given no name, so the page has none to show.
+    expect(((await session.json()) as { person: string | null }).person).toBeNull();
+  });
+
+  test("names the person who has given a name, and nobody for one who has not", async () => {
+    const { local, server } = await composed({
+      routes: (host) =>
+        new Hono().get("/auth/in", async (c) => {
+          const dana = {
+            subject: "local:dana",
+            displayName: "Dana",
+            orgId: "00000000-0000-4000-8000-000000000011",
+            principalId: "00000000-0000-4000-8000-000000000012",
+            audienceId: "00000000-0000-4000-8000-000000000013",
+          };
+          host.openSession(c, await local.ports.store.directory.ensurePrincipal(dana));
+          return c.text("in");
+        }),
+    });
+    const cookie = (await get(server, "/auth/in")).headers.getSetCookie()[0]?.split(";")[0] ?? "";
+    const session = await server.fetch(
+      new Request("http://127.0.0.1/api/session", { headers: { host: "127.0.0.1", cookie } }),
+    );
+    expect(((await session.json()) as { person: string | null }).person).toBe("Dana");
   });
 });
 
@@ -206,6 +230,7 @@ describe("the words for a browser nobody signed in", () => {
     return { status: response.status, body: (await response.json()) as Told };
   };
   const hostedWords = {
+    add_person: "hosted: add",
     sign_in: ["Open the dashboard's address again and sign in at the provider."],
     key_form: false,
     token_command: "hosted: command",
@@ -260,6 +285,7 @@ describe("the words for a browser nobody signed in", () => {
 
 describe("the Connect page's lines, by edition and by caller", () => {
   const WORDS = {
+    add_person: "hosted: add",
     sign_in: ["Sign in at the provider."],
     key_form: false as const,
     no_token: "hosted: no token to paste",
@@ -301,6 +327,17 @@ describe("the Connect page's lines, by edition and by caller", () => {
       expect(info).not.toHaveProperty("token_env");
       expect(info).not.toHaveProperty("token_command");
       expect(JSON.stringify(info.harnesses)).not.toMatch(/Bearer|UKT_TOKEN|bearer-token|configure/);
+      // Signing in is a step of its own, said per harness: where it is known, and that it is not
+      // where nobody has run it. No row cites a run against a server that asked for no sign-in.
+      const byId = Object.fromEntries(info.harnesses.map((harness) => [harness.id, harness]));
+      expect(byId["claude-code"]?.sign_in).toBe(
+        "In Claude Code, type `/mcp`, choose uketsugi, then choose Authenticate. Your browser opens so that you can sign in.",
+      );
+      for (const harness of info.harnesses.filter(({ id }) => id !== "claude-code")) {
+        expect(harness.sign_in).toBe("We have not tried signing in from this harness yet.");
+        expect(harness.known).toBeUndefined();
+      }
+      expect(byId["claude-code"]?.known).not.toMatch(/needs no token/);
     }
   });
 

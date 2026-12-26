@@ -3,6 +3,7 @@
  * where a write lands, what the other person sees and may do, what a choice moves and what going
  * back takes home. On the embedded store and on a PostgreSQL server.
  */
+import { OPEN_DASHBOARD_WORDS } from "@uketsugi/server";
 import { TREATMENT_TEXT, UNCHOSEN_NOTICE } from "@uketsugi/contracts";
 import {
   createNamedProject,
@@ -85,7 +86,7 @@ describeUseCases("sharing a project between two people", (w) => {
     });
     const task = await ann("publish_task", { title: "Rotate the signing key" });
     const refused =
-      /is shared with everyone on this server, and this project is private for your person/;
+      /is shared with everyone in your organization, and this project is private for your person/;
     await expect(
       bob("update_fact", { id: fact.id, confirm: { checked: "read it" } }),
     ).rejects.toThrow(refused);
@@ -328,11 +329,26 @@ describeUseCases("a host with one person", (w) => {
     expect((await w.factOf(published.id)).audienceId).toBe(w.owner.privateAudienceId);
     expect(await listProjects(w.portsWith(null), w.owner)).toMatchObject({ sharing: false });
     const { chooseTreatment } = await import("@uketsugi/core");
-    await expect(
-      chooseTreatment(w.portsWith(null), w.owner, {
-        project: "github.com/acme/api",
-        treatment: "shared",
-      }),
-    ).rejects.toThrow(/has one person/);
+    const choose = (howToAdd: string) =>
+      chooseTreatment(
+        w.portsWith(null),
+        w.owner,
+        { project: "github.com/acme/api", treatment: "shared" },
+        howToAdd,
+      ).catch((failure: unknown) => failure);
+    // The refusal says how a person is added in the words of the edition that is asked.
+    expect(await choose(OPEN_DASHBOARD_WORDS.add_person)).toMatchObject({
+      text: {
+        what: "You are the only person here, so there is nobody to share a project with.",
+        next: expect.stringContaining("run `ukt invite <name>`") as string,
+      },
+    });
+    expect(
+      await choose("To add someone, make an invitation link on the Groups page."),
+    ).toMatchObject({
+      text: {
+        next: expect.stringContaining("make an invitation link on the Groups page") as string,
+      },
+    });
   });
 });

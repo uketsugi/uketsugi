@@ -246,6 +246,8 @@ export interface ContractTypes {
   ClaudeCodeHook?: ClaudeCodeHook;
   ProjectChoiceRequest?: ProjectChoiceRequest;
   GroupNamed?: GroupNamed;
+  PersonName?: PersonName;
+  JoinLinkRequest?: JoinLinkRequest;
   GroupMember?: GroupMember;
   AdministratorHandover?: AdministratorHandover;
   SignInRequest?: SignInRequest;
@@ -912,6 +914,21 @@ export interface GroupNamed {
   name: string;
 }
 /**
+ * `POST /api/name`: what the person is called to the others of their organization, beside what they share. Not `you`, which is what nobody has chosen, and not a name another person of the organization has.
+ */
+export interface PersonName {
+  name: string;
+}
+/**
+ * `POST /api/join-links`: the name the person is to give first if they have none yet. Without one, a person who has none is asked for it.
+ */
+export interface JoinLinkRequest {
+  /**
+   * What the administrator's teammates are to see beside what they share.
+   */
+  name?: string;
+}
+/**
  * `POST /api/groups/:name/members`: adds a person of the organization to a group.
  */
 export interface GroupMember {
@@ -1001,19 +1018,22 @@ export interface ExportMineParams {
   format: "json" | "markdown";
 }
 /**
- * `DELETE /api/account` body: the person's name as the dashboard shows it, typed to confirm.
+ * `DELETE /api/account` body: the words `delete my account`, typed to confirm.
  */
 export interface AccountDeletion {
-  name: string;
+  /**
+   * The words typed. They are the same for everyone: a person who has no name yet has none to type.
+   */
+  confirm: string;
 }
 /**
  * `GET /api/session`: who is signed in. A 401 means nobody: the person runs `ukt ui` again.
  */
 export interface DashboardSession {
   /**
-   * The person's display name.
+   * The person's display name; null until they have given one.
    */
-  person: string;
+  person: string | null;
   /**
    * The value to send in the CSRF header.
    */
@@ -1103,6 +1123,10 @@ export interface CapabilityDescriptor {
   dashboard:
     | {
         /**
+         * How a person is added to the organization, said after what is true of someone who is alone.
+         */
+        add_person: string;
+        /**
          * The paragraphs of the sign-in page, each a way in.
          */
         sign_in: string[];
@@ -1132,6 +1156,10 @@ export interface CapabilityDescriptor {
         token_change: string;
       }
     | {
+        /**
+         * How a person is added to the organization, said after what is true of someone who is alone.
+         */
+        add_person: string;
         /**
          * The paragraphs of the sign-in page, each a way in.
          */
@@ -1271,13 +1299,21 @@ export interface ConnectHarness {
    */
   instruction_file_command?: string;
   /**
-   * One line on anything this harness does differently.
+   * One line on anything this harness does differently that the person needs while they connect.
    */
   note?: string;
   /**
-   * How this row is known: run on a named version of the harness, a dated documentation page, or not established.
+   * What most people never need, such as a way of running the harness few use: the page keeps it behind a heading of its own.
    */
-  known: string;
+  more?: string;
+  /**
+   * Only where the server's people sign in from their harness: what the person does once the server is added, or that nobody has tried it from this harness.
+   */
+  sign_in?: string;
+  /**
+   * How this row is known: run on a named version of the harness, a dated documentation page, or not established. Left out where nothing is known of it as this server is used.
+   */
+  known?: string;
 }
 /**
  * `GET /api/facts`.
@@ -2103,6 +2139,8 @@ export interface ApiRequests {
   ClaudeCodeHook: ClaudeCodeHook;
   ProjectChoiceRequest: ProjectChoiceRequest;
   GroupNamed: GroupNamed;
+  PersonName: PersonName;
+  JoinLinkRequest: JoinLinkRequest;
   GroupMember: GroupMember;
   AdministratorHandover: AdministratorHandover;
   SignInRequest: SignInRequest;

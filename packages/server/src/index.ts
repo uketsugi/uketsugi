@@ -13,7 +13,7 @@ export type { Metering, MeteredCall } from "./metering.ts";
 export type { StoreExtension } from "@uketsugi/store";
 export { startingFailure, type Starting } from "./starting.ts";
 export type { HarnessRefusals, TokenNeed } from "./errors.ts";
-export type { DashboardWords } from "./dashboard-words.ts";
+export { OPEN_DASHBOARD_WORDS, type DashboardWords } from "./dashboard-words.ts";
 export type { Pending, PendingOptions } from "./pending.ts";
 export { hostProof } from "./auth.ts";
 export { DEFAULT_HOST, loopbackOfEvery } from "./guard.ts";

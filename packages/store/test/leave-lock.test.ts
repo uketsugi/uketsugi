@@ -8,7 +8,13 @@ import { chooseTreatment, exportMine, leaveTeam } from "@uketsugi/core";
 import { eventually, TEST_POSTGRES_URL } from "@uketsugi/testkit";
 import pg from "pg";
 import { beforeAll, expect, test } from "vitest";
-import { onEachHost, organizationOfThree, type Host, type People } from "./support/leave-world.ts";
+import {
+  ADD_PERSON,
+  onEachHost,
+  organizationOfThree,
+  type Host,
+  type People,
+} from "./support/leave-world.ts";
 
 const PRIVATE = "github.com/bob/lock-private";
 const MOVED = /moved to another organization/;
@@ -52,7 +58,10 @@ onEachHost("writes in the middle of the departure", (open) => {
       "a call counted",
       () => host.store.sessions.touch(s.bob.orgId, session, s.clock.now(), "publish", null),
     ],
-    ["a choice", () => chooseTreatment(s.ports, s.bob, { project: PRIVATE, treatment: "shared" })],
+    [
+      "a choice",
+      () => chooseTreatment(s.ports, s.bob, { project: PRIVATE, treatment: "shared" }, ADD_PERSON),
+    ],
     [
       "a session opened",
       () => s.app.beginSession(s.bob, { ...CLIENT, conversationId: "lock-2" }, PRIVATE),

@@ -13,11 +13,19 @@ import type {
   GroupMember,
   GroupNamed,
   JoinLink,
+  JoinLinkRequest,
 } from "@uketsugi/contracts";
 import { EVERYONE, type Caller, type Group } from "./domain.ts";
 import { forbidden, invalidInput, ToolFailure } from "./failure.ts";
 import { sha256Hex, toHex } from "./hash.ts";
-import { leaveOrganization, principalSeed, removePerson, stillHere } from "./identity.ts";
+import {
+  leaveOrganization,
+  principalSeed,
+  removePerson,
+  requireName,
+  shownTo,
+  stillHere,
+} from "./identity.ts";
 import type { CorePorts } from "./ports.ts";
 import type { GroupMembers } from "./store-port.ts";
 
@@ -47,10 +55,11 @@ async function viewOf(
   group: GroupMembers,
 ): Promise<GroupChanged["group"]> {
   const names = await ports.store.directory.names(caller.orgId, group.members);
+  const nameOf = (id: string) => shownTo(caller, id, names.get(id) ?? id);
   return {
     name: group.name,
     mine: group.members.includes(caller.principalId),
-    members: group.members.map((id) => ({ id, name: names.get(id) ?? id })),
+    members: group.members.map((id) => ({ id, name: nameOf(id) })),
   };
 }
 
@@ -88,7 +97,7 @@ export async function listGroups(ports: Ports, caller: Caller): Promise<GroupLis
   const people = administrator
     ? (await ports.store.directory.people(caller.orgId)).map((person) => ({
         id: person.id,
-        name: person.displayName,
+        name: shownTo(caller, person.id, person.displayName),
       }))
     : [];
   return {
@@ -140,7 +149,9 @@ export async function makeGroup(
       "Give the group a name of its own that no other group of this organization has.",
     );
   }
-  return { group: await viewOf(ports, caller, { ...group, members: [] }) };
+  // The person who makes a group is in it: nobody should have to add themself to their own.
+  await ports.store.directory.addMember(caller.orgId, group.id, caller.principalId);
+  return { group: await viewOf(ports, caller, { ...group, members: [caller.principalId] }) };
 }
 
 /** A person of the organization, by id, as the administrator names them. */
@@ -243,13 +254,16 @@ const INVITATION_PREFIX = "ukv_";
 /**
  * Makes an invitation to the caller's organization, as its administrator asks. The secret is
  * returned once and only its hash is kept. Nothing is sent: the administrator hands the link to
- * the person however they like.
+ * the person however they like. The teammates read the administrator's name beside what they
+ * share, so one who has none yet gives it first, and without it no link is made.
  */
 export async function makeInvitation(
   ports: Ports,
   caller: Caller,
+  input: JoinLinkRequest,
 ): Promise<{ secret: string } & Pick<JoinLink, "expires_at">> {
   await requireAdministrator(ports, caller);
+  await requireName(ports, caller, input.name, "No invitation link was made.");
   const secret = `${INVITATION_PREFIX}${toHex(ports.ids.bytes(24))}`;
   const createdAt = ports.clock.now();
   const expiresAt = new Date(createdAt.getTime() + INVITATION_DAYS * DAY_MS);

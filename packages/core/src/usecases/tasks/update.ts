@@ -5,7 +5,8 @@ import type { UnitWrites } from "../../store-port.ts";
 import { decideUpdate, type UpdateAsk, type UpdateRefusal } from "../../tasks/lease.ts";
 import { idOf, type CallContext, type Outcome } from "../../context.ts";
 import type { CorePorts } from "../../ports.ts";
-import { asPerson, holderOfTask, requireSharing } from "../../sharing.ts";
+import { requireName } from "../../identity.ts";
+import { asPerson, canShare, holderOfTask, requireSharing } from "../../sharing.ts";
 import {
   conflict,
   leaseEnd,
@@ -93,6 +94,15 @@ export async function updateTask(
       const decision = decideUpdate(task, ask, await unit.tasks.lastNote(task.id), at);
       switch (decision.kind) {
         case "apply": {
+          // What is handed over is read by the next person, whose name it shows.
+          if (decision.state === "handed_off" && canShare(ctx.caller)) {
+            await requireName(
+              ports,
+              ctx.caller,
+              undefined,
+              "The task was not handed over: it is still held with its lease, and unchanged.",
+            );
+          }
           const change = { task, ask, state: decision.state, at };
           return { task: await apply(ports, ctx, unit, change), changed: true };
         }

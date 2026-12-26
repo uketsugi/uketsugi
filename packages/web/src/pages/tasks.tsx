@@ -8,6 +8,7 @@ import { useQuery } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
 import { useTable } from "@tanstack/react-table";
 import { useState } from "react";
+import { ConnectAnAgent, useNoAgentYet } from "../agent-absent.tsx";
 import { tasksQuery } from "../api.ts";
 import { ByProject, useSharing } from "../by-project.tsx";
 import { Page } from "../shell.tsx";
@@ -125,7 +126,9 @@ function States() {
 }
 
 function NoTasks({ status }: { status: TaskState | undefined }) {
+  const noAgent = useNoAgentYet();
   if (status !== undefined) return <Empty sentence={`No task is ${inWords(status)} here.`} />;
+  if (noAgent) return <ConnectAnAgent />;
   return (
     <Empty sentence="No task is waiting or under way. Tasks appear here when an agent publishes one">
       <ToSay text={FIRST_TASK} label="a first task to ask an agent for" />

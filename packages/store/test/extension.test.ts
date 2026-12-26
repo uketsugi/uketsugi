@@ -65,6 +65,7 @@ test("an account's deletion runs the extension in its own transaction: all of it
   expect(await other.directory.knownSubject(seed.subject)).toEqual({
     orgId: seed.orgId,
     removed: false,
+    deleted: false,
   });
   await other.close();
 });

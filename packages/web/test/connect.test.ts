@@ -14,6 +14,7 @@ import { answer, api, mockApi, open, violations } from "./support.ts";
 
 /** What an edition whose harnesses sign in themselves says: nothing of a token, and why there is none. */
 const signInWords = {
+  add_person: "To add someone, make an invitation link on the Groups page.",
   sign_in: ["Open the service's address in your browser and sign in at your provider."],
   key_form: false as const,
   no_token: "none to paste: your harness signs in itself, at your provider.",
@@ -26,7 +27,24 @@ const signInCapabilities: CapabilityDescriptor = {
 };
 
 /** What an edition whose harnesses sign in themselves describes: no token, and no word of one. */
-const connectSignIn: ConnectInfo = { ...connect, token_env: undefined, token_command: undefined };
+const CLAUDE_SIGN_IN =
+  "In Claude Code, type `/mcp`, choose uketsugi, then choose Authenticate. Your browser opens so that you can sign in.";
+const NOT_TRIED = "We have not tried signing in from this harness yet.";
+const connectSignIn: ConnectInfo = {
+  ...connect,
+  token_env: undefined,
+  token_command: undefined,
+  // What the server says of each harness: how to sign in where that is known, and no run of the
+  // address added with no sign-in as how the row is known.
+  harnesses: connect.harnesses.map((harness) => ({
+    ...harness,
+    known:
+      harness.id === "claude-code"
+        ? "run here: Claude Code 2.1.326 signed in with `claude mcp login`"
+        : undefined,
+    sign_in: harness.id === "claude-code" ? CLAUDE_SIGN_IN : NOT_TRIED,
+  })),
+};
 
 describe("Connect", () => {
   mockApi();
@@ -89,17 +107,39 @@ describe("Connect", () => {
     expect(await violations()).toEqual([]);
   });
 
-  it("says the edition's word for why there is no token where its harnesses sign in themselves, and no tab names one", async () => {
+  it("makes signing in a step of its own where harnesses sign in themselves, with no row called Token", async () => {
     api.use(answer("/api/connect", connectSignIn), answer("/api/capabilities", signInCapabilities));
     const user = open("/connect");
-    for (const { name } of connectSignIn.harnesses) {
+    for (const { name, known } of connectSignIn.harnesses) {
       await user.click(await screen.findByRole("tab", { name }));
       const panel = within(screen.getByRole("tabpanel"));
-      expect(panel.getByText(signInWords.no_token)).toBeTruthy();
+      const steps = panel.getAllByRole("heading", { level: 2 }).map((step) => step.textContent);
+      expect(steps.slice(0, 2)).toEqual([`Add the server to ${name}`, `Sign in from ${name}`]);
+      expect(panel.queryByText("Token")).toBeNull();
+      expect(panel.queryByText(signInWords.no_token)).toBeNull();
       expect(panel.queryByText(/takes a harness on this machine/)).toBeNull();
       expect(panel.queryByText(/token|Bearer|UKT_TOKEN/i, { selector: "code, pre" })).toBe(null);
+      // The row cites no run against a server that asked for no sign-in.
+      expect(panel.queryByText(/How this is known/) === null).toBe(known === undefined);
     }
     expect(await violations()).toEqual([]);
+  });
+
+  it("tells Claude Code's person where to authenticate, and says of a harness nobody has tried that it is untried", async () => {
+    api.use(answer("/api/connect", connectSignIn), answer("/api/capabilities", signInCapabilities));
+    const user = open("/connect");
+    const claude = within(await screen.findByRole("tabpanel"));
+    expect(claude.getByText(/In Claude Code, type/).textContent).toBe(
+      "In Claude Code, type /mcp, choose uketsugi, then choose Authenticate. Your browser opens so that you can sign in.",
+    );
+    // What the server puts in backticks is drawn as code, with no backtick left in the line.
+    const known = claude.getByText(/How this is known/);
+    expect(known.textContent).not.toContain("`");
+    expect(known.querySelector("code")).not.toBeNull();
+    await user.click(screen.getByRole("tab", { name: "Antigravity" }));
+    const other = within(screen.getByRole("tabpanel"));
+    expect(other.getByText(NOT_TRIED)).toBeTruthy();
+    expect(other.queryByText(/How this is known/)).toBeNull();
   });
 
   it("offers the plugin as an extra, behind a disclosure, with the way to type set-up for every session", async () => {
@@ -157,6 +197,21 @@ describe("Connect", () => {
     const panel = within(await screen.findByRole("tabpanel"));
     expect(panel.getByText(/In ~\/\.cursor\/mcp\.json, under "mcpServers", add:/)).toBeTruthy();
     expect(panel.getByText(codeOf(`"uketsugi": {"url": "${connect.mcp_url}"}`))).toBeTruthy();
+  });
+
+  it("keeps what a person has to do in sight, and puts what most people never need behind More about", async () => {
+    const user = open("/connect?harness=cursor");
+    const cursor = within(await screen.findByRole("tabpanel"));
+    expect(
+      cursor.getByText("Its agent asks you to approve the server before it uses it."),
+    ).toBeTruthy();
+    expect(cursor.queryByRole("button", { name: "More about Cursor" })).toBeNull();
+    await user.click(screen.getByRole("tab", { name: "Claude Code" }));
+    const claude = within(await screen.findByRole("tabpanel"));
+    const more = claude.getByRole("button", { name: "More about Claude Code" });
+    expect(claude.queryByText(/refuses every call until its tools are allowed/)).toBeNull();
+    await user.click(more);
+    expect(await claude.findByText(/refuses every call until its tools are allowed/)).toBeTruthy();
   });
 
   it("gives a client that is neither its URL, and the block to place", async () => {

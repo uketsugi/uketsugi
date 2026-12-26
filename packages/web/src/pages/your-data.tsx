@@ -3,11 +3,16 @@
  * edition lets them, deleting the account with all of it. The deletion says first what goes, what
  * the people in each group lose, and what stays.
  */
-import { AFTER_DELETION, RETENTION, type AccountContents } from "@uketsugi/contracts";
+import {
+  AFTER_DELETION,
+  DELETE_ACCOUNT_WORDS,
+  RETENTION,
+  type AccountContents,
+} from "@uketsugi/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { accountContentsQuery, capabilitiesQuery, deleteAccount } from "../api.ts";
-import { Page, useChange, useSession } from "../shell.tsx";
+import { Page, useChange } from "../shell.tsx";
 import { Button, Card, ChangeDialog, count, QueryState, TextBox } from "../ui.tsx";
 
 const DOWNLOAD = "inline-block rounded-md border border-line-strong px-3 py-1.5 hover:bg-sunken";
@@ -122,10 +127,9 @@ function Taken({ held }: { held: AccountContents }) {
 }
 
 function Delete() {
-  const { person } = useSession();
-  const [name, setName] = useState("");
+  const [typed, setTyped] = useState("");
   const gone = useChange(
-    (csrf) => deleteAccount(name.trim(), csrf),
+    (csrf) => deleteAccount(typed.trim(), csrf),
     (client) => client.invalidateQueries(),
   );
   const contents = useQuery(accountContentsQuery);
@@ -140,13 +144,20 @@ function Delete() {
                 <Taken held={held} />
                 <label className="block space-y-1">
                   <span>
-                    Type <strong>{person}</strong> to delete the account.
+                    Type <strong>{DELETE_ACCOUNT_WORDS}</strong> to delete the account.
                   </span>
-                  <TextBox width="w-72" value={name} onText={setName} aria-label="Your name" />
+                  <TextBox
+                    width="w-72"
+                    value={typed}
+                    onText={setTyped}
+                    aria-label="The words that delete the account"
+                  />
                 </label>
                 <ChangeDialog
                   mutation={gone}
-                  trigger={<Button tone="danger" disabled={name.trim() !== person} />}
+                  trigger={
+                    <Button tone="danger" disabled={typed.trim() !== DELETE_ACCOUNT_WORDS} />
+                  }
                   triggerText="Delete my account…"
                   title="Delete your account?"
                   keep="Keep my account"

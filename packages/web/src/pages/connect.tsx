@@ -68,16 +68,18 @@ function ServerAndToken({ info }: { info: ConnectInfo }) {
         <code className={INLINE_CODE}>{info.mcp_url}</code>
         <CopyButton text={info.mcp_url} label="the server URL" />
       </dd>
-      <dt className="text-ink-muted">Token</dt>
-      <dd>
-        {"no_token" in words ? (
-          <Said text={words.no_token} />
-        ) : info.needs_token ? (
-          <Said text={words.token_row} />
-        ) : (
-          "none: this server takes a harness on this machine by its address alone, while you are its only person."
-        )}
-      </dd>
+      {"no_token" in words ? null : (
+        <>
+          <dt className="text-ink-muted">Token</dt>
+          <dd>
+            {info.needs_token ? (
+              <Said text={words.token_row} />
+            ) : (
+              "none: this server takes a harness on this machine by its address alone, while you are its only person."
+            )}
+          </dd>
+        </>
+      )}
     </dl>
   );
 }
@@ -137,6 +139,18 @@ function AddServer({ harness, info }: { harness: ConnectHarness; info: ConnectIn
           <CodeBlock text={harness.add} label={`what adds the server to ${harness.name}`} />
         </>
       )}
+    </Step>
+  );
+}
+
+/** Where harnesses sign in themselves, a step of its own: what to do in the harness once the server is added. */
+function SignInStep({ harness }: { harness: ConnectHarness }) {
+  if (harness.sign_in === undefined) return null;
+  return (
+    <Step title={`Sign in from ${harness.name}`}>
+      <p>
+        <Said text={harness.sign_in} />
+      </p>
     </Step>
   );
 }
@@ -257,14 +271,34 @@ function Steps({ harness, info }: { harness: ConnectHarness; info: ConnectInfo }
     <div className="space-y-5 p-5">
       <ol className="list-decimal space-y-5 pl-5 marker:font-semibold">
         <AddServer harness={harness} info={info} />
+        <SignInStep harness={harness} />
         <UseIt harness={harness} info={info} />
         {harness.activate !== undefined && harness.setup !== undefined ? (
           <WriteBlock harness={harness} info={info} />
         ) : null}
       </ol>
       <WithPlugin harness={harness} info={info} />
-      {harness.note === undefined ? null : <p className="text-ink-muted">{harness.note}</p>}
-      <p className="text-ink-muted">How this is known: {harness.known}.</p>
+      {harness.note === undefined ? null : (
+        <p className="text-ink-muted">
+          <Said text={harness.note} />
+        </p>
+      )}
+      {harness.more === undefined ? null : (
+        <Collapsible.Root className="border-t border-line pt-3">
+          <Collapsible.Trigger className="group flex cursor-pointer items-center gap-1 rounded-sm font-medium">
+            <ChevronRight aria-hidden className="size-4 group-data-panel-open:rotate-90" />
+            More about {harness.name}
+          </Collapsible.Trigger>
+          <Collapsible.Panel className="pt-3 text-ink-muted">
+            <Said text={harness.more} />
+          </Collapsible.Panel>
+        </Collapsible.Root>
+      )}
+      {harness.known === undefined ? null : (
+        <p className="text-ink-muted">
+          How this is known: <Said text={harness.known} />.
+        </p>
+      )}
       <p className="border-t border-line pt-4 text-ink-muted">
         An agent names its project by the repository&apos;s origin remote, or, for a directory with
         no origin remote, by this machine&apos;s name and the directory, as the block says; that

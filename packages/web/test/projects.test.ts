@@ -113,7 +113,9 @@ describe("Projects", () => {
     const user = open("/projects");
     await user.click(await screen.findByRole("button", { name: `Share ${PROJECT}…` }));
     const dialog = within(await screen.findByRole("alertdialog", { name: "Share this project?" }));
-    const said = dialog.getByText(/become visible to everyone on this server, under your name/);
+    const said = dialog.getByText(
+      /become visible to everyone in your organization, under your name/,
+    );
     // It says what the rule does, in the words the fact page uses, and where to read which case holds.
     expect(said.textContent).toContain("Your facts here with a citation that can be looked up");
     expect(said.textContent).toContain(
@@ -126,7 +128,7 @@ describe("Projects", () => {
     await user.click(dialog.getByRole("button", { name: "Share the project" }));
     expect(
       await screen.findByText(
-        `${PROJECT} is shared: 12 facts and 1 task of yours became visible to everyone on this server.`,
+        `${PROJECT} is shared: 12 facts and 1 task of yours became visible to everyone in your organization.`,
       ),
     ).toBeTruthy();
     expect(sent).toEqual([{ body: { project: PROJECT, treatment: "shared" }, csrf: session.csrf }]);
@@ -208,18 +210,6 @@ describe("Projects", () => {
     expect(await screen.findByText(/is private: 0 facts and 0 tasks of yours/)).toBeTruthy();
     expect(sent).toEqual([{ project: PROJECT, treatment: "private" }]);
     expect(screen.queryByRole("button", { name: `Keep ${PROJECT} private` })).toBeNull();
-  });
-
-  it("offers no choice on a server with one person, and says why", async () => {
-    api.use(answer("/api/projects", { ...projects, sharing: false }));
-    open("/projects");
-    expect(
-      await screen.findByText(
-        "Nobody else is on this server, so everything here is private to you.",
-      ),
-    ).toBeTruthy();
-    const table = within(await screen.findByRole("table", { name: /Your projects/ }));
-    expect(table.queryByRole("button", { name: /Share|Keep/ })).toBeNull();
   });
 
   it("says who a named project is for, and gives no line while the person has none", async () => {

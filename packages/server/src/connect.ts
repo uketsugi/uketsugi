@@ -22,7 +22,7 @@ import {
 } from "@uketsugi/contracts";
 import { JOB_KINDS, type App, type AppPorts } from "@uketsugi/core";
 import type { Edition } from "./compose.ts";
-import { OPEN_DASHBOARD_WORDS } from "./dashboard-words.ts";
+import { OPEN_DASHBOARD_WORDS, wordsOf } from "./dashboard-words.ts";
 import { embeddingState } from "./embedding.ts";
 
 /** Claude Code, as its MCP client names itself: the harness whose hooks the server answers. */
@@ -82,9 +82,15 @@ interface Harness {
   readonly activate?: string;
   /** One line on anything it does differently, and one said only where this server needs a token. */
   readonly note?: string;
+  /** What most people never need: said apart, so that `note` holds only what a person does. */
+  readonly more?: string;
   readonly tokenNote?: string;
   /** How this row is known: run here on a named version, a dated documentation page, or not established. */
   readonly known: string;
+  /** Where the server asks people to sign in from their harness: what they do once it is added. Absent where nobody has run it. */
+  readonly signIn?: string;
+  /** How that is known, said instead of `known`, whose runs were against a server that asked for no sign-in. */
+  readonly signInKnown?: string;
   /** The user-level instruction file the block goes in, where the server knows it: the place it usually is. */
   readonly instructionFile?: string;
   /**
@@ -179,7 +185,12 @@ export const HARNESSES: readonly Harness[] = [
     // mcp__ form, which the note gives.
     setup: "/{name}:setup",
     activate: "/{name}:activate",
-    note: `\`claude -p\` refuses every call to the server until its tools are allowed: add --allowedTools mcp__{name} (with the plugin, mcp__plugin_{plugin}_{name}). There its commands are /mcp__{name}__setup and /mcp__{name}__activate. Type set-up in an interactive session: with \`claude -p\` nobody is there to allow the edit of the file.`,
+    signIn:
+      "In Claude Code, type `/mcp`, choose {name}, then choose Authenticate. Your browser opens so that you can sign in.",
+    // The hosted server's own sign-in run (the hosted-signin lane): the command line's login, not the menu.
+    signInKnown:
+      "run here: Claude Code 2.1.326 signed in to a server of this kind with the command `claude mcp login`, not with the menu of the step above, and a session then called its tools",
+    more: `\`claude -p\` refuses every call to the server until its tools are allowed: add --allowedTools mcp__{name} (with the plugin, mcp__plugin_{plugin}_{name}). There its commands are /mcp__{name}__setup and /mcp__{name}__activate. Type set-up in an interactive session: with \`claude -p\` nobody is there to allow the edit of the file.`,
     known:
       "run here: Claude Code 2.1.325 takes the address alone from a server that needs no token, and both commands were typed in a session",
     instructionFile: "~/.claude/CLAUDE.md",
@@ -211,7 +222,7 @@ export const HARNESSES: readonly Harness[] = [
     addKind: "command",
     remove: "agy mcp remove {name}",
     // It lists no server's prompts, so there is nothing to type: the block is put in the file by hand.
-    note: "`agy mcp list` says `enabled` of a server it could not reach or that refused it; the dashboard's Connect page lists the sessions that reached the server.",
+    more: "`agy mcp list` says `enabled` of a server it could not reach or that refused it; the dashboard's Connect page lists the sessions that reached the server.",
     known:
       "run here: Antigravity 1.5.9 takes the address with `agy mcp add`, and a session then called the server's tools",
     instructionFile: "~/.gemini/GEMINI.md",
@@ -346,7 +357,7 @@ export async function capabilityDescriptor(
     tools,
     prompts: Object.keys(PROMPT_DESCRIPTIONS),
     degraded: await degradedBy(ports),
-    dashboard: edition.dashboard ?? OPEN_DASHBOARD_WORDS,
+    dashboard: wordsOf(edition),
     data: {
       delete_account: edition.personalData !== undefined,
       backups: edition.personalData?.backups ?? LOCAL_BACKUPS,
@@ -397,6 +408,7 @@ export function connectInfo(
           .filter((text) => text !== undefined)
           .join(" ") || undefined,
       ),
+      more: line(harness.more),
       known: harness.known,
       instruction_file: harness.instructionFile,
       instruction_file_command: harness.instructionFileCommand,
@@ -404,10 +416,29 @@ export function connectInfo(
   };
 }
 
-/** The answer for an edition whose harnesses sign in themselves: it names no variable and no command for a token. */
+/** Said of a harness whose sign-in nobody has run. */
+const SIGN_IN_NOT_TRIED = "We have not tried signing in from this harness yet.";
+
+/**
+ * The answer for an edition whose harnesses sign in themselves: it names no variable and no
+ * command for a token, and each harness says how its person signs in. What a row's `known` cites
+ * was run against a server that asked for no sign-in, so it is left out, and the row says how its
+ * sign-in is known instead, where that has been run.
+ */
 export function withoutToken(info: ConnectInfo): ConnectInfo {
   const named = { ...info };
   delete named.token_env;
   delete named.token_command;
+  const slots = slotsOf(info.mcp_url);
+  named.harnesses = info.harnesses.map((harness) => {
+    const row = HARNESSES.find((known) => known.id === harness.id);
+    const signing: ConnectHarness = {
+      ...harness,
+      sign_in: row?.signIn === undefined ? SIGN_IN_NOT_TRIED : filled(row.signIn, slots),
+    };
+    delete signing.known;
+    if (row?.signInKnown !== undefined) signing.known = row.signInKnown;
+    return signing;
+  });
   return named;
 }

@@ -4,6 +4,7 @@
  * takes a caller resolved before the move is here, with what it does; and the guards that make it so
  * are pinned, each by a test that fails when the guard is taken out.
  */
+import { DELETE_ACCOUNT_WORDS } from "@uketsugi/contracts";
 import {
   accountContents,
   chooseTreatment,
@@ -17,7 +18,13 @@ import {
   removeFromGroup,
 } from "@uketsugi/core";
 import { beforeAll, expect, test } from "vitest";
-import { onEachHost, organizationOfThree, type Host, type People } from "./support/leave-world.ts";
+import {
+  ADD_PERSON,
+  onEachHost,
+  organizationOfThree,
+  type Host,
+  type People,
+} from "./support/leave-world.ts";
 
 const PRIVATE = "github.com/bob/stale-private";
 const MOVED = /Your person's memory moved to another organization while this call was running\./;
@@ -39,7 +46,9 @@ onEachHost("a request for a person who has moved on", (open) => {
     const s = await team(host);
     await s.calls(s.bob, PRIVATE)("publish_fact", { claim: "Still here", citations: "a.ts:1" });
     const now = await leaveTeam(s.ports, s.bob);
-    await expect(deleteAccount(s.ports, s.bob, { name: s.bob.displayName })).rejects.toThrow(MOVED);
+    await expect(deleteAccount(s.ports, s.bob, { confirm: DELETE_ACCOUNT_WORDS })).rejects.toThrow(
+      MOVED,
+    );
     // The store refuses it too, under the person's lock, whatever reached it: a race lands here.
     await expect(
       host.store.directory.eraseAccount(s.bob.orgId, s.bob.principalId, s.clock.now()),
@@ -53,7 +62,7 @@ onEachHost("a request for a person who has moved on", (open) => {
     );
     expect(facts).toEqual([{ o: now.orgId }]);
     // Sent again with the caller where the person is, it deletes.
-    await deleteAccount(s.ports, now, { name: now.displayName });
+    await deleteAccount(s.ports, now, { confirm: DELETE_ACCOUNT_WORDS });
     expect(
       await host.rows(`select 1 from facts where audience_id = '${s.bob.privateAudienceId}'`),
     ).toEqual([]);
@@ -70,7 +79,8 @@ onEachHost("a request for a person who has moved on", (open) => {
       ["the projects", () => listProjects(s.ports, s.bob)],
       [
         "a choice",
-        () => chooseTreatment(s.ports, s.bob, { project: PRIVATE, treatment: "shared" }),
+        () =>
+          chooseTreatment(s.ports, s.bob, { project: PRIVATE, treatment: "shared" }, ADD_PERSON),
       ],
       ["a named project", () => createNamedProject(s.ports, s.bob, { slug: "late", name: "Late" })],
       [
@@ -135,7 +145,7 @@ onEachHost("a request for a person who has moved on", (open) => {
       }
       const [left, deleted] = await Promise.allSettled([
         leaveTeam(s.ports, bob),
-        pause(n % 5).then(() => deleteAccount(s.ports, bob, { name: bob.displayName })),
+        pause(n % 5).then(() => deleteAccount(s.ports, bob, { confirm: DELETE_ACCOUNT_WORDS })),
       ]);
       const facts = await host.rows(
         `select 1 from facts where audience_id = '${bob.privateAudienceId}'`,
@@ -163,8 +173,8 @@ onEachHost("a request for a person who has moved on", (open) => {
       const s = await team(host);
       const { bob, ann } = s;
       const shared = "github.com/acme/stale-shared";
-      await chooseTreatment(s.ports, ann, { project: shared, treatment: "shared" });
-      await chooseTreatment(s.ports, bob, { project: shared, treatment: "shared" });
+      await chooseTreatment(s.ports, ann, { project: shared, treatment: "shared" }, ADD_PERSON);
+      await chooseTreatment(s.ports, bob, { project: shared, treatment: "shared" }, ADD_PERSON);
       const mine = await s.calls(bob, shared)("publish_fact", {
         claim: `Bob shared ${n}`,
         citations: "a.ts:1",
@@ -172,7 +182,7 @@ onEachHost("a request for a person who has moved on", (open) => {
       const now = await leaveTeam(s.ports, bob);
       const annsAfter = (await host.store.directory.callerOf(ann.orgId, ann.principalId)) ?? ann;
       const results = await Promise.allSettled([
-        deleteAccount(s.ports, now, { name: now.displayName }),
+        deleteAccount(s.ports, now, { confirm: DELETE_ACCOUNT_WORDS }),
         pause(n % 4).then(() =>
           s.calls(annsAfter, shared)("publish_fact", {
             claim: `Ann builds on bob ${n}`,

@@ -94,7 +94,7 @@ export async function organizationOfThree(store: Store, seed = 41, tag = ""): Pr
     );
   const ann = await signIn(`ann${tag}`);
   const join = async (name: string): Promise<Caller> => {
-    const { secret } = await makeInvitation(ports, ann);
+    const { secret } = await makeInvitation(ports, ann, {});
     return acceptInvitation(ports, secret, {
       displayName: name,
       subject: `https://idp.example#${name}`,
@@ -135,3 +135,6 @@ export function onEachHost(title: string, cases: (host: () => Host) => void): vo
     });
   }
 }
+
+/** What the use cases say of how a person is added, where these tests do not care which edition says it. */
+export const ADD_PERSON = "To add someone, ask whoever runs the server.";

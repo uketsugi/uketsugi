@@ -13,6 +13,7 @@ import {
   session,
   unavailable,
 } from "./fixtures.ts";
+import { activity } from "./activity-fixtures.ts";
 import { answer, api, mockApi, open, violations } from "./support.ts";
 
 const redacted: FactDetail = {
@@ -56,6 +57,18 @@ describe("Facts", () => {
     const named = "Q4 expenses me/q4-expenses · 1 fact";
     expect(listed.getByRole("link", { name: named })).toBeTruthy();
     expect(await violations()).toEqual([]);
+  });
+
+  it("scrolls a table wider than the screen inside its card, which the keyboard reaches", async () => {
+    const user = open("/facts");
+    const scroller = await screen.findByRole("region", { name: "Facts, newest first" });
+    expect(scroller.getAttribute("tabindex")).toBe("0");
+    expect(scroller.className).toContain("overflow-x-auto");
+    expect(within(scroller).getByRole("table")).toBeTruthy();
+    for (let tabs = 0; tabs < 40 && document.activeElement !== scroller; tabs += 1) {
+      await user.tab();
+    }
+    expect(document.activeElement).toBe(scroller);
   });
 
   it("says nothing of who sees a fact on a server with one person, where nobody else could", async () => {
@@ -309,6 +322,18 @@ describe("Facts", () => {
     for (const part of [what, meaning, next]) expect(alert.getByText(part)).toBeTruthy();
     await user.click(alert.getByRole("button", { name: "Try again" }));
     expect(await screen.findByRole("table")).toBeTruthy();
+  });
+
+  it("with no fact and no agent that has made a call, leads with the button that connects one", async () => {
+    api.use(
+      answer("/api/facts", { facts: [], next: null }),
+      answer("/api/activity", { ...activity, clients: [], recent: [] }),
+    );
+    const user = open("/facts");
+    expect(await screen.findByText("No agent has connected yet")).toBeTruthy();
+    expect(screen.queryByText(/Facts appear here/)).toBeNull();
+    await user.click(screen.getByRole("link", { name: "Connect an agent" }));
+    expect(await screen.findByRole("heading", { name: "Connect an agent" })).toBeTruthy();
   });
 
   it("with no fact yet, has one sentence and one thing to do in an agent", async () => {

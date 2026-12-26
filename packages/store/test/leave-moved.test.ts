@@ -4,6 +4,7 @@
  * none is lost without a word: it is refused with words that say to send it again, or its work goes
  * with the person. And the race of a publish against the departure, over and over on a server.
  */
+import { DELETE_ACCOUNT_WORDS } from "@uketsugi/contracts";
 import {
   chooseTreatment,
   createNamedProject,
@@ -15,7 +16,13 @@ import {
 } from "@uketsugi/core";
 import { FakeEmbedder } from "@uketsugi/testkit";
 import { beforeAll, expect, test } from "vitest";
-import { onEachHost, organizationOfThree, type Host, type People } from "./support/leave-world.ts";
+import {
+  ADD_PERSON,
+  onEachHost,
+  organizationOfThree,
+  type Host,
+  type People,
+} from "./support/leave-world.ts";
 
 const PROJECT = "github.com/acme/moved";
 const WHAT = /Your person's memory moved to another organization while this call was running\./;
@@ -104,7 +111,7 @@ onEachHost("a write begun before the move", (open) => {
     });
     await leaveTeam(s.ports, s.bob);
     await expect(
-      chooseTreatment(s.ports, s.bob, { project: PROJECT, treatment: "shared" }),
+      chooseTreatment(s.ports, s.bob, { project: PROJECT, treatment: "shared" }, ADD_PERSON),
     ).rejects.toThrow(WHAT);
     await expect(
       createNamedProject(s.ports, s.bob, { slug: "late", name: "Late" }),
@@ -204,7 +211,9 @@ onEachHost("a departure, a hand-over and an account's deletion at once", (open) 
       const [handed, leaving, deleted] = await Promise.allSettled([
         handOver(s.ports, s.ann, { person: s.bob.principalId }),
         pause(n % 4).then(() => leaveTeam(s.ports, s.bob)),
-        pause((n >> 1) % 4).then(() => deleteAccount(s.ports, s.ann, { name: s.ann.displayName })),
+        pause((n >> 1) % 4).then(() =>
+          deleteAccount(s.ports, s.ann, { confirm: DELETE_ACCOUNT_WORDS }),
+        ),
       ]);
       outcomes.add([handed, leaving, deleted].map((r) => r.status[0]).join(""));
       const people = await host.rows(

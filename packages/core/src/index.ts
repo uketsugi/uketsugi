@@ -36,11 +36,16 @@ export {
   invitePerson,
   issueToken,
   listPeople,
+  namePerson,
+  NOT_NAMED_YET,
   principalSeed,
   removePerson,
   replaceTokens,
+  requireName,
+  shownTo,
   revokeToken,
   RevokedTokenError,
+  UNNAMED,
 } from "./identity.ts";
 export {
   acceptInvitation,

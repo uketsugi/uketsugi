@@ -34,8 +34,8 @@ export function useSession(): DashboardSession {
  * A change only the signed-in person makes: it is sent with their CSRF value, and what it changes
  * is asked for again once it has been made.
  */
-export function useChange<V = void>(
-  send: (csrf: string, variables: V) => Promise<unknown>,
+export function useChange<V = void, R = unknown>(
+  send: (csrf: string, variables: V) => Promise<R>,
   refresh: (client: QueryClient) => Promise<unknown>,
 ) {
   const { csrf } = useSession();
@@ -56,7 +56,7 @@ const NAV = [
     ],
   },
   {
-    heading: "This install",
+    heading: "Manage",
     pages: [
       { to: "/projects", name: "Projects" },
       { to: "/groups", name: "Groups" },
@@ -128,7 +128,7 @@ function TopBar({ edition }: { edition: string | undefined }) {
           {edition}
         </span>
       )}
-      <span className="text-ink-muted">{session.person}</span>
+      {session.person === null ? null : <span className="text-ink-muted">{session.person}</span>}
       <Button size="sm" onClick={() => leave.mutate()} disabled={leave.isPending}>
         Sign out
       </Button>

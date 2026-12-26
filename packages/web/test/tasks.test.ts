@@ -14,6 +14,7 @@ import {
   tasks,
   unavailable,
 } from "./fixtures.ts";
+import { activity } from "./activity-fixtures.ts";
 import { answer, api, mockApi, open, violations } from "./support.ts";
 
 const LISTED = "Tasks that are not done, in the order an agent could pick them up";
@@ -226,6 +227,18 @@ describe("Tasks", () => {
     await user.click(alert.getByRole("button", { name: "Try again" }));
     expect(await screen.findByRole("table")).toBeTruthy();
     expect(screen.getByRole("status").textContent).toBe(`${tasks.matched} tasks shown`);
+  });
+
+  it("with no task and no agent that has made a call, leads with the button that connects one", async () => {
+    api.use(
+      answer("/api/tasks", { tasks: [], matched: 0 }),
+      answer("/api/activity", { ...activity, clients: [], recent: [] }),
+    );
+    const user = open("/tasks");
+    expect(await screen.findByText("No agent has connected yet")).toBeTruthy();
+    expect(screen.queryByText(/^No task is waiting/)).toBeNull();
+    await user.click(screen.getByRole("link", { name: "Connect an agent" }));
+    expect(await screen.findByRole("heading", { name: "Connect an agent" })).toBeTruthy();
   });
 
   it("with no task under way, has one sentence and one thing to do in an agent", async () => {

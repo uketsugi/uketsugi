@@ -1,9 +1,15 @@
 // @vitest-environment jsdom
-import { API_CSRF_HEADER, type GroupChanged, type GroupList } from "@uketsugi/contracts";
+import {
+  API_CSRF_HEADER,
+  type GroupChanged,
+  type GroupList,
+  type JoinLink,
+} from "@uketsugi/contracts";
+import { endsWords } from "../src/ends.ts";
 import { screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
-import { groups, hostedCapabilities, session } from "./fixtures.ts";
+import { capabilities, groups, hostedCapabilities, session } from "./fixtures.ts";
 import { answer, api, mockApi, open, violations } from "./support.ts";
 
 const ANN = { id: "0197a000-0000-7000-8000-000000000001", name: "Ann" };
@@ -197,6 +203,151 @@ describe("Groups", () => {
       open("/groups");
       await screen.findByRole("region", { name: "everyone" });
       expect(screen.queryByRole("region", { name: "Leave this team" })).toBeNull();
+    });
+  });
+
+  describe("where people sign in at a provider", () => {
+    const LINK: JoinLink = {
+      link: "https://mcp.example.com/auth/login?invite=ukv_aaaa",
+      expires_at: new Date(2027, 0, 2, 14, 30).toISOString(),
+    };
+    /** What the page sent to `path`, with the session's CSRF value, for a server that answers `answered`. */
+    const serving = (answered: () => Response) => {
+      const sent: { path: string; body: unknown; csrf: string | null }[] = [];
+      const record = (path: string) =>
+        http.post(`*${path}`, async ({ request }) => {
+          sent.push({
+            path,
+            body: await request.json(),
+            csrf: request.headers.get(API_CSRF_HEADER),
+          });
+          return answered();
+        });
+      api.use(
+        answer("/api/capabilities", hostedCapabilities),
+        answer("/api/groups", administered),
+        record("/api/join-links"),
+        record("/api/name"),
+      );
+      return sent;
+    };
+    const ok = () => HttpResponse.json(LINK, { status: 201 });
+
+    it("asks a person with no name for the one their teammates will see, once, and makes no link until it is given", async () => {
+      const sent = serving(() => new HttpResponse(null, { status: 204 }));
+      api.use(
+        answer("/api/session", { ...session, person: null }),
+        http.post("*/api/join-links", () => HttpResponse.json(LINK, { status: 201 })),
+      );
+      const user = open("/groups");
+      const question = await screen.findByLabelText("What name should your teammates see?");
+      // The name has one place, and the link holds no second field for it.
+      expect(screen.queryByLabelText("Your name")).toBeNull();
+      expect(screen.getAllByRole("textbox", { name: /name/i })).toHaveLength(1);
+      const make = screen.getByRole("button", { name: "Make an invitation link" });
+      expect((make as HTMLButtonElement).disabled).toBe(true);
+      expect(screen.getByText("Give your name above first.")).toBeTruthy();
+      await user.type(question, "Ann");
+      api.use(answer("/api/session", { ...session, person: "Ann" }));
+      await user.click(screen.getByRole("button", { name: "Save the name" }));
+      await waitFor(() =>
+        expect(sent).toEqual([{ path: "/api/name", body: { name: "Ann" }, csrf: session.csrf }]),
+      );
+      await waitFor(() =>
+        expect(
+          screen.getByRole<HTMLButtonElement>("button", { name: "Make an invitation link" })
+            .disabled,
+        ).toBe(false),
+      );
+      expect(screen.queryByText("Give your name above first.")).toBeNull();
+    });
+
+    it("says what the server says of a name someone in the organization has, and nothing more", async () => {
+      serving(() =>
+        HttpResponse.json(
+          {
+            error: {
+              code: "conflict",
+              what: "Someone here is already called Ana.",
+              meaning: "Nothing was changed.",
+              next: "Choose another name.",
+              retry: false,
+            },
+          },
+          { status: 409 },
+        ),
+      );
+      api.use(answer("/api/session", { ...session, person: null }));
+      const user = open("/groups");
+      await user.type(await screen.findByLabelText("What name should your teammates see?"), "Ana");
+      await user.click(screen.getByRole("button", { name: "Save the name" }));
+      const alert = within(await screen.findByRole("alert"));
+      expect(alert.getByText("Someone here is already called Ana.")).toBeTruthy();
+      expect(alert.getByText("Choose another name.")).toBeTruthy();
+      // What is wrong with a name is all a refused name says.
+      expect(alert.queryByText("Nothing was changed.")).toBeNull();
+    });
+
+    it("asks a person who has a name for nothing, and says when the link ends as people write it", async () => {
+      const sent = serving(ok);
+      const user = open("/groups");
+      await user.click(await screen.findByRole("button", { name: "Make an invitation link" }));
+      expect(await screen.findByText(LINK.link)).toBeTruthy();
+      expect(screen.queryByLabelText("What name should your teammates see?")).toBeNull();
+      expect(sent).toEqual([{ path: "/api/join-links", body: {}, csrf: session.csrf }]);
+      const ends = endsWords(LINK.expires_at, new Date(2026, 11, 26, 14, 30, 1));
+      expect(ends).toBe("2 January 2027, 14:30 (6 days left)");
+      expect(screen.getByText(/^This link works until .*\.$/).textContent).toMatch(
+        /^This link works until \d{1,2} [A-Z][a-z]+ \d{4}, \d\d:\d\d \(.+\)\.$/,
+      );
+      expect(document.body.textContent).not.toContain("T14:30");
+    });
+
+    it("lets the person change the name, which the top bar then shows", async () => {
+      const sent = serving(() => new HttpResponse(null, { status: 204 }));
+      const user = open("/groups");
+      const name = await screen.findByLabelText("Your name");
+      expect((name as HTMLInputElement).value).toBe("Dana");
+      await user.clear(name);
+      await user.type(name, "Dana M");
+      let sessions = 0;
+      api.use(
+        http.get("*/api/session", () => {
+          sessions += 1;
+          return HttpResponse.json({ ...session, person: "Dana M" });
+        }),
+      );
+      await user.click(screen.getByRole("button", { name: "Save the name" }));
+      await waitFor(() =>
+        expect(sent).toEqual([{ path: "/api/name", body: { name: "Dana M" }, csrf: session.csrf }]),
+      );
+      expect(await within(screen.getByRole("banner")).findByText("Dana M")).toBeTruthy();
+      expect(sessions).toBeGreaterThan(0);
+    });
+
+    it("says to a person alone how to add someone, in the edition's words", async () => {
+      api.use(
+        answer("/api/capabilities", hostedCapabilities),
+        answer("/api/groups", { groups: [], people: [], administrator: true, you: ANN.id }),
+      );
+      open("/groups");
+      expect(
+        await screen.findByText(
+          "You are the only person here, so everything is private to you. To add someone, make an invitation link below.",
+        ),
+      ).toBeTruthy();
+      expect(document.body.textContent).not.toMatch(/on this server|on the Groups page/);
+    });
+
+    it("shows the open edition's command as code, with no backtick in sight", async () => {
+      api.use(
+        answer("/api/capabilities", capabilities),
+        answer("/api/groups", { groups: [], people: [], administrator: true, you: ANN.id }),
+      );
+      open("/groups");
+      const command = await screen.findByText("ukt invite <name>");
+      expect(command.tagName).toBe("CODE");
+      expect(document.body.textContent).not.toContain("`");
     });
   });
 });

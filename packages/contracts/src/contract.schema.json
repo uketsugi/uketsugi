@@ -785,6 +785,32 @@
         "required": ["name"],
         "additionalProperties": false
       },
+      "PersonName": {
+        "type": "object",
+        "description": "`POST /api/name`: what the person is called to the others of their organization, beside what they share. Not `you`, which is what nobody has chosen, and not a name another person of the organization has.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          }
+        },
+        "required": ["name"],
+        "additionalProperties": false
+      },
+      "JoinLinkRequest": {
+        "type": "object",
+        "description": "`POST /api/join-links`: the name the person is to give first if they have none yet. Without one, a person who has none is asked for it.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "What the administrator's teammates are to see beside what they share."
+          }
+        },
+        "additionalProperties": false
+      },
       "GroupMember": {
         "type": "object",
         "description": "`POST /api/groups/:name/members`: adds a person of the organization to a group.",
@@ -922,14 +948,15 @@
       },
       "AccountDeletion": {
         "type": "object",
-        "description": "`DELETE /api/account` body: the person's name as the dashboard shows it, typed to confirm.",
+        "description": "`DELETE /api/account` body: the words `delete my account`, typed to confirm.",
         "properties": {
-          "name": {
+          "confirm": {
             "type": "string",
-            "maxLength": 300
+            "maxLength": 300,
+            "description": "The words typed. They are the same for everyone: a person who has no name yet has none to type."
           }
         },
-        "required": ["name"],
+        "required": ["confirm"],
         "additionalProperties": false
       }
     },
@@ -939,8 +966,8 @@
         "description": "`GET /api/session`: who is signed in. A 401 means nobody: the person runs `ukt ui` again.",
         "properties": {
           "person": {
-            "type": "string",
-            "description": "The person's display name."
+            "type": ["string", "null"],
+            "description": "The person's display name; null until they have given one."
           },
           "csrf": {
             "type": "string",
@@ -1064,6 +1091,10 @@
                 "type": "object",
                 "description": "An edition whose harnesses are given a token.",
                 "properties": {
+                  "add_person": {
+                    "type": "string",
+                    "description": "How a person is added to the organization, said after what is true of someone who is alone."
+                  },
                   "sign_in": {
                     "type": "array",
                     "items": {
@@ -1097,6 +1128,7 @@
                   }
                 },
                 "required": [
+                  "add_person",
                   "sign_in",
                   "key_form",
                   "token_command",
@@ -1111,6 +1143,10 @@
                 "type": "object",
                 "description": "An edition whose harnesses sign in themselves: no dashboard key and no token to paste. Its Connect lines add the server by its address alone.",
                 "properties": {
+                  "add_person": {
+                    "type": "string",
+                    "description": "How a person is added to the organization, said after what is true of someone who is alone."
+                  },
                   "sign_in": {
                     "type": "array",
                     "items": {
@@ -1127,7 +1163,7 @@
                     "description": "What the Connect page says in the row that names the token: why there is none to paste."
                   }
                 },
-                "required": ["sign_in", "key_form", "no_token"],
+                "required": ["add_person", "sign_in", "key_form", "no_token"],
                 "additionalProperties": false
               }
             ]
@@ -2480,14 +2516,22 @@
         },
         "note": {
           "type": "string",
-          "description": "One line on anything this harness does differently."
+          "description": "One line on anything this harness does differently that the person needs while they connect."
+        },
+        "more": {
+          "type": "string",
+          "description": "What most people never need, such as a way of running the harness few use: the page keeps it behind a heading of its own."
+        },
+        "sign_in": {
+          "type": "string",
+          "description": "Only where the server's people sign in from their harness: what the person does once the server is added, or that nobody has tried it from this harness."
         },
         "known": {
           "type": "string",
-          "description": "How this row is known: run on a named version of the harness, a dated documentation page, or not established."
+          "description": "How this row is known: run on a named version of the harness, a dated documentation page, or not established. Left out where nothing is known of it as this server is used."
         }
       },
-      "required": ["id", "name", "add", "add_kind", "known"]
+      "required": ["id", "name", "add", "add_kind"]
     },
     "apiFact": {
       "type": "object",

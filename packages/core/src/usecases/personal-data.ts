@@ -11,12 +11,13 @@
  * operator removed is. The log keeps what it holds of acts they did on other people's records, which
  * are ids and codes and no text, under that row.
  */
-import type {
-  AccountContents,
-  AccountDeleted,
-  AccountDeletion,
-  MyData,
-  ProjectContents,
+import {
+  DELETE_ACCOUNT_WORDS,
+  type AccountContents,
+  type AccountDeleted,
+  type AccountDeletion,
+  type MyData,
+  type ProjectContents,
 } from "@uketsugi/contracts";
 import { scopeOf } from "../context.ts";
 import type { Caller, Group, ReadScope } from "../domain.ts";
@@ -276,7 +277,7 @@ async function flagWhatCitedLeftGroups(ports: Ports, caller: Caller): Promise<vo
   }
 }
 
-/** Deletes the account as `accountContents` showed it, once the person has typed their name. */
+/** Deletes the account as `accountContents` showed it, once the person has typed the words that confirm it. */
 export async function deleteAccount(
   ports: Ports,
   caller: Caller,
@@ -285,10 +286,10 @@ export async function deleteAccount(
   await stillHere(ports, caller);
   const blocked = await blockedBy(ports, caller);
   if (blocked !== null) throw forbidden(blocked, "Remove the other people, then try again.");
-  if (input.name.trim() !== caller.displayName) {
+  if (input.confirm.trim() !== DELETE_ACCOUNT_WORDS) {
     throw invalidInput(
-      "The name typed is not the name of this account.",
-      `Type ${caller.displayName} to confirm.`,
+      "The words typed are not the ones that delete an account.",
+      `Type ${DELETE_ACCOUNT_WORDS} to confirm.`,
     );
   }
   const gone: Pick<ProjectContents, "facts" | "tasks" | "sessions"> = {

@@ -9,6 +9,8 @@ import type {
   InvitationRecord,
   Leaving,
   LeftTeam,
+  KnownSubject,
+  NameChange,
   NewCredential,
   NewInvitation,
   Person,
@@ -20,6 +22,7 @@ import { handOverIn } from "./administrator.ts";
 import { eraseAccountIn, erasedSubject, leftTeamsIn, removeIn } from "./erase.ts";
 import { leaveIn } from "./move.ts";
 import { movedOn } from "./moved.ts";
+import { renameIn } from "./rename.ts";
 import { insertCredential, endCredentials } from "./credentials.ts";
 import { addMembers, lockHeads, groupRows, insertAudience, joinEveryone } from "./audiences.ts";
 import { inByteOrder, Repo, toBytes, uuidsOf, type Db } from "./codec.ts";
@@ -237,12 +240,14 @@ export class SqlDirectory extends Repo implements DirectoryRepo {
     return handOverIn(this.db, orgId, from, to);
   }
 
-  async knownSubject(subject: string): Promise<{ orgId: string; removed: boolean } | null> {
+  async knownSubject(subject: string): Promise<KnownSubject | null> {
     // An account that was deleted holds the hash of its subject in place of it.
     const row = await this.principals()
+      .select("subject")
       .where("subject", "in", [subject, erasedSubject(subject)])
       .executeTakeFirst();
-    return row === undefined ? null : { orgId: row.orgId, removed: row.removedAt !== null };
+    if (row === undefined) return null;
+    return { orgId: row.orgId, removed: row.removedAt !== null, deleted: row.subject !== subject };
   }
 
   async addInvitation(invitation: NewInvitation): Promise<void> {
@@ -334,13 +339,8 @@ export class SqlDirectory extends Repo implements DirectoryRepo {
     return id === undefined ? none : this.db.transaction().execute((trx) => work(trx, id));
   }
 
-  async rename(orgId: string, principalId: string, displayName: string): Promise<void> {
-    await this.db
-      .updateTable("principals")
-      .set({ displayName })
-      .where("orgId", "=", orgId)
-      .where("id", "=", principalId)
-      .execute();
+  rename(change: NameChange): Promise<string | null> {
+    return renameIn(this.db, change);
   }
 
   async callerOf(orgId: string, principalId: string): Promise<Caller | null> {

@@ -52,7 +52,7 @@ export async function joinProjects(
   const joined = await asPerson(ports, who, (place) => place.own.joinProject(from, into.key));
   if ("shared" in joined) {
     throw new ToolFailure("conflict", {
-      what: `${from} holds ${joined.shared} shared ${joined.shared === 1 ? "record" : "records"} that others on this server read.`,
+      what: `${from} holds ${joined.shared} shared ${joined.shared === 1 ? "record" : "records"} that others in your organization read.`,
       meaning:
         "Nothing was joined and the project is as it was: a join cannot move what other people read.",
       next: "If the shared records are yours, keep the project private first, which takes them back. Joining a project that other people share is not possible yet.",

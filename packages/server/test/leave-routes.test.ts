@@ -18,7 +18,7 @@ afterEach(async () => {
 async function opened(hosted: boolean) {
   const local = await openLocalPorts({ requireToken: true });
   closing.push(() => local.close());
-  const { secret } = await makeInvitation(local.ports, local.owner);
+  const { secret } = await makeInvitation(local.ports, local.owner, { name: "ann" });
   const bob = await acceptInvitation(local.ports, secret, {
     displayName: "bob",
     subject: "https://idp.example#bob",

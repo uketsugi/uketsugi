@@ -113,4 +113,4 @@ export const TREATMENT_TEXT = {
  * agent has no call that makes the choice.
  */
 export const UNCHOSEN_NOTICE =
-  "Your person has not chosen how to treat this project, so it is private: what you publish here is shown to nobody else on this server. They can share it on the dashboard's Projects page.";
+  "Your person has not chosen how to treat this project, so it is private: what you publish here is shown to nobody else in your organization. They can share it on the dashboard's Projects page.";

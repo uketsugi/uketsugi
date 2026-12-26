@@ -23,11 +23,11 @@ export const PROJECT = "github.com/acme/billing";
 const ORIGIN = "http://127.0.0.1:7410";
 const MCP_URL = `${ORIGIN}/mcp`;
 
-export const session: DashboardSession = {
+export const session = {
   person: "Dana",
   csrf: "csrf-7f2c",
   expires_at: "2026-11-14T09:00:00Z",
-};
+} satisfies DashboardSession;
 
 export const capabilities: CapabilityDescriptor = {
   edition: "community",
@@ -41,6 +41,7 @@ export const capabilities: CapabilityDescriptor = {
   data: { delete_account: false, backups: LOCAL_BACKUPS },
   // What the open edition's server says, as the pages show it.
   dashboard: {
+    add_person: "To add someone, run `ukt invite <name>` on the computer the server runs on.",
     sign_in: [
       "On the computer the server runs on, run `ukt ui` in a terminal: it opens the dashboard signed in, or prints a link that does.",
       "From any other computer, paste the dashboard key you were given.",
@@ -57,6 +58,7 @@ export const capabilities: CapabilityDescriptor = {
 
 /** What another edition, which signs a person in at a provider and has no key and no `ukt`, says of the token it gives. */
 export const hostedWords = {
+  add_person: "To add someone, make an invitation link on the Groups page.",
   sign_in: ["Open the service's address in your browser and sign in at your provider."],
   key_form: false,
   token_command: "hosted-sign-in",
@@ -99,6 +101,7 @@ export const connect: ConnectInfo = {
       remove: "claude mcp remove uketsugi -s user",
       setup: "/uketsugi:setup",
       activate: "/uketsugi:activate",
+      more: "`claude -p` refuses every call until its tools are allowed.",
       known: "run here: Claude Code 2.1.325",
       instruction_file: "~/.claude/CLAUDE.md",
       instruction_file_command: 'echo "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/CLAUDE.md"',
@@ -124,6 +127,7 @@ export const connect: ConnectInfo = {
       add_kind: "file",
       add_where:
         'Cursor has no command that adds a server. In ~/.cursor/mcp.json, under "mcpServers", add:',
+      note: "Its agent asks you to approve the server before it uses it.",
       known: "run here: Cursor's agent 2025.11.25",
     },
     {

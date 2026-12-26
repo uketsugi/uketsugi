@@ -5,6 +5,7 @@
  * moved. Each case was a way for text its person meant to keep private to end up where everyone
  * reads (REVIEW-P1). On the embedded store and on a PostgreSQL server.
  */
+import { OPEN_DASHBOARD_WORDS } from "@uketsugi/server";
 import {
   chooseTreatment,
   createApp,
@@ -158,9 +159,9 @@ describeUseCases("where a record ends up when things race or fail", (w) => {
       unit: () => Promise.reject(new Error("deadlock detected")),
     };
     const choice = { project, treatment: "private" as const };
-    await expect(chooseTreatment({ ...s.ports, store }, s.ann, choice)).rejects.toThrow(
-      "deadlock detected",
-    );
+    await expect(
+      chooseTreatment({ ...s.ports, store }, s.ann, choice, OPEN_DASHBOARD_WORDS.add_person),
+    ).rejects.toThrow("deadlock detected");
     expect(await treatmentOf(s.ann, project)).toBe("shared");
     expect((await s.seenBy(s.bob, fact.id))?.claim).toBe("Invoices are archived after ninety days");
     expect((await s.choose(s.ann, project, "private")).moved.facts).toBe(1);

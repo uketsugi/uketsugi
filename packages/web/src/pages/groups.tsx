@@ -5,8 +5,8 @@
  * to another of its people; everyone else sees the groups they are in and who is in them and,
  * where people sign in through a provider, can leave the team.
  */
-import type { GroupList } from "@uketsugi/contracts";
-import { useMutation, useQuery, type QueryClient } from "@tanstack/react-query";
+import type { GroupList, JoinLinkRequest } from "@uketsugi/contracts";
+import { useQuery, type QueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import {
   accountContentsQuery,
@@ -17,8 +17,11 @@ import {
   leaveTeam,
   makeGroup,
   makeJoinLink,
+  nameMyself,
   removeFromGroup,
+  sessionQuery,
 } from "../api.ts";
+import { endsWords } from "../ends.ts";
 import { Page, useChange, useSession } from "../shell.tsx";
 import {
   Button,
@@ -28,6 +31,7 @@ import {
   Empty,
   ChangeDialog,
   ErrorPanel,
+  Said,
   QueryState,
   submitOnce,
   TextBox,
@@ -40,6 +44,13 @@ const refreshGroups = (client: QueryClient) =>
     client.invalidateQueries({ queryKey: groupsQuery.queryKey }),
     client.invalidateQueries({ queryKey: ["projects"] }),
     client.invalidateQueries({ queryKey: ["facts"] }),
+  ]);
+
+/** What a change of name reaches: the top bar, every list of people and the names beside what is shared. */
+const refreshNames = (client: QueryClient) =>
+  Promise.all([
+    refreshGroups(client),
+    client.invalidateQueries({ queryKey: sessionQuery.queryKey }),
   ]);
 
 /**
@@ -268,27 +279,76 @@ function Leave() {
   );
 }
 
-/** Where people sign in through a provider, the link that brings a person into this organization. */
-function Invite() {
-  const { csrf } = useSession();
-  const link = useMutation({ mutationFn: () => makeJoinLink(csrf) });
+/** What the person is called to their organization's other people; the name can be changed here. */
+function Name() {
+  const { person } = useSession();
+  const [typed, setTyped] = useState<string | null>(null);
+  const name = typed ?? person ?? "";
+  const named = useChange(
+    (csrf) => nameMyself({ name }, csrf),
+    async (client) => {
+      setTyped(null);
+      await refreshNames(client);
+    },
+  );
   return (
-    <div className="space-y-2">
-      <Button disabled={link.isPending} onClick={() => link.mutate()}>
+    <form
+      onSubmit={submitOnce(name.trim() === "" || named.isPending, named.mutate)}
+      className="flex flex-wrap items-center gap-2"
+    >
+      <label htmlFor="your-name" className="font-medium">
+        {person === null ? "What name should your teammates see?" : "Your name"}
+      </label>
+      <TextBox
+        id="your-name"
+        required
+        maxLength={80}
+        autoComplete="off"
+        value={name}
+        onText={setTyped}
+        width="w-56"
+      />
+      <Button type="submit" disabled={name.trim() === "" || name === person || named.isPending}>
+        Save the name
+      </Button>
+      <span className="text-ink-muted">
+        What the people of your organization see beside what you share.
+      </span>
+      {named.isError ? <ErrorPanel brief error={named.error} /> : null}
+    </form>
+  );
+}
+
+/**
+ * Where people sign in through a provider, the link that brings a person into this organization.
+ * It carries the name teammates will see, which the person gives above, in the one place for it.
+ */
+function Invite() {
+  const { person } = useSession();
+  const link = useChange((csrf, asked: JoinLinkRequest) => makeJoinLink(asked, csrf), refreshNames);
+  return (
+    <form
+      onSubmit={submitOnce(link.isPending || person === null, () => link.mutate({}))}
+      className="space-y-2"
+    >
+      <Button type="submit" disabled={link.isPending || person === null}>
         Make an invitation link
       </Button>
+      {person === null ? (
+        <span className="ml-2 text-ink-muted">Give your name above first.</span>
+      ) : null}
       {link.isSuccess ? (
         <>
           <CodeBlock text={link.data.link} label="the invitation link" />
+          <p>This link works until {endsWords(link.data.expires_at)}.</p>
           <p className="text-ink-muted">
-            Send it to the person yourself. It works once, for the person who opens it and signs in,
-            and stops working on <time dateTime={link.data.expires_at}>{link.data.expires_at}</time>
-            . Whoever runs this service has to have invited them to it first.
+            Send it to the person yourself. It works once, for the person who opens it and signs in.
+            Whoever runs this service has to have invited them to it first.
           </p>
         </>
       ) : null}
-      {link.isError ? <ErrorPanel error={link.error} /> : null}
-    </div>
+      {link.isError ? <ErrorPanel brief error={link.error} /> : null}
+    </form>
   );
 }
 
@@ -298,8 +358,20 @@ function Listed({ data }: { data: GroupList }) {
   const signsIn = capabilities !== undefined && !capabilities.key_form;
   return (
     <div className="space-y-4">
+      {signsIn ? <Name /> : null}
       {data.groups.length === 0 ? (
-        <Empty sentence="You are in no group: nobody else is on this server yet" />
+        <Empty
+          sentence={
+            <>
+              You are the only person here, so everything is private to you.{" "}
+              {signsIn ? (
+                "To add someone, make an invitation link below."
+              ) : (
+                <Said text={capabilities?.add_person ?? ""} />
+              )}
+            </>
+          }
+        />
       ) : (
         data.groups.map((group) => (
           <GroupCard key={group.name} group={group} data={data} signsIn={signsIn} />

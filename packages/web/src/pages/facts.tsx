@@ -9,6 +9,7 @@ import { getRouteApi, Link } from "@tanstack/react-router";
 import { useTable } from "@tanstack/react-table";
 import { cx } from "class-variance-authority";
 import { useMemo, type FormEvent } from "react";
+import { ConnectAnAgent, useNoAgentYet } from "../agent-absent.tsx";
 import { exportHref, factsQuery } from "../api.ts";
 import { ByProject, SeenByMark } from "../by-project.tsx";
 import { Page } from "../shell.tsx";
@@ -133,7 +134,9 @@ function ListHeader({ project, q }: { project: string | undefined; q: string | u
 }
 
 function NoFacts({ q }: { q: string | undefined }) {
+  const noAgent = useNoAgentYet();
   if (q !== undefined) return <Empty sentence={`Nothing matched “${q}”.`} />;
+  if (noAgent) return <ConnectAnAgent />;
   return (
     <Empty sentence="Facts appear here when your agents publish what they establish">
       <ToSay text={FIRST_QUESTION} label="a first question to ask an agent" />

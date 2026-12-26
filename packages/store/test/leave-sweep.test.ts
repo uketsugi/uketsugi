@@ -7,9 +7,16 @@
  * The list comes from what core exports and from what the app does. A use case added with no
  * outcome here fails the first test; one that does not do what is stated fails the second.
  */
+import { DELETE_ACCOUNT_WORDS } from "@uketsugi/contracts";
 import * as core from "@uketsugi/core";
 import { beforeAll, expect, test } from "vitest";
-import { onEachHost, organizationOfThree, type Host, type People } from "./support/leave-world.ts";
+import {
+  ADD_PERSON,
+  onEachHost,
+  organizationOfThree,
+  type Host,
+  type People,
+} from "./support/leave-world.ts";
 
 type Outcome =
   | "moved" // refused with the words of a moved memory
@@ -50,7 +57,13 @@ const SWEEP: Record<string, { outcome: Outcome; call?: (c: Ctx) => Promise<unkno
   },
   chooseTreatment: {
     outcome: "moved",
-    call: (c) => core.chooseTreatment(ports(c), c.s.bob, { project: SHARED, treatment: "private" }),
+    call: (c) =>
+      core.chooseTreatment(
+        ports(c),
+        c.s.bob,
+        { project: SHARED, treatment: "private" },
+        ADD_PERSON,
+      ),
   },
   listProjects: { outcome: "moved", call: (c) => core.listProjects(ports(c), c.s.bob) },
   listGroups: { outcome: "moved", call: (c) => core.listGroups(ports(c), c.s.bob) },
@@ -59,7 +72,7 @@ const SWEEP: Record<string, { outcome: Outcome; call?: (c: Ctx) => Promise<unkno
   exportMarkdown: { outcome: "moved", call: (c) => core.exportMarkdown(ports(c), c.s.bob) },
   deleteAccount: {
     outcome: "moved",
-    call: (c) => core.deleteAccount(ports(c), c.s.bob, { name: c.s.bob.displayName }),
+    call: (c) => core.deleteAccount(ports(c), c.s.bob, { confirm: DELETE_ACCOUNT_WORDS }),
   },
   "app.beginSession": {
     outcome: "moved",
@@ -79,7 +92,7 @@ const SWEEP: Record<string, { outcome: Outcome; call?: (c: Ctx) => Promise<unkno
     call: (c) => toolFailed(c, "publish_fact", { claim: "Late", citations: "q.ts:1" }),
   },
   // Refused for what they are: a member who has left is no administrator and has no such fact, project or task in the team.
-  makeInvitation: { outcome: "refused", call: (c) => core.makeInvitation(ports(c), c.s.bob) },
+  makeInvitation: { outcome: "refused", call: (c) => core.makeInvitation(ports(c), c.s.bob, {}) },
   makeGroup: {
     outcome: "refused",
     call: (c) => core.makeGroup(ports(c), c.s.bob, { name: "late" }),
@@ -95,6 +108,13 @@ const SWEEP: Record<string, { outcome: Outcome; call?: (c: Ctx) => Promise<unkno
   handOver: {
     outcome: "refused",
     call: (c) => core.handOver(ports(c), c.s.bob, { person: c.s.cy.principalId }),
+  },
+  // A name is given where the person is: for a person who has moved it is refused, and the one who asks it first (`requireName`) too.
+  namePerson: { outcome: "moved", call: (c) => core.namePerson(ports(c), c.s.bob, "Bobby") },
+  requireName: {
+    outcome: "moved",
+    call: (c) =>
+      core.requireName(ports(c), { ...c.s.bob, displayName: core.UNNAMED }, "Bobby", "Nothing."),
   },
   leaveTeam: { outcome: "refused", call: (c) => core.leaveTeam(ports(c), c.s.bob) },
   factDetail: { outcome: "refused", call: (c) => core.factDetail(ports(c), c.s.bob, c.fact) },
@@ -148,6 +168,7 @@ const SWEEP: Record<string, { outcome: Outcome; call?: (c: Ctx) => Promise<unkno
   revokeToken: { outcome: "personal server" },
   removePerson: { outcome: "personal server" },
   scopeOf: { outcome: "pure" },
+  shownTo: { outcome: "pure" },
   // The rest take no caller of a person: constructors, errors, pure functions, the worker, and what makes a person.
   ...Object.fromEntries(
     [
@@ -203,10 +224,12 @@ onEachHost("every use case for a caller from before the move", (open) => {
       citations: "a.ts:1",
     });
     const task = await s.calls(s.bob, PRIVATE)("publish_task", { title: "Sweep task" });
-    await core.chooseTreatment(s.ports, s.bob, {
-      project: SHARED,
-      treatment: "shared",
-    });
+    await core.chooseTreatment(
+      s.ports,
+      s.bob,
+      { project: SHARED, treatment: "shared" },
+      ADD_PERSON,
+    );
     const session = await host.store.sessions.latest(s.bob.orgId, s.bob.principalId, PRIVATE);
     if (session === null) throw new Error("the call left no session");
     await host.store.sessions.setNote(s.bob.orgId, session.id, {

@@ -67,7 +67,7 @@ describe("Your data", () => {
     for (const line of AFTER_DELETION) expect(card.getByText(line)).toBeTruthy();
     const trigger = card.getByRole("button", { name: "Delete my account…" });
     expect((trigger as HTMLButtonElement).disabled).toBe(true);
-    await user.type(card.getByLabelText("Your name"), session.person);
+    await user.type(card.getByLabelText("The words that delete the account"), "delete my account");
     await waitFor(() => expect((trigger as HTMLButtonElement).disabled).toBe(false));
     expect(await violations()).toEqual([]);
     await user.click(trigger);
@@ -77,7 +77,7 @@ describe("Your data", () => {
       dialog.getByRole("button", { name: "Delete my account and everything in it" }),
     );
     await waitFor(() =>
-      expect(sent).toEqual([{ body: { name: session.person }, csrf: session.csrf }]),
+      expect(sent).toEqual([{ body: { confirm: "delete my account" }, csrf: session.csrf }]),
     );
   });
 

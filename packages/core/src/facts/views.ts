@@ -4,6 +4,7 @@
  * instruction.
  */
 import {
+  EVERYONE_WORDS,
   NOTHING_FOUND,
   type ApiFact,
   type Citation,
@@ -167,7 +168,7 @@ function factLines(fact: FactView): string[] {
  * prints them.
  */
 const SEEN: Record<"private" | "shared", string> = {
-  shared: "shared · everyone on this server sees it",
+  shared: `shared · ${EVERYONE_WORDS} sees it`,
   private: "private · only your person sees it",
 };
 const HELD_BACK_BY: Record<HeldBack, string> = {

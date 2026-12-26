@@ -15,6 +15,7 @@ import type {
   ReadScope,
   Session,
 } from "./domain.ts";
+import { shownTo } from "./identity.ts";
 import { EmbedError, type CorePorts, type ModelVector } from "./ports.ts";
 import type { UnitWrites } from "./store-port.ts";
 
@@ -102,8 +103,13 @@ export async function namesFor(
   principalIds: readonly string[],
 ): Promise<ReadonlyMap<string, string>> {
   const ids = [...new Set(principalIds)];
-  const names = new Map(await ports.store.directory.names(reader.orgId, ids));
-  if (names.has(reader.principalId)) names.set(reader.principalId, READER);
+  const held = await ports.store.directory.names(reader.orgId, ids);
+  const names = new Map(
+    [...held].map(([id, name]) => [
+      id,
+      id === reader.principalId ? READER : shownTo(reader, id, name),
+    ]),
+  );
   return names;
 }
 

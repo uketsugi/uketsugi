@@ -59,6 +59,21 @@ import type { ModelVector } from "./ports.ts";
 import type { SearchRepo } from "./search-port.ts";
 
 /** The audience a unit writes in, and the instant it happens at. */
+/** A person's new name, and how to tell that another of the organization's people has it. */
+export interface NameChange {
+  readonly orgId: string;
+  readonly principalId: string;
+  readonly displayName: string;
+  readonly taken: (other: string) => boolean;
+}
+
+/** A subject the directory has seen: its organization, and whether the person left or deleted the account. */
+export interface KnownSubject {
+  readonly orgId: string;
+  readonly removed: boolean;
+  readonly deleted: boolean;
+}
+
 export interface UnitTarget {
   readonly orgId: string;
   readonly audienceId: string;
@@ -698,8 +713,12 @@ export interface DirectoryRepo {
    * is not the administrator or `to` is not a person who is there.
    */
   handOver(orgId: string, from: string, to: string): Promise<boolean>;
-  /** Whether a subject has a principal, in whichever organization, and whether it was removed; null when it has none. */
-  knownSubject(subject: string): Promise<{ orgId: string; removed: boolean } | null>;
+  /**
+   * Whether a subject has a principal, in whichever organization, whether it was removed, and
+   * whether its person deleted the account (which is a removal of its own kind: nothing of it
+   * can be brought back); null when it has none.
+   */
+  knownSubject(subject: string): Promise<KnownSubject | null>;
   /** Stores an invitation to an organization: the hash of the secret in its link. */
   addInvitation(invitation: NewInvitation): Promise<void>;
   /** The invitation a secret's hash belongs to, used or not; null when none has it. */
@@ -727,7 +746,12 @@ export interface DirectoryRepo {
   movedFrom(orgId: string, principalId: string): Promise<boolean>;
   /** The organization's people, in the order they were added. */
   people(orgId: string): Promise<Person[]>;
-  rename(orgId: string, principalId: string, displayName: string): Promise<void>;
+  /**
+   * Gives a person a new name unless `taken` says one of the organization's other people has it,
+   * and then returns that person's name and changes nothing. The check and the change are one
+   * step, so that two people asking for one name together do not both have it.
+   */
+  rename(change: NameChange): Promise<string | null>;
   /** The people who were removed, in the order they were added: their names stay taken. */
   removedPeople(orgId: string): Promise<Person[]>;
   /**

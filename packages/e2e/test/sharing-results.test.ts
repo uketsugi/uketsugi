@@ -35,7 +35,7 @@ describeUseCases("a result on a server with several people", (w) => {
     expect(sourced).toMatchObject({ audience: "shared" });
     expect(sourced).not.toHaveProperty("private_because");
     expect(sourced.text).toContain(
-      `fact: shared · everyone on this server sees it\nproject: ${project} · used here, shared`,
+      `fact: shared · everyone in your organization sees it\nproject: ${project} · used here, shared`,
     );
     expect(heard).toMatchObject({ audience: "private", private_because: "no_source" });
     expect(heard.text).toContain(
@@ -49,13 +49,13 @@ describeUseCases("a result on a server with several people", (w) => {
 
     const fixed = await ann("update_fact", { id: heard.id, citations: ["docs/retention.md:1"] });
     expect(fixed).toMatchObject({ audience: "shared" });
-    expect(fixed.text).toContain("fact: shared · everyone on this server sees it");
+    expect(fixed.text).toContain("fact: shared · everyone in your organization sees it");
     await s.choose(s.bob, project, "shared");
     const confirmed = await s.calls(s.bob, project)("update_fact", {
       id: sourced.id,
       confirm: { checked: "read the shipping job" },
     });
-    expect(confirmed.text).toContain("fact: shared · everyone on this server sees it");
+    expect(confirmed.text).toContain("fact: shared · everyone in your organization sees it");
 
     const found = await ann("search_facts", { query: "logs archive" });
     const seen = new Map(found.facts.map((fact) => [fact.id, fact.audience]));

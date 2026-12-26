@@ -19,7 +19,7 @@ import {
 } from "@uketsugi/core";
 import { everyoneOf } from "@uketsugi/testkit";
 import { expect, test } from "vitest";
-import { CHECKABLE, sharedWorld } from "./sharing-world.ts";
+import { ADD_PERSON as ADD, CHECKABLE, sharedWorld } from "./sharing-world.ts";
 import { describeUseCases } from "./use-case-world.ts";
 import { waitingOnHeldUnit } from "./held-unit.ts";
 
@@ -262,7 +262,7 @@ describeUseCases("chains of facts between a person and everyone", (w) => {
       await held.atRecite;
       const withdrawal = watched();
       const withdrawing = settled(
-        chooseTreatment(withdrawal.ports, s.bob, { project: his, treatment: "private" }),
+        chooseTreatment(withdrawal.ports, s.bob, { project: his, treatment: "private" }, ADD),
       );
       await withdrawal.waiting();
       held.release();
@@ -299,7 +299,7 @@ describeUseCases("chains of facts between a person and everyone", (w) => {
     await held.atRecite;
     const withdrawal = watched();
     const withdrawing = settled(
-      chooseTreatment(withdrawal.ports, s.bob, { project: his, treatment: "private" }),
+      chooseTreatment(withdrawal.ports, s.bob, { project: his, treatment: "private" }, ADD),
     );
     await withdrawal.waiting();
     held.release();

@@ -19,9 +19,11 @@ describe.runIf(TEST_POSTGRES_URL !== "")("an erased account on a PostgreSQL serv
     };
     await store.directory.ensurePrincipal(seed);
     await store.directory.eraseAccount(seed.orgId, seed.principalId, new Date());
+    // A deleted account is told from one an administrator removed: nothing of it can come back.
     expect(await store.directory.knownSubject(SUBJECT)).toEqual({
       orgId: seed.orgId,
       removed: true,
+      deleted: true,
     });
     await store.close();
     const rows = (await onTestServer("select t::text as r from principals t", database.name)) as {

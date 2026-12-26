@@ -6,12 +6,18 @@
  * deletes a project of theirs here, after being shown what goes, and joins one into another, for
  * a repository that was renamed or moved, so that its memory is found under the new name.
  */
-import type { ApiProject, ProjectChoice, ProjectChoiceRequest } from "@uketsugi/contracts";
+import {
+  EVERYONE_WORDS,
+  type ApiProject,
+  type ProjectChoice,
+  type ProjectChoiceRequest,
+} from "@uketsugi/contracts";
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useTable } from "@tanstack/react-table";
 import { Input } from "@base-ui/react/input";
 import { createContext, use, useState } from "react";
 import {
+  capabilitiesQuery,
   chooseTreatment,
   deleteProject,
   groupsQuery,
@@ -30,6 +36,7 @@ import {
   count,
   Empty,
   ErrorPanel,
+  Said,
   Mark,
   QueryState,
   SEEN_BY,
@@ -38,9 +45,9 @@ import { NamedProjects } from "./named-project.tsx";
 
 type Treatment = ProjectChoiceRequest["treatment"];
 
-/** Who a group is, as a sentence says it: `everyone` is every person on the server. */
+/** Who a group is, as a sentence says it: `everyone` is every person of the organization. */
 const withWhom = (group: string | undefined): string =>
-  group === undefined || group === "everyone" ? "everyone on this server" : `the group ${group}`;
+  group === undefined || group === "everyone" ? EVERYONE_WORDS : `the group ${group}`;
 
 /** What each choice does, said before it is made. */
 const ASK: Record<Treatment, { title: string; body: (group?: string) => string; confirm: string }> =
@@ -314,6 +321,7 @@ export function ProjectsPage() {
   const client = useQueryClient();
   const projects = useQuery(projectsQuery);
   const groups = useQuery(groupsQuery);
+  const capabilities = useQuery(capabilitiesQuery).data;
   const choice = useMutation({
     mutationFn: (made: ProjectChoiceRequest) => chooseTreatment(made, csrf),
     onSuccess: () => refreshFacts(client),
@@ -326,9 +334,14 @@ export function ProjectsPage() {
       lead="The projects your agents work in, and who sees what you publish in each."
     >
       <p>
-        {sharing
-          ? `A project is private until you share it. Sharing shows ${mine.length > 1 ? "the group you choose" : "everyone on this server"} your facts there with a citation that can be looked up, and your tasks that are not steps of a plan. Everything else stays yours, and a fact that stays private says why when you open it. Whoever operates this server can read all of it.`
-          : "Nobody else is on this server, so everything here is private to you."}
+        {sharing ? (
+          `A project is private until you share it. Sharing shows ${mine.length > 1 ? "the group you choose" : EVERYONE_WORDS} your facts there with a citation that can be looked up, and your tasks that are not steps of a plan. Everything else stays yours, and a fact that stays private says why when you open it. Whoever operates this server can read all of it.`
+        ) : (
+          <>
+            You are the only person here, so everything is private to you.{" "}
+            <Said text={capabilities?.dashboard.add_person ?? ""} />
+          </>
+        )}
       </p>
       <p role="status">{choice.isSuccess ? outcome(choice.data) : ""}</p>
       {choice.isError ? <ErrorPanel error={choice.error} /> : null}
