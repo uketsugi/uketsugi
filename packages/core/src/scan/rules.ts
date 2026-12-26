@@ -5,10 +5,10 @@
  * findings are the vendored rule's, reported under the id `VENDORED_AS` gives it. Every pattern
  * is RE2 syntax run by re2js, so no text, however long, makes a rule slow.
  */
-import cardValidator from "card-validator";
 import { findPhoneNumbersInText } from "libphonenumber-js/min";
 import { UUID_SHAPE } from "../facts/citations.ts";
 import type { Span } from "./hidden.ts";
+import { type Leading, LEADING_DIGITS, judge, leadingOf } from "./card-networks.ts";
 import { re2, shannonEntropy } from "./token-rules.ts";
 
 /** One rule: an id a result may name, and where it matches. */
@@ -92,23 +92,41 @@ const MAX_CARD_DIGITS = 19;
 function findCardNumbers(text: string): Span[] {
   const groups = matchesOf(text, "\\d+");
   const uuids = matchesOf(text, UUID);
+  const joined = groups.map((group, at) => isJoined(text, group, groups[at + 1]));
   const spans: Span[] = [];
   for (let first = 0; first < groups.length; first += 1) {
-    let digits = "";
-    for (let last = first; last < groups.length; last += 1) {
-      const group = groups[last];
-      const before = groups[last - 1];
-      if (group === undefined) break;
-      const gap = last === first || before === undefined ? "" : text.slice(before.end, group.start);
-      if (last > first && gap !== " " && gap !== "-") break;
-      digits += group.matched;
-      if (digits.length > MAX_CARD_DIGITS) break;
-      if (digits.length < MIN_CARD_DIGITS || !cardValidator.number(digits).isValid) continue;
-      const span = { start: groups[first]?.start ?? group.start, end: group.end };
+    const start = groups[first]?.start ?? 0;
+    for (const last of cardEnds(groups, joined, first)) {
+      const span = { start, end: groups[last]?.end ?? start };
       if (!uuids.some((uuid) => span.start < uuid.end && uuid.start < span.end)) spans.push(span);
     }
   }
   return spans;
+}
+
+/** The groups, from `first` on, that end a run of digit groups the library takes for a card number. */
+function cardEnds(groups: readonly Match[], joined: readonly boolean[], first: number): number[] {
+  const ends: number[] = [];
+  let digits = "";
+  let network: Leading | undefined;
+  for (let last = first; last < groups.length; last += 1) {
+    if (last > first && joined[last - 1] !== true) break;
+    digits += groups[last]?.matched ?? "";
+    if (digits.length > MAX_CARD_DIGITS) break;
+    if (network === undefined && digits.length >= LEADING_DIGITS) {
+      network = leadingOf(digits);
+      if (network.kind !== "one") break;
+    }
+    if (digits.length >= MIN_CARD_DIGITS && network !== undefined && judge(digits, network)) {
+      ends.push(last);
+    }
+  }
+  return ends;
+}
+
+/** Whether one space or dash, and nothing else, stands between a group of digits and the next. */
+function isJoined(text: string, group: Span, next: Span | undefined): boolean {
+  return next !== undefined && next.start === group.end + 1 && /^[ -]$/.test(text[group.end] ?? "");
 }
 
 const INVALID_SSNS = new Set(["078-05-1120", "219-09-9999"]);
@@ -146,9 +164,17 @@ function isPersonalAddress(match: Match, text: string): boolean {
 
 /** A bare run of digits is an order id as often as a phone number, so a match needs a separator, a bracket or a leading plus. */
 function findPhoneNumbers(text: string): Span[] {
-  return findPhoneNumbersInText(text, "US")
-    .map((found) => ({ start: found.startsAt, end: found.endsAt }))
-    .filter((span) => /^\+|[ .\-(]/.test(text.slice(span.start, span.end)));
+  // The library rejects each candidate that is not a number by throwing, and a throw takes a
+  // stack trace, which was half the cost of a text of short digit groups. Nothing here reads one.
+  const traced = Error.stackTraceLimit;
+  Error.stackTraceLimit = 0;
+  try {
+    return findPhoneNumbersInText(text, "US")
+      .map((found) => ({ start: found.startsAt, end: found.endsAt }))
+      .filter((span) => /^\+|[ .\-(]/.test(text.slice(span.start, span.end)));
+  } finally {
+    Error.stackTraceLimit = traced;
+  }
 }
 
 const KEY_BLOCK = "[A-Z0-9 ]{0,40}PRIVATE KEY(?: BLOCK)?-----";

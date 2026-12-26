@@ -125,7 +125,10 @@ function endOfRun(text: string, end: number): number {
 
 function findingsOf(rule: TokenRule, text: string): Finding[] {
   const found: Finding[] = [];
-  const matcher = re2(rule.regex).matcher(text);
+  const pattern = re2(rule.regex);
+  // `test` runs on a DFA and is some forty times quicker than `matcher`, which tracks groups.
+  if (!pattern.test(text)) return found;
+  const matcher = pattern.matcher(text);
   while (matcher.find()) {
     const group = secretGroup(rule, matcher);
     const secret = matcher.group(group) ?? "";
