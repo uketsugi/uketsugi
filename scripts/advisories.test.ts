@@ -86,6 +86,16 @@ describe("the advisories that cover a pin", () => {
   });
 });
 
+describe("pins", () => {
+  it("passes over a directory of packages/ with no package.json, and fails on a manifest it cannot parse", () => {
+    const t = tree({ hono: "4.13.28" });
+    mkdirSync(new URL("packages/.claude", t.root), { recursive: true });
+    expect(pins(t.root, []).found.get("hono")).toEqual(new Set(["4.13.28"]));
+    writeFileSync(new URL("packages/.claude/package.json", t.root), "");
+    expect(() => pins(t.root, [])).toThrow();
+  });
+});
+
 /** A tree with two packages, and a GitHub and npm registry the test controls. */
 function tree(deps: Record<string, string>) {
   const dir = mkdtempSync(join(tmpdir(), "advisories-"));

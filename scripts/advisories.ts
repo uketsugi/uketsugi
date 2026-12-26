@@ -7,7 +7,7 @@
  * naming why: a silent pass when GitHub refuses is how those advisories went unnoticed. Someone who
  * must work offline sets `UKT_ADVISORIES_OFFLINE=1`, and the check then says plainly that it skipped.
  */
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { CATALOG, type RuntimeArtifact } from "../packages/embed/src/catalog.ts";
@@ -130,8 +130,11 @@ export function pins(
   };
 }
 
+/** A directory of packages/ with no package.json (an editor's or a sandbox's folder) is not a package. */
 const readdirPackages = (root: URL): string[] =>
-  readdirSync(new URL("packages/", root)).map((d) => `packages/${d}/package.json`);
+  readdirSync(new URL("packages/", root))
+    .map((d) => `packages/${d}/package.json`)
+    .filter((f) => existsSync(new URL(f, root)));
 
 /** An advisory list is days behind a fix, so a list fetched in the last hour is not fetched again. */
 const FRESH_MS = 60 * 60 * 1000;
