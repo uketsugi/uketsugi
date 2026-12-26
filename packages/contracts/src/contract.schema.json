@@ -798,6 +798,34 @@
         "required": ["name"],
         "additionalProperties": false
       },
+      "CheckoutRequest": {
+        "type": "object",
+        "description": "`POST /api/billing/checkout`: the plan to buy, and for a plan of seats how many. The card is given on the payment provider's own page, which the answer's address opens.",
+        "properties": {
+          "plan": {
+            "enum": ["personal", "team"],
+            "description": "Personal is for the person; Team is for their organization, bought by its administrator."
+          },
+          "seats": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10000,
+            "description": "For Team, the seats to buy: the plan's fewest or more. Left out for Personal."
+          }
+        },
+        "required": ["plan"],
+        "additionalProperties": false
+      },
+      "PortalRequest": {
+        "type": "object",
+        "description": "`POST /api/billing/portal`: which subscription to manage, for a person who has two. Without it, the one the Plan page shows first.",
+        "properties": {
+          "held_by": {
+            "enum": ["person", "organization"]
+          }
+        },
+        "additionalProperties": false
+      },
       "JoinLinkRequest": {
         "type": "object",
         "description": "`POST /api/join-links`: the name the person is to give first if they have none yet. Without one, a person who has none is asked for it.",
@@ -1046,6 +1074,10 @@
                 "type": "boolean",
                 "description": "Whether a harness's hook can leave a session's note (`POST /api/hooks/claude-code`)."
               },
+              "billing": {
+                "type": "boolean",
+                "description": "Whether plans are bought here: the Plan page and `/api/billing`."
+              },
               "jobs": {
                 "type": "array",
                 "items": {
@@ -1054,7 +1086,7 @@
                 "description": "The follow-up jobs this server runs."
               }
             },
-            "required": ["vector", "tasks", "brief", "closing_note", "jobs"]
+            "required": ["vector", "tasks", "brief", "closing_note", "billing", "jobs"]
           },
           "model_runners": {
             "type": "array",
@@ -1453,6 +1485,232 @@
           }
         },
         "required": ["group"]
+      },
+      "BillingLink": {
+        "type": "object",
+        "description": "`POST /api/billing/checkout` and `POST /api/billing/portal`: the payment provider's own page, for the browser to open. Nothing is bought or changed until the person does it there.",
+        "properties": {
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": ["url"]
+      },
+      "BillingPage": {
+        "type": "object",
+        "description": "`GET /api/billing`, on an edition that sells plans: what the person is on, what they have used of it today, what it costs and when it renews, what they may buy, and in plain words anything about a payment that went wrong.",
+        "properties": {
+          "plan": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "enum": ["free", "personal", "team"]
+              },
+              "name": {
+                "type": "string"
+              },
+              "price_cents": {
+                "type": "integer",
+                "description": "US cents a month, for each seat where the plan is per seat."
+              },
+              "per_seat": {
+                "type": "boolean"
+              },
+              "seats": {
+                "type": "integer"
+              },
+              "held_by": {
+                "enum": ["person", "organization"],
+                "description": "Whose plan it is: the person's own or their organization's."
+              }
+            },
+            "required": ["id", "name", "price_cents", "per_seat", "seats", "held_by"]
+          },
+          "limits": {
+            "type": "object",
+            "properties": {
+              "per_minute": {
+                "type": "integer"
+              },
+              "reads": {
+                "type": "integer",
+                "description": "A day's, the organization's pooled where the plan is per seat."
+              },
+              "writes": {
+                "type": "integer"
+              },
+              "stored": {
+                "type": "integer",
+                "description": "Facts and tasks one person may hold."
+              }
+            },
+            "required": ["per_minute", "reads", "writes", "stored"]
+          },
+          "used": {
+            "type": "object",
+            "properties": {
+              "this_minute": {
+                "type": "integer"
+              },
+              "reads_today": {
+                "type": "integer"
+              },
+              "writes_today": {
+                "type": "integer"
+              },
+              "stored": {
+                "type": "integer"
+              }
+            },
+            "required": ["this_minute", "reads_today", "writes_today", "stored"]
+          },
+          "day_resets_at": {
+            "type": "string",
+            "description": "ISO 8601, UTC."
+          },
+          "subscription": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "description": "What is paid for now. Null on Free, and wherever nothing is paid.",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "description": "The plan's name."
+                  },
+                  "amount_cents": {
+                    "type": "integer",
+                    "description": "What each month costs, as the payment provider charges this subscription: the price it was bought at, times its seats."
+                  },
+                  "renews_at": {
+                    "type": ["string", "null"],
+                    "description": "When the next payment is taken; null once the plan is set to end."
+                  },
+                  "ends_at": {
+                    "type": ["string", "null"],
+                    "description": "When a plan that was cancelled ends; null otherwise."
+                  },
+                  "payment_failed": {
+                    "type": "boolean",
+                    "description": "Whether the last payment did not go through and is being tried again."
+                  },
+                  "held_by": {
+                    "enum": ["person", "organization"],
+                    "description": "Whose subscription it is: the person's own or their organization's."
+                  },
+                  "can_manage": {
+                    "type": "boolean",
+                    "description": "Whether this person opens the payment provider's page for it: the person's own plan, or their organization's if they administer it."
+                  }
+                },
+                "required": [
+                  "amount_cents",
+                  "renews_at",
+                  "ends_at",
+                  "payment_failed",
+                  "held_by",
+                  "can_manage"
+                ]
+              }
+            ]
+          },
+          "other_subscription": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "description": "A second subscription the person pays for or manages, when they have two: their own Personal while their organization's Team is the plan they stand on, or the other way round. Null otherwise.",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "description": "The plan's name."
+                  },
+                  "amount_cents": {
+                    "type": "integer",
+                    "description": "What each month costs, as the payment provider charges this subscription: the price it was bought at, times its seats."
+                  },
+                  "renews_at": {
+                    "type": ["string", "null"],
+                    "description": "When the next payment is taken; null once the plan is set to end."
+                  },
+                  "ends_at": {
+                    "type": ["string", "null"],
+                    "description": "When a plan that was cancelled ends; null otherwise."
+                  },
+                  "payment_failed": {
+                    "type": "boolean",
+                    "description": "Whether the last payment did not go through and is being tried again."
+                  },
+                  "held_by": {
+                    "enum": ["person", "organization"],
+                    "description": "Whose subscription it is: the person's own or their organization's."
+                  },
+                  "can_manage": {
+                    "type": "boolean",
+                    "description": "Whether this person opens the payment provider's page for it: the person's own plan, or their organization's if they administer it."
+                  }
+                },
+                "required": [
+                  "amount_cents",
+                  "renews_at",
+                  "ends_at",
+                  "payment_failed",
+                  "held_by",
+                  "can_manage"
+                ]
+              }
+            ]
+          },
+          "notice": {
+            "type": ["string", "null"],
+            "description": "What went wrong with a payment, or why a plan ended, and what the person can do, in words. Null when nothing did."
+          },
+          "offers": {
+            "type": "array",
+            "description": "The plans that can be bought here.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "plan": {
+                  "enum": ["personal", "team"]
+                },
+                "name": {
+                  "type": "string"
+                },
+                "price_cents": {
+                  "type": "integer",
+                  "description": "A month, for each seat where the plan is per seat."
+                },
+                "per_seat": {
+                  "type": "boolean"
+                },
+                "min_seats": {
+                  "type": "integer"
+                },
+                "why_not": {
+                  "type": ["string", "null"],
+                  "description": "Why this person cannot buy it now, in words; null where they can."
+                }
+              },
+              "required": ["plan", "name", "price_cents", "per_seat", "min_seats", "why_not"]
+            }
+          }
+        },
+        "required": [
+          "plan",
+          "limits",
+          "used",
+          "day_resets_at",
+          "subscription",
+          "other_subscription",
+          "notice",
+          "offers"
+        ]
       },
       "JoinLink": {
         "type": "object",

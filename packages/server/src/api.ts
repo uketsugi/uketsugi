@@ -16,7 +16,6 @@ import {
   SIGN_IN_PATH,
   type AccountDeletion,
   type ApiRequests,
-  type DashboardSession,
   type FactConfirmation,
   type FactCorrection,
   type HostProof,
@@ -60,7 +59,6 @@ import {
   makeGroup,
   makeInvitation,
   namePerson,
-  UNNAMED,
   projectContents,
   redactFact,
   removeFromGroup,
@@ -90,9 +88,10 @@ import {
   type SignIn,
 } from "./auth.ts";
 import type { Edition } from "./compose.ts";
-import { capabilityDescriptor, connectInfo, withoutToken } from "./connect.ts";
+import { connectInfo, withoutToken } from "./connect.ts";
+import { signInRoutes } from "./session-routes.ts";
 import { signsIn, wordsOf } from "./dashboard-words.ts";
-import { errorHandler, failed, noSnapshot, notFound, personOnly, unauthorized } from "./errors.ts";
+import { errorHandler, failed, noSnapshot, notFound, personOnly } from "./errors.ts";
 import { LOOPBACK_ADDRESSES, reachedAt } from "./guard.ts";
 import {
   answerClaudeCode,
@@ -160,33 +159,15 @@ const onRecord = <R>(use: (caller: Caller, id: string) => Promise<R>) =>
 /** A caller on this machine, by the address the connection comes from. */
 const onThisMachine = ipRestriction(getConnInfo, { allowList: [...LOOPBACK_ADDRESSES] });
 
-/** The routes that sign a request in by their own means: nobody, or the cookie alone. */
-function signInRoutes(api: Hono<AuthEnv>, deps: ApiDeps): void {
-  const { app, ports, signIn, edition } = deps;
-  api.get("/capabilities", async (c) => c.json(await capabilityDescriptor(edition, app, ports)));
-  api.get("/session", signIn.cookieAuth, (c) => {
-    const login = signIn.loginOf(c);
-    if (login === null) return failed(c, unauthorized());
-    const { displayName } = c.get("caller");
-    const session: DashboardSession = {
-      person: displayName === UNNAMED ? null : displayName,
-      csrf: login.csrf,
-      expires_at: login.expiresAt.toISOString(),
-    };
-    return c.json(session);
-  });
-  api.delete("/session", signIn.cookieAuth, (c) => {
-    signIn.end(c);
-    return c.body(null, 204);
-  });
-}
+/** What the routes of a person's own are given: the app, its ports and edition, and the session check. */
+type PersonRouteArgs = [
+  api: Hono<AuthEnv>,
+  deps: Pick<ApiDeps, "ports" | "edition" | "signIn">,
+  inPerson: MiddlewareHandler<AuthEnv>,
+];
 
 /** The groups of an organization: made, filled and emptied by its administrator, and its invitation link where the edition has one. */
-function groupRoutes(
-  api: Hono<AuthEnv>,
-  { ports, edition, signIn }: Pick<ApiDeps, "ports" | "edition" | "signIn">,
-  inPerson: MiddlewareHandler<AuthEnv>,
-): void {
+function groupRoutes(...[api, { ports, edition, signIn }, inPerson]: PersonRouteArgs): void {
   const { joinLink } = edition;
   if (joinLink !== undefined) {
     api.post("/join-links", inPerson, body("JoinLinkRequest"), async (c) => {
@@ -237,6 +218,19 @@ function groupRoutes(
       ),
     ),
   );
+}
+
+/** What only a person may do and only some editions offer: deleting the account, and buying plans. */
+function editionPersonRoutes(...[api, { ports, edition }, inPerson]: PersonRouteArgs): void {
+  if (edition.billing !== undefined) api.route("/billing", edition.billing({ inPerson, body }));
+  if (edition.personalData !== undefined) {
+    api.delete(
+      "/account",
+      inPerson,
+      body("AccountDeletion"),
+      onRequest("json", (caller, _id, said: AccountDeletion) => deleteAccount(ports, caller, said)),
+    );
+  }
 }
 
 /**
@@ -309,14 +303,7 @@ function inPersonRoutes(api: Hono<AuthEnv>, { ports, signIn, edition }: ApiDeps)
     body("ProjectNamed"),
     onRequest("json", (caller, _id, said: ProjectNamed) => deleteProject(ports, caller, said)),
   );
-  if (edition.personalData !== undefined) {
-    api.delete(
-      "/account",
-      inPerson,
-      body("AccountDeletion"),
-      onRequest("json", (caller, _id, said: AccountDeletion) => deleteAccount(ports, caller, said)),
-    );
-  }
+  editionPersonRoutes(api, { ports, edition, signIn }, inPerson);
   api.post(
     "/rulings/:id/revert",
     inPerson,

@@ -335,7 +335,7 @@ async function degradedBy(ports: Pick<AppPorts, "embedder" | "store">): Promise<
 
 /** The descriptor of this server as it is composed now, for the edition of that name. */
 export async function capabilityDescriptor(
-  edition: Pick<Edition, "name" | "dashboard" | "personalData">,
+  edition: Pick<Edition, "name" | "dashboard" | "personalData" | "billing">,
   app: App,
   ports: Pick<AppPorts, "embedder" | "runner" | "store">,
 ): Promise<CapabilityDescriptor> {
@@ -350,6 +350,7 @@ export async function capabilityDescriptor(
       tasks: tools.includes("claim_task"),
       brief: true,
       closing_note: true,
+      billing: edition.billing !== undefined,
       // The reading of sessions by a model is a job of a server that has one.
       jobs: JOB_KINDS.filter((kind) => kind !== "digest" || runner !== "rules"),
     },

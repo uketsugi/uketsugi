@@ -14,6 +14,7 @@ import { ActivityPage, PERIODS } from "./pages/activity.tsx";
 import { ConnectPage } from "./pages/connect.tsx";
 import { FactsPage } from "./pages/facts.tsx";
 import { GroupsPage } from "./pages/groups.tsx";
+import { PlanPage } from "./pages/plan.tsx";
 import { ProjectsPage } from "./pages/projects.tsx";
 import { TasksPage } from "./pages/tasks.tsx";
 import { YourDataPage } from "./pages/your-data.tsx";
@@ -103,6 +104,16 @@ const yourData = createRoute({
   component: YourDataPage,
 });
 
+const plan = createRoute({
+  getParentRoute: () => root,
+  path: "/plan",
+  validateSearch: (search: Search): { checkout?: "done" | "cancelled" } => ({
+    checkout:
+      search.checkout === "done" || search.checkout === "cancelled" ? search.checkout : undefined,
+  }),
+  component: PlanPage,
+});
+
 const connect = createRoute({
   getParentRoute: () => root,
   path: "/connect",
@@ -118,6 +129,7 @@ const routeTree = root.addChildren([
   projects,
   groups,
   yourData,
+  plan,
   connect,
 ]);
 

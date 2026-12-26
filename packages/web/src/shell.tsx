@@ -60,6 +60,7 @@ const NAV = [
     pages: [
       { to: "/projects", name: "Projects" },
       { to: "/groups", name: "Groups" },
+      { to: "/plan", name: "Plan" },
       { to: "/your-data", name: "Your data" },
       { to: "/connect", name: "Connect" },
     ],
@@ -69,7 +70,7 @@ const NAV = [
 const NAV_LINK =
   "block rounded-md px-3 py-1.5 text-ink hover:bg-sunken aria-[current=page]:bg-accent-soft aria-[current=page]:font-semibold aria-[current=page]:text-accent-ink";
 
-function Navigation() {
+function Navigation({ billing }: { billing: boolean }) {
   return (
     <nav aria-label="Pages" className="flex-1 space-y-4 px-3">
       <p className="flex items-center gap-2 px-3 pt-4 text-base font-semibold">
@@ -84,13 +85,15 @@ function Navigation() {
             </p>
           )}
           <ul className="space-y-0.5">
-            {group.pages.map((page) => (
-              <li key={page.to}>
-                <Link to={page.to} className={NAV_LINK}>
-                  {page.name}
-                </Link>
-              </li>
-            ))}
+            {group.pages
+              .filter((page) => billing || page.to !== "/plan")
+              .map((page) => (
+                <li key={page.to}>
+                  <Link to={page.to} className={NAV_LINK}>
+                    {page.name}
+                  </Link>
+                </li>
+              ))}
           </ul>
         </div>
       ))}
@@ -160,7 +163,7 @@ function Shell() {
         Skip to the page
       </a>
       <div className="flex shrink-0 flex-col border-line bg-sidebar max-md:border-b md:w-56 md:border-r">
-        <Navigation />
+        <Navigation billing={server?.features.billing === true} />
         <InstallState server={server} />
       </div>
       <div className="flex min-w-0 flex-1 flex-col">

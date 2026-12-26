@@ -1,0 +1,228 @@
+// @vitest-environment jsdom
+import { API_CSRF_HEADER, type BillingPage } from "@uketsugi/contracts";
+import { screen, waitFor, within } from "@testing-library/react";
+import { http, HttpResponse } from "msw";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { capabilities, session } from "./fixtures.ts";
+import { answer, api, mockApi, open, violations } from "./support.ts";
+
+const leaveFor = vi.hoisted(() => vi.fn());
+vi.mock("../src/leave.ts", () => ({ leaveFor }));
+
+const selling = {
+  ...capabilities,
+  edition: "hosted",
+  features: { ...capabilities.features, billing: true },
+};
+
+const OFFERS: BillingPage["offers"] = [
+  {
+    plan: "personal",
+    name: "Personal",
+    price_cents: 1200,
+    per_seat: false,
+    min_seats: 1,
+    why_not: null,
+  },
+  { plan: "team", name: "Team", price_cents: 2000, per_seat: true, min_seats: 2, why_not: null },
+];
+
+const FREE: BillingPage = {
+  plan: { id: "free", name: "Free", price_cents: 0, per_seat: false, seats: 1, held_by: "person" },
+  limits: { per_minute: 60, reads: 300, writes: 50, stored: 500 },
+  used: { this_minute: 0, reads_today: 120, writes_today: 7, stored: 31 },
+  day_resets_at: "2026-03-03T00:00:00.000Z",
+  subscription: null,
+  other_subscription: null,
+  notice: null,
+  offers: OFFERS,
+};
+
+const TEAM: BillingPage = {
+  ...FREE,
+  plan: {
+    id: "team",
+    name: "Team",
+    price_cents: 2000,
+    per_seat: true,
+    seats: 3,
+    held_by: "organization",
+  },
+  limits: { per_minute: 120, reads: 9000, writes: 1500, stored: 10000 },
+  subscription: {
+    name: "Team",
+    held_by: "organization",
+    amount_cents: 6000,
+    renews_at: "2026-04-01T00:00:00.000Z",
+    ends_at: null,
+    payment_failed: false,
+    can_manage: true,
+  },
+  offers: [],
+};
+
+type Sent = { path: string; body: unknown; csrf: string | null };
+
+function provider(sent: Sent[]) {
+  const link = (path: string, url: string) =>
+    http.post(`*${path}`, async ({ request }) => {
+      sent.push({ path, body: await request.json(), csrf: request.headers.get(API_CSRF_HEADER) });
+      return HttpResponse.json({ url });
+    });
+  return [
+    link("/api/billing/checkout", "https://pay.example/session"),
+    link("/api/billing/portal", "https://pay.example/portal"),
+  ];
+}
+
+describe("Plan", () => {
+  mockApi();
+  beforeEach(() => leaveFor.mockReset());
+
+  it("is in the menu only where the edition sells plans", async () => {
+    open("/facts");
+    const menu = within(await screen.findByRole("navigation", { name: "Pages" }));
+    expect(menu.queryByRole("link", { name: "Plan" })).toBeNull();
+  });
+
+  it("shows a person on Free what they used today and what they may buy, and sends them to the provider to buy Personal with nothing about a card", async () => {
+    const sent: Sent[] = [];
+    api.use(answer("/api/capabilities", selling), answer("/api/billing", FREE), ...provider(sent));
+    const user = open("/plan");
+    expect(await screen.findByRole("heading", { name: "Free" })).toBeTruthy();
+    expect(screen.getByText("120 of 300")).toBeTruthy();
+    expect(screen.getByText("31 of 500")).toBeTruthy();
+    const menu = within(screen.getByRole("navigation", { name: "Pages" }));
+    expect(menu.getByRole("link", { name: "Plan" })).toBeTruthy();
+    expect(await violations()).toEqual([]);
+    await user.click(screen.getByRole("button", { name: "Buy Personal" }));
+    await waitFor(() => expect(leaveFor).toHaveBeenCalledWith("https://pay.example/session"));
+    expect(sent).toEqual([
+      { path: "/api/billing/checkout", body: { plan: "personal" }, csrf: session.csrf },
+    ]);
+  });
+
+  it("buys Team for the seats typed, never fewer than two", async () => {
+    const sent: Sent[] = [];
+    api.use(answer("/api/capabilities", selling), answer("/api/billing", FREE), ...provider(sent));
+    const user = open("/plan");
+    const seats = await screen.findByLabelText("Seats of Team");
+    const buy = screen.getByRole<HTMLButtonElement>("button", { name: "Buy Team" });
+    expect((seats as HTMLInputElement).value).toBe("2");
+    await user.clear(seats);
+    await user.type(seats, "1");
+    await waitFor(() => expect(buy.disabled).toBe(true));
+    await user.clear(seats);
+    await user.type(seats, "5");
+    await waitFor(() => expect(buy.disabled).toBe(false));
+    await user.click(buy);
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]?.body).toEqual({ plan: "team", seats: 5 });
+  });
+
+  it("says why a plan cannot be bought and offers no button for it", async () => {
+    const why = "Only your organization’s administrator buys Team.";
+    const offers = [OFFERS[0], { ...OFFERS[1], why_not: why }] as BillingPage["offers"];
+    api.use(answer("/api/capabilities", selling), answer("/api/billing", { ...FREE, offers }));
+    open("/plan");
+    expect(await screen.findByText(why)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Buy Team" })).toBeNull();
+  });
+
+  it("shows what a paid plan costs and when it renews, and opens the provider's page to manage it", async () => {
+    const sent: Sent[] = [];
+    api.use(answer("/api/capabilities", selling), answer("/api/billing", TEAM), ...provider(sent));
+    const user = open("/plan");
+    expect(await screen.findByText(/\$20 a seat a month, 3 seats: \$60 a month/)).toBeTruthy();
+    expect(screen.getByText(/It renews on April 1, 2026/)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Manage billing" }));
+    await waitFor(() => expect(leaveFor).toHaveBeenCalledWith("https://pay.example/portal"));
+    expect(sent[0]?.csrf).toBe(session.csrf);
+  });
+
+  it("says no renewal date under a payment that failed, and puts each use above its figure at phone width", async () => {
+    const late = { ...TEAM.subscription!, payment_failed: true };
+    api.use(
+      answer("/api/capabilities", selling),
+      answer("/api/billing", {
+        ...TEAM,
+        subscription: late,
+        notice: "Your payment did not go through.",
+      }),
+    );
+    open("/plan");
+    expect(await screen.findByText("Your payment did not go through.")).toBeTruthy();
+    expect(screen.queryByText(/It renews on/)).toBeNull();
+    // The label is a column only from the small breakpoint up; below it label and figure stack.
+    const label = screen.getByText("Reads today");
+    expect(label.className).toContain("sm:w-56");
+    expect(label.className).not.toMatch(/(^|\s)w-56/);
+    expect(label.parentElement?.className).toContain("flex-col");
+    expect(screen.getByText(/120 of 9,000/).className).toContain("whitespace-nowrap");
+  });
+
+  it("shows what the provider charges a subscriber, not what a new buyer would pay: a price replaced since leaves them on the old one", async () => {
+    const old = { ...TEAM.subscription!, amount_cents: 3000 };
+    api.use(
+      answer("/api/capabilities", selling),
+      answer("/api/billing", { ...TEAM, subscription: old }),
+    );
+    open("/plan");
+    expect(await screen.findByText(/\$10 a seat a month, 3 seats: \$30 a month/)).toBeTruthy();
+  });
+
+  it("opens the provider's page for the subscription asked for when a person pays for two", async () => {
+    const sent: Sent[] = [];
+    const own = {
+      ...TEAM.subscription!,
+      name: "Personal",
+      held_by: "person" as const,
+      amount_cents: 1200,
+    };
+    api.use(
+      answer("/api/capabilities", selling),
+      answer("/api/billing", { ...TEAM, other_subscription: own }),
+      ...provider(sent),
+    );
+    const user = open("/plan");
+    expect(await screen.findByText(/Personal, your own: \$12 a month/)).toBeTruthy();
+    const buttons = screen.getAllByRole("button", { name: "Manage billing" });
+    expect(buttons).toHaveLength(2);
+    await user.click(buttons[1]!);
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]?.body).toEqual({ held_by: "person" });
+    await user.click(buttons[0]!);
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent[1]?.body).toEqual({ held_by: "organization" });
+  });
+
+  it("says a plan that was cancelled ends, and a payment that failed, in the server's words", async () => {
+    const ends = { ...TEAM.subscription!, renews_at: null, ends_at: "2026-04-01T00:00:00.000Z" };
+    api.use(
+      answer("/api/capabilities", selling),
+      answer("/api/billing", {
+        ...TEAM,
+        subscription: ends,
+        notice: "Your last payment did not go through.",
+      }),
+    );
+    open("/plan");
+    expect(
+      await screen.findByText(/This plan ends on April 1, 2026. You will not be charged again/),
+    ).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toBe("Your last payment did not go through.");
+  });
+
+  it("makes nothing of the browser coming back from the provider: it waits for the plan to show", async () => {
+    api.use(answer("/api/capabilities", selling), answer("/api/billing", FREE));
+    open("/plan?checkout=done");
+    expect(await screen.findByText(/Your payment is being confirmed/)).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Free" })).toBeTruthy();
+  });
+
+  it("says nothing was charged when the person left the provider's page", async () => {
+    api.use(answer("/api/capabilities", selling), answer("/api/billing", FREE));
+    open("/plan?checkout=cancelled");
+    expect(await screen.findByText("Nothing was bought and nothing was charged.")).toBeTruthy();
+  });
+});

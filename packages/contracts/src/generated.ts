@@ -247,6 +247,8 @@ export interface ContractTypes {
   ProjectChoiceRequest?: ProjectChoiceRequest;
   GroupNamed?: GroupNamed;
   PersonName?: PersonName;
+  CheckoutRequest?: CheckoutRequest;
+  PortalRequest?: PortalRequest;
   JoinLinkRequest?: JoinLinkRequest;
   GroupMember?: GroupMember;
   AdministratorHandover?: AdministratorHandover;
@@ -274,6 +276,8 @@ export interface ContractTypes {
   ProjectList?: ProjectList;
   GroupList?: GroupList;
   GroupChanged?: GroupChanged;
+  BillingLink?: BillingLink;
+  BillingPage?: BillingPage;
   JoinLink?: JoinLink;
   ClaudeCodeHookOutput?: ClaudeCodeHookOutput;
   ProjectChoice?: ProjectChoice;
@@ -920,6 +924,25 @@ export interface PersonName {
   name: string;
 }
 /**
+ * `POST /api/billing/checkout`: the plan to buy, and for a plan of seats how many. The card is given on the payment provider's own page, which the answer's address opens.
+ */
+export interface CheckoutRequest {
+  /**
+   * Personal is for the person; Team is for their organization, bought by its administrator.
+   */
+  plan: "personal" | "team";
+  /**
+   * For Team, the seats to buy: the plan's fewest or more. Left out for Personal.
+   */
+  seats?: number;
+}
+/**
+ * `POST /api/billing/portal`: which subscription to manage, for a person who has two. Without it, the one the Plan page shows first.
+ */
+export interface PortalRequest {
+  held_by?: "person" | "organization";
+}
+/**
  * `POST /api/join-links`: the name the person is to give first if they have none yet. Without one, a person who has none is asked for it.
  */
 export interface JoinLinkRequest {
@@ -1096,6 +1119,10 @@ export interface CapabilityDescriptor {
      * Whether a harness's hook can leave a session's note (`POST /api/hooks/claude-code`).
      */
     closing_note: boolean;
+    /**
+     * Whether plans are bought here: the Plan page and `/api/billing`.
+     */
+    billing: boolean;
     /**
      * The follow-up jobs this server runs.
      */
@@ -1726,6 +1753,134 @@ export interface GroupChanged {
   group: ApiGroup;
 }
 /**
+ * `POST /api/billing/checkout` and `POST /api/billing/portal`: the payment provider's own page, for the browser to open. Nothing is bought or changed until the person does it there.
+ */
+export interface BillingLink {
+  url: string;
+}
+/**
+ * `GET /api/billing`, on an edition that sells plans: what the person is on, what they have used of it today, what it costs and when it renews, what they may buy, and in plain words anything about a payment that went wrong.
+ */
+export interface BillingPage {
+  plan: {
+    id: "free" | "personal" | "team";
+    name: string;
+    /**
+     * US cents a month, for each seat where the plan is per seat.
+     */
+    price_cents: number;
+    per_seat: boolean;
+    seats: number;
+    /**
+     * Whose plan it is: the person's own or their organization's.
+     */
+    held_by: "person" | "organization";
+  };
+  limits: {
+    per_minute: number;
+    /**
+     * A day's, the organization's pooled where the plan is per seat.
+     */
+    reads: number;
+    writes: number;
+    /**
+     * Facts and tasks one person may hold.
+     */
+    stored: number;
+  };
+  used: {
+    this_minute: number;
+    reads_today: number;
+    writes_today: number;
+    stored: number;
+  };
+  /**
+   * ISO 8601, UTC.
+   */
+  day_resets_at: string;
+  subscription: null | {
+    /**
+     * The plan's name.
+     */
+    name?: string;
+    /**
+     * What each month costs, as the payment provider charges this subscription: the price it was bought at, times its seats.
+     */
+    amount_cents: number;
+    /**
+     * When the next payment is taken; null once the plan is set to end.
+     */
+    renews_at: string | null;
+    /**
+     * When a plan that was cancelled ends; null otherwise.
+     */
+    ends_at: string | null;
+    /**
+     * Whether the last payment did not go through and is being tried again.
+     */
+    payment_failed: boolean;
+    /**
+     * Whose subscription it is: the person's own or their organization's.
+     */
+    held_by: "person" | "organization";
+    /**
+     * Whether this person opens the payment provider's page for it: the person's own plan, or their organization's if they administer it.
+     */
+    can_manage: boolean;
+  };
+  other_subscription: null | {
+    /**
+     * The plan's name.
+     */
+    name?: string;
+    /**
+     * What each month costs, as the payment provider charges this subscription: the price it was bought at, times its seats.
+     */
+    amount_cents: number;
+    /**
+     * When the next payment is taken; null once the plan is set to end.
+     */
+    renews_at: string | null;
+    /**
+     * When a plan that was cancelled ends; null otherwise.
+     */
+    ends_at: string | null;
+    /**
+     * Whether the last payment did not go through and is being tried again.
+     */
+    payment_failed: boolean;
+    /**
+     * Whose subscription it is: the person's own or their organization's.
+     */
+    held_by: "person" | "organization";
+    /**
+     * Whether this person opens the payment provider's page for it: the person's own plan, or their organization's if they administer it.
+     */
+    can_manage: boolean;
+  };
+  /**
+   * What went wrong with a payment, or why a plan ended, and what the person can do, in words. Null when nothing did.
+   */
+  notice: string | null;
+  /**
+   * The plans that can be bought here.
+   */
+  offers: {
+    plan: "personal" | "team";
+    name: string;
+    /**
+     * A month, for each seat where the plan is per seat.
+     */
+    price_cents: number;
+    per_seat: boolean;
+    min_seats: number;
+    /**
+     * Why this person cannot buy it now, in words; null where they can.
+     */
+    why_not: string | null;
+  }[];
+}
+/**
  * `POST /api/join-links`, where the server signs people in through a provider: what the administrator sends to the person they invite. The link is shown once and used once.
  */
 export interface JoinLink {
@@ -2140,6 +2295,8 @@ export interface ApiRequests {
   ProjectChoiceRequest: ProjectChoiceRequest;
   GroupNamed: GroupNamed;
   PersonName: PersonName;
+  CheckoutRequest: CheckoutRequest;
+  PortalRequest: PortalRequest;
   JoinLinkRequest: JoinLinkRequest;
   GroupMember: GroupMember;
   AdministratorHandover: AdministratorHandover;

@@ -69,7 +69,13 @@ describe("the server over /mcp: the contract, sessions and the brief", () => {
       contract_version: CONTRACT_VERSION,
       mcp_revisions: ["2025-11-25", "2026-07-28"],
       // With no language model, reading sessions is not a job this server runs.
-      features: { vector: false, brief: true, closing_note: true, jobs: ["embed", "consolidate"] },
+      features: {
+        vector: false,
+        brief: true,
+        closing_note: true,
+        billing: false,
+        jobs: ["embed", "consolidate"],
+      },
       model_runners: [],
       tools: TOOLS.map((tool) => tool.name),
       prompts: ["activate", "setup"],

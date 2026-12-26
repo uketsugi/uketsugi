@@ -26,7 +26,7 @@ import {
   type DigestReport,
   type ToolFailure,
 } from "@uketsugi/core";
-import { Hono, type Context } from "hono";
+import { Hono, type Context, type MiddlewareHandler } from "hono";
 import { getPath } from "hono/utils/url";
 import { bodyLimit } from "hono/body-limit";
 import { checkEmbedder } from "./embedding.ts";
@@ -58,6 +58,14 @@ export interface EditionHost {
   openSession(c: Context, caller: Caller): void;
   /** A store for what the edition holds while a login is in progress, with the bound the server keeps it to. */
   pending<V>(options: PendingOptions): Pending<V>;
+}
+
+/** What the server gives an edition's routes of a signed-in person, mounted under `/api`. */
+export interface PersonApi {
+  /** Lets through only the dashboard's session, with its CSRF value on a change; no harness's token does. */
+  readonly inPerson: MiddlewareHandler<AuthEnv>;
+  /** Checks a JSON body against the contract's request of that name. */
+  readonly body: typeof body;
 }
 
 /** What differs between editions of the server: its name, its words for what it refuses, and its own routes. */
@@ -95,6 +103,12 @@ export interface Edition {
    * server holds the data and ends it.
    */
   readonly personalData?: { readonly backups: string };
+  /**
+   * The routes under `/api/billing`, where the edition sells plans: what a person is on and what
+   * they may buy, and the way to the payment provider's pages. Left out, the edition sells none,
+   * the capability descriptor says so, and the dashboard has no Plan page.
+   */
+  readonly billing?: (api: PersonApi) => Hono<AuthEnv>;
   /** What counts and limits use at each tool call (`metering.ts`). Left out, no call is counted or refused. */
   readonly metering?: Metering;
 }

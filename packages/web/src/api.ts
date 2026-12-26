@@ -10,9 +10,13 @@ import {
   type AccountDeleted,
   type ActivityReport,
   type AdministratorHandover,
+  type BillingLink,
+  type BillingPage,
+  type PortalRequest,
   type ApiError,
   type ApiProject,
   type CapabilityDescriptor,
+  type CheckoutRequest,
   type ConnectInfo,
   type DashboardSession,
   type FactConfirmed,
@@ -385,4 +389,25 @@ export function exportHref(project: string | undefined): string {
   const url = new URL("/api/export", window.location.origin);
   if (project !== undefined) url.searchParams.set("project", project);
   return `${url.pathname}${url.search}`;
+}
+
+/** What the person is on, used and may buy: asked again at every visit, as a payment may have come in since. */
+export const billingQuery = queryOptions({
+  queryKey: ["billing"],
+  queryFn: () => request<BillingPage>("/api/billing"),
+});
+
+/** The payment provider's page where the person gives their card for a plan. */
+export function startCheckout(purchase: CheckoutRequest, csrf: string): Promise<BillingLink> {
+  return request<BillingLink>(
+    "/api/billing/checkout",
+    {},
+    { method: "POST", csrf, body: purchase },
+  );
+}
+
+/** The payment provider's page where the person changes their card or seats, or cancels. */
+export function openPortal(csrf: string, heldBy?: "person" | "organization"): Promise<BillingLink> {
+  const body: PortalRequest = heldBy === undefined ? {} : { held_by: heldBy };
+  return request<BillingLink>("/api/billing/portal", {}, { method: "POST", csrf, body });
 }
