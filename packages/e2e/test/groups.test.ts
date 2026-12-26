@@ -303,4 +303,26 @@ describeUseCases("handing an organization over", (w) => {
     await handOver(s.ports, newest, { person: s.ann.principalId });
     expect((await listGroups(s.ports, await s.again(s.ann))).administrator).toBe(true);
   });
+
+  test("an invitation whose maker the edition no longer holds is not an invitation, and is one again when it does", async () => {
+    const admin = await s.again(s.ann);
+    const link = await makeInvitation(s.ports, admin, {});
+    let holding = false;
+    const holds = (inviter: { orgId: string; principalId: string }) => {
+      expect(inviter).toEqual({ orgId: admin.orgId, principalId: admin.principalId });
+      return Promise.resolve(holding);
+    };
+    await expect(
+      acceptInvitation(s.ports, link.secret, { displayName: "ivy", subject: "idp#ivy" }, holds),
+    ).rejects.toThrow(/not an invitation this server made/);
+    holding = true;
+    expect(
+      await acceptInvitation(
+        s.ports,
+        link.secret,
+        { displayName: "ivy", subject: "idp#ivy" },
+        holds,
+      ),
+    ).toMatchObject({ orgId: admin.orgId });
+  });
 });

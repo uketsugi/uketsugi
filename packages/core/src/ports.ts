@@ -133,9 +133,10 @@ export interface ModelRunner {
   /**
    * Whether what a person's sessions said may be sent to this model. Only a person agrees to that
    * for their own text, so whoever makes the runner says who has: a local server's model reads the
-   * sessions of the person who runs it and configured it, and nobody else's.
+   * sessions of the person who runs it and configured it, and nobody else's. It is asked each time
+   * something of the person would be sent or kept for the model, and may look the answer up.
    */
-  serves(person: Pick<Caller, "orgId" | "principalId">): boolean;
+  serves(person: Pick<Caller, "orgId" | "principalId">): boolean | Promise<boolean>;
   /**
    * The most tokens, input and output together, an organization may spend on this model in a day:
    * what its operator set, and on a person's own server, where the organization is one, the

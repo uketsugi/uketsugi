@@ -16,8 +16,17 @@ export interface StoreExtension {
   readonly migrationTable: string;
   /** Told of the database once the extension's tables are made, to run its own statements on. */
   opened(db: Kysely<unknown>): void;
-  /** Runs inside the transaction that deletes a person's account, after the store has taken its own. */
-  erasing?(trx: Kysely<unknown>, orgId: string, principalId: string): Promise<void>;
+  /**
+   * Runs inside the transaction that deletes a person's account, after the store has taken its own.
+   * `subject` is what the person's row held before the deletion replaced it with a hash: an edition
+   * that kept it somewhere else deletes it there.
+   */
+  erasing?(
+    trx: Kysely<unknown>,
+    orgId: string,
+    principalId: string,
+    subject: string,
+  ): Promise<void>;
 }
 
 /** Brings the extension's tables up to date, by the store's own runner under the extension's own record. */

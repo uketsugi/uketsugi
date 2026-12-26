@@ -19,6 +19,7 @@ import { connect, type Db } from "./codec.ts";
 import { StoreInUseError } from "./data-dir.ts";
 import { migrateExtension, type StoreExtension } from "./extension.ts";
 import { migrate } from "./migrations.ts";
+import { checkRelease } from "./release.ts";
 import { createStore } from "./store.ts";
 
 export interface ServerStoreOptions {
@@ -26,6 +27,13 @@ export interface ServerStoreOptions {
   readonly connectionString: string;
   /** Tables an edition keeps in the same database; see `StoreExtension`. */
   readonly extension?: StoreExtension;
+  /**
+   * For a short-lived tool run beside the server that serves the database (an operator's command):
+   * takes no hold, and makes and migrates nothing, since the server did. It refuses a database
+   * that is not exactly of its own release (`StoreReleaseError`), and must not infer sessions or
+   * sign anybody in.
+   */
+  readonly alongside?: boolean;
 }
 
 const INT8 = 20;
@@ -188,30 +196,65 @@ async function holdDatabase(connectionString: string): Promise<() => Promise<voi
   };
 }
 
+/** A pool on the database and what closes it. */
+type Opened = { db: Db; close: () => Promise<void> };
+
 /** The pool on a database this process holds, migrated; what closes both. */
 async function openHeld(
   connectionString: string,
   extension: StoreExtension | undefined,
-): Promise<{ db: Db; close: () => Promise<void> }> {
+): Promise<Opened> {
   const release = await holdDatabase(connectionString);
-  const pool = new pg.Pool({ connectionString, types: TYPES });
-  // A connection the server cut while it sat idle. The pool has dropped it and the next statement
-  // opens another; without a listener Node would end the process over it.
-  pool.on("error", () => undefined);
-  const db = connect(new PostgresDialect({ pool }));
+  const db = connectPool(connectionString);
   const close = async (): Promise<void> => {
     await db.destroy();
     await release();
   };
-  try {
+  return readied(db, close, async () => {
     await requireExtensions(db);
     await migrate(db);
     if (extension !== undefined) await migrateExtension(db as Kysely<unknown>, extension);
+  });
+}
+
+/** The pool once `prepare` has run on it; closed, with the failure thrown, when it fails. */
+async function readied(
+  db: Db,
+  close: () => Promise<void>,
+  prepare: () => Promise<void>,
+): Promise<Opened> {
+  try {
+    await prepare();
   } catch (error) {
     await close();
     throw error;
   }
   return { db, close };
+}
+
+/** A pool on the database, as a `Db`. */
+function connectPool(connectionString: string): Db {
+  const pool = new pg.Pool({ connectionString, types: TYPES });
+  // A connection the server cut while it sat idle. The pool has dropped it and the next statement
+  // opens another; without a listener Node would end the process over it.
+  pool.on("error", () => undefined);
+  return connect(new PostgresDialect({ pool }));
+}
+
+/** The pool on a database that its server holds and has migrated: nothing is taken and nothing made. */
+async function openAlongside(
+  connectionString: string,
+  extension: StoreExtension | undefined,
+): Promise<Opened> {
+  const db = connectPool(connectionString);
+  return readied(
+    db,
+    () => db.destroy(),
+    async () => {
+      await checkRelease(db as Kysely<unknown>, extension);
+      extension?.opened(db as Kysely<unknown>);
+    },
+  );
 }
 
 /**
@@ -221,12 +264,13 @@ async function openHeld(
  */
 export async function openServerStore(options: ServerStoreOptions): Promise<Store> {
   const { connectionString } = options;
-  const { db, close } = await openHeld(connectionString, options.extension).catch(
-    (error: unknown) => {
-      throw error instanceof StoreInUseError
-        ? error
-        : new StoreUnavailableError(connectionString, error);
-    },
-  );
+  const { db, close } =
+    options.alongside === true
+      ? await openAlongside(connectionString, options.extension)
+      : await openHeld(connectionString, options.extension).catch((error: unknown) => {
+          throw error instanceof StoreInUseError
+            ? error
+            : new StoreUnavailableError(connectionString, error);
+        });
   return createStore(db, close, options.extension);
 }

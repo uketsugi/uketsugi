@@ -67,6 +67,8 @@ export interface PortsOptions extends Pick<EmbeddedStoreOptions, "onLockWait"> {
   readonly onStoreOpen?: (close: () => Promise<void>) => void;
   /** Tables an edition keeps in the store's database. Left out, the store is the open one. */
   readonly extension?: StoreExtension;
+  /** A PostgreSQL store held by the server running beside this tool: see `ServerStoreOptions.alongside`. */
+  readonly alongside?: boolean;
 }
 
 /** The store and the ports around it, with nobody in them yet. */
@@ -94,7 +96,11 @@ export async function openPorts(options: PortsOptions): Promise<OpenedPorts> {
       : null;
   const store =
     embedded ??
-    (await openServerStore({ connectionString: databaseUrl ?? "", extension: options.extension }));
+    (await openServerStore({
+      connectionString: databaseUrl ?? "",
+      extension: options.extension,
+      alongside: options.alongside,
+    }));
   options.onStoreOpen?.(() => store.close());
   const embedder = options.embedder ?? null;
   return {

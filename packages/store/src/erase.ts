@@ -95,15 +95,10 @@ export async function eraseResidue(
     .where("orgId", "=", orgId)
     .where("principalId", "=", id)
     .executeTakeFirst();
-  const row = await db
-    .selectFrom("principals")
-    .select("subject")
-    .where("orgId", "=", orgId)
-    .where("id", "=", id)
-    .executeTakeFirstOrThrow();
+  const subject = await subjectOf(db, orgId, id);
   await db
     .updateTable("principals")
-    .set({ displayName: DELETED_NAME, subject: live ? erasedSubject(row.subject) : row.subject })
+    .set({ displayName: DELETED_NAME, subject: live ? erasedSubject(subject) : subject })
     .where("orgId", "=", orgId)
     .where("id", "=", id)
     .execute();
@@ -129,6 +124,17 @@ export async function removeIn(trx: Db, orgId: string, id: string, at: Date): Pr
   return endCredentials(trx, orgId, id, at);
 }
 
+/** The subject a person's row holds before it is erased. */
+async function subjectOf(db: Db, orgId: string, id: string): Promise<string> {
+  const row = await db
+    .selectFrom("principals")
+    .select("subject")
+    .where("orgId", "=", orgId)
+    .where("id", "=", id)
+    .executeTakeFirstOrThrow();
+  return row.subject;
+}
+
 /**
  * Ends an account in one transaction, under the heads and the row in the order of `move.ts`: the
  * organization the person is live in, and then every team they have left, where what they wrote
@@ -142,12 +148,13 @@ export async function eraseAccountIn(
   at: Date,
 ): Promise<ErasedAccount | null> {
   await lockOwnHeads(trx, orgId, id);
+  const subject = await subjectOf(trx, orgId, id);
   // A request that names where the person was, once they have left it, deletes nothing there: it is refused.
   if (await movedOn(trx, orgId, id)) throw new MemoryMoved();
   if (await runsATeam(trx, orgId, id)) return null;
   await removeIn(trx, orgId, id, at);
   let erased = await eraseResidue(trx, orgId, id, true);
-  await extension?.erasing?.(trx as Kysely<unknown>, orgId, id);
+  await extension?.erasing?.(trx as Kysely<unknown>, orgId, id, subject);
   for (const left of await leftTeamsIn(trx, id, orgId)) {
     // What they wrote there is deleted under the groups' heads, as any write there is made, so that
     // a member's write at the same moment waits for it or finds it done.
@@ -157,7 +164,7 @@ export async function eraseAccountIn(
       (await groupRows(trx, left.orgId).orderBy("id").execute()).map((group) => group.id),
     );
     const there = await eraseResidue(trx, left.orgId, id, false);
-    await extension?.erasing?.(trx as Kysely<unknown>, left.orgId, id);
+    await extension?.erasing?.(trx as Kysely<unknown>, left.orgId, id, subject);
     erased = { ...erased, facts: erased.facts + there.facts, tasks: erased.tasks + there.tasks };
   }
   return erased;

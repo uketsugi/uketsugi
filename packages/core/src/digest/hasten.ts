@@ -20,7 +20,7 @@ export async function hastenLast(
   session: Session,
 ): Promise<void> {
   const { orgId, principalId, project, id, conversationId, clientName } = session;
-  if (project === null || !servedByModel(ports, session)) return;
+  if (project === null || !(await servedByModel(ports, session))) return;
   const last = await ports.store.sessions.previous(orgId, principalId, project, id);
   if (last === null) return;
   const itsOwnEarlierPart =

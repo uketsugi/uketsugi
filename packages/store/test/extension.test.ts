@@ -1,6 +1,6 @@
 /** An edition's tables in the store's database: made after the store's, kept under their own record, and deleted with an account. */
 import { sql, type Kysely } from "kysely";
-import { createTestDatabase, fakeUuid, TEST_POSTGRES_URL } from "@uketsugi/testkit";
+import { createTestDatabase, fakeUuid, onTestServer, TEST_POSTGRES_URL } from "@uketsugi/testkit";
 import { describe, expect, test } from "vitest";
 import { openEmbeddedStore } from "../src/embedded.ts";
 import { openServerStore } from "../src/server-postgres.ts";
@@ -45,7 +45,9 @@ test("its tables are made on open, recorded apart from the store's, and its db i
 });
 
 test("an account's deletion runs the extension in its own transaction: all of it, or none", async () => {
-  const { held, made } = extension(async (trx, _org, person) => {
+  const told: string[] = [];
+  const { held, made } = extension(async (trx, _org, person, subject) => {
+    told.push(subject);
     await sql`delete from edition_notes where principal_id = ${person}`.execute(trx);
   });
   const store = await openEmbeddedStore({ extension: made });
@@ -54,6 +56,8 @@ test("an account's deletion runs the extension in its own transaction: all of it
   await store.directory.eraseAccount(seed.orgId, seed.principalId, new Date());
   const left = await sql`select * from edition_notes`.execute(held.db!);
   expect(left.rows).toEqual([]);
+  // The edition is told the subject the row held before the deletion replaced it with a hash.
+  expect(told).toEqual([seed.subject]);
   await store.close();
 
   const failing = extension(() => Promise.reject(new Error("the edition's tables are away")));
@@ -99,6 +103,63 @@ describe.runIf(TEST_POSTGRES_URL !== "")("on a PostgreSQL server", () => {
     const recorded = await sql`select name from edition_migration`.execute(held.db!);
     expect(recorded.rows).toEqual([{ name: "0001_notes" }]);
     await again.close();
+    await database.drop();
+  });
+
+  test("a tool opened alongside the server that holds the database takes no hold, and the same open without that is refused", async () => {
+    const database = await createTestDatabase();
+    const { held, made } = extension(async (trx, _org, person) => {
+      await sql`delete from edition_notes where principal_id = ${person}`.execute(trx);
+    });
+    const server = await openServerStore({ connectionString: database.url, extension: made });
+    await server.directory.ensurePrincipal(seed);
+    await expect(
+      openServerStore({ connectionString: database.url, extension: made }),
+    ).rejects.toThrow(/in use by another uketsugi process/);
+    const tool = await openServerStore({
+      connectionString: database.url,
+      extension: made,
+      alongside: true,
+    });
+    expect(await tool.directory.knownSubject(seed.subject)).toMatchObject({
+      orgId: seed.orgId,
+      removed: false,
+    });
+    await sql`insert into edition_notes values (${seed.principalId}, 'x')`.execute(held.db!);
+    await tool.directory.eraseAccount(seed.orgId, seed.principalId, new Date());
+    expect((await sql`select * from edition_notes`.execute(held.db!)).rows).toEqual([]);
+    await tool.close();
+    expect(await server.directory.knownSubject(seed.subject)).toMatchObject({ removed: true });
+    await server.close();
+    await database.drop();
+  });
+
+  test("a tool opened alongside refuses a database that is not exactly of its release, in one sentence, and changes nothing", async () => {
+    const database = await createTestDatabase();
+    const { made } = extension();
+    const alongside = () =>
+      openServerStore({ connectionString: database.url, extension: made, alongside: true });
+    // Nothing has set the database up.
+    await expect(alongside()).rejects.toThrow(
+      /not been brought up to this release \(0001_init\.3 is not applied\).*Nothing was changed\.$/,
+    );
+    const server = await openServerStore({ connectionString: database.url, extension: made });
+    await server.close();
+    await expect((await alongside()).close()).resolves.toBeUndefined();
+    // A migration this release does not know, in the store's record and in the edition's.
+    for (const table of ["kysely_migration", "edition_migration"]) {
+      await onTestServer(
+        `insert into ${table} (name, timestamp) values ('9999_later', 'x')`,
+        database.name,
+      );
+      await expect(alongside()).rejects.toThrow(
+        /brought forward by a newer release \(it holds 9999_later\)/,
+      );
+      await onTestServer(`delete from ${table} where name = '9999_later'`, database.name);
+    }
+    // An edition migration this release has that the database lacks.
+    await onTestServer(`delete from edition_migration`, database.name);
+    await expect(alongside()).rejects.toThrow(/0001_notes is not applied/);
     await database.drop();
   });
 });

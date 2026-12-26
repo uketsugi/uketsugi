@@ -9,6 +9,7 @@
  * a session, is armed outside a unit and may take minutes, so it is also the one a stopping
  * server cuts short.
  */
+import { SPEND_KEPT_DAYS } from "@uketsugi/contracts";
 import type { ClaimedJob } from "../domain.ts";
 import { MemoryMoved } from "../failure.ts";
 import type { CorePorts } from "../ports.ts";
@@ -98,6 +99,10 @@ function passOver(
   }
 
   return async () => {
+    // What the model step cost is kept as long as the words say, whether or not another reading follows.
+    await ports.store.sessions.forgetSpentBefore(
+      new Date(ports.clock.now().getTime() - SPEND_KEPT_DAYS * 24 * 3_600_000),
+    );
     if (owesVectors && embedder !== null) {
       await jobs.embedMissing(embedder.model, ports.clock.now());
       owesVectors = false;

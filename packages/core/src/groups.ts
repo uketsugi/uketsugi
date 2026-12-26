@@ -295,12 +295,20 @@ export async function acceptInvitation(
   ports: Ports,
   secret: string,
   person: { displayName: string; subject: string },
+  /** Whether the person who made the invitation may still invite: an edition that can end that says so. */
+  holds: (inviter: { orgId: string; principalId: string }) => Promise<boolean> = () =>
+    Promise.resolve(true),
 ): Promise<Caller> {
   const tokenHash = await sha256Hex(secret);
   const { directory } = ports.store;
   const invitation = await directory.invitation(tokenHash);
   const at = ports.clock.now();
-  if (invitation === null) throw unusable("That link is not an invitation this server made.");
+  if (
+    invitation === null ||
+    !(await holds({ orgId: invitation.orgId, principalId: invitation.createdBy }))
+  ) {
+    throw unusable("That link is not an invitation this server made.");
+  }
   if (invitation.usedAt !== null) throw unusable("That invitation was used already.");
   if (invitation.expiresAt.getTime() <= at.getTime())
     throw unusable("That invitation has expired.");

@@ -52,9 +52,9 @@ describeUseCases("the model step among several people", (w) => {
       extract: () => ({ facts: [candidate("Retries live in the queue", ["src/queue/retry.ts"])] }),
     });
     const server = served(runner);
-    expect(servedByModel(server.ports, s.ann)).toBe(true);
-    expect(servedByModel(server.ports, s.bob)).toBe(false);
-    expect(servedByModel(w.portsWith(null), s.ann)).toBe(false);
+    expect(await servedByModel(server.ports, s.ann)).toBe(true);
+    expect(await servedByModel(server.ports, s.bob)).toBe(false);
+    expect(await servedByModel(w.portsWith(null), s.ann)).toBe(false);
 
     await server.calls(s.bob)("publish_fact", {
       claim: "Bob's deploy notes are in the wiki",
@@ -124,5 +124,27 @@ describeUseCases("the model step among several people", (w) => {
     const view = found.facts.find((fact) => fact.id === written?.id);
     expect(view).toMatchObject({ author: "ann", audience: "shared" });
     expect(view?.from_session).toMatch(/^s-/);
+  });
+
+  test("a person the model stops serving after their reading was armed is not read, and is again once it serves them", async () => {
+    let serving = true;
+    const runner = scripted(
+      {
+        extract: () => ({
+          facts: [candidate("Retries live in the queue", ["src/queue/retry.ts"])],
+        }),
+      },
+      () => serving,
+    );
+    const server = served(runner);
+    await server.end(s.ann, FOUND);
+    serving = false;
+    await server.drain();
+    expect(runner.asked).toEqual([]);
+    expect(await w.store.jobs.counts()).toMatchObject({ waiting: 0, dead: 0 });
+    serving = true;
+    await server.end(s.ann, FOUND);
+    await server.drain();
+    expect(runner.askedFor("digest.extract")).toHaveLength(1);
   });
 });

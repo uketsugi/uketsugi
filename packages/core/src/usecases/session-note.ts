@@ -152,7 +152,7 @@ export async function keepTurn(
 ): Promise<boolean> {
   // Said before anything else: a turn dropped as if kept is the one thing a caller cannot tell.
   await stillHere(ports, caller);
-  if (!servedByModel(ports, caller)) return false;
+  if (!(await servedByModel(ports, caller))) return false;
   const text =
     "request" in side
       ? keptOf(side.request, LIMITS.turn_request_chars)

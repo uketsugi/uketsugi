@@ -345,12 +345,11 @@ export class SqlSessions extends Repo implements SessionsRepo {
           tokens: tokens.input + tokens.output,
         })
         .execute();
-      // A week is more than any budget looks back over.
-      await trx
-        .deleteFrom("modelSpend")
-        .where("at", "<", new Date(at.getTime() - 7 * 24 * 3_600_000))
-        .execute();
     });
+  }
+
+  async forgetSpentBefore(before: Date): Promise<void> {
+    await this.db.deleteFrom("modelSpend").where("at", "<", before).execute();
   }
 
   async spentSince(since: Date): Promise<number> {

@@ -262,7 +262,7 @@ export class SqlDirectory extends Repo implements DirectoryRepo {
   async invitation(tokenHash: string): Promise<InvitationRecord | null> {
     const row = await this.db
       .selectFrom("invitations")
-      .select(["orgId", "expiresAt", "usedAt"])
+      .select(["orgId", "createdBy", "expiresAt", "usedAt"])
       .where("tokenHash", "=", toBytes(tokenHash))
       .executeTakeFirst();
     return row ?? null;

@@ -25,7 +25,7 @@
  * server did not, whatever the operator chose, so their sessions are never armed and their turns
  * never kept (`digest/arm.ts`); and only a person's own facts are put to the model beside theirs.
  */
-import { scopeOf } from "../context.ts";
+import { scopeOf, servedByModel } from "../context.ts";
 import { armDigest } from "../digest/arm.ts";
 import {
   BUDGET_WINDOW_MS,
@@ -524,7 +524,10 @@ export const digest: JobHandler = async (ports, job, { halt, onDigest }) => {
   if (runner === undefined) return giveUpDigest(ports, job);
   const withModel = { ...ports, runner };
   const reading = await readingOf(withModel, job);
-  if (reading === null) return giveUpDigest(ports, job);
+  // A person the model no longer serves (an operator cut them off after the reading was armed) is not read.
+  if (reading === null || !(await servedByModel(withModel, reading.session))) {
+    return giveUpDigest(ports, job);
+  }
   const by: Actor = { kind: "job", job: "digest", runner: runner.kind };
   const spent = { input: 0, output: 0 };
   try {

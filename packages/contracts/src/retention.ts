@@ -4,6 +4,9 @@
  * what the code does, so a change to one is a change to all.
  */
 
+/** How long a record of what the model step cost is kept: the pruning in the store and the words below are both this. */
+export const SPEND_KEPT_DAYS = 7;
+
 /** Each kind of record, and how long it is kept. A deletion that takes a record takes it from the database itself. */
 export const RETENTION = [
   {

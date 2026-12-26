@@ -584,6 +584,8 @@ export interface SessionsRepo {
   digestFailed(orgId: string, id: string, failure: DigestFailure): Promise<void>;
   /** Adds what model calls about the session cost, made at `at`, to what it has cost so far and to the server's account. */
   spent(orgId: string, id: string, tokens: ModelTokens, at: Date): Promise<void>;
+  /** Deletes the records of what model calls cost that were made before `before`. */
+  forgetSpentBefore(before: Date): Promise<void>;
   /** What model calls have cost, input and output together, since `since`, across everyone the server serves. */
   spentSince(since: Date): Promise<number>;
   /**
@@ -657,6 +659,8 @@ export interface NewInvitation {
 /** A stored invitation. */
 export interface InvitationRecord {
   readonly orgId: string;
+  /** The person who made it. */
+  readonly createdBy: string;
   readonly expiresAt: Date;
   readonly usedAt: Date | null;
 }

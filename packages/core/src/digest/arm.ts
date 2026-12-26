@@ -17,7 +17,7 @@ export async function armDigest(
   session: Pick<Session, "orgId" | "id" | "principalId">,
   when: "now" | "quiet",
 ): Promise<void> {
-  if (!servedByModel(ports, session)) return;
+  if (!(await servedByModel(ports, session))) return;
   const now = ports.clock.now();
   const dueAt = when === "now" ? now : new Date(now.getTime() + SESSION_IDLE_MS);
   await ports.store.jobs.armDigest(session.orgId, session.id, dueAt);

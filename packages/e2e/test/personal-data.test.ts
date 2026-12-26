@@ -2,7 +2,12 @@
  * A person's own data on a server of two people: taking all of it away, and having all of it
  * deleted. Bob's words carry BOBMARK and Ann's ANNMARK, so that what is found where can be said.
  */
-import { AFTER_DELETION, DELETE_ACCOUNT_WORDS } from "@uketsugi/contracts";
+import {
+  AFTER_DELETION,
+  DELETE_ACCOUNT_WORDS,
+  RETENTION,
+  SPEND_KEPT_DAYS,
+} from "@uketsugi/contracts";
 import {
   accountContents,
   deleteAccount,
@@ -143,16 +148,22 @@ describeUseCases("a person's own data", (w) => {
     expect(AFTER_DELETION.length).toBeGreaterThan(0);
   });
 
-  test("totals of model use are kept seven days and no longer", async () => {
+  test("totals of model use are kept seven days and no longer, though no reading follows", async () => {
     await w.plain("search_facts", { query: "anything" });
     const [session] = await w.store.sessions.recent(w.owner.orgId, w.owner.principalId, 1);
     if (session === undefined) throw new Error("a call made no session");
     const day = 24 * 3_600_000;
     const first = w.clock.now();
     await w.store.sessions.spent(w.owner.orgId, session.id, { input: 100, output: 0 }, first);
-    w.clock.advance(8 * day);
-    await w.store.sessions.spent(w.owner.orgId, session.id, { input: 1, output: 0 }, w.clock.now());
-    expect(await w.store.sessions.spentSince(new Date(first.getTime() - 1))).toBe(1);
+    w.clock.advance(6 * day);
+    await w.runJobs(w.portsWith(null));
+    expect(await w.store.sessions.spentSince(new Date(first.getTime() - 1))).toBe(100);
+    w.clock.advance(2 * day);
+    await w.runJobs(w.portsWith(null));
+    expect(await w.store.sessions.spentSince(new Date(first.getTime() - 1))).toBe(0);
+    // The words say the same number of days as the pruning does.
+    expect(SPEND_KEPT_DAYS).toBe(7);
+    expect(RETENTION.find((r) => r.what.startsWith("Totals"))?.kept).toContain("seven days");
   });
 });
 

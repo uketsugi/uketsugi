@@ -3,6 +3,8 @@ export { openEmbeddedStore, type EmbeddedStore, type EmbeddedStoreOptions } from
 export { describeRecovery, type RecoveryPhase, type RecoveryProgress } from "./recovery.ts";
 export { openServerStore, serverStoreName, StoreUnavailableError } from "./server-postgres.ts";
 export { StoreNewerError } from "./migrations.ts";
+export { StoreReleaseError } from "./release.ts";
+export { erasedSubject } from "./erase.ts";
 export { backupEmbeddedStore, restoreEmbeddedStore } from "./backup.ts";
 export {
   BACKUPS_DIR,

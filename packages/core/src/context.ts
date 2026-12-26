@@ -58,11 +58,11 @@ export function scopeOfJob(job: Pick<ClaimedJob, "orgId" | "audienceId">): ReadS
  * Whether the model step may read a person's sessions: on a server with a model, and only for a
  * person its runner serves, who agreed to what a provider is sent.
  */
-export function servedByModel(
+export async function servedByModel(
   ports: Pick<CorePorts, "runner">,
   person: Pick<Caller, "orgId" | "principalId">,
-): boolean {
-  return ports.runner?.serves(person) ?? false;
+): Promise<boolean> {
+  return (await ports.runner?.serves(person)) ?? false;
 }
 
 /** An id as a caller wrote it, in the spelling the store keeps: trimmed, in lower case. */
