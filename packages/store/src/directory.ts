@@ -19,7 +19,6 @@ import type {
   PrincipalSeed,
 } from "@uketsugi/core";
 import type { Selectable } from "kysely";
-import type { StoreExtension } from "./extension.ts";
 import { handOverIn } from "./administrator.ts";
 import { eraseAccountIn, erasedSubject, leftTeamsIn, removeIn } from "./erase.ts";
 import { joinIn, unreadableIn } from "./join-team.ts";
@@ -28,7 +27,14 @@ import { movedOn } from "./moved.ts";
 import { renameIn } from "./rename.ts";
 import { insertCredential, endCredentials } from "./credentials.ts";
 import { addMembers, lockHeads, groupRows, insertAudience, joinEveryone } from "./audiences.ts";
-import { inByteOrder, nameWithDeparture, Repo, toBytes, uuidsOf, type Db } from "./codec.ts";
+import {
+  ExtendedRepo,
+  inByteOrder,
+  nameWithDeparture,
+  toBytes,
+  uuidsOf,
+  type Db,
+} from "./codec.ts";
 import type { Database } from "./schema.ts";
 
 type PrincipalRow = Pick<
@@ -71,14 +77,7 @@ async function insertPrincipal(db: Db, seed: PrincipalSeed): Promise<void> {
 }
 
 /** Principals, their credentials and their audiences. */
-export class SqlDirectory extends Repo implements DirectoryRepo {
-  private readonly extension: StoreExtension | undefined;
-
-  constructor(db: Db, extension?: StoreExtension) {
-    super(db);
-    this.extension = extension;
-  }
-
+export class SqlDirectory extends ExtendedRepo implements DirectoryRepo {
   /**
    * The caller a principal is, signed in with a credential or with none. Their visible set is
    * their own audience and the groups they are a member of. A person who was removed is nobody.

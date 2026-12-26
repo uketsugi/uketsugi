@@ -27,6 +27,18 @@ export interface StoreExtension {
     principalId: string,
     subject: string,
   ): Promise<void>;
+  /**
+   * Runs inside the transaction that inserts a session, before the insert, once the person's head is held: a
+   * refusal it throws rolls the insert back, so that what it counted and what it let through are one step.
+   */
+  beginning?(
+    trx: Kysely<unknown>,
+    session: {
+      readonly orgId: string;
+      readonly principalId: string;
+      readonly project: string | null;
+    },
+  ): Promise<void>;
 }
 
 /** Brings the extension's tables up to date, by the store's own runner under the extension's own record. */

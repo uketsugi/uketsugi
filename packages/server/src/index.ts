@@ -10,7 +10,7 @@ export type {
   StartingOptions,
   UketsugiServer,
 } from "./compose.ts";
-export type { Metering, MeteredCall } from "./metering.ts";
+export type { Metering, MeteredCall, MeteredRequest, RequestRefused } from "./metering.ts";
 export { StoreReleaseError, erasedSubject, type StoreExtension } from "@uketsugi/store";
 export { startingFailure, type Starting } from "./starting.ts";
 export type { HarnessRefusals, TokenNeed } from "./errors.ts";

@@ -25,8 +25,11 @@
  */
 import type { ClaudeCodeHook, ClaudeCodeHookOutput } from "@uketsugi/contracts";
 import { BLOCK_TEXT } from "@uketsugi/contracts";
-import { hookProject, type App, type Caller } from "@uketsugi/core";
+import { hookProject, ToolFailure, type App, type Caller } from "@uketsugi/core";
+import type { Context } from "hono";
+import type { AuthEnv } from "./auth.ts";
 import { CLAUDE_CODE } from "./connect.ts";
+import type { Edition } from "./compose.ts";
 import type { ToolUses } from "./tool-uses.ts";
 
 /** The header the script names the session's project in: the directory's origin remote. */
@@ -61,6 +64,7 @@ export interface HookHeaders {
 
 export interface HookDeps {
   readonly app: App;
+  readonly edition: Edition;
   readonly toolUses: ToolUses;
   /** Told of an error no caller could act on. */
   readonly onError: (error: unknown) => void;
@@ -90,6 +94,8 @@ export async function answerClaudeCode(
       // The block is what has the agent use memory at all: a brief that cannot be made is
       // reported and left out, and the session starts with the block alone.
       const brief = await app.beginSession(caller, client, project).catch((error: unknown) => {
+        // A limit the edition holds the session to is told as its refusal is, not as an error.
+        if (error instanceof ToolFailure) return error.toText();
         onError(error);
         return null;
       });
@@ -120,4 +126,53 @@ export async function answerClaudeCode(
     default:
       return {};
   }
+}
+
+/**
+ * What a hook is answered when the edition will not take it now (`Metering`): the harness goes on
+ * and its person sees no error. A session that starts is told, once, in the block's place, why
+ * memory is not working for it; every other hook is answered with nothing.
+ */
+export function turnedAway(hook: ClaudeCodeHook, refusal: ToolFailure): ClaudeCodeHookOutput {
+  if (hook.hook_event_name !== "SessionStart") return {};
+  const why = refusal.toText();
+  return {
+    hookSpecificOutput: {
+      hookEventName: "SessionStart",
+      additionalContext: `${BLOCK_TEXT}\n${why}`,
+    },
+  };
+}
+
+/** The largest closing note taken although the person's requests are being turned away. */
+const CLOSING_TAKEN_BYTES = 8 * 1024;
+
+/**
+ * One request of a hook: what the edition's count said of it (it is turned away, as the harness
+ * is told in `turnedAway`), or what Claude Code's hook is answered.
+ */
+export async function answerHookRequest(
+  deps: HookDeps,
+  c: Context<AuthEnv>,
+  hook: ClaudeCodeHook,
+): Promise<ClaudeCodeHookOutput> {
+  const sent = {
+    origin: c.req.header(ORIGIN_HEADER),
+    machine: c.req.header(MACHINE_HEADER),
+    directory: c.req.header(DIRECTORY_HEADER),
+    capture: isOn(c.req.header(CAPTURE_HEADER)),
+  };
+  const caller = c.get("caller");
+  // What a session ends with is what the next session starts from: a small note turned away by the
+  // count is taken from the edition's allowance for such notes, if it has one (`Metering.closing`).
+  const closing = hook.hook_event_name === "Stop" || hook.hook_event_name === "SessionEnd";
+  const small = Number(c.req.header("content-length") ?? Infinity) <= CLOSING_TAKEN_BYTES;
+  const metering = deps.edition.metering;
+  const slowed =
+    closing && small && c.get("refused") !== undefined
+      ? await metering?.closing?.(caller)
+      : c.get("refused");
+  const refusal = slowed ?? (await metering?.held?.(caller, hook.hook_event_name)) ?? null;
+  if (refusal !== null) return turnedAway(hook, refusal);
+  return answerClaudeCode(deps, caller, hook, sent);
 }

@@ -309,7 +309,7 @@ export function createStore(db: Db, close: () => Promise<void>, extension?: Stor
     review: outsideUnits(mark, "review", new SqlReview(db)),
     tasks: outsideUnits(mark, "tasks", new SqlTasks(db)),
     jobs: outsideUnits(mark, "jobs", new SqlJobs(db)),
-    sessions: outsideUnits(mark, "sessions", new SqlSessions(db)),
+    sessions: outsideUnits(mark, "sessions", new SqlSessions(db, extension)),
     projects: outsideUnits(mark, "projects", new SqlProjects(db)),
     directory: outsideUnits(mark, "directory", new SqlDirectory(db, extension)),
     close,

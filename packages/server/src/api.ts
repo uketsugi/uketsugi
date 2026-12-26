@@ -84,15 +84,9 @@ import { signInRoutes } from "./session-routes.ts";
 import { signsIn, wordsOf } from "./dashboard-words.ts";
 import { errorHandler, failed, noSnapshot, notFound, personOnly } from "./errors.ts";
 import { LOOPBACK_ADDRESSES, reachedAt } from "./guard.ts";
-import {
-  answerClaudeCode,
-  CAPTURE_HEADER,
-  DIRECTORY_HEADER,
-  isOn,
-  MACHINE_HEADER,
-  ORIGIN_HEADER,
-} from "./hooks.ts";
+import { answerHookRequest } from "./hooks.ts";
 import { pluginsFrom } from "./plugins.ts";
+import { counted, MAX_BODY_BYTES } from "./counted.ts";
 import type { ToolUses } from "./tool-uses.ts";
 
 export interface ApiDeps {
@@ -114,9 +108,6 @@ export interface ApiDeps {
   readonly alone: (c: Context) => boolean;
 }
 
-/** The largest request body `/api` reads: what a hook sends holds an agent's last message, not a file. */
-const MAX_BODY_BYTES = 256 * 1024;
-
 /** A caller on this machine, by the address the connection comes from. */
 const onThisMachine = ipRestriction(getConnInfo, { allowList: [...LOOPBACK_ADDRESSES] });
 
@@ -129,8 +120,9 @@ type PersonRouteArgs = [
 
 /** The groups of an organization: made, filled and emptied by its administrator, and its invitation link where the edition has one. */
 function groupRoutes(...[api, { ports, edition, signIn }, inPerson]: PersonRouteArgs): void {
-  const { joinLink, holds } = edition;
-  if (joinLink !== undefined) teamRoutes(api, { ports, signIn, joinLink, holds }, inPerson);
+  const { joinLink, holds, metering } = edition;
+  if (joinLink !== undefined)
+    teamRoutes(api, { ports, signIn, joinLink, holds, metering }, inPerson);
   api.post(
     "/groups",
     inPerson,
@@ -184,7 +176,7 @@ function editionPersonRoutes(...[api, { ports, edition }, inPerson]: PersonRoute
 function inPersonRoutes(api: Hono<AuthEnv>, { ports, signIn, edition }: ApiDeps): void {
   const signedIn: MiddlewareHandler<AuthEnv> = (c, next) =>
     signIn.loginOf(c) === null ? Promise.resolve(failed(c, personOnly())) : next();
-  const inPerson = every(signedIn, signIn.cookieAuth);
+  const inPerson = every(signedIn, signIn.cookieAuth, counted(edition.metering));
   api.post(
     "/projects/choice",
     inPerson,
@@ -355,15 +347,9 @@ function personRoutes(api: Hono<AuthEnv>, deps: ApiDeps): void {
     c.header("Content-Disposition", 'attachment; filename="uketsugi-export.md"');
     return c.body(files.map((file) => file.content).join("\n"));
   });
-  api.post("/hooks/claude-code", body("ClaudeCodeHook"), async (c) => {
-    const sent = {
-      origin: c.req.header(ORIGIN_HEADER),
-      machine: c.req.header(MACHINE_HEADER),
-      directory: c.req.header(DIRECTORY_HEADER),
-      capture: isOn(c.req.header(CAPTURE_HEADER)),
-    };
-    return c.json(await answerClaudeCode(deps, c.get("caller"), c.req.valid("json"), sent));
-  });
+  api.post("/hooks/claude-code", body("ClaudeCodeHook"), async (c) =>
+    c.json(await answerHookRequest(deps, c, c.req.valid("json"))),
+  );
 }
 
 /** The whole of `/api`, to be mounted under that path. */
@@ -379,6 +365,7 @@ export function apiRoutes(deps: ApiDeps): Hono<AuthEnv> {
   inPersonRoutes(api, deps);
   operatorRoutes(api, deps);
   api.use("*", some(tokenAuth(deps.app, deps.alone), deps.signIn.cookieAuth));
+  api.use("*", counted(deps.edition.metering));
   personRoutes(api, deps);
   api.all("*", notFound);
   return api;

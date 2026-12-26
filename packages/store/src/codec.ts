@@ -1,4 +1,5 @@
 /** How domain values cross into PostgreSQL and back, and the rules every statement shares. */
+import type { StoreExtension } from "./extension.ts";
 import {
   isUuid,
   type Actor,
@@ -42,6 +43,16 @@ export abstract class Repo {
 
   constructor(db: Db) {
     this.db = db;
+  }
+}
+
+/** A repository that an edition's store extension has a step in (`extension.ts`). */
+export abstract class ExtendedRepo extends Repo {
+  protected readonly extension: StoreExtension | undefined;
+
+  constructor(db: Db, extension?: StoreExtension) {
+    super(db);
+    this.extension = extension;
   }
 }
 

@@ -1,4 +1,5 @@
 /** An edition's tables in the store's database: made after the store's, kept under their own record, and deleted with an account. */
+import { newSession } from "@uketsugi/core";
 import { sql, type Kysely } from "kysely";
 import { createTestDatabase, fakeUuid, onTestServer, TEST_POSTGRES_URL } from "@uketsugi/testkit";
 import { describe, expect, test } from "vitest";
@@ -72,6 +73,44 @@ test("an account's deletion runs the extension in its own transaction: all of it
     deleted: false,
   });
   await other.close();
+});
+
+test("a session is inserted inside the step the extension runs first: a refusal it throws leaves nothing, and what it counts is what was inserted", async () => {
+  const { made } = extension();
+  const seen: (string | null)[] = [];
+  made.beginning = async (trx, session) => {
+    const { rows } = await sql<{
+      n: number;
+    }>`select count(*)::int as n from sessions where principal_id = ${session.principalId}`.execute(
+      trx,
+    );
+    seen.push(session.project);
+    if ((rows[0]?.n ?? 0) >= 1) throw new Error("one is all this person may hold");
+  };
+  const store = await openEmbeddedStore({ extension: made });
+  await store.directory.ensurePrincipal(seed);
+  const begun = (id: string) =>
+    store.sessions.open(
+      newSession(
+        {
+          orgId: seed.orgId,
+          principalId: seed.principalId,
+          clientName: "claude-code",
+          conversationId: id,
+          project: null,
+        },
+        fakeUuid(9, Number(id)),
+        null,
+        new Date(),
+      ),
+    );
+  await begun("1");
+  await expect(begun("2")).rejects.toThrow("one is all");
+  expect(seen).toEqual([null, null]);
+  expect(
+    await store.sessions.latestIn(seed.orgId, seed.principalId, "claude-code", "2"),
+  ).toBeNull();
+  await store.close();
 });
 
 test("an edition's migration that fails is said to leave the store's schema done and the edition's as it was", async () => {

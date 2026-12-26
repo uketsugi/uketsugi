@@ -15,6 +15,8 @@ import {
 } from "@uketsugi/core";
 import type { Hono, MiddlewareHandler } from "hono";
 import type { AuthEnv, SignIn } from "./auth.ts";
+import { holding } from "./counted.ts";
+import type { Metering } from "./metering.ts";
 import { body, onRequest } from "./request.ts";
 
 export function teamRoutes(
@@ -24,18 +26,26 @@ export function teamRoutes(
     signIn: SignIn;
     joinLink: (secret: string) => string;
     holds?: Holds | undefined;
+    /** The edition's count, asked before an invitation is made. */
+    metering?: Metering | undefined;
   },
   inPerson: MiddlewareHandler<AuthEnv>,
 ): void {
-  const { ports, signIn, joinLink, holds } = deps;
-  api.post("/join-links", inPerson, body("JoinLinkRequest"), async (c) => {
-    const { secret, expires_at } = await makeInvitation(
-      ports,
-      c.get("caller"),
-      c.req.valid("json"),
-    );
-    return c.json({ link: joinLink(secret), expires_at } satisfies JoinLink, 201);
-  });
+  const { ports, signIn, joinLink, holds, metering } = deps;
+  api.post(
+    "/join-links",
+    inPerson,
+    holding(metering, "invitation"),
+    body("JoinLinkRequest"),
+    async (c) => {
+      const { secret, expires_at } = await makeInvitation(
+        ports,
+        c.get("caller"),
+        c.req.valid("json"),
+      );
+      return c.json({ link: joinLink(secret), expires_at } satisfies JoinLink, 201);
+    },
+  );
   api.post("/team/leave", inPerson, async (c) => {
     const now = await leaveTeam(ports, c.get("caller"));
     signIn.end(c);

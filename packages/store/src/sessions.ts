@@ -17,8 +17,8 @@ import {
   type Spent,
   type Turn,
 } from "@uketsugi/core";
-import { sql, type Selectable, type UpdateObject } from "kysely";
-import { inByteOrder, Repo, uuidsOf, type Db } from "./codec.ts";
+import { sql, type Kysely, type Selectable, type UpdateObject } from "kysely";
+import { ExtendedRepo, inByteOrder, uuidsOf, type Db } from "./codec.ts";
 import { codeOf, holding, refuseIfSessionMoved } from "./moved.ts";
 import { COLUMNS, didSomething, noteColumns, toSession } from "./session-rows.ts";
 import type { Database } from "./schema.ts";
@@ -28,7 +28,7 @@ function isForeignKeyViolation(error: unknown): boolean {
   return codeOf(error) === "23503";
 }
 
-export class SqlSessions extends Repo implements SessionsRepo {
+export class SqlSessions extends ExtendedRepo implements SessionsRepo {
   /** One person's sessions, with no column chosen yet. */
   private mine(orgId: string, principalId: string) {
     return this.db
@@ -55,6 +55,7 @@ export class SqlSessions extends Repo implements SessionsRepo {
   // unread, at no cost.
   async open(session: Session): Promise<void> {
     await holding(this.db, session.orgId, session.principalId, async (trx) => {
+      await this.extension?.beginning?.(trx as Kysely<unknown>, session);
       await trx
         .insertInto("sessions")
         .values({
