@@ -27,7 +27,7 @@ const FACT_POOL = 60;
 /** How many facts cited only to the person are read, newest first: more than their share holds. */
 const TOLD_POOL = 20;
 
-/** A fact as a brief lists it; `cited` holds the ids of the facts that cite the person. */
+/** A fact as a brief lists it; `cited` holds the ids of the reader's own facts that cite the person. */
 function briefFact(view: FactView, cited: ReadonlySet<string>): BriefFact {
   const from = view.from_session === undefined ? {} : { from_session: view.from_session };
   const cites = cited.has(view.id) ? ({ cites: CITES_PERSON } as const) : {};
@@ -92,14 +92,18 @@ function withTold(standing: readonly LiveFact[], told: readonly LiveFact[]): Liv
   return [...standing, ...told.filter((fact) => !standing.some((other) => other.id === fact.id))];
 }
 
-/** The newest live facts of the project that only the person has vouched for. */
+/**
+ * The newest live facts of the project that only the person has vouched for, and said themself: a
+ * teammate's words are not what this person told their agent.
+ */
 function toldFacts(
   ports: Pick<CorePorts, "store">,
   scope: ReadScope,
   project: string,
+  person: string,
 ): Promise<LiveFact[]> {
   return ports.store.facts
-    .list(scope, { project, citedOnlyToPerson: true, limit: TOLD_POOL })
+    .list(scope, { project, citedOnlyToPerson: true, author: person, limit: TOLD_POOL })
     .then((found) => found.filter(isLive));
 }
 
@@ -125,11 +129,11 @@ export async function briefSources(
   ]);
   const [standing, told] = await Promise.all([
     standingFacts(ports, scope, project, picks),
-    toldFacts(ports, scope, project),
+    toldFacts(ports, scope, project, caller.principalId),
   ]);
   const cited = new Set(
     withTold(standing, told)
-      .filter(citesPerson)
+      .filter((fact) => citesPerson(fact, caller.principalId))
       .map((fact) => fact.id),
   );
   const taskIds = tasks.map((task) => task.id);

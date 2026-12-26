@@ -17,7 +17,7 @@ import type { Caller, Fact } from "../domain.ts";
 import type { CorePorts } from "../ports.ts";
 import { footer } from "../render.ts";
 import { audienceOf, canShare, groupOf, namedGroup, type HeldBack } from "../sharing.ts";
-import { citationView } from "./citations.ts";
+import { citationView, mayHearQuote } from "./citations.ts";
 
 type ReadPorts = Pick<CorePorts, "store">;
 
@@ -69,7 +69,9 @@ export async function factViews(
         claim: fact.claim,
         ...(fact.detail === null ? {} : { detail: fact.detail }),
         ...(fact.question === null ? {} : { question: fact.question }),
-        citations: fact.citations.map((entry) => citationView(entry, fact.project)),
+        citations: fact.citations.map((entry) =>
+          citationView(entry, fact.project, mayHearQuote(reader.principalId, fact)),
+        ),
         status: fact.status,
         flags: [...new Set(kinds)],
         trust: fact.status === "confirmed" ? ("reviewed" as const) : ("unreviewed" as const),

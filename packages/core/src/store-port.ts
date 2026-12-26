@@ -317,6 +317,8 @@ export interface FactListQuery {
   readonly before?: { readonly updatedAt: Date; readonly id: string };
   /** Only live facts whose every citation is a person's word (`kind` person): what the person told an agent. */
   readonly citedOnlyToPerson?: boolean;
+  /** Only the facts this person wrote. */
+  readonly author?: string;
   readonly limit: number;
 }
 

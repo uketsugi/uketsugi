@@ -155,7 +155,11 @@ async function toldBelow(ports: CorePorts, ctx: Asker, ranking: Ranking, limit: 
     );
     for (const id of ids) {
       const fact = stored.get(id);
-      if (fact !== undefined && citesPerson(fact) && told.length < TOLD_BELOW_LIMIT)
+      if (
+        fact !== undefined &&
+        citesPerson(fact, ctx.caller.principalId) &&
+        told.length < TOLD_BELOW_LIMIT
+      )
         told.push(fact);
     }
   }

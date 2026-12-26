@@ -43,9 +43,12 @@ function fileOf(value: string, repo: string): Citation | null {
   };
 }
 
-/** Whether a fact cites the person: one of its citations is a person's word. */
-export function citesPerson(fact: Pick<Fact, "citations">): boolean {
-  return fact.citations.some((entry) => entry.citation.kind === "person");
+/**
+ * Whether a fact cites the reader's own person: the reader wrote it and one of its citations is a
+ * person's word. A teammate's fact that cites its author is not the reader's person's word.
+ */
+export function citesPerson(fact: Pick<Fact, "citations" | "author">, reader: string): boolean {
+  return fact.author === reader && fact.citations.some((entry) => entry.citation.kind === "person");
 }
 
 /** A string that names a source by itself: a URL, a fact, a commit or a file. Anything else is prose. */
@@ -361,22 +364,35 @@ export function citationText(citation: Citation): string {
  * was shown names the same source: the repository when it is not the project's, a web or
  * person quote, the time of a person's word or an observation.
  */
-function beyondRef(citation: Citation, project: string): Record<string, string> {
+function beyondRef(citation: Citation, project: string, quoted: boolean): Record<string, string> {
   const extra: Record<string, string> = {};
   if ("repo" in citation && citation.repo !== project) extra.repo = citation.repo;
-  if ((citation.kind === "web" || citation.kind === "person") && citation.quote !== undefined)
+  if (citation.kind === "web" && citation.quote !== undefined) extra.quote = citation.quote;
+  if (citation.kind === "person" && citation.quote !== undefined && quoted)
     extra.quote = citation.quote;
   if ((citation.kind === "person" || citation.kind === "observation") && citation.at !== undefined)
     extra.at = citation.at;
   return extra;
 }
 
-/** A classed citation as a result carries it, in the project it is shown in. */
-export function citationView(entry: ClassedCitation, project: string): CitationView {
+/**
+ * Whether a reader may be shown what a person said in a fact's citations: only the fact's author.
+ * A person's quote is said to one person's agent; it is not shared with the fact. The one place
+ * this is answered.
+ */
+export function mayHearQuote(reader: string, fact: Pick<Fact, "author">): boolean {
+  return fact.author === reader;
+}
+
+/**
+ * A classed citation as a result carries it, in the project it is shown in. `quoted` is whether
+ * the reader may hear a person's quote (`mayHearQuote`); the writer of a fact always may.
+ */
+export function citationView(entry: ClassedCitation, project: string, quoted = true): CitationView {
   return {
     ref: citationText(entry.citation),
     kind: entry.citation.kind,
-    ...beyondRef(entry.citation, project),
+    ...beyondRef(entry.citation, project, quoted),
     class: entry.class,
     ...(entry.reason === undefined ? {} : { reason: entry.reason }),
   };
