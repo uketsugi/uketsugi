@@ -247,10 +247,22 @@ repository:
 
 What it sends, and when: Claude Code runs the plugin's hook when a session starts, before each call
 to the server's tools, as each turn ends and when the session ends. Each time, the hook passes on
-to your server what Claude Code handed it, with the repository's origin remote, which names the
-project. The server reads from it the session, which tool call belongs to it and, as a turn ends,
-the agent's last message, of which it keeps the first 4,000 characters the scan leaves. What you
-type is not sent unless you turn on [`capture`](#reading-the-whole-conversation). The hooks need
+to your server everything Claude Code handed it, unchanged. The hook cuts nothing.
+
+- The server reads the session, which tool call belongs to it and, as a turn ends, the agent's
+  last message. Of that message it keeps the first 4,000 characters the scan leaves. Of your prompt
+  it keeps something only with `capture` on. It keeps nothing else of what the hook passed on.
+- Before a call to the server's tools the hook also has the call's arguments, which the call
+  carries to the server anyway.
+- With each request goes the repository's origin remote, with any user name and password taken out.
+- Where the hook cannot tell that the origin names a project, it also sends this machine's name and
+  the directory the session started in. It can tell for a plain `owner/name` remote over https, ssh
+  or git, and for those it sends neither. Where there is no origin, or it is a path on this machine,
+  the server names the [folder project](#a-directory-with-no-origin-remote) from the two and keeps
+  both in its name. For any other remote, such as a GitLab subgroup, the two are sent, and the
+  server uses the origin and neither keeps nor uses them.
+
+What you type is not sent unless you turn on [`capture`](#reading-the-whole-conversation). The hooks need
 `sh`, `curl` and `git`. A session that starts while the server is still starting waits up to ten
 seconds for it, so that it begins with its brief. If the server does not answer, refuses the token
 or fails, the session goes on without memory and Claude Code shows one line at its start that says

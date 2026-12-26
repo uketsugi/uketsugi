@@ -1,9 +1,9 @@
 #!/bin/sh
 # Sends what Claude Code hands a hook on to the uketsugi server, with the origin remote of the
-# directory the session started in, and the machine's name and that directory, which name the
-# project where there is no origin. Two hooks name their event as the first argument: the start
-# of a session, whose answer alone is printed, as the hook's output, and a prompt, which is sent
-# only where its person turned that on.
+# directory the session started in. Where it cannot tell that the origin names a project, it also
+# sends the machine's name and that directory, which then name the project. Two hooks name their
+# event as the first argument: the start of a session, whose answer alone is printed, as the
+# hook's output, and a prompt, which is sent only where its person turned that on.
 #
 # Whatever goes wrong (no server, a token it refuses, no curl) the hook succeeds and the session
 # goes on. The start of a session is the one event that says so: it prints a one-line warning of
@@ -38,12 +38,28 @@ if [ "${1:-}" = UserPromptSubmit ] && [ -z "$capture" ]; then exit 0; fi
 origin=$(git -C "${CLAUDE_PROJECT_DIR:-.}" remote get-url origin 2>/dev/null |
   sed -e 's#^\([A-Za-z+.-]*://\)[^/@]*@#\1#' | tr -d '"\\\r\n')
 
-# This machine's name and the directory the session started in name its project where the
-# directory has no origin. Each is sent with every byte as %xx: a directory can hold a quote, a
-# backslash, a newline or any character, and a header and curl's settings hold none of those.
-encode() { printf %s "$1" | od -An -v -tx1 | tr -d '\n' | sed 's/ /%/g'; }
-machine=$(encode "$(uname -n 2>/dev/null)")
-directory=$(encode "${CLAUDE_PROJECT_DIR:-}")
+# This machine's name and the directory the session started in name its project where the origin
+# does not. They are sent only where this script cannot tell that the origin names one, so a
+# server that is not on this machine learns neither for an ordinary repository. The script tells
+# where the origin is a URL (https, ssh, git, ftp) or `host:path` whose path is exactly
+# `owner/name`. That is a narrower rule than the server's (`parseProject`), on purpose: for any
+# other remote, such as a GitLab subgroup, the two are sent, and the server then uses the origin
+# and ignores them. What this test accepts the server accepts too (a test holds that over many
+# odd shapes), so no session loses its project.
+part='([A-Za-z0-9_~-]|\.[A-Za-z0-9_~-])[A-Za-z0-9._~-]*'
+host='[A-Za-z0-9._-]+'
+if printf %s "$origin" | LC_ALL=C grep -qE "^((https?|ssh|git|git\+ssh|ssh\+git|ftps?)://($host@)?$host(:[0-9]*)?/|($host@)?[A-Za-z0-9._-]{2,}:/?)$part/$part/?$" &&
+  ! printf %s "$origin" | grep -qiE '/\.git/?$'; then
+  place=
+else
+  # Each is sent with every byte as %xx: a directory can hold a quote, a backslash, a newline or
+  # any character, and a header and curl's settings hold none of those.
+  encode() { printf %s "$1" | od -An -v -tx1 | tr -d '\n' | sed 's/ /%/g'; }
+  machine=$(encode "$(uname -n 2>/dev/null)")
+  directory=$(encode "${CLAUDE_PROJECT_DIR:-}")
+  place="header = \"X-Uketsugi-Machine: $machine\"
+header = \"X-Uketsugi-Directory: $directory\""
+fi
 
 # curl reads the token and the remote from a file descriptor, never from its command line, where
 # every user of the machine could read them. It reads no settings file of the person's (-q). It
@@ -57,8 +73,7 @@ send() {
 $authorization
 header = "Content-Type: application/json"
 header = "X-Uketsugi-Origin: $origin"
-header = "X-Uketsugi-Machine: $machine"
-header = "X-Uketsugi-Directory: $directory"
+$place
 header = "X-Uketsugi-Capture: $capture"
 HEADERS
 }
