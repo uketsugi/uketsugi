@@ -345,7 +345,7 @@ export function describeMoveConformance(name: string, harness: StoreHarness): vo
       expect(new Set(rotated.map(({ token }) => token)).size).toBe(5);
     });
 
-    test("a removed person leaves the people and every credential of theirs ends, and their name is still known to what they shared", async () => {
+    test("a removed person leaves the people and every credential of theirs ends, and their name is known to what they shared, as one who has left", async () => {
       const { directory } = store;
       const seed = {
         subject: "test:erin",
@@ -385,8 +385,9 @@ export function describeMoveConformance(name: string, harness: StoreHarness): vo
         ).toBeNull();
       const held = await directory.credentials(alice.orgId, seed.principalId);
       expect(held.every((entry) => entry.revokedAt !== null)).toBe(true);
+      // What they shared says so beside their name, since another person may take the name.
       const names = await directory.names(alice.orgId, [seed.principalId]);
-      expect(names.get(seed.principalId)).toBe("erin");
+      expect(names.get(seed.principalId)).toBe("erin (has left)");
       expect(await directory.removePerson(alice.orgId, seed.principalId, clock.now())).toBe(0);
     });
   });

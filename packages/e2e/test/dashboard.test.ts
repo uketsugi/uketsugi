@@ -187,7 +187,24 @@ describe("the dashboard's side of the server: sign-in, the guard, the files and 
     const byToken = await api(`/api/facts/${factId}/redact`, { method: "POST" });
     expect(byToken.status).toBe(403);
     expect(await byToken.text()).toContain("a token is not enough");
-    const redacted = await (await server.browser()).post(`/api/facts/${factId}/redact`);
+    // So is showing what a person told their agent, and taking it back: no token does either.
+    for (const [path, body] of [
+      ["show", JSON.stringify({ token: "any" })],
+      ["take-back", undefined],
+    ] as const) {
+      const shown = await api(`/api/facts/${factId}/${path}`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body,
+      });
+      expect(shown.status).toBe(403);
+      expect(await shown.text()).toContain("a token is not enough");
+    }
+    // A signed-in browser reaches it, and where nobody is shared with there is nothing to show to.
+    const browser = await server.browser();
+    const nobody = await browser.post(`/api/facts/${factId}/show`, { token: "any" });
+    expect(await nobody.text()).toContain("nobody to show the fact to");
+    const redacted = await browser.post(`/api/facts/${factId}/redact`);
     expect(await redacted.json()).toEqual({ id: factId, redacted: true });
     const after = (await (await api(`/api/facts/${factId}`)).json()) as FactDetail;
     expect(after.fact).toMatchObject({ claim: null, detail: null, citations: [], redacted: true });

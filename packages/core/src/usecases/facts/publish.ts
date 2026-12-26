@@ -14,7 +14,8 @@ import { forbidden, invalidInput } from "../../failure.ts";
 import { armDigest } from "../../digest/arm.ts";
 import type { CorePorts, ModelVector } from "../../ports.ts";
 import { scanFields } from "../../scan/scanner.ts";
-import { asPerson, seenBy, sharedIfSharing, type Place } from "../../sharing.ts";
+import { seenBy } from "../../facts/seen.ts";
+import { asPerson, sharedIfSharing, type Place } from "../../sharing.ts";
 import { holdCited, landingOf, onFact } from "./place.ts";
 import {
   classCitations,
@@ -85,7 +86,7 @@ async function correctOwn(
     id: old.id,
     status: changed ? "unconfirmed" : old.status,
     created: false,
-    citations: citations.map((entry) => citationView(entry, ctx.project.key)),
+    citations: citations.map((entry) => citationView(entry, ctx.project.key, true)),
     supersedes: old.id,
     ...(await resultTail(ports, ctx, draft, old.id)),
   };
@@ -247,7 +248,7 @@ export async function publishFact(
     id: fact.id,
     status: held.status,
     created: stored.created,
-    citations: held.citations.map((entry) => citationView(entry, ctx.project.key)),
+    citations: held.citations.map((entry) => citationView(entry, ctx.project.key, true)),
     ...(held.lostConfirmation ? { lost_confirmation: true as const } : {}),
     ...(similar.length === 0
       ? {}

@@ -10,6 +10,7 @@ import {
   type Citation,
   type Fact as FactView,
   type PublishFactResult,
+  type ShownWords,
   type SearchFactsResult,
   type UpdateFactResult,
 } from "@uketsugi/contracts";
@@ -17,7 +18,7 @@ import { liveHeads, nameOf, namesFor, scopeOf } from "../context.ts";
 import type { Caller, Fact } from "../domain.ts";
 import type { CorePorts } from "../ports.ts";
 import { footer } from "../render.ts";
-import { audienceOf, canShare, groupOf, namedGroup, type HeldBack } from "../sharing.ts";
+import { audienceOf, canShare, groupOf, namedGroup } from "../sharing.ts";
 import { citationView, mayHearQuote } from "./citations.ts";
 
 type ReadPorts = Pick<CorePorts, "store">;
@@ -32,6 +33,20 @@ async function digestedFrom(
   if (ids.length === 0) return new Map();
   const sessions = await ports.store.sessions.byIds(reader.orgId, [...new Set(ids)]);
   return new Map(sessions.map((session) => [session.id, session.displayId]));
+}
+
+/**
+ * Everything a fact says that its readers read: the one place that says what that is, for what a
+ * reader is shown, for what its author is asked before showing it, and for what the question
+ * names. `quoted` is whether the reader may hear a person's quote (`mayHearQuote`).
+ */
+export function wordsOf(fact: Fact & { readonly claim: string }, quoted: boolean): ShownWords {
+  return {
+    claim: fact.claim,
+    detail: fact.detail,
+    question: fact.question,
+    citations: fact.citations.map((entry) => citationView(entry, fact.project, quoted)),
+  };
 }
 
 /**
@@ -63,16 +78,15 @@ export async function factViews(
     const newest = Math.max(...checks.map((entry) => entry.at.getTime()));
     const kinds = flags.filter((entry) => entry.factId === fact.id).map((entry) => entry.kind);
     const head = successors.get(fact.id);
+    const words = wordsOf({ ...fact, claim: fact.claim }, mayHearQuote(reader.principalId, fact));
     const from = fact.digestSession === null ? undefined : sessions.get(fact.digestSession);
     return [
       {
         id: fact.id,
-        claim: fact.claim,
-        ...(fact.detail === null ? {} : { detail: fact.detail }),
-        ...(fact.question === null ? {} : { question: fact.question }),
-        citations: fact.citations.map((entry) =>
-          citationView(entry, fact.project, mayHearQuote(reader.principalId, fact)),
-        ),
+        claim: words.claim,
+        ...(words.detail === null ? {} : { detail: words.detail }),
+        ...(words.question === null ? {} : { question: words.question }),
+        citations: words.citations,
         status: fact.status,
         flags: [...new Set(kinds)],
         trust: fact.status === "confirmed" ? ("reviewed" as const) : ("unreviewed" as const),
@@ -106,10 +120,9 @@ export async function apiFacts(
       project: fact.project,
       audience: audienceOf(caller, fact),
       ...namedGroup(groupOf(caller, fact)),
-      claim: fact.claim,
-      detail: fact.detail,
-      question: fact.question,
-      citations: view?.citations ?? [],
+      ...(fact.claim === null
+        ? { claim: null, detail: null, question: null, citations: [] }
+        : wordsOf({ ...fact, claim: fact.claim }, mayHearQuote(caller.principalId, fact))),
       status: fact.status,
       flags: view?.flags ?? [],
       trust: view?.trust ?? "unreviewed",
@@ -130,7 +143,9 @@ function citationLine(citation: Citation): string {
   // A person's words are shown with the line, as the person said them: the text says what is
   // kept, and a harness that hands its model this text and not the JSON loses nothing.
   const said =
-    citation.kind === "person" && citation.quote !== undefined ? `: "${citation.quote}"` : "";
+    citation.kind === "person" && citation.quote !== undefined
+      ? `: "${oneLine(citation.quote)}"`
+      : "";
   return `${citation.ref} (${citation.class}${reason})${said}`;
 }
 
@@ -150,11 +165,20 @@ export function flaggedSuffix(flags: readonly string[]): string {
   return flags.length === 0 ? "" : ` · flagged: ${flags.join(", ")}`;
 }
 
+/**
+ * A claim on one line: its own line breaks would let it start lines of the result that are not
+ * its own, such as a false check or a heading, so they become spaces. A claim of one line is
+ * as it was.
+ */
+function oneLine(claim: string): string {
+  return claim.replace(/\s*[\r\n]+\s*/g, " ");
+}
+
 function factLines(fact: FactView): string[] {
   const flags = flaggedSuffix(fact.flags);
   const seen = fact.audience === undefined ? "" : ` · ${fact.audience}`;
   return [
-    `${fact.id} · ${fact.claim}`,
+    `${fact.id} · ${oneLine(fact.claim)}`,
     ...(fact.detail === undefined ? [] : [`  ${fact.detail}`]),
     `  citations: ${fact.citations.map(citationLine).join("; ")}`,
     `  ${fact.trust} · ${fact.status}${flags} · ${byLine(fact)}${seen} · ${fact.updated_at}`,
@@ -171,23 +195,17 @@ const SEEN: Record<"private" | "shared", string> = {
   shared: `shared · ${EVERYONE_WORDS} sees it`,
   private: "private · only your person sees it",
 };
-const HELD_BACK_BY: Record<HeldBack, string> = {
-  model_unchecked: "a model wrote it and nobody has checked it",
-  no_source: "none of its citations is checkable",
-  cites_private: "it cites a fact others cannot see",
-  merged_word: "a duplicate merged into it has no checkable citation",
-};
-
 function seenLine(
   result: Pick<PublishFactResult, "audience" | "group" | "private_because">,
 ): string[] {
   const { audience, group, private_because: because } = result;
   if (audience === undefined) return [];
-  const why = because === undefined || because === "project" ? "" : ` · ${HELD_BACK_BY[because]}`;
   // A result names a group that is not `everyone`, whose words are the ones a server always said.
   const seen =
     group === undefined ? SEEN[audience] : `shared · members of the group ${group} see it`;
-  return [`fact: ${seen}${why}`];
+  // One thing is said of a fact only its person sees: the sentence, which says it all.
+  if (audience === "private" && because !== undefined) return [`fact: ${because}`];
+  return [`fact: ${seen}${because === undefined ? "" : ` · ${because}`}`];
 }
 
 /**

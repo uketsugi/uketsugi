@@ -3,25 +3,20 @@
  * happened to it, and what a person does to it here: correct its words, say they checked it, or
  * redact it, which is asked about first.
  */
-import type {
-  ApiConfirmation,
-  ApiFact,
-  Citation,
-  FactDetail,
-  FactHistoryEntry,
-} from "@uketsugi/contracts";
+import type { ApiConfirmation, ApiFact, FactDetail, FactHistoryEntry } from "@uketsugi/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useRef, useState, type RefObject } from "react";
 import { confirmFact, correctFact, factQuery, redactFact, refreshFacts } from "../api.ts";
 import { SeenByMark } from "../by-project.tsx";
 import { Detail, Details, Lead, Section, SideDrawer } from "../drawer.tsx";
+import { Citations } from "./fact-citations.tsx";
+import { ShowButton, ShowNote } from "./fact-showing.tsx";
 import { useChange } from "../shell.tsx";
 import {
   Ago,
   Button,
   ChangeDialog,
-  CitationMark,
   ErrorPanel,
   FlagMarks,
   QueryState,
@@ -29,40 +24,6 @@ import {
   StatusMark,
   TrustMark,
 } from "../ui.tsx";
-
-/** A reference a browser can open. Anything else is shown as text, never as a link. */
-function isWebAddress(ref: string): boolean {
-  return /^https?:\/\//.test(ref);
-}
-
-function Citations({ citations }: { citations: Citation[] }) {
-  return (
-    <Section title="Citations">
-      <ul className="space-y-2">
-        {citations.map((citation, index) => (
-          <li
-            key={`${index} ${citation.ref}`}
-            className="space-y-1.5 rounded-md border border-line p-3"
-          >
-            <p className="font-mono text-[0.8125rem] break-all">
-              {isWebAddress(citation.ref) ? (
-                <a href={citation.ref} rel="noreferrer" className="rounded-sm underline">
-                  {citation.ref}
-                </a>
-              ) : (
-                citation.ref
-              )}
-            </p>
-            <p className="flex flex-wrap items-center gap-2 text-ink-muted">
-              {citation.kind}
-              <CitationMark of={citation.class} reason={citation.reason} />
-            </p>
-          </li>
-        ))}
-      </ul>
-    </Section>
-  );
-}
 
 /**
  * Who checked the fact. Only another person's check confirms it; its author's own refreshes it,
@@ -315,7 +276,7 @@ function FactBody({ id }: { id: string }) {
 
 function FactShown({ detail }: { detail: FactDetail }) {
   const top = useRef<HTMLDivElement>(null);
-  const { fact, confirmations, history, private_because: because } = detail;
+  const { fact, confirmations, history, private_because: because, showing } = detail;
   return (
     <>
       <div ref={top} tabIndex={-1} className="flex flex-wrap gap-1.5 outline-none">
@@ -325,6 +286,7 @@ function FactShown({ detail }: { detail: FactDetail }) {
         <FlagMarks flags={fact.flags} />
       </div>
       {because === undefined ? null : <p className="text-ink-muted">{PRIVATE_BECAUSE[because]}</p>}
+      <ShowNote showing={showing} />
       {fact.from_session === null ? null : <p className="text-ink-muted">{BY_A_MODEL}</p>}
       <Text fact={fact} />
       <Details>
@@ -354,6 +316,7 @@ function FactShown({ detail }: { detail: FactDetail }) {
             <Confirm fact={fact} />
           ) : null}
           {fact.superseded_by === null && fact.own ? <Correct fact={fact} /> : null}
+          <ShowButton fact={fact} showing={showing} />
           {fact.own ? <Redact id={fact.id} live={fact.superseded_by} after={top} /> : null}
         </div>
       )}

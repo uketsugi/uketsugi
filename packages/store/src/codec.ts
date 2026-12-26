@@ -3,6 +3,7 @@ import {
   isUuid,
   type Actor,
   type ModelVector,
+  HAS_LEFT,
   type ReadScope,
   type RunnerKind,
   type UnitTarget,
@@ -117,3 +118,14 @@ export function actorOf(person: string | null, job: string | null): Actor {
 export function inByteOrder(column: string): RawBuilder<string> {
   return sql<string>`${sql.ref(column)} collate "C"`;
 }
+
+/**
+ * A person's name as what they left is read by: one who has left is said to have, because a name
+ * is unique only among the people who are here and another may take it, who is not them.
+ */
+export function nameWithDeparture(person: { displayName: string; removedAt: Date | null }): string {
+  return person.removedAt === null ? person.displayName : `${person.displayName}${HAS_LEFT}`;
+}
+
+/** What a fact's columns say when its author has agreed to show nothing of it: new words, a redaction and taking back all write it. */
+export const NOT_SHOWN = { shownHash: null, shownTo: null, shownAt: null } as const;

@@ -97,7 +97,7 @@ onEachHost("what leaving means", (open) => {
       query: "shared ledger amounts integers rests",
     });
     expect(seen.facts.map((fact) => [fact.claim, fact.author])).toEqual(
-      expect.arrayContaining([["Shared: amounts are integers", s.bob.displayName]]),
+      expect.arrayContaining([["Shared: amounts are integers", `${s.bob.displayName} (has left)`]]),
     );
     const own = await s.calls(ann, OWN)("search_facts", { query: "ledger integers totals" });
     expect(own.facts).toEqual([]);

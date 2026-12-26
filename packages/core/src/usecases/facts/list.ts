@@ -10,7 +10,7 @@ import { apiFacts } from "../../facts/views.ts";
 import { invalidInput, notFound } from "../../failure.ts";
 import type { CorePorts } from "../../ports.ts";
 import { parseProject, projectFilter } from "../../project.ts";
-import { privateBecause } from "../../sharing.ts";
+import { privateBecause, showingOf } from "../../facts/seen.ts";
 import { rankFacts } from "./search.ts";
 
 /** How many of a fact's events its history shows. */
@@ -98,9 +98,11 @@ export async function factDetail(
     ...shown.flatMap((event) => people(event.actor)),
   ]);
   const because = await privateBecause(ports, caller, fact);
+  const showing = await showingOf(ports, caller, fact);
   return {
     fact: view,
     ...(because === null ? {} : { private_because: because }),
+    ...(showing === null ? {} : { showing }),
     confirmations: confirmations
       .sort((a, b) => b.at.getTime() - a.at.getTime())
       .map((entry) => ({

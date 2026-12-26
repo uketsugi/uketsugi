@@ -22,6 +22,8 @@ import {
   type FactConfirmed,
   type FactCorrected,
   type FactDetail,
+  type FactShown,
+  type FactTakenBack,
   type FactPage,
   type GroupChanged,
   type GroupList,
@@ -248,6 +250,24 @@ export function confirmFact(id: string, csrf: string): Promise<FactConfirmed> {
     `/api/facts/${encodeURIComponent(id)}/confirm`,
     {},
     { method: "POST", csrf, body: {} },
+  );
+}
+
+/** Shows what the person read on the fact's page to the group the project is shared with. */
+export function showFact(id: string, token: string, csrf: string): Promise<FactShown> {
+  return request<FactShown>(
+    `/api/facts/${encodeURIComponent(id)}/show`,
+    {},
+    { method: "POST", csrf, body: { token } },
+  );
+}
+
+/** Takes back what the person showed of a fact. */
+export function takeBackFact(id: string, csrf: string): Promise<FactTakenBack> {
+  return request<FactTakenBack>(
+    `/api/facts/${encodeURIComponent(id)}/take-back`,
+    {},
+    { method: "POST", csrf },
   );
 }
 

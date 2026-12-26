@@ -154,6 +154,15 @@ export interface Fact {
   /** SHA-256 of the normalized claim, in hex: how a repeated publish is recognised. */
   readonly claimHash: string;
   /**
+   * The content hash its author agreed to show to others, on the dashboard: the agreement counts
+   * only while it equals `contentHash`, so a fact whose words changed is no longer agreed to.
+   */
+  readonly shownHash: string | null;
+  /** The audience they agreed to show it to; the agreement counts only there. */
+  readonly shownTo: string | null;
+  /** When they agreed: the trace they can read of it. */
+  readonly shownAt: Date | null;
+  /**
    * The fact that replaced this one, when it is superseded: the next link of its chain, which may
    * be superseded in turn. The live fact at the chain's head is the store's `heads` to find.
    */

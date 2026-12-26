@@ -25,7 +25,7 @@ import { movedOn } from "./moved.ts";
 import { renameIn } from "./rename.ts";
 import { insertCredential, endCredentials } from "./credentials.ts";
 import { addMembers, lockHeads, groupRows, insertAudience, joinEveryone } from "./audiences.ts";
-import { inByteOrder, Repo, toBytes, uuidsOf, type Db } from "./codec.ts";
+import { inByteOrder, nameWithDeparture, Repo, toBytes, uuidsOf, type Db } from "./codec.ts";
 import type { Database } from "./schema.ts";
 
 type PrincipalRow = Pick<
@@ -449,6 +449,6 @@ export class SqlDirectory extends Repo implements DirectoryRepo {
       .where("orgId", "=", orgId)
       .where("id", "in", ids)
       .execute();
-    return new Map(rows.map((row) => [row.id, row.displayName]));
+    return new Map(rows.map((row) => [row.id, nameWithDeparture(row)]));
   }
 }

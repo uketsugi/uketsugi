@@ -37,6 +37,7 @@ export {
   issueToken,
   listPeople,
   namePerson,
+  HAS_LEFT,
   NOT_NAMED_YET,
   principalSeed,
   removePerson,
@@ -81,6 +82,7 @@ export { listTasks, taskDetail } from "./usecases/tasks/list.ts";
 export { closeTask } from "./usecases/tasks/update.ts";
 export type { Conversation, TurnSide } from "./usecases/session-note.ts";
 export { chooseTreatment } from "./usecases/sharing.ts";
+export { showFact, takeBackFact } from "./usecases/facts/show.ts";
 export { toHex } from "./hash.ts";
 export { normalizeText } from "./text/analyze.ts";
 export { passValuesOf, SEARCH_PROFILE, type SearchProfile } from "./search/fusion.ts";

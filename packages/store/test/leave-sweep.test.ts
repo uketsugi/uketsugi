@@ -126,6 +126,11 @@ const SWEEP: Record<string, { outcome: Outcome; call?: (c: Ctx) => Promise<unkno
     outcome: "refused",
     call: (c) => core.confirmFact(ports(c), c.s.bob, c.fact, { checked: "late" }),
   },
+  showFact: {
+    outcome: "refused",
+    call: (c) => core.showFact(ports(c), c.s.bob, c.fact, { token: "late" }),
+  },
+  takeBackFact: { outcome: "refused", call: (c) => core.takeBackFact(ports(c), c.s.bob, c.fact) },
   redactFact: {
     outcome: "refused",
     call: (c) => core.redactFact(ports(c), c.s.bob, { id: c.fact }),

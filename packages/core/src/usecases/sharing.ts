@@ -65,7 +65,8 @@ async function reconcile(
   const heads = async (chains: readonly Chain[], held: boolean): Promise<Fact[]> => {
     const found: Fact[] = [];
     for (const { head, behind } of chains.filter((chain) => isLive(chain.head))) {
-      if (((await heldBack(head, behind, ownAlone)) !== null) === held) found.push(head);
+      if (((await heldBack(head, behind, ownAlone, shared.audienceId)) !== null) === held)
+        found.push(head);
     }
     return found;
   };

@@ -41,7 +41,12 @@ export async function landingOf(
 ): Promise<UnitWrites> {
   const shared = await sharedIfSharing(place, project);
   if (shared === null) return place.own;
-  const held = await heldBack(fact, behind, (ids) => place.own.facts.getMany(ids));
+  const held = await heldBack(
+    fact,
+    behind,
+    (ids) => place.own.facts.getMany(ids),
+    shared.audienceId,
+  );
   return held === null ? shared : place.own;
 }
 
@@ -140,6 +145,8 @@ export async function move(
   const home = direction === "withdrawn";
   const [from, to] = home ? [shared, place.own] : [place.own, shared];
   for (const fact of home ? records.facts : []) {
+    // What a person agreed to show ends where the fact goes home: it is shown again only when they say so.
+    await shared.facts.hide(fact.id);
     await shared.review.clearConfirmations(fact.id, fact.author);
     if (fact.status === "confirmed") await shared.facts.setStatus(fact.id, "unconfirmed");
   }

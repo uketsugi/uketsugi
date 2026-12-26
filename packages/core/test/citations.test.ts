@@ -178,7 +178,7 @@ describe("citations", () => {
   ];
 
   test.each(cited)("a result's own shape for %j is read back as the citation it showed", (one) => {
-    const shown = citationView({ citation: one, class: "checkable" }, repository.key);
+    const shown = citationView({ citation: one, class: "checkable" }, repository.key, true);
     expect(parseCitation(shown, repository, 0)).toEqual(one);
   });
 
@@ -221,7 +221,7 @@ describe("citations", () => {
     const classed = classify(stored[0] as Citation, never);
     expect(classed.class).toBe("testimony");
     expect(classed.reason).toBe("a person said so");
-    expect(citationView(classed, repository.key)).toMatchObject({
+    expect(citationView(classed, repository.key, true)).toMatchObject({
       ref: "Priya",
       kind: "person",
       quote: "Make the limit 40, not 60.",

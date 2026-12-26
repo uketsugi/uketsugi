@@ -53,7 +53,9 @@ describeUseCases("sharing a project between two people", (w) => {
     });
     const open = await ann("publish_task", { title: "Move the schedule to config" });
     const step = await ann("publish_task", { title: "Read retry.ts first", tracked: true });
-    expect(cited.text).toContain(`project: ${P(1)} · used here, shared`);
+    expect(cited.text).toContain(
+      `project: ${P(1)} · project shared; each fact says who can see it`,
+    );
     expect(cited.brief).toBeUndefined();
     const shared = everyoneOf(s.ann);
     expect((await s.seenBy(s.ann, early.id))?.audienceId).toBe(shared);

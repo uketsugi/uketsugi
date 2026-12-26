@@ -18,9 +18,10 @@ describeUseCases("a result on a server with several people", (w) => {
     const project = P("says-who");
     const ann = s.calls(s.ann, project);
     const early = await ann("publish_fact", { claim: "Logs rotate weekly", citations: CHECKABLE });
-    expect(early).toMatchObject({ audience: "private", private_because: "project" });
+    expect(early.audience).toBe("private");
+    expect(early.private_because).toContain("This project is private for your person");
     expect(early.text).toContain(
-      `fact: private · only your person sees it\nproject: ${project} · used here, private`,
+      `fact: ${early.private_because}\nproject: ${project} · used here, private`,
     );
     await s.choose(s.ann, project, "shared");
 
@@ -35,17 +36,20 @@ describeUseCases("a result on a server with several people", (w) => {
     expect(sourced).toMatchObject({ audience: "shared" });
     expect(sourced).not.toHaveProperty("private_because");
     expect(sourced.text).toContain(
-      `fact: shared · everyone in your organization sees it\nproject: ${project} · used here, shared`,
+      `fact: shared · everyone in your organization sees it\nproject: ${project} · project shared; each fact says who can see it`,
     );
-    expect(heard).toMatchObject({ audience: "private", private_because: "no_source" });
+    // The agent is told one thing, in the JSON and in the text: what rests on its person's word is theirs to show.
+    const toldSentence =
+      "This project is shared with everyone in your organization, but only your person can see this fact, because it rests on what they told you. They can show it to everyone in your organization from the fact's page on the dashboard. You cannot do it for them.";
+    expect(heard).toMatchObject({ audience: "private", private_because: toldSentence });
     expect(heard.text).toContain(
-      `fact: private · only your person sees it · none of its citations is checkable\nproject: ${project} · used here, shared`,
+      `fact: ${toldSentence}\nproject: ${project} · project shared; each fact says who can see it`,
     );
     const resting = await ann("publish_fact", {
       claim: "Old logs are deleted after the archive confirms them",
       citations: ["src/logs.ts:2", { kind: "fact", fact: heard.id }],
     });
-    expect(resting.text).toContain("only your person sees it · it cites a fact others cannot see");
+    expect(resting.private_because).toContain("it cites a fact of theirs that only they can see");
 
     const fixed = await ann("update_fact", { id: heard.id, citations: ["docs/retention.md:1"] });
     expect(fixed).toMatchObject({ audience: "shared" });
@@ -80,7 +84,8 @@ describeUseCases("a result on a server with several people", (w) => {
       claim: "Uploads above the vendor's limit are split",
       citations: ["src/upload.ts:31", { kind: "fact", fact: base.id }],
     });
-    expect(resting).toMatchObject({ audience: "private", private_because: "cites_private" });
+    expect(resting.audience).toBe("private");
+    expect(resting.private_because).toContain("it cites a fact of theirs");
 
     // A redacted fact stays its author's alone whatever she chooses, so what cites it is held
     // back for good: this is the case the fact's page has to tell her the way out of.

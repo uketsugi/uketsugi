@@ -16,8 +16,6 @@ import {
   SIGN_IN_PATH,
   type AccountDeletion,
   type ApiRequests,
-  type FactConfirmation,
-  type FactCorrection,
   type HostProof,
   type NewProjectRequest,
   type JoinLink,
@@ -36,8 +34,6 @@ import {
   checkModel,
   chooseTreatment,
   closeTask,
-  confirmFact,
-  correctFact,
   addToGroup,
   handOver,
   createNamedProject,
@@ -60,7 +56,6 @@ import {
   makeInvitation,
   namePerson,
   projectContents,
-  redactFact,
   removeFromGroup,
   removeNote,
   removePerson,
@@ -73,6 +68,7 @@ import {
   type AppPorts,
   type Caller,
 } from "@uketsugi/core";
+import { factRoutes } from "./fact-routes.ts";
 import { Hono, type Context, type MiddlewareHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { every, some } from "hono/combine";
@@ -140,20 +136,20 @@ export function body<N extends keyof ApiRequests>(name: N) {
  * One use case for the person the request is signed in as, given the id its path names and what
  * the request sent (its JSON body or its query, already checked against its schema).
  */
-const onRequest =
+export const onRequest =
   <S, R>(
     from: "json" | "query" | null,
     use: (caller: Caller, id: string, sent: S) => Promise<R>,
     status: 200 | 201 = 200,
   ) =>
-  async (c: Context<AuthEnv>) => {
+  async (c: Context<AuthEnv>): Promise<Response> => {
     const sent: unknown =
       from === null ? undefined : from === "json" ? await c.req.json() : c.req.query();
     return c.json(await use(c.get("caller"), c.req.param("id") ?? "", sent as S), status);
   };
 
 /** The same for a use case that needs nothing but the record the path names. */
-const onRecord = <R>(use: (caller: Caller, id: string) => Promise<R>) =>
+export const onRecord = <R>(use: (caller: Caller, id: string) => Promise<R>) =>
   onRequest(null, (caller, id) => use(caller, id));
 
 /** A caller on this machine, by the address the connection comes from. */
@@ -270,23 +266,7 @@ function inPersonRoutes(api: Hono<AuthEnv>, { ports, signIn, edition }: ApiDeps)
       201,
     ),
   );
-  api.post(
-    "/facts/:id/redact",
-    inPerson,
-    onRecord((caller, id) => redactFact(ports, caller, { id })),
-  );
-  api.post(
-    "/facts/:id/correct",
-    inPerson,
-    body("FactCorrection"),
-    onRequest("json", (caller, id, said: FactCorrection) => correctFact(ports, caller, id, said)),
-  );
-  api.post(
-    "/facts/:id/confirm",
-    inPerson,
-    body("FactConfirmation"),
-    onRequest("json", (caller, id, said: FactConfirmation) => confirmFact(ports, caller, id, said)),
-  );
+  factRoutes(api, ports, inPerson);
   api.post(
     "/tasks/:id/close",
     inPerson,

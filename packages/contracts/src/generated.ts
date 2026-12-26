@@ -94,9 +94,9 @@ export type PublishFactResult = Envelope & {
    */
   group?: string;
   /**
-   * With `audience: private`, when the fact is the caller's own.
+   * One sentence for the agent, in its own words: why only its person can see the fact, and what can be done about it; or, for a shared fact, what of it is hidden from others. With `audience: private` when the fact is the caller's own, and with `audience: shared` when a quote of the person's is hidden.
    */
-  private_because?: "project" | "model_unchecked" | "no_source" | "cites_private" | "merged_word";
+  private_because?: string;
   /**
    * True when the fact was confirmed and the citation this publish added made it unconfirmed again: check it once more.
    */
@@ -127,9 +127,9 @@ export type UpdateFactResult = Envelope & {
    */
   group?: string;
   /**
-   * With `audience: private`, when the fact is the caller's own.
+   * One sentence for the agent, in its own words: why only its person can see the fact, and what can be done about it; or, for a shared fact, what of it is hidden from others. With `audience: private` when the fact is the caller's own, and with `audience: shared` when a quote of the person's is hidden.
    */
-  private_because?: "project" | "model_unchecked" | "no_source" | "cites_private" | "merged_word";
+  private_because?: string;
 };
 export type SearchTasksResult = Envelope & {
   /**
@@ -255,6 +255,7 @@ export interface ContractTypes {
   SignInRequest?: SignInRequest;
   InviteRequest?: InviteRequest;
   FactCorrection?: FactCorrection;
+  FactShowing?: FactShowing;
   FactConfirmation?: FactConfirmation;
   ProjectJoin?: ProjectJoin;
   ProjectNamed?: ProjectNamed;
@@ -288,6 +289,8 @@ export interface ContractTypes {
   TokenReplaced?: TokenReplaced;
   ModelCheck?: ModelCheck;
   FactCorrected?: FactCorrected;
+  FactShown?: FactShown;
+  FactTakenBack?: FactTakenBack;
   FactConfirmed?: FactConfirmed;
   TaskClosed?: TaskClosed;
   NoteRemoved?: NoteRemoved;
@@ -517,7 +520,7 @@ export interface Envelope {
    */
   project: string;
   /**
-   * How the caller's person treats this project: `used here, private` keeps what they publish here theirs alone; `used here, shared` shows what they publish here that others can check to everyone on the server. Only the person chooses.
+   * How the caller's person treats this project: `used here, private` keeps what they publish here theirs alone; `project shared; each fact says who can see it` shares the project, and each fact a result names says who can see it, since what others can check is shown and what only the person said is not until they show it. Only the person chooses.
    */
   treatment: string;
   /**
@@ -1007,6 +1010,15 @@ export interface FactCorrection {
   detail?: string | null;
 }
 /**
+ * `POST /api/facts/:id/show`: the person has read what the fact page offered to show, and says to show it. Only a signed-in browser sends it.
+ */
+export interface FactShowing {
+  /**
+   * The `token` of the page's `showing`.
+   */
+  token: string;
+}
+/**
  * `POST /api/facts/:id/confirm`: the person has checked the fact.
  */
 export interface FactConfirmation {
@@ -1421,6 +1433,7 @@ export interface FactDetail {
    * Present for the reader's own fact that only they see, while nothing has replaced it and other people are on the server.
    */
   private_because?: "project" | "model_unchecked" | "no_source" | "cites_private" | "merged_word";
+  showing?: Showing;
 }
 /**
  * One person's check of a fact.
@@ -1460,6 +1473,42 @@ export interface FactHistoryEntry {
    * ISO 8601, UTC.
    */
   at: string;
+}
+/**
+ * Present for the reader's own live fact in a project they share, when they may show it, or words of theirs in it, to the group, or have done and may take it back.
+ */
+export interface Showing {
+  state: "offer" | "shown";
+  kind: "fact" | "words";
+  /**
+   * Who the project is shared with, as the page says it: `everyone in your organization`, or the group's name.
+   */
+  group: string;
+  /**
+   * Names the exact words below and the group they are shown to. It is sent back with the answer: when either is not the same any more, nothing is shown.
+   */
+  token: string;
+  said: ShownWords;
+  /**
+   * ISO 8601, UTC. Present once they have shown it: when they agreed, to the group named in `group`.
+   */
+  shown_at?: string;
+  /**
+   * Duplicates merged into the fact that rest on the person's word and would be shown with it.
+   */
+  merged: ShownWords[];
+}
+/**
+ * Everything a fact says that its readers read, with the quotes of a person's words in it as they would read them.
+ *
+ * This interface was referenced by `ContractTypes`'s JSON-Schema
+ * via the `definition` "shownWords".
+ */
+export interface ShownWords {
+  claim: string;
+  detail: string | null;
+  question: string | null;
+  citations: Citation[];
 }
 /**
  * `POST /api/facts/:id/redact`: the fact is now a stub and agents stop receiving it.
@@ -2067,6 +2116,20 @@ export interface FactCorrected {
   redacted?: Redacted;
 }
 /**
+ * `POST /api/facts/:id/show`: what is shown now, to the group the project is shared with.
+ */
+export interface FactShown {
+  id: string;
+  shown: "fact" | "words";
+}
+/**
+ * `POST /api/facts/:id/take-back`: what the person showed is theirs alone again.
+ */
+export interface FactTakenBack {
+  id: string;
+  taken_back: "fact" | "words";
+}
+/**
  * `POST /api/facts/:id/confirm`: the fact's status now.
  */
 export interface FactConfirmed {
@@ -2258,6 +2321,33 @@ export interface MyData {
     at: string;
   }[];
 }
+/**
+ * What a person may do with a fact of theirs that rests on what they told their agent. `said` is the fact as the group would read it once shown, and `merged` the duplicates shown with it: the page asks about these and nothing else. `fact`: the whole fact is theirs alone, or is shared only because they showed it; `words`: the fact is shared by another source, and a quote of theirs in it is hidden or was shown by them. `state` is `offer` while they have not shown it, and `shown` once they have.
+ *
+ * This interface was referenced by `ContractTypes`'s JSON-Schema
+ * via the `definition` "showing".
+ */
+export interface Showing1 {
+  state: "offer" | "shown";
+  kind: "fact" | "words";
+  /**
+   * Who the project is shared with, as the page says it: `everyone in your organization`, or the group's name.
+   */
+  group: string;
+  /**
+   * Names the exact words below and the group they are shown to. It is sent back with the answer: when either is not the same any more, nothing is shown.
+   */
+  token: string;
+  said: ShownWords;
+  /**
+   * ISO 8601, UTC. Present once they have shown it: when they agreed, to the group named in `group`.
+   */
+  shown_at?: string;
+  /**
+   * Duplicates merged into the fact that rest on the person's word and would be shown with it.
+   */
+  merged: ShownWords[];
+}
 
 /** The version of this contract: the release's, from `packages/cli/package.json`. */
 export const CONTRACT_VERSION = "0.4.0";
@@ -2303,6 +2393,7 @@ export interface ApiRequests {
   SignInRequest: SignInRequest;
   InviteRequest: InviteRequest;
   FactCorrection: FactCorrection;
+  FactShowing: FactShowing;
   FactConfirmation: FactConfirmation;
   ProjectJoin: ProjectJoin;
   ProjectNamed: ProjectNamed;

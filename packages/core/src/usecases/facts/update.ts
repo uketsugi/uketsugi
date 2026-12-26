@@ -8,13 +8,13 @@ import {
   type Outcome,
 } from "../../context.ts";
 import type { Fact } from "../../domain.ts";
-import { citationView, parseCitations } from "../../facts/citations.ts";
+import { citationView, mayHearQuote, parseCitations } from "../../facts/citations.ts";
 import type { LiveFact } from "../../facts/duplicates.ts";
 import { invalidInput, notFound, unsupported } from "../../failure.ts";
 import type { CorePorts } from "../../ports.ts";
 import { scanFields, type Replacement } from "../../scan/scanner.ts";
 import type { UnitWrites } from "../../store-port.ts";
-import { seenBy } from "../../sharing.ts";
+import { seenBy } from "../../facts/seen.ts";
 import { clearFlagsLogged, onFact } from "./place.ts";
 import {
   classCitations,
@@ -173,7 +173,11 @@ export async function updateFact(
     status: fact.status,
     flags: [...new Set(flags.map((entry) => entry.kind))],
     ...(rewritten && input.citations !== undefined
-      ? { citations: fact.citations.map((entry) => citationView(entry, fact.project)) }
+      ? {
+          citations: fact.citations.map((entry) =>
+            citationView(entry, fact.project, mayHearQuote(ctx.caller.principalId, fact)),
+          ),
+        }
       : {}),
     ...(replaced.length === 0 ? {} : { redacted: replaced }),
     ...(await seenBy(ports, ctx.caller, fact.id)),

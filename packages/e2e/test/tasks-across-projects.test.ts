@@ -203,7 +203,9 @@ describeOnEachEngine("a task published into another project", (open) => {
       project: BILLING,
       title: DOCUMENT,
     });
-    expect(left.text).toContain(`project: ${BILLING} · used here, shared`);
+    expect(left.text).toContain(
+      `project: ${BILLING} · project shared; each fact says who can see it`,
+    );
     const step = await call<PublishTaskResult>(working, "publish_task", {
       project: BILLING,
       title: STEP,

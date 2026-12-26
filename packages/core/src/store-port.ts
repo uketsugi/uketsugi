@@ -157,6 +157,13 @@ export interface UnitFacts {
    * throws. The link is written here once and never rewritten: a chain grows at its head.
    */
   supersede(id: string, by: string): Promise<void>;
+  /**
+   * Records that the author agrees to show these facts as they stand: each one's shown hash
+   * becomes its content hash, its audience `to` the one it is shown to, and `at` when they agreed. Facts the unit's audience does not hold, and stubs, are left alone.
+   */
+  show(ids: readonly string[], to: string, at: Date): Promise<void>;
+  /** Ends the agreement to show the fact and every fact superseded by it. */
+  hide(id: string): Promise<void>;
   /** Makes the fact `confirmed` or `unconfirmed`. */
   setStatus(id: string, status: "confirmed" | "unconfirmed"): Promise<void>;
   /** Undoes a supersession: the fact is live again with `status`. The facts it superseded still name it. */
@@ -797,7 +804,7 @@ export interface DirectoryRepo {
   replaceAgentCredentials(credential: NewCredential, at: Date): Promise<number>;
   /** False when the organization has no such live credential. */
   revokeCredential(orgId: string, id: string, at: Date): Promise<boolean>;
-  /** Display names by principal id; an unknown id has none. */
+  /** Display names by principal id; one who has left is `name (has left)`, since another may take their name, and an unknown id has none. */
   names(orgId: string, principalIds: readonly string[]): Promise<ReadonlyMap<string, string>>;
 }
 

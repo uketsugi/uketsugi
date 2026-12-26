@@ -17,6 +17,8 @@
  * | POST   | `/api/facts/:id/redact`   | cookie             | none                   | `RedactResult`         |
  * | POST   | `/api/facts/:id/correct`  | cookie             | `FactCorrection`       | `FactCorrected`        |
  * | POST   | `/api/facts/:id/confirm`  | cookie             | `FactConfirmation`     | `FactConfirmed`        |
+ * | POST   | `/api/facts/:id/show`     | cookie             | `FactShowing`          | `FactShown`            |
+ * | POST   | `/api/facts/:id/take-back` | cookie            | none                   | `FactTakenBack`        |
  * | GET    | `/api/tasks`              | cookie or token    | `TaskListParams`       | `TaskPage`             |
  * | GET    | `/api/tasks/:id`          | cookie or token    | none                   | `TaskDetail`           |
  * | POST   | `/api/tasks/:id/close`    | cookie             | none                   | `TaskClosed`           |

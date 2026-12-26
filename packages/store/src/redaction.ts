@@ -10,7 +10,7 @@
 import { EVENT_HASH_KEYS, type ReadScope, type UnitTarget } from "@uketsugi/core";
 import { sql } from "kysely";
 import { behindOf } from "./chain.ts";
-import { scoped, type Db } from "./codec.ts";
+import { NOT_SHOWN, scoped, type Db } from "./codec.ts";
 import { writeDerived } from "./derived.ts";
 import { closeFlags } from "./review.ts";
 
@@ -40,6 +40,7 @@ export async function redactFacts(db: Db, target: UnitTarget, id: string): Promi
       vector: null,
       contentHash: NO_HASH,
       claimHash: NO_HASH,
+      ...NOT_SHOWN,
       redactedAt: at,
       updatedAt: at,
     })

@@ -26,6 +26,9 @@ const OWNER_SUBJECT = "local:owner";
 /** What a person is called until they give a name: nobody may choose it, and nobody reads it for another. */
 export const UNNAMED = "you";
 
+/** What a name reads with once its person has left: a living person cannot be named so. */
+export const HAS_LEFT = " (has left)";
+
 /** How a person who has given no name yet is said to be, to anyone but themselves. */
 export const NOT_NAMED_YET = "someone who has not given a name yet";
 
@@ -219,10 +222,15 @@ export function shownTo(reader: Caller, principalId: string, name: string): stri
 const UNREADABLE = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u;
 const UNREADABLE_ALL = new RegExp(UNREADABLE.source, "gu");
 
+/** Whether a name reads as a person who has left, however its spaces and case are written. */
+function endsLeft(name: string): boolean {
+  return /\(\s*has\s+left\s*\)\s*$/iu.test(name.normalize("NFKC"));
+}
+
 /** The name as it is kept, or the refusal of what cannot be one: nothing, `you`, or more than a line. */
 function chosenName(given: string, next: string): string {
   const name = given.trim();
-  if (name === "" || sameName(name, UNNAMED) || UNREADABLE.test(name)) {
+  if (name === "" || sameName(name, UNNAMED) || UNREADABLE.test(name) || endsLeft(name)) {
     throw invalidInput(`"${given.replace(UNREADABLE_ALL, " ")}" cannot be a person's name.`, next);
   }
   return name;

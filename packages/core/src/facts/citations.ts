@@ -375,20 +375,60 @@ function beyondRef(citation: Citation, project: string, quoted: boolean): Record
   return extra;
 }
 
+/** What a fact needs to say whether its author agreed to show it as it stands. */
+type Agreeable = Pick<Fact, "contentHash" | "shownHash" | "shownTo">;
+
 /**
- * Whether a reader may be shown what a person said in a fact's citations: only the fact's author.
- * A person's quote is said to one person's agent; it is not shared with the fact. The one place
- * this is answered.
+ * Whether the fact's author agreed, on the dashboard, to show it as it now stands to the audience
+ * `to`: they agreed to the text whose hash is stored, and to that audience, and the fact still has
+ * the text. A correction or a merge changes the hash, so the agreement goes with the old text, and
+ * it is to one audience and no other. The one place this is answered.
  */
-export function mayHearQuote(reader: string, fact: Pick<Fact, "author">): boolean {
-  return fact.author === reader;
+export function isShown(fact: Agreeable, to: string): boolean {
+  return fact.shownHash !== null && fact.shownHash === fact.contentHash && fact.shownTo === to;
+}
+
+/** What a rule about a fact's citations needs of it. */
+type Cited = Pick<Fact, "citations">;
+
+/** Whether a fact has a citation anyone it is shown to can open. */
+export function hasSource(fact: Cited): boolean {
+  return fact.citations.some((entry) => entry.class === "checkable");
+}
+
+/** Whether a fact rests on what a person told an agent: no source anyone can open, and a person's word among its citations. */
+export function restsOnWord(fact: Cited): boolean {
+  return !hasSource(fact) && fact.citations.some((entry) => entry.citation.kind === "person");
+}
+
+/** Whether a fact has a quote of a person's words, which another reader is not given unless the author showed it. */
+export function hasPersonQuote(fact: Cited): boolean {
+  return fact.citations.some(
+    (entry) => entry.citation.kind === "person" && entry.citation.quote !== undefined,
+  );
+}
+
+/**
+ * Whether a reader may be shown what a person said in a fact's citations: the fact's author, and
+ * anyone else only when the author showed it (`isShown`). A person's quote is said to one
+ * person's agent; it is not shared with the fact. The one place this is answered.
+ */
+export function mayHearQuote(
+  reader: string,
+  fact: Agreeable & Pick<Fact, "author" | "audienceId">,
+): boolean {
+  return fact.author === reader || isShown(fact, fact.audienceId);
 }
 
 /**
  * A classed citation as a result carries it, in the project it is shown in. `quoted` is whether
  * the reader may hear a person's quote (`mayHearQuote`); the writer of a fact always may.
  */
-export function citationView(entry: ClassedCitation, project: string, quoted = true): CitationView {
+export function citationView(
+  entry: ClassedCitation,
+  project: string,
+  quoted: boolean,
+): CitationView {
   return {
     ref: citationText(entry.citation),
     kind: entry.citation.kind,

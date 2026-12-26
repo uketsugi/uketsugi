@@ -201,7 +201,9 @@ export const FILTER_LINK =
 const DIALOG = {
   backdrop: "fixed inset-0 bg-black/40",
   popup:
-    "fixed top-1/2 left-1/2 w-[28rem] max-w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 space-y-4 rounded-lg border border-line bg-surface p-5 shadow-xl",
+    "fixed top-1/2 left-1/2 flex max-h-[calc(100dvh-2rem)] w-[28rem] max-w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 rounded-lg border border-line bg-surface p-5 shadow-xl",
+  /** What the change says and why it last failed: it scrolls when it is long, and the title and both buttons stay on screen. */
+  body: "min-h-0 space-y-4 overflow-y-auto overscroll-contain [overflow-wrap:anywhere]",
 } as const;
 
 export interface ConfirmDialogProps {
@@ -237,10 +239,14 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
       <AlertDialog.Portal>
         <AlertDialog.Backdrop forceRender className={DIALOG.backdrop} />
         <AlertDialog.Popup finalFocus={props.finalFocus} className={DIALOG.popup}>
-          <AlertDialog.Title className="text-base font-semibold">{props.title}</AlertDialog.Title>
-          <AlertDialog.Description>{props.children}</AlertDialog.Description>
-          {props.failure}
-          <div className="flex justify-end gap-2">
+          <AlertDialog.Title className="shrink-0 text-base font-semibold">
+            {props.title}
+          </AlertDialog.Title>
+          <div className={DIALOG.body} tabIndex={0}>
+            <AlertDialog.Description render={<div />}>{props.children}</AlertDialog.Description>
+            {props.failure}
+          </div>
+          <div className="flex shrink-0 justify-end gap-2">
             <AlertDialog.Close render={<Button />}>{props.keep}</AlertDialog.Close>
             <Button tone={change.tone} disabled={change.disabled} onClick={change.onClick}>
               {change.text}
@@ -271,6 +277,8 @@ interface ChangeDialogProps {
   readonly keep: string;
   /** The words of the button that makes the change. */
   readonly text: string;
+  /** `destroy` for what cannot be undone, which is the default. */
+  readonly tone?: "primary" | "destroy";
   readonly finalFocus?: ConfirmDialogProps["finalFocus"];
 }
 
@@ -278,7 +286,7 @@ interface ChangeDialogProps {
  * A change that cannot be undone, asked about before it is made: the dialog opens, shows why the
  * last try failed, and closes itself when the mutation succeeds.
  */
-export function ChangeDialog({ mutation, text, ...rest }: ChangeDialogProps) {
+export function ChangeDialog({ mutation, text, tone = "destroy", ...rest }: ChangeDialogProps) {
   const [open, setOpen] = useState(false);
   return (
     <ConfirmDialog
@@ -291,7 +299,7 @@ export function ChangeDialog({ mutation, text, ...rest }: ChangeDialogProps) {
       failure={mutation.isError ? <ErrorPanel error={mutation.error} /> : null}
       change={{
         text,
-        tone: "destroy",
+        tone,
         disabled: mutation.isPending,
         onClick: () => mutation.mutate(undefined, { onSuccess: () => setOpen(false) }),
       }}

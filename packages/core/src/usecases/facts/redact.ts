@@ -1,9 +1,8 @@
 import { eventBy, personActor } from "../../context.ts";
 import type { Caller } from "../../domain.ts";
 import { giveBackOf } from "../../facts/rulings.ts";
-import { notFound } from "../../failure.ts";
 import type { CorePorts } from "../../ports.ts";
-import { onHeldFacts } from "../../sharing.ts";
+import { onHeldFact } from "../../sharing.ts";
 import { settle } from "./place.ts";
 import { flagCiting, requireAuthor, visibleFact } from "./write.ts";
 
@@ -27,9 +26,7 @@ export async function redactFact(
   requireAuthor(caller, fact, "Only its author can redact it; flag it if it should not stand.");
   const by = { actor: personActor(caller), session: null };
   const who = { caller, project: fact.project, at: ports.clock.now() };
-  await onHeldFacts(ports, who, [fact.id], async (found, place) => {
-    const held = found.get(fact.id);
-    if (held === undefined) throw notFound("listed fact", input.id);
+  await onHeldFact(ports, who, fact.id, async (held, place) => {
     const { writes } = held;
     const owed = await giveBackOf(writes, held.fact);
     for (const id of await writes.facts.redact(fact.id)) {

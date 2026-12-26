@@ -205,7 +205,9 @@ describeOnEachEngine("two people on one server", (open) => {
     const next = await call<{ treatment: string }>(ann, "search_facts", {
       query: "webhooks retry",
     });
-    expect(next.text).toContain(`project: ${PROJECT} · used here, shared`);
+    expect(next.text).toContain(
+      `project: ${PROJECT} · project shared; each fact says who can see it`,
+    );
     expect(next.text).toContain("by you");
   });
 

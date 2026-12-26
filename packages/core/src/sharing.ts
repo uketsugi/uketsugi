@@ -27,9 +27,8 @@ import {
   type Task,
   type Treatment,
 } from "./domain.ts";
-import { citedBy } from "./facts/citations.ts";
-import { isLive } from "./facts/duplicates.ts";
-import { forbidden, unsupported } from "./failure.ts";
+import { citedBy, hasSource, isShown, restsOnWord } from "./facts/citations.ts";
+import { forbidden, notFound, unsupported } from "./failure.ts";
 import type { CorePorts } from "./ports.ts";
 import type { Unit, UnitWrites } from "./store-port.ts";
 
@@ -272,6 +271,20 @@ export function onHeldFacts<T>(
   });
 }
 
+/** Runs a write on one of a person's facts in one unit, the fact found where it is by then; a fact not there fails as not listed. */
+export async function onHeldFact<T>(
+  ports: Pick<CorePorts, "store">,
+  who: Who,
+  id: string,
+  work: (held: HeldFact, place: Place) => Promise<T>,
+): Promise<T> {
+  return onHeldFacts(ports, who, [id], async (found, place) => {
+    const held = found.get(id);
+    if (held === undefined) throw notFound("listed fact", id);
+    return work(held, place);
+  });
+}
+
 /** Which of these facts that the caller can see are the caller's own: what only their author may act on. */
 export async function ownFacts(
   ports: Pick<CorePorts, "store">,
@@ -288,6 +301,10 @@ export async function ownFacts(
  */
 export type Cited = {
   readonly citations: readonly ClassedCitation[];
+  /** The hashes a stored fact has: what its author agreed to show is counted only while they are one. */
+  readonly contentHash?: string;
+  readonly shownHash?: string | null;
+  readonly shownTo?: string | null;
   /** The session a model wrote it from, where a model did. */
   readonly digestSession?: string | null;
   readonly status?: Fact["status"];
@@ -305,8 +322,13 @@ export type Cited = {
  */
 export type HeldBack = Exclude<PrivateBecause, "project">;
 
-function hasSource(fact: Cited): boolean {
-  return fact.citations.some((entry) => entry.class === "checkable");
+/** Finds which of the given facts are in a fact's author's own audience. */
+export type OwnAlone = (ids: readonly string[]) => Promise<readonly Fact[]>;
+
+/** Whether the fact's author agreed to show it as it now stands to the audience `to`. */
+function agreedTo(fact: Cited, to: string): boolean {
+  const { contentHash, shownHash = null, shownTo = null } = fact;
+  return contentHash !== undefined && isShown({ contentHash, shownHash, shownTo }, to);
 }
 
 /**
@@ -322,7 +344,7 @@ function modelAlone(fact: Cited, behind: readonly Fact[]): boolean {
 }
 
 /**
- * Why a fact nothing has replaced is not one other people may be shown, or null when it is: the
+ * Why a fact nothing has replaced is not one other people may be shown in the audience `to`, or null when it is: the
  * one rule of what is shared in a project its person shares, for where a fact lands, for every
  * move, and for what the dashboard tells its author. `behind` is every fact it replaced, and
  * `ownAlone` finds which of the given facts are in its author's own audience.
@@ -335,58 +357,18 @@ function modelAlone(fact: Cited, behind: readonly Fact[]): boolean {
 export async function heldBack(
   fact: Cited,
   behind: readonly Fact[],
-  ownAlone: (ids: readonly string[]) => Promise<readonly Fact[]>,
+  ownAlone: OwnAlone,
+  to: string,
 ): Promise<HeldBack | null> {
+  const told = (one: Cited): boolean => agreedTo(one, to) && restsOnWord(one);
   if (modelAlone(fact, behind)) return "model_unchecked";
-  if (!hasSource(fact)) return "no_source";
+  if (!hasSource(fact) && !told(fact)) return "no_source";
   const within = new Set(behind.map((member) => member.id));
   const cited = citedBy(fact.citations).filter((id) => !within.has(id));
   if (cited.length > 0 && (await ownAlone(cited)).length > 0) return "cites_private";
-  return behind.every((member) => member.claim === null || hasSource(member))
-    ? null
-    : "merged_word";
-}
-
-/**
- * Why a fact is the reader's alone, as a page or a result tells them: read outside any unit, by
- * the rule that placed it. Null for a fact others see, one something has replaced (it goes where
- * the fact that replaced it goes), and on a host with one person, where nothing is asked.
- */
-export async function privateBecause(
-  ports: Pick<CorePorts, "store">,
-  reader: Caller,
-  fact: Fact,
-): Promise<PrivateBecause | null> {
-  const alone = fact.audienceId === reader.privateAudienceId;
-  if (!canShare(reader) || !alone || !isLive(fact)) return null;
-  if ((await standingOf(ports, reader, fact.project)).treatment !== "shared") return "project";
-  const { facts } = ports.store;
-  const mine = { orgId: reader.orgId, audienceIds: [reader.privateAudienceId] };
-  return heldBack(fact, await facts.behind(mine, fact.id), (ids) => facts.getMany(mine, ids));
-}
-
-/**
- * Who can see a fact, as a result that stores or shows it says on a server with several people:
- * a project's treatment says what its person shares there, not where one fact is. Nothing on a
- * host with one person.
- */
-export async function seenBy(
-  ports: Pick<CorePorts, "store">,
-  reader: Caller,
-  id: string,
-): Promise<{
-  audience?: "private" | "shared";
-  group?: string;
-  private_because?: PrivateBecause;
-}> {
-  if (!canShare(reader)) return {};
-  const fact = await ports.store.facts.get(scopeOf(reader), id);
-  if (fact === null) return {};
-  const group = groupOf(reader, fact);
-  // `everyone` is the group a server always had, and is not named.
-  if (group !== null) return { audience: "shared", ...namedGroup(group) };
-  const because = await privateBecause(ports, reader, fact);
-  return { audience: "private", ...(because === null ? {} : { private_because: because }) };
+  // What a duplicate merged into it rests on is shown with it, so it needs the same agreement.
+  const words = behind.filter((member) => member.claim !== null && !hasSource(member));
+  return words.every(told) && (words.length === 0 || agreedTo(fact, to)) ? null : "merged_word";
 }
 
 /** Where a new task lands. A step of an agent's own plan is always the person's alone. */

@@ -100,11 +100,12 @@ export type PromptName = keyof typeof PROMPT_DESCRIPTIONS;
 
 /**
  * How every result says its caller's person treats the project. `private` is the text the
- * recording runs measured, and what a host with one person always says.
+ * recording runs measured, and what a host with one person always says. `shared` says only that
+ * the project is shared: where a fact can be seen is said of that fact, in the result that names it.
  */
 export const TREATMENT_TEXT = {
   private: "used here, private",
-  shared: "used here, shared",
+  shared: "project shared; each fact says who can see it",
 } as const;
 
 /**

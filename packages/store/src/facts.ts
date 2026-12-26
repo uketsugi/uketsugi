@@ -15,7 +15,17 @@ import {
 } from "@uketsugi/core";
 import { sql, type InferResult, type RawBuilder } from "kysely";
 import { behindOf, headsIn } from "./chain.ts";
-import { live, Repo, scoped, toBytes, UnitRepo, uuidsOf, vectorUnder, type Db } from "./codec.ts";
+import {
+  live,
+  NOT_SHOWN,
+  Repo,
+  scoped,
+  toBytes,
+  UnitRepo,
+  uuidsOf,
+  vectorUnder,
+  type Db,
+} from "./codec.ts";
 import { writeDerived } from "./derived.ts";
 import { forgetTaken, redactFacts } from "./redaction.ts";
 import { toEvent } from "./review.ts";
@@ -37,6 +47,9 @@ function factsIn(db: Db, scope: ReadScope) {
       "author",
       "contentHash",
       "claimHash",
+      "shownHash",
+      "shownTo",
+      "shownAt",
       "supersededBy",
       "createdAt",
       "updatedAt",
@@ -53,6 +66,7 @@ function toFact(row: InferResult<ReturnType<typeof factsIn>>[number]): Fact {
     citations: row.citations ?? [],
     contentHash: toHex(row.contentHash),
     claimHash: toHex(row.claimHash),
+    shownHash: row.shownHash === null ? null : toHex(row.shownHash),
   };
 }
 
@@ -77,6 +91,8 @@ function textColumns(content: FactContent) {
     citations: JSON.stringify(content.citations),
     contentHash: toBytes(content.contentHash),
     claimHash: toBytes(content.claimHash),
+    // New words are not what the author agreed to show.
+    ...NOT_SHOWN,
   };
 }
 
@@ -200,6 +216,32 @@ export class SqlUnitFacts extends UnitRepo implements UnitFacts {
       .executeTakeFirst();
     this.mustHold(id, changed);
     await writeDerived(this.db, this.target.orgId, [id], { citedFacts: change.citedFacts });
+  }
+
+  async show(ids: readonly string[], to: string, at: Date): Promise<void> {
+    const found = uuidsOf(ids);
+    if (found.length === 0) return;
+    await this.db
+      .updateTable("facts")
+      .set({ shownHash: sql<Uint8Array>`content_hash`, shownTo: to, shownAt: at })
+      .where(scoped(this.scope))
+      .where("id", "in", found)
+      .execute();
+  }
+
+  async hide(id: string): Promise<void> {
+    const chain = await behindOf(this.db, this.scope, [id]);
+    if (chain.length === 0) return;
+    await this.db
+      .updateTable("facts")
+      .set(NOT_SHOWN)
+      .where(scoped(this.scope))
+      .where(
+        "id",
+        "in",
+        chain.map((fact) => fact.id),
+      )
+      .execute();
   }
 
   async supersede(id: string, by: string): Promise<void> {

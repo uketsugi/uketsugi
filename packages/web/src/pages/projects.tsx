@@ -55,7 +55,7 @@ const ASK: Record<Treatment, { title: string; body: (group?: string) => string; 
     shared: {
       title: "Share this project?",
       body: (group) =>
-        `Your facts here with a citation that can be looked up, and your tasks that are not steps of a plan, become visible to ${withWhom(group)}, under your name. That includes the ones you have already published. A fact stays yours alone while it has no such citation, while a duplicate merged into it has none, or while it cites a fact of yours that others cannot see; open the fact and it says which. You can take it back.`,
+        `Your facts here with a citation that can be looked up, and your tasks that are not steps of a plan, become visible to ${withWhom(group)}, under your name. That includes the ones you have already published. A fact stays yours alone while it has no such citation, while a duplicate merged into it has none, or while it cites a fact of yours that others cannot see; open the fact and it says which. What you told your agents stays private, even here. To show one of those facts, open it and choose to show it. You can take it back.`,
       confirm: "Share the project",
     },
     private: {

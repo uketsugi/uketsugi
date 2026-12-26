@@ -133,6 +133,10 @@ export interface Database {
     author: string;
     contentHash: Bytes;
     claimHash: Bytes;
+    /** The content hash the author agreed to show to others; counts while it is the fact's own. */
+    shownHash: Bytes | null;
+    shownTo: string | null;
+    shownAt: Date | null;
     supersededBy: string | null;
     /** A halfvec, written in its text form `[1,2,…]`. */
     vector: string | null;
