@@ -18,6 +18,7 @@ import { GROUPS_0009 } from "./migrations/0009_groups.ts";
 import { PERSON_SPEND_0010 } from "./migrations/0010_person_spend.ts";
 import { DEFERRABLE_KEYS_0011 } from "./migrations/0011_deferrable_keys.ts";
 import { SHOWN_0012 } from "./migrations/0012_shown.ts";
+import { ADDED_0013 } from "./migrations/0013_added.ts";
 
 /**
  * Every migration, by the name it is recorded under. `0001_init.3` is the schema 0.1.0 released:
@@ -36,6 +37,7 @@ export const MIGRATIONS: Record<string, Migration> = {
   "0010_person_spend": PERSON_SPEND_0010,
   "0011_deferrable_keys": DEFERRABLE_KEYS_0011,
   "0012_shown": SHOWN_0012,
+  "0013_added": ADDED_0013,
 };
 
 /**

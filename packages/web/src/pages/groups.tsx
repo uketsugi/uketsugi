@@ -36,6 +36,7 @@ import {
   TextBox,
 } from "../ui.tsx";
 import { ChangeDialog } from "../dialog.tsx";
+import { ADMINISTRATOR_CAN, Additions } from "./group-additions.tsx";
 
 type Group = GroupList["groups"][number];
 
@@ -184,6 +185,7 @@ function GroupCard({ group, data, signsIn }: { group: Group; data: GroupList; si
             </li>
           ))}
         </ul>
+        <Additions group={group} />
         {data.administrator ? <Add group={group} people={data.people} /> : null}
       </div>
     </Card>
@@ -395,9 +397,12 @@ function Listed({ data }: { data: GroupList }) {
           }
         />
       ) : (
-        data.groups.map((group) => (
-          <GroupCard key={group.name} group={group} data={data} signsIn={signsIn} />
-        ))
+        <>
+          <p className="text-ink-muted">{ADMINISTRATOR_CAN}</p>
+          {data.groups.map((group) => (
+            <GroupCard key={group.name} group={group} data={data} signsIn={signsIn} />
+          ))}
+        </>
       )}
       {data.administrator ? (
         <div className="space-y-4">

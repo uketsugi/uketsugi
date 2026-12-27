@@ -163,6 +163,26 @@ describe("Plan", () => {
     expect(sent[0]?.csrf).toBe(session.csrf);
   });
 
+  it("says that on a Team plan the day's reads and writes are the whole team's, and names nobody", async () => {
+    api.use(answer("/api/capabilities", selling), answer("/api/billing", TEAM));
+    open("/plan");
+    expect(await screen.findByText("Facts and tasks you hold")).toBeTruthy();
+    expect(screen.getByText("Reads today, your whole team")).toBeTruthy();
+    expect(screen.getByText("Writes today, your whole team")).toBeTruthy();
+    expect(screen.getByText(/counted for your whole team together, and name nobody/)).toBeTruthy();
+    expect(screen.getByText("Facts and tasks you hold")).toBeTruthy();
+  });
+
+  it("calls the day's reads and writes the person's own on a plan of their own", async () => {
+    api.use(
+      answer("/api/capabilities", selling),
+      answer("/api/billing", { ...TEAM, plan: { ...TEAM.plan, held_by: "person" } }),
+    );
+    open("/plan");
+    expect(await screen.findByText("Reads today")).toBeTruthy();
+    expect(screen.queryByText(/whole team/)).toBeNull();
+  });
+
   it("shows a team's administrator the people beside the seats, and says nothing of empty seats while they are all in use", async () => {
     api.use(answer("/api/capabilities", selling), answer("/api/billing", TEAM));
     open("/plan");
@@ -211,7 +231,7 @@ describe("Plan", () => {
     expect(await screen.findByText("Your payment did not go through.")).toBeTruthy();
     expect(screen.queryByText(/It renews on/)).toBeNull();
     // The label is a column only from the small breakpoint up; below it label and figure stack.
-    const label = screen.getByText("Reads today");
+    const label = screen.getByText("Reads today, your whole team");
     expect(label.className).toContain("sm:w-56");
     expect(label.className).not.toMatch(/(^|\s)w-56/);
     expect(label.parentElement?.className).toContain("flex-col");

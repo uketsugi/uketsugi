@@ -140,9 +140,21 @@ function Standing({ page }: { page: BillingPage }) {
 
 function Used({ page }: { page: BillingPage }) {
   const { used, limits } = page;
+  // On a plan of the organization the day's reads and writes are the whole team's, counted together.
+  const team = page.plan.held_by === "organization";
   const rows: [string, number, number, string][] = [
-    ["Reads today", used.reads_today, limits.reads, "reads"],
-    ["Writes today", used.writes_today, limits.writes, "writes"],
+    [
+      team ? "Reads today, your whole team" : "Reads today",
+      used.reads_today,
+      limits.reads,
+      "reads",
+    ],
+    [
+      team ? "Writes today, your whole team" : "Writes today",
+      used.writes_today,
+      limits.writes,
+      "writes",
+    ],
     ["Facts and tasks you hold", used.stored, limits.stored, "stored"],
   ];
   return (
@@ -159,6 +171,12 @@ function Used({ page }: { page: BillingPage }) {
             </div>
           ))}
         </dl>
+        {team ? (
+          <p className="text-ink-muted">
+            The day’s reads and writes are counted for your whole team together, and name nobody.
+            What you hold is yours alone.
+          </p>
+        ) : null}
         <p className="text-ink-muted">
           The day’s reads and writes start again at {new Date(page.day_resets_at).toUTCString()}.
         </p>

@@ -34,6 +34,26 @@ export const RETENTION = [
     kept: "Only a token's hash is kept, until the account is deleted.",
   },
   {
+    what: "Confirmations, rulings and flags",
+    kept: "Kept with the fact or task they are about, and deleted with it. Your confirmations of other people’s facts are deleted with your account.",
+  },
+  {
+    what: "Your projects and how each is treated",
+    kept: "Kept until you delete the project or your account.",
+  },
+  {
+    what: "Groups and who is in them",
+    kept: "Kept until you leave the group or delete your account. Who was added to a group, by whom and when, is kept with it.",
+  },
+  {
+    what: "Invitation links",
+    kept: "Only a link's hash is kept, with the id of the person who made it and when it was made and used. A link works once and for seven days; no timer deletes the record, and deleting the account of the person who made it leaves only an id that names nobody.",
+  },
+  {
+    what: "Your account",
+    kept: "Your name and the identifier you sign in with are kept until you delete the account. Then an id and a one-way hash of that identifier stay, so that the account cannot be opened again.",
+  },
+  {
     what: "Totals of language-model use",
     kept: "Counts of tokens, each with the id of the person whose session it was for and no text, kept for seven days. Deleting the account takes the id off them.",
   },
@@ -49,3 +69,33 @@ export const AFTER_DELETION = [
 /** What the open edition says of backups. */
 export const LOCAL_BACKUPS =
   "A backup is a file you make with `ukt backup` and keep on your own disk. Deleting a project or a fact does not reach it, and restoring one brings back what it held.";
+
+/**
+ * What each table of the store is kept under, by the `what` of the line of `RETENTION` that says
+ * how long it is kept: a test holds this list to the tables the store makes, so that a table added
+ * later holding something of a person is a line that is said and not a record left unmentioned.
+ */
+export const KEPT_UNDER = {
+  facts: "Facts, tasks and the notes on them",
+  tasks: "Facts, tasks and the notes on them",
+  task_notes: "Facts, tasks and the notes on them",
+  fact_idents: "Facts, tasks and the notes on them",
+  cited_facts: "Facts, tasks and the notes on them",
+  outbox: "Facts, tasks and the notes on them",
+  events: "The log of who did what",
+  rulings: "Confirmations, rulings and flags",
+  flags: "Confirmations, rulings and flags",
+  confirmations: "Confirmations, rulings and flags",
+  sessions: "A session's note",
+  session_turns: "What you and an agent said, kept for a language model to read",
+  projects: "Your projects and how each is treated",
+  project_names: "Your projects and how each is treated",
+  project_choices: "Your projects and how each is treated",
+  audiences: "Groups and who is in them",
+  audience_head: "Groups and who is in them",
+  audience_members: "Groups and who is in them",
+  invitations: "Invitation links",
+  principals: "Your account",
+  credentials: "Tokens",
+  model_spend: "Totals of language-model use",
+} as const;

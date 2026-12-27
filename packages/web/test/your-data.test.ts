@@ -9,8 +9,9 @@ import {
 import { screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
-import { hostedCapabilities, session } from "./fixtures.ts";
+import { capabilities, hostedCapabilities, session } from "./fixtures.ts";
 import { answer, api, mockApi, open, violations } from "./support.ts";
+import type { BillingPage } from "@uketsugi/contracts";
 
 const HELD: AccountContents = {
   facts: 12,
@@ -130,5 +131,100 @@ describe("Your data", () => {
     open("/your-data");
     await screen.findByRole("region", { name: "Delete your account" });
     expect(screen.queryByRole("region", { name: "Teams you are no longer in" })).toBeNull();
+  });
+});
+
+const PAYING = {
+  ...hostedCapabilities,
+  features: { ...capabilities.features, billing: true },
+  data: {
+    ...hostedCapabilities.data,
+    also_kept: [
+      { what: "Payment records", kept: "Stripe's customer id, until you delete the account." },
+    ],
+  },
+};
+
+const PLAN = {
+  id: "free",
+  name: "Free",
+  price_cents: 0,
+  per_seat: false,
+  seats: 1,
+  min_seats: 1,
+  held_by: "person",
+} as const;
+
+const paid = (held_by: "person" | "organization", people: number): BillingPage =>
+  ({
+    plan: PLAN,
+    people,
+    subscription: {
+      name: held_by === "person" ? "Personal" : "Team",
+      held_by,
+      amount_cents: 1200,
+      renews_at: null,
+      ends_at: null,
+      payment_failed: false,
+      can_manage: true,
+    },
+    other_subscription: null,
+    offers: [],
+  }) as unknown as BillingPage;
+
+/** The question as the person reads it before they press, opened on the Your data page. */
+async function question(billing: BillingPage | null) {
+  api.use(
+    answer("/api/capabilities", PAYING),
+    answer("/api/account/contents", HELD),
+    answer("/api/billing", billing ?? paid("person", 1)),
+  );
+  const user = open("/your-data");
+  const card = within(await screen.findByRole("region", { name: "Delete your account" }));
+  await user.type(
+    await card.findByLabelText("The words that delete the account"),
+    "delete my account",
+  );
+  const trigger = card.getByRole("button", { name: "Delete my account…" });
+  await waitFor(() => expect((trigger as HTMLButtonElement).disabled).toBe(false));
+  await user.click(trigger);
+  return screen.findByRole("alertdialog", { name: "Delete your account?" });
+}
+
+describe("what deleting the account does to what a person pays", () => {
+  mockApi();
+
+  it("says a plan of their own ends with the account and that nothing is given back", async () => {
+    const text = (await question(paid("person", 1))).textContent ?? "";
+    expect(text).toContain("Your Personal plan ends with the account, at once");
+    expect(text).toContain("Nothing is given back for the part of the month you have paid for");
+  });
+
+  it("says the organization's Team plan ends too where they are the only person in it", async () => {
+    const text = (await question(paid("organization", 1))).textContent ?? "";
+    expect(text).toContain("Your organization’s Team plan ends with the account");
+  });
+
+  it("says nothing of payments to a member of a team, who pays nothing of its plan", async () => {
+    const text = (await question(paid("organization", 3))).textContent ?? "";
+    expect(text).not.toMatch(/plan ends|given back/);
+  });
+
+  it("says nothing of payments to a person who pays for nothing", async () => {
+    const free = { ...paid("person", 1), subscription: null } as unknown as BillingPage;
+    const text = (await question(free)).textContent ?? "";
+    expect(text).not.toMatch(/plan ends|given back/);
+    expect(text).toContain("This cannot be undone");
+  });
+
+  it("lists what only this edition keeps beside what every server keeps, and the open edition lists none", async () => {
+    api.use(answer("/api/capabilities", PAYING), answer("/api/account/contents", HELD));
+    open("/your-data");
+    // What every server keeps is there once the page has its answers; then what this edition adds.
+    expect(await screen.findByText("Tokens")).toBeTruthy();
+    expect(screen.queryByText("Payment records")).not.toBeNull();
+    expect(
+      screen.queryByText("Stripe's customer id, until you delete the account."),
+    ).not.toBeNull();
   });
 });

@@ -1241,6 +1241,19 @@
               "backups": {
                 "type": "string",
                 "description": "What this edition says of its backups, and what a deletion does not reach in them."
+              },
+              "also_kept": {
+                "type": "array",
+                "description": "What only this edition keeps of a person, each kind of record and how long, beside the lines every server says (counts of use and payment records, for the hosted service). Absent where it keeps nothing more.",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "what": { "type": "string" },
+                    "kept": { "type": "string" }
+                  },
+                  "required": ["what", "kept"],
+                  "additionalProperties": false
+                }
               }
             },
             "required": ["delete_account", "backups"],
@@ -3327,6 +3340,20 @@
           "type": "array",
           "items": {
             "$ref": "#/$defs/apiMember"
+          }
+        },
+        "additions": {
+          "type": "array",
+          "description": "Who the administrator put in the group after it was made, by whom and when, oldest first, for the people already in it to read: the administrator can add themselves to any group and read what is shared there. Absent where nobody was.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "person": { "$ref": "#/$defs/apiMember" },
+              "by": { "$ref": "#/$defs/apiMember" },
+              "at": { "type": "string", "format": "date-time" }
+            },
+            "required": ["person", "by", "at"],
+            "additionalProperties": false
           }
         }
       },

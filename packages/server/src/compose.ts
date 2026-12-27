@@ -115,7 +115,11 @@ export interface Edition {
    * its backups beside it. Left out, the edition has no such route: the person who runs the
    * server holds the data and ends it.
    */
-  readonly personalData?: { readonly backups: string };
+  readonly personalData?: {
+    readonly backups: string;
+    /** What only this edition keeps of a person, each kind and how long, said beside what every server says. */
+    readonly kept?: readonly { readonly what: string; readonly kept: string }[];
+  };
   /**
    * The routes under `/api/billing`, where the edition sells plans: what a person is on and what
    * they may buy, and the way to the payment provider's pages. Left out, the edition sells none,

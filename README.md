@@ -479,6 +479,11 @@ Each kind of record is kept as follows.
 - **What you and an agent said, kept for a language model to read.** Deleted once the model has read it, or when you remove the session's note.
 - **The log of who did what.** Holds ids, kinds and hashes and no text. The entries about a record are deleted with it.
 - **Tokens.** Only a token's hash is kept, until the account is deleted.
+- **Confirmations, rulings and flags.** Kept with the fact or task they are about, and deleted with it. Your confirmations of other people’s facts are deleted with your account.
+- **Your projects and how each is treated.** Kept until you delete the project or your account.
+- **Groups and who is in them.** Kept until you leave the group or delete your account. Who was added to a group, by whom and when, is kept with it.
+- **Invitation links.** Only a link's hash is kept, with the id of the person who made it and when it was made and used. A link works once and for seven days; no timer deletes the record, and deleting the account of the person who made it leaves only an id that names nobody.
+- **Your account.** Your name and the identifier you sign in with are kept until you delete the account. Then an id and a one-way hash of that identifier stay, so that the account cannot be opened again.
 - **Totals of language-model use.** Counts of tokens, each with the id of the person whose session it was for and no text, kept for seven days. Deleting the account takes the id off them.
 
 A backup is a file you make with `ukt backup` and keep on your own disk. Deleting a project or a fact does not reach it, and restoring one brings back what it held.

@@ -362,6 +362,9 @@ export async function capabilityDescriptor(
     data: {
       delete_account: edition.personalData !== undefined,
       backups: edition.personalData?.backups ?? LOCAL_BACKUPS,
+      ...(edition.personalData?.kept === undefined
+        ? {}
+        : { also_kept: [...edition.personalData.kept] }),
     },
   };
 }

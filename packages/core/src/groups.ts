@@ -48,12 +48,24 @@ async function viewOf(
   caller: Caller,
   group: GroupMembers,
 ): Promise<GroupChanged["group"]> {
-  const names = await ports.store.directory.names(caller.orgId, group.members);
+  const named = [...group.members, ...(group.additions ?? []).map((one) => one.by)];
+  const names = await ports.store.directory.names(caller.orgId, named);
   const nameOf = (id: string) => shownTo(caller, id, names.get(id) ?? id);
+  const added = group.additions ?? [];
+  const known = (id: string) => ({ id, name: nameOf(id) });
   return {
     name: group.name,
     mine: group.members.includes(caller.principalId),
-    members: group.members.map((id) => ({ id, name: nameOf(id) })),
+    members: group.members.map(known),
+    ...(added.length === 0
+      ? {}
+      : {
+          additions: added.map((one) => ({
+            person: known(one.person),
+            by: known(one.by),
+            at: one.at.toISOString(),
+          })),
+        }),
   };
 }
 
@@ -195,7 +207,10 @@ export function addToGroup(
 ): Promise<GroupChanged> {
   const names = { group: groupName, person: input.person };
   return changeGroup(ports, caller, names, (group, person) =>
-    ports.store.directory.addMember(caller.orgId, group.id, person),
+    ports.store.directory.addMember(caller.orgId, group.id, person, {
+      by: caller.principalId,
+      at: ports.clock.now(),
+    }),
   );
 }
 

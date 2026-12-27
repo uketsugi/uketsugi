@@ -8,7 +8,7 @@ import type { CapabilityDescriptor, DashboardSession } from "@uketsugi/contracts
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { Link, Outlet, useLocation } from "@tanstack/react-router";
 import { cx } from "class-variance-authority";
-import { CircleAlert, CircleCheck } from "lucide-react";
+import { CircleAlert, CircleCheck, Menu, X } from "lucide-react";
 import {
   createContext,
   use,
@@ -73,7 +73,7 @@ const NAV_LINK =
 function Navigation({ billing }: { billing: boolean }) {
   return (
     <nav aria-label="Pages" className="flex-1 space-y-4 px-3">
-      <p className="flex items-center gap-2 px-3 pt-4 text-base font-semibold">
+      <p className="hidden items-center gap-2 px-3 pt-4 text-base font-semibold md:flex">
         <span aria-hidden className="size-4 rounded-sm bg-accent" />
         uketsugi
       </p>
@@ -139,6 +139,57 @@ function TopBar({ edition }: { edition: string | undefined }) {
   );
 }
 
+/**
+ * On a phone the page comes first: the menu is one button above it, which says whether it is open
+ * and opens the navigation by touch, keyboard or screen reader. It is open only on request, closes
+ * on a choice or on Escape (the focus goes back to its button), and never traps the focus. Wide
+ * enough, it is the sidebar it always was.
+ */
+function Sidebar({
+  billing,
+  server,
+}: {
+  billing: boolean;
+  server: CapabilityDescriptor | undefined;
+}) {
+  const [open, setOpen] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  const pathname = useLocation({ select: (location) => location.pathname });
+  useEffect(() => setOpen(false), [pathname]);
+  const Icon = open ? X : Menu;
+  return (
+    <div
+      className="flex shrink-0 flex-col border-line bg-sidebar max-md:border-b md:w-56 md:border-r"
+      onKeyDown={(event) => {
+        if (event.key !== "Escape" || !open) return;
+        setOpen(false);
+        button.current?.focus();
+      }}
+    >
+      <div className="flex h-12 items-center justify-between px-3 md:hidden">
+        <p aria-hidden className="flex items-center gap-2 text-base font-semibold">
+          <span aria-hidden className="size-4 rounded-sm bg-accent" />
+          uketsugi
+        </p>
+        <Button
+          ref={button}
+          size="sm"
+          aria-expanded={open}
+          aria-controls="site-menu"
+          onClick={() => setOpen(!open)}
+        >
+          <Icon aria-hidden className="size-4" />
+          Menu
+        </Button>
+      </div>
+      <div id="site-menu" className={cx("flex-1 flex-col", open ? "flex" : "hidden md:flex")}>
+        <Navigation billing={billing} />
+        <InstallState server={server} />
+      </div>
+    </div>
+  );
+}
+
 function Shell() {
   const server = useQuery(capabilitiesQuery).data;
   const pathname = useLocation({ select: (location) => location.pathname });
@@ -162,10 +213,7 @@ function Shell() {
       >
         Skip to the page
       </a>
-      <div className="flex shrink-0 flex-col border-line bg-sidebar max-md:border-b md:w-56 md:border-r">
-        <Navigation billing={server?.features.billing === true} />
-        <InstallState server={server} />
-      </div>
+      <Sidebar billing={server?.features.billing === true} server={server} />
       <div className="flex min-w-0 flex-1 flex-col">
         <TopBar edition={server?.edition} />
         <main id="main" ref={main} tabIndex={-1} className="flex-1 px-6 py-6 outline-none lg:px-8">

@@ -12,3 +12,7 @@ export function endsWords(at: string, now: Date = new Date()): string {
     date <= now ? "ended" : days === 0 ? "less than a day left" : `${count(days, "day")} left`;
   return `${format(date, "d MMMM yyyy, HH:mm")} (${left})`;
 }
+
+/** The calendar day, as a person reads it. */
+export const dayOf = (at: string) =>
+  new Date(at).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });

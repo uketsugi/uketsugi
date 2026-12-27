@@ -1,4 +1,4 @@
-import { EVERYONE, type Group } from "@uketsugi/core";
+import { EVERYONE, type Addition, type Group } from "@uketsugi/core";
 import { sql, type Selectable } from "kysely";
 import type { Db } from "./codec.ts";
 import type { Database } from "./schema.ts";
@@ -95,10 +95,12 @@ export async function addMembers(
   orgId: string,
   groupId: string,
   person?: string,
+  added?: Addition,
 ): Promise<void> {
   const only = person === undefined ? sql`` : sql`and id = ${person}`;
-  await sql`insert into audience_members (org_id, audience_id, principal_id)
-    select org_id, ${groupId}::uuid, id from principals
+  await sql`insert into audience_members (org_id, audience_id, principal_id, added_by, added_at)
+    select org_id, ${groupId}::uuid, id, ${added?.by ?? null}::uuid, ${added?.at ?? null}::timestamptz
+    from principals
     where org_id = ${orgId} and removed_at is null ${only}
     on conflict do nothing`.execute(db);
 }

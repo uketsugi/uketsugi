@@ -104,6 +104,31 @@ describe("the shell and sign-in", () => {
     expect(document.title).toBe("Activity · Uketsugi");
   });
 
+  it("has a menu button that says whether the menu is open, opens it, closes it on Escape with the focus back on the button, and closes it on a choice", async () => {
+    const user = open("/facts");
+    await screen.findByRole("heading", { name: "Facts", level: 1 });
+    const button = screen.getByRole("button", { name: "Menu" });
+    const menu = document.getElementById("site-menu") as HTMLElement;
+    expect(button.getAttribute("aria-controls")).toBe("site-menu");
+    // Closed, the menu is not drawn on a phone (`hidden`) and is drawn beside the page from md up.
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+    expect(menu.className).toContain("hidden md:flex");
+    await user.click(button);
+    expect(button.getAttribute("aria-expanded")).toBe("true");
+    expect(menu.className).not.toContain("hidden");
+    // The focus is not taken from the person, and Escape gives it back to the button.
+    screen.getByRole("link", { name: "Activity" }).focus();
+    await user.keyboard("{Escape}");
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(button);
+    // A choice closes it, and the new page takes the focus as before.
+    await user.click(button);
+    await user.click(screen.getByRole("link", { name: "Activity" }));
+    expect(await screen.findByRole("heading", { name: "Activity", level: 1 })).toBeTruthy();
+    await waitFor(() => expect(button.getAttribute("aria-expanded")).toBe("false"));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("main")));
+  });
+
   it("signs out with the CSRF value and shows the signed-out page", async () => {
     const sent: (string | null)[] = [];
     api.use(

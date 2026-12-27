@@ -1240,6 +1240,13 @@ export interface CapabilityDescriptor {
      * What this edition says of its backups, and what a deletion does not reach in them.
      */
     backups: string;
+    /**
+     * What only this edition keeps of a person, each kind of record and how long, beside the lines every server says (counts of use and payment records, for the hosted service). Absent where it keeps nothing more.
+     */
+    also_kept?: {
+      what: string;
+      kept: string;
+    }[];
   };
 }
 /**
@@ -1800,6 +1807,14 @@ export interface ApiGroup {
    */
   mine: boolean;
   members: ApiMember[];
+  /**
+   * Who the administrator put in the group after it was made, by whom and when, oldest first, for the people already in it to read: the administrator can add themselves to any group and read what is shared there. Absent where nobody was.
+   */
+  additions?: {
+    person: ApiMember;
+    by: ApiMember;
+    at: string;
+  }[];
 }
 /**
  * A person of the organization, as a group lists them.

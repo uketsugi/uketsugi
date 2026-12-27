@@ -1,4 +1,5 @@
 import type {
+  Addition,
   Caller,
   Credential,
   CredentialKind,
@@ -184,7 +185,7 @@ export class SqlDirectory extends ExtendedRepo implements DirectoryRepo {
       .innerJoin("principals as p", (join) =>
         join.onRef("p.orgId", "=", "m.orgId").onRef("p.id", "=", "m.principalId"),
       )
-      .select(["m.audienceId", "p.id"])
+      .select(["m.audienceId", "p.id", "m.addedBy", "m.addedAt"])
       .where("m.orgId", "=", orgId)
       .where("p.removedAt", "is", null)
       .orderBy("p.id")
@@ -197,6 +198,13 @@ export class SqlDirectory extends ExtendedRepo implements DirectoryRepo {
               id: group.id,
               name: group.name,
               members: members.filter((row) => row.audienceId === group.id).map((row) => row.id),
+              additions: members
+                .flatMap((row) =>
+                  row.audienceId === group.id && row.addedBy !== null && row.addedAt !== null
+                    ? [{ person: row.id, by: row.addedBy, at: row.addedAt }]
+                    : [],
+                )
+                .sort((a, b) => a.at.getTime() - b.at.getTime()),
             },
           ],
     );
@@ -214,8 +222,8 @@ export class SqlDirectory extends ExtendedRepo implements DirectoryRepo {
     );
   }
 
-  addMember(orgId: string, groupId: string, principalId: string): Promise<void> {
-    return addMembers(this.db, orgId, groupId, principalId);
+  addMember(orgId: string, groupId: string, principalId: string, added?: Addition): Promise<void> {
+    return addMembers(this.db, orgId, groupId, principalId, added);
   }
 
   removeMember(orgId: string, groupId: string, principalId: string): Promise<void> {

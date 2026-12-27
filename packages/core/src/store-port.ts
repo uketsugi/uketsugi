@@ -649,8 +649,20 @@ export interface ProjectsRepo {
 }
 
 /** A group and the ids of the people in it. */
+/** Who put a person in a group, and when. */
+export interface Addition {
+  readonly by: string;
+  readonly at: Date;
+}
+
 export interface GroupMembers extends Group {
   readonly members: readonly string[];
+  /** Who was put in the group by whom and when, after it was made: oldest first. */
+  readonly additions?: readonly {
+    readonly person: string;
+    readonly by: string;
+    readonly at: Date;
+  }[];
 }
 
 /** An invitation to store: the secret in its link is kept only as its SHA-256, in hex. */
@@ -712,7 +724,13 @@ export interface DirectoryRepo {
   /** Makes a group, with its head row; false when the organization has one of that name. */
   createGroup(orgId: string, group: Group): Promise<boolean>;
   /** Makes a person of the organization a member of a group; one who is a member already stays one. */
-  addMember(orgId: string, groupId: string, principalId: string): Promise<void>;
+  addMember(
+    orgId: string,
+    groupId: string,
+    principalId: string,
+    /** Who adds them and when, where it is somebody putting them in a group that was made before: kept, and read by the group's people. */
+    added?: Addition,
+  ): Promise<void>;
   /**
    * Takes a person out of a group: they no longer see what it holds, and a project of theirs that
    * was shared with it is private for them again. What they published there stays.

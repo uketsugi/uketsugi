@@ -8,13 +8,16 @@ import {
   DELETE_ACCOUNT_WORDS,
   RETENTION,
   type AccountContents,
+  type BillingPage,
+  type CapabilityDescriptor,
 } from "@uketsugi/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { accountContentsQuery, capabilitiesQuery, deleteAccount } from "../api.ts";
+import { accountContentsQuery, billingQuery, capabilitiesQuery, deleteAccount } from "../api.ts";
 import { Page, useChange } from "../shell.tsx";
 import { Button, Card, count, QueryState, TextBox } from "../ui.tsx";
 import { ChangeDialog } from "../dialog.tsx";
+import { dayOf } from "../ends.ts";
 
 const DOWNLOAD = "inline-block rounded-md border border-line-strong px-3 py-1.5 hover:bg-sunken";
 
@@ -39,10 +42,6 @@ function Download() {
     </Card>
   );
 }
-
-/** The calendar day a person left a team, as they read it. */
-const dayOf = (at: string) =>
-  new Date(at).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 
 /** What stays of a team left, said plainly: a count of nothing is not said, and nothing at all says so. */
 function Shared({ team }: { team: AccountContents["left_teams"][number] }) {
@@ -78,13 +77,13 @@ function LeftTeams() {
   );
 }
 
-function Retention({ backups }: { backups: string }) {
+function Retention({ data }: { data: CapabilityDescriptor["data"] }) {
   return (
     <Card label="How long it is kept">
       <div className="space-y-3 p-4">
         <h2 className="font-semibold">How long it is kept</h2>
         <dl className="space-y-2">
-          {RETENTION.map((row) => (
+          {[...RETENTION, ...(data.also_kept ?? [])].map((row) => (
             <div key={row.what}>
               <dt className="font-medium">{row.what}</dt>
               <dd className="text-ink-muted">{row.kept}</dd>
@@ -92,7 +91,7 @@ function Retention({ backups }: { backups: string }) {
           ))}
           <div>
             <dt className="font-medium">Backups</dt>
-            <dd className="text-ink-muted">{backups}</dd>
+            <dd className="text-ink-muted">{data.backups}</dd>
           </div>
         </dl>
       </div>
@@ -127,7 +126,36 @@ function Taken({ held }: { held: AccountContents }) {
   );
 }
 
-function Delete() {
+/**
+ * What deleting the account does to what the person pays, said before they decide, or nothing
+ * where they pay for nothing: a plan of their own ends with the account, and so does the
+ * organization's where they are the only person in it. Nothing of the paid month is given back
+ * (the terms give no refund for a period that has begun).
+ */
+function PaidPlans({ billing }: { billing: BillingPage | undefined }) {
+  if (billing === undefined) return null;
+  const rows = [billing.subscription, billing.other_subscription];
+  const own = rows.find((row) => row?.held_by === "person");
+  const team = rows.find((row) => row?.held_by === "organization");
+  const teamEnds = billing.people === 1 ? team : null;
+  if (!own && !teamEnds) return null;
+  const ending = [
+    own ? `Your ${own.name} plan` : null,
+    teamEnds ? `Your organization’s ${teamEnds.name} plan` : null,
+  ]
+    .filter((text) => text !== null)
+    .join(" and ");
+  return (
+    <p>
+      {ending} ends with the account, at once, and you are not charged again. Nothing is given back
+      for the part of the month you have paid for: the payment provider deletes your customer
+      record, and our terms give no refund for a period that has begun.
+    </p>
+  );
+}
+
+function Delete({ pays }: { pays: boolean }) {
+  const billing = useQuery({ ...billingQuery, enabled: pays }).data;
   const [typed, setTyped] = useState("");
   const gone = useChange(
     (csrf) => deleteAccount(typed.trim(), csrf),
@@ -164,8 +192,11 @@ function Delete() {
                   keep="Keep my account"
                   text="Delete my account and everything in it"
                 >
-                  This cannot be undone. You will be signed out, and the account cannot be opened
-                  again.
+                  <PaidPlans billing={billing} />
+                  <p>
+                    This cannot be undone. You will be signed out, and the account cannot be opened
+                    again.
+                  </p>
                 </ChangeDialog>
               </>
             ) : (
@@ -190,8 +221,10 @@ export function YourDataPage() {
       <div className="space-y-4">
         <Download />
         {signsIn ? <LeftTeams /> : null}
-        {data === undefined ? null : <Retention backups={data.backups} />}
-        {data?.delete_account === true ? <Delete /> : null}
+        {data === undefined ? null : <Retention data={data} />}
+        {data?.delete_account === true ? (
+          <Delete pays={capabilities?.features.billing === true} />
+        ) : null}
       </div>
     </Page>
   );

@@ -50,7 +50,13 @@ export interface Database {
     ownerId: string | null;
     name: string | null;
   };
-  audienceMembers: { orgId: string; audienceId: string; principalId: string };
+  audienceMembers: {
+    orgId: string;
+    audienceId: string;
+    principalId: string;
+    addedBy: string | null;
+    addedAt: Date | null;
+  };
   invitations: {
     orgId: string;
     id: string;
