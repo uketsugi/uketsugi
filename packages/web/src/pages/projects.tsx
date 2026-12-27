@@ -173,6 +173,14 @@ function TreatmentCell({ project }: { project: ApiProject }) {
 function ChoiceCell({ project }: { project: ApiProject }) {
   const { sharing, pending, choose, groups } = use(Choosing);
   if (!sharing) return null;
+  if (project.kind === "path") {
+    return (
+      <span className="text-ink-muted">
+        Cannot be shared: this folder has no origin. Run <code>git remote add origin</code> in it,
+        then join this project into the repository’s.
+      </span>
+    );
+  }
   if (project.kind !== "repository") return <span className="text-ink-muted">yours alone</span>;
   if (project.treatment === "shared") return <AskFirst project={project} to="private" />;
   return (

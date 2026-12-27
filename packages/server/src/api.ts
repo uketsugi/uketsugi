@@ -79,7 +79,7 @@ import {
 import type { Edition } from "./compose.ts";
 import { onRecord, onRequest, query, body } from "./request.ts";
 import { teamRoutes } from "./team-routes.ts";
-import { connectInfo, withoutToken } from "./connect.ts";
+import { blockOf, connectInfo, withoutToken } from "./connect.ts";
 import { signInRoutes } from "./session-routes.ts";
 import { signsIn, wordsOf } from "./dashboard-words.ts";
 import { errorHandler, failed, noSnapshot, notFound, personOnly } from "./errors.ts";
@@ -299,6 +299,7 @@ function personRoutes(api: Hono<AuthEnv>, deps: ApiDeps): void {
       originOf(c, deps.edition.publicUrl),
       pluginsFrom(c, deps.plugins),
       !tokenless,
+      blockOf(deps.edition),
     );
     if (words === undefined) return c.json(info);
     // An edition whose harnesses sign in has no token to name; any other says its own command.

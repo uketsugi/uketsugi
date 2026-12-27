@@ -8,7 +8,8 @@
  */
 import {
   CONTRACT_VERSION,
-  FENCED_BLOCK,
+  BLOCK_TEXT,
+  fenced,
   MCP_REVISIONS,
   pathPrintedBy,
   PROMPT_DESCRIPTIONS,
@@ -205,6 +206,10 @@ function pluginOf(
   };
 }
 
+/** How a person signs in from Antigravity; `listed` is how its `/mcp` list names the server. */
+const antigravitySignIn = (listed: string) =>
+  `In Antigravity, type \`/mcp\`, choose ${listed}, then choose Authenticate. Your browser opens so that you can sign in; where none opens, it prints the address to open anywhere. When you have signed in, a page of Antigravity's shows a code: paste it where Antigravity asks for it.`;
+
 export const HARNESSES: readonly Harness[] = [
   {
     id: CLAUDE_CODE,
@@ -270,8 +275,7 @@ export const HARNESSES: readonly Harness[] = [
       'agy mcp add --header "Authorization: Bearer {token}" {name} {url}\nchmod 600 ~/.gemini/config/mcp_config.json',
     addKind: "command",
     remove: "agy mcp remove {name}",
-    signIn:
-      "In Antigravity, type `/mcp`, choose {name}, then choose Authenticate. Your browser opens so that you can sign in; where none opens, it prints the address to open anywhere. When you have signed in, a page of Antigravity's shows a code: paste it where Antigravity asks for it.",
+    signIn: antigravitySignIn("{name}"),
     signInKnown:
       "run here: Antigravity 1.5.11 signed in to a server of this kind with `/mcp`, Authenticate, the provider's page and the code pasted back, and a session then called its tools",
     // It lists no server's prompts, so there is nothing to type: the block is put in the file by hand.
@@ -291,8 +295,10 @@ export const HARNESSES: readonly Harness[] = [
         install:
           "d=$(mktemp -d) && curl -fsSL {origin}/plugins/antigravity.zip -o $d/p.zip && unzip -q $d/p.zip -d $d/{plugin} && agy plugin install $d/{plugin}",
         remove: "agy plugin uninstall {plugin}",
+        // The plugin's server is listed as `{plugin}_{name}`, where one added by hand is `{name}`.
+        signIn: antigravitySignIn("`{plugin}_{name}` (the list shows it so)"),
         replaces:
-          "Do you already have {name} in Antigravity, added by hand or from a plugin? Then take it out first with this line (it says not found of what you never had).",
+          'Do you already have {name} in Antigravity, added by hand or from a plugin? Then take it out first with this line (it answers "Uninstalled" even of what you never had).',
         takeOut: "agy mcp remove {name}; agy plugin uninstall {plugin}",
         ifStuck:
           "If you pasted the line without taking it out and `/mcp` lists two, `{name}` and `{plugin}_{name}`, you had one already: run the take-out line above, then the install line again.",
@@ -438,6 +444,11 @@ export async function capabilityDescriptor(
   };
 }
 
+/** The block an edition hands every harness: its own where it has one, else the open edition's. */
+export function blockOf(edition: { readonly block?: string }): string {
+  return edition.block ?? BLOCK_TEXT;
+}
+
 /**
  * Everything the Connect page shows, for a server reached at `origin` by someone who would get
  * its plugins from `plugins`; null where the server has none to give. `needsToken` says whether
@@ -448,6 +459,7 @@ export function connectInfo(
   origin: string,
   plugins: PluginsFrom | null,
   needsToken: boolean,
+  block: string = BLOCK_TEXT,
 ): ConnectInfo {
   const slots = slotsOf(origin);
   const command = (name: PromptName) => ({ name, description: PROMPT_DESCRIPTIONS[name] });
@@ -464,7 +476,7 @@ export function connectInfo(
     token_env: TOKEN_ENV,
     token_command: OPEN_DASHBOARD_WORDS.token_command,
     commands: { setup: command("setup"), activate: command("activate") },
-    block: FENCED_BLOCK,
+    block: fenced(block),
     harnesses: HARNESSES.map((harness) => ({
       id: harness.id,
       name: harness.name,

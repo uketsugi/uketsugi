@@ -119,6 +119,24 @@ describe("Activity", () => {
     expect(await violations()).toEqual([]);
   });
 
+  it("shows a note's bold words and code as such, and nothing of the marks", async () => {
+    const note = {
+      text: "Left off at **the retry job**: run `pnpm test` next.",
+      final: false,
+      at: "2026-11-13T11:00:00Z",
+    };
+    api.use(
+      answer("/api/activity", {
+        ...activity,
+        recent: [...activity.recent, { ...readByModel, note }],
+      }),
+    );
+    open("/activity");
+    expect((await screen.findByText("the retry job")).tagName).toBe("STRONG");
+    expect(screen.getByText("pnpm test").tagName).toBe("CODE");
+    expect(screen.queryByText(/\*\*/)).toBeNull();
+  });
+
   it("says why a reading waits where the provider failed or refused the call", async () => {
     const reason = "the provider refused the call (status 401): the key was refused";
     const failed = {

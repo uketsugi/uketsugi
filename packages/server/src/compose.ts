@@ -48,6 +48,7 @@ import { counted } from "./counted.ts";
 import type { Metering } from "./metering.ts";
 import { signsIn, wordsOf, type DashboardWords } from "./dashboard-words.ts";
 import { createPending, type Pending, type PendingOptions } from "./pending.ts";
+import { blockOf } from "./connect.ts";
 import { pluginRoutes, PLUGINS_PATH, pluginsFolder, signedInPluginRoutes } from "./plugins.ts";
 import { startingApp, type Starting } from "./starting.ts";
 import { createToolUses } from "./tool-uses.ts";
@@ -86,6 +87,11 @@ export interface Edition {
   /** Where a person writes to the people who run the server, shown on every page of the dashboard. Left out, there is no such line. */
   readonly contact?: string;
   readonly refusals: HarnessRefusals;
+  /**
+   * The block every harness is given (`blockWith`), where the edition's server is not its person's
+   * to repair and item 4 says what is so instead of `ukt doctor`. Left out, the open edition's.
+   */
+  readonly block?: string;
   /** What a dashboard key no person owns is told. Left out, the open edition's words. */
   readonly unknownKey?: () => ToolFailure;
   /** What a request nobody signed is told, the sign-in page's first answer included. Left out, the open edition's words. */
@@ -415,7 +421,8 @@ export function composeServer(options: ComposeOptions): UketsugiServer {
   const api = { app, ports, edition, signIn, onError, operator, snapshot, toolUses };
   http.route("/api", apiRoutes({ ...api, plugins, alone }));
   // Where harnesses sign in themselves, their plugins are made here for the server's address; else the folder's.
-  if (signsIn(wordsOf(edition))) http.route(PLUGINS_PATH, signedInPluginRoutes(edition.publicUrl));
+  if (signsIn(wordsOf(edition)))
+    http.route(PLUGINS_PATH, signedInPluginRoutes(edition.publicUrl, blockOf(edition)));
   else if (plugins !== null) http.route(PLUGINS_PATH, pluginRoutes(plugins));
   if (webDir !== undefined && existsSync(webDir)) serveDashboard(http, webDir);
 

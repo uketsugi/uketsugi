@@ -98,7 +98,7 @@ function pluginRouter(
  * for `publicUrl` (the server's own setting, or, where it has none, the address of the request).
  * The marketplace names no digest, as the folder's does not: Claude Code keeps the file for a while.
  */
-export function signedInPluginRoutes(publicUrl: string | undefined): Hono {
+export function signedInPluginRoutes(publicUrl: string | undefined, block: string): Hono {
   return pluginRouter(
     (c) => ({
       name: PLUGIN_NAME,
@@ -114,7 +114,7 @@ export function signedInPluginRoutes(publicUrl: string | undefined): Hono {
       ],
     }),
     (c, name) => {
-      const files = signedInPlugins(originOf(c, publicUrl))[name];
+      const files = signedInPlugins(originOf(c, publicUrl), block)[name];
       if (files === undefined) return null;
       const bytes: Zippable = {};
       for (const [path, text] of Object.entries(files)) bytes[path] = strToU8(text);

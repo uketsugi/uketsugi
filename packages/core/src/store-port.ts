@@ -373,6 +373,8 @@ export interface FactsRepo {
   list(scope: ReadScope, query: FactListQuery): Promise<Fact[]>;
   /** How many live facts a project holds in the reader's scope. */
   count(scope: ReadScope, project: string): Promise<number>;
+  /** Which of `projects` hold a live fact in the reader's scope, the one with the latest fact first. */
+  heldIn(scope: ReadScope, projects: readonly string[]): Promise<string[]>;
   /**
    * Stores the claim's vector, only while the fact's content hash is still `contentHash` and the
    * store's recorded model is the vector's: a server of another model, still running beside this

@@ -150,31 +150,76 @@ function folderOf(key: string): { machine: string; path: string } {
 }
 
 /**
- * A folder with no origin, as the person's other harnesses name it. A sandboxed harness names a
- * folder as machine `sandbox`, whatever the machine is, so the folder is one project when the
- * person has but one real machine at that path: what was stored under the sandbox's name is
- * joined into it (nothing is lost) and the sandbox's name is its other name. Where two real
- * machines hold the path nothing is joined by guess; the person joins them on Projects.
+ * Whether a folder's machine is plainly none: an agent that cannot tell its machine's name says
+ * `unknown`, and a sandboxed harness answers `sandbox` on every machine. Any other name could be
+ * a machine's, and two machines can hold one path.
+ */
+function noMachine(machine: string): boolean {
+  return machine === SANDBOX || machine === "unknown";
+}
+
+/**
+ * A folder with no origin, as the person's other harnesses name it. A name that is plainly none
+ * names the folder of the person's one real machine at that path: what was stored under it is
+ * joined into that machine's project (nothing is lost) and it is the project's other name. Where
+ * two real machines hold the path nothing is joined by guess; the person joins them on Projects.
+ * A project that holds nothing does not count as one that was written in, however it came to be.
+ * No read is answered from another project: a search that finds nothing says where the person's
+ * facts are (`foldersToTry`).
  */
 async function sameFolder(ports: ProjectPorts, caller: Caller, ref: ProjectRef): Promise<Project> {
   const { projects } = ports.store;
   const { orgId, principalId } = caller;
   const { machine, path } = folderOf(ref.key);
-  const here = (await projects.listOf(orgId, principalId))
-    .filter((project) => project.kind === "path")
-    .map((project) => project.key)
-    .filter((key) => folderOf(key).path === path);
-  const real = new Set(here.filter((key) => folderOf(key).machine !== SANDBOX));
-  if (machine !== SANDBOX) real.add(ref.key);
+  const here: string[] = [];
+  for (const key of await foldersAt(ports, caller, path)) {
+    if (await holdsSomething(ports, caller, key)) here.push(key);
+  }
+  const real = new Set(here.filter((key) => !noMachine(folderOf(key).machine)));
+  if (!noMachine(machine)) real.add(ref.key);
   const [only] = [...real];
-  const sandbox = `file://${SANDBOX}${path}`;
   if (real.size !== 1 || only === undefined) return projects.ensure(orgId, principalId, ref);
   const target = await projects.ensure(orgId, principalId, { kind: "path", key: only });
-  if (!here.includes(sandbox)) return target;
-  await keepFolder(ports, caller, only);
-  const joined = await moveInto(ports, caller, sandbox, only);
-  if ("shared" in joined) return projects.ensure(orgId, principalId, ref);
+  const nameless = here.filter((key) => noMachine(folderOf(key).machine));
+  if (nameless.length > 0) await keepFolder(ports, caller, only);
+  for (const key of nameless) {
+    const joined = await moveInto(ports, caller, key, only);
+    if ("shared" in joined) return projects.ensure(orgId, principalId, ref);
+  }
   return target;
+}
+
+/** The caller's projects of folders at `path`, under whatever machine's name. */
+async function foldersAt(ports: ProjectPorts, caller: Caller, path: string): Promise<string[]> {
+  const listed = await ports.store.projects.listOf(caller.orgId, caller.principalId);
+  return listed
+    .filter((project) => project.kind === "path" && folderOf(project.key).path === path)
+    .map((project) => project.key);
+}
+
+/** Whether the caller's project holds a live fact or a task of theirs. */
+async function holdsSomething(ports: ProjectPorts, caller: Caller, key: string): Promise<boolean> {
+  const scope = scopeOf(caller);
+  const { facts, tasks } = ports.store;
+  return (await facts.count(scope, key)) > 0 || (await tasks.count(scope, { project: key })) > 0;
+}
+
+/**
+ * Where a person's facts may be when they hold none in `project`: for a folder, the same path
+ * under another machine's name; for any other project, their folders with no origin. Candidates
+ * only: the caller's own projects, and nothing is joined by guess.
+ */
+export async function foldersToTry(
+  ports: ProjectPorts,
+  caller: Caller,
+  project: Pick<Project, "key" | "kind">,
+): Promise<string[]> {
+  const others = (await ports.store.projects.listOf(caller.orgId, caller.principalId))
+    .filter((other) => other.kind === "path" && other.key !== project.key)
+    .map((other) => other.key);
+  if (project.kind !== "path") return others;
+  const { path } = folderOf(project.key);
+  return others.filter((key) => folderOf(key).path === path);
 }
 
 /**

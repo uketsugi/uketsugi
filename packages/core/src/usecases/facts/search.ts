@@ -1,4 +1,6 @@
 import {
+  factsMatchUnder,
+  type Matching,
   noConfidentMatch,
   NOTHING_FOUND,
   type SearchFactsInput,
@@ -19,6 +21,7 @@ import {
 } from "../../search/fusion.ts";
 import { confidenceOf, rankCandidates, type RankedCandidate } from "../../search/standing.ts";
 import { extractIdentifiers, normalizeText } from "../../text/analyze.ts";
+import { foldersToTry } from "../../project.ts";
 import { factInProject } from "./write.ts";
 
 type SearchOutcome = Outcome<SearchFactsResult>;
@@ -55,14 +58,50 @@ async function byId(ports: CorePorts, ctx: Asker, id: string): Promise<SearchOut
   };
 }
 
+/** The most other projects a search that found nothing asks the same question of: the latest written in. */
+const ASKED_ELSEWHERE = 5;
+
+/**
+ * Where the caller's facts match the question when the project holds none of theirs: the other
+ * projects it may be (`foldersToTry`) that hold facts, the latest first, each asked the same
+ * question with the query's one vector. Only the matching ones are named, with how many matched.
+ */
+async function whereFactsMatch(
+  ports: CorePorts,
+  ctx: Asker,
+  text: string,
+  embedded: Embedded,
+): Promise<Matching[]> {
+  const { caller, project } = ctx;
+  const { facts } = ports.store;
+  const scope = scopeOf(caller);
+  if ((await facts.count(scope, project.key)) > 0) return [];
+  const held = await facts.heldIn(scope, await foldersToTry(ports, caller, project));
+  const found: Matching[] = [];
+  for (const key of held.slice(0, ASKED_ELSEWHERE)) {
+    const there = await rankFacts(
+      ports,
+      { caller, project: { ...project, key } },
+      text,
+      1,
+      embedded,
+    );
+    if (there.matched > 0) found.push({ project: key, matched: there.matched });
+  }
+  return found;
+}
+
+/** A query's vector, or none, and what was skipped. */
+interface Embedded {
+  vector: ModelVector | null;
+  degraded: string[];
+}
+
 /**
  * The query's vector, or why there is none. A model that does not answer within the budget is not
  * waited for: the search runs on the lexical passes and the result says so.
  */
-async function embedQuery(
-  ports: CorePorts,
-  text: string,
-): Promise<{ vector: ModelVector | null; degraded: string[] }> {
+async function embedQuery(ports: CorePorts, text: string): Promise<Embedded> {
   if (ports.embedder === null) return { vector: null, degraded: ["no_model"] };
   try {
     const vector = await embedWithin(ports, text, "query", QUERY_EMBED_BUDGET_MS);
@@ -102,10 +141,11 @@ export async function rankFacts(
   ctx: Asker,
   text: string,
   limit: number,
+  embedded?: Embedded,
 ): Promise<Ranking> {
   const scope = scopeOf(ctx.caller);
   const profile = searchProfileOf(ports);
-  const { vector, degraded } = await embedQuery(ports, text);
+  const { vector, degraded } = embedded ?? (await embedQuery(ports, text));
   const query: SearchQuery = {
     scope,
     project: ctx.project.key,
@@ -208,13 +248,17 @@ export async function searchFacts(
   if (text === "") {
     throw invalidInput("search_facts needs a query or an id.", "Pass your question as `query`.");
   }
-  const ranking = await rankFacts(ports, ctx, text, input.limit);
+  const embedded = await embedQuery(ports, text);
+  const ranking = await rankFacts(ports, ctx, text, input.limit, embedded);
   const shownFacts = [...ranking.facts, ...(await toldBelow(ports, ctx, ranking, input.limit))];
   const facts = await factViews(ports, ctx.caller, shownFacts);
+  const elsewhere = facts.length === 0 ? await whereFactsMatch(ports, ctx, text, embedded) : [];
   const { confidence } = ranking.verdict;
   const lead =
     facts.length === 0
-      ? NOTHING_FOUND
+      ? elsewhere.length === 0
+        ? NOTHING_FOUND
+        : factsMatchUnder(elsewhere)
       : confidence === "low"
         ? noConfidentMatch(ranking.facts.length)
         : undefined;

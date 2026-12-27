@@ -29,11 +29,10 @@
  * machine's name and the directory, and `hookProject` makes the project's name of them.
  */
 import type { ClaudeCodeHook, ClaudeCodeHookOutput } from "@uketsugi/contracts";
-import { BLOCK_TEXT } from "@uketsugi/contracts";
 import { hookProject, ToolFailure, type App, type Caller } from "@uketsugi/core";
 import type { Context } from "hono";
 import type { AuthEnv } from "./auth.ts";
-import { CLAUDE_CODE } from "./connect.ts";
+import { blockOf, CLAUDE_CODE } from "./connect.ts";
 import type { Edition } from "./compose.ts";
 import type { ToolUses } from "./tool-uses.ts";
 
@@ -86,7 +85,7 @@ function decoded(value: string | undefined): string | undefined {
 
 /** Answers one hook of Claude Code's, for the person its token belongs to. */
 export async function answerClaudeCode(
-  { app, toolUses, onError }: HookDeps,
+  { app, edition, toolUses, onError }: HookDeps,
   caller: Caller,
   hook: ClaudeCodeHook,
   { origin, machine, directory, capture }: HookHeaders,
@@ -104,7 +103,8 @@ export async function answerClaudeCode(
         onError(error);
         return null;
       });
-      const context = brief === null ? BLOCK_TEXT : `${BLOCK_TEXT}\n${brief}`;
+      const block = blockOf(edition);
+      const context = brief === null ? block : `${block}\n${brief}`;
       return { hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: context } };
     }
     case "PreToolUse":
@@ -138,13 +138,17 @@ export async function answerClaudeCode(
  * and its person sees no error. A session that starts is told, once, in the block's place, why
  * memory is not working for it; every other hook is answered with nothing.
  */
-export function turnedAway(hook: ClaudeCodeHook, refusal: ToolFailure): ClaudeCodeHookOutput {
+export function turnedAway(
+  block: string,
+  hook: ClaudeCodeHook,
+  refusal: ToolFailure,
+): ClaudeCodeHookOutput {
   if (hook.hook_event_name !== "SessionStart") return {};
   const why = refusal.toText();
   return {
     hookSpecificOutput: {
       hookEventName: "SessionStart",
-      additionalContext: `${BLOCK_TEXT}\n${why}`,
+      additionalContext: `${block}\n${why}`,
     },
   };
 }
@@ -180,7 +184,7 @@ export async function answerHook(
       ? await metering?.closing?.(caller)
       : refused;
   const refusal = slowed ?? (await metering?.held?.(caller, hook.hook_event_name)) ?? null;
-  if (refusal !== null) return turnedAway(hook, refusal);
+  if (refusal !== null) return turnedAway(blockOf(deps.edition), hook, refusal);
   return answerClaudeCode(deps, caller, hook, sent);
 }
 

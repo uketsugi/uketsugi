@@ -333,8 +333,9 @@ describe("the Connect page's lines, by edition and by caller", () => {
       expect(byId["claude-code"]?.sign_in).toBe(
         "In Claude Code, type `/mcp`, choose uketsugi, then choose Authenticate. Your browser opens: sign in there. Where no browser opens (a remote machine, a container), Claude Code prints an address: open that address in a browser on any machine and sign in. The browser then ends at a page that cannot be reached: that is expected. Copy the whole address from the browser's address bar and paste it into Claude Code, where it asks for it.",
       );
+      // Where the server's plugin is the way in, Antigravity lists its server as the plugin's.
       expect(byId.antigravity?.sign_in).toBe(
-        "In Antigravity, type `/mcp`, choose uketsugi, then choose Authenticate. Your browser opens so that you can sign in; where none opens, it prints the address to open anywhere. When you have signed in, a page of Antigravity's shows a code: paste it where Antigravity asks for it.",
+        "In Antigravity, type `/mcp`, choose `uketsugi_uketsugi` (the list shows it so), then choose Authenticate. Your browser opens so that you can sign in; where none opens, it prints the address to open anywhere. When you have signed in, a page of Antigravity's shows a code: paste it where Antigravity asks for it.",
       );
       expect(byId.antigravity?.known).toMatch(/Antigravity 1\.5\.11 signed in .*pasted back/);
       for (const harness of info.harnesses.filter(

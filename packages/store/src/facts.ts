@@ -358,6 +358,20 @@ export class SqlFacts extends Repo implements FactsRepo {
     return row.facts;
   }
 
+  async heldIn(scope: ReadScope, projects: readonly string[]): Promise<string[]> {
+    if (projects.length === 0) return [];
+    const rows = await this.db
+      .selectFrom("facts")
+      .select(["project", (eb) => eb.fn.max("createdAt").as("latest")])
+      .where(scoped(scope))
+      .where("project", "in", projects)
+      .where(live())
+      .groupBy("project")
+      .orderBy("latest", "desc")
+      .execute();
+    return rows.map((row) => row.project);
+  }
+
   async setVector(
     orgId: string,
     id: string,

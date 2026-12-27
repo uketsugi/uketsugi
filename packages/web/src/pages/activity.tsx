@@ -122,6 +122,25 @@ function RemoveNote({ session }: { session: string }) {
   );
 }
 
+/** A note's `**bold**` and `code`, which agents write as markdown, shown as such; the rest is left as written. */
+function Marked({ text }: { text: string }) {
+  return (
+    <>
+      {text.split(/(\*\*[^*\n]+\*\*|`[^`\n]+`)/).map((part, at) =>
+        at % 2 === 0 ? (
+          part
+        ) : part.startsWith("`") ? (
+          <code key={at} className="font-mono">
+            {part.slice(1, -1)}
+          </code>
+        ) : (
+          <strong key={at}>{part.slice(2, -2)}</strong>
+        ),
+      )}
+    </>
+  );
+}
+
 /** What the person's recent sessions left as their notes, which the next session's brief tells of. */
 function Notes({ sessions }: { sessions: ActivitySession[] }) {
   const noted = sessions.filter((session) => session.note !== null);
@@ -139,7 +158,9 @@ function Notes({ sessions }: { sessions: ActivitySession[] }) {
             <p className="text-ink-muted">
               {session} · {project ?? "no project"} · {note === null ? null : <Ago at={note.at} />}
             </p>
-            <p className="break-words whitespace-pre-wrap">{note?.text}</p>
+            <p className="break-words whitespace-pre-wrap">
+              <Marked text={note?.text ?? ""} />
+            </p>
             <RemoveNote session={session} />
           </li>
         ))}

@@ -77,7 +77,7 @@ describe("Projects", () => {
     expect(await violations()).toEqual([]);
   });
 
-  it("lists a folder with no origin under its machine and its path, yours alone", async () => {
+  it("lists a folder with no origin under its machine and its path, and says why it cannot be shared", async () => {
     const folder: ApiProject = {
       key: "file://box/home/ann/Work Dir",
       kind: "path",
@@ -93,7 +93,10 @@ describe("Projects", () => {
     const row = within(table.getAllByRole("row")[1] as HTMLElement);
     expect(row.getByText("box")).toBeTruthy();
     expect(row.getByText("/home/ann/Work Dir")).toBeTruthy();
-    expect(row.getByText("yours alone")).toBeTruthy();
+    expect(row.getByText("git remote add origin").tagName).toBe("CODE");
+    expect(row.getByText(/Cannot be shared: this folder has no origin\./).textContent).toBe(
+      "Cannot be shared: this folder has no origin. Run git remote add origin in it, then join this project into the repository’s.",
+    );
     expect(row.queryByText(/file:\/\//)).toBeNull();
     expect(row.getByRole("button", { name: `Delete ${folder.key}…` })).toBeTruthy();
     expect(await violations()).toEqual([]);

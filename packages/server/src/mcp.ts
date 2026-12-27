@@ -41,7 +41,13 @@ import {
   type ServerContext,
 } from "@modelcontextprotocol/server";
 import type { Edition } from "./compose.ts";
-import { CONVERSATION_ID_KEYS, HOOK_TOOL, instructionFileOf, toolUseOf } from "./connect.ts";
+import {
+  blockOf,
+  CONVERSATION_ID_KEYS,
+  HOOK_TOOL,
+  instructionFileOf,
+  toolUseOf,
+} from "./connect.ts";
 import { createConnections, type Connections } from "./connections.ts";
 import { answerHook, turnedAway, type HookArrived, type HookDeps } from "./hooks.ts";
 import type { Metering } from "./metering.ts";
@@ -151,7 +157,8 @@ function servePrompts(server: Server, asked: Asked): void {
     if (!isPromptName(name)) {
       throw new ProtocolError(ProtocolErrorCode.InvalidParams, `Unknown prompt: ${name}`);
     }
-    const text = promptText(name, instructionFileOf(clientOf(server, ctx, asked).name));
+    const file = instructionFileOf(clientOf(server, ctx, asked).name);
+    const text = promptText(name, file, blockOf(asked.hooks.edition));
     return {
       description: PROMPT_DESCRIPTIONS[name],
       messages: [{ role: "user" as const, content: { type: "text" as const, text } }],
@@ -185,7 +192,7 @@ async function hookCall(
   try {
     return said(await answerHook(hooks, arrived, hook, sent));
   } catch (error) {
-    if (error instanceof ToolFailure) return said(turnedAway(hook, error));
+    if (error instanceof ToolFailure) return said(turnedAway(blockOf(hooks.edition), hook, error));
     throw error;
   }
 }

@@ -6,7 +6,7 @@
  * OAuth, is not used. Made here from the server's own public address, so they cannot differ from
  * the server that serves them.
  */
-import { BLOCK_TEXT, SERVER_NAME } from "@uketsugi/contracts";
+import { SERVER_NAME } from "@uketsugi/contracts";
 import { HOOK_TOOL, PLUGIN_NAME } from "./connect.ts";
 
 const json = (value: unknown): string => `${JSON.stringify(value, null, 2)}\n`;
@@ -40,7 +40,10 @@ const tell = (event: string, fields: readonly string[]) => ({
  * `SessionStart` as a call of the server (Claude Code skips those at launch), so the block is
  * printed from a file at the start and the brief comes with the session's first call.
  */
-export function signedInPlugins(origin: string): Record<string, Record<string, string>> {
+export function signedInPlugins(
+  origin: string,
+  block: string,
+): Record<string, Record<string, string>> {
   const url = `${origin}/mcp`;
   return {
     "claude-code": {
@@ -48,7 +51,7 @@ export function signedInPlugins(origin: string): Record<string, Record<string, s
         ...about,
         mcpServers: { [SERVER_NAME]: { type: "http", url } },
       }),
-      "block.md": BLOCK_TEXT,
+      "block.md": block,
       "hooks/hooks.json": json({
         hooks: {
           SessionStart: [
@@ -71,7 +74,7 @@ export function signedInPlugins(origin: string): Record<string, Record<string, s
     antigravity: {
       "plugin.json": json(about),
       "mcp_config.json": json({ mcpServers: { [SERVER_NAME]: { url } } }),
-      "rules/AGENTS.md": BLOCK_TEXT,
+      "rules/AGENTS.md": block,
     },
   };
 }

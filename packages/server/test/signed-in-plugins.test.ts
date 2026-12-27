@@ -170,6 +170,12 @@ describe("a server its harnesses sign in to", () => {
     expect(rows["claude-code"]?.sign_in).toContain("claude mcp login plugin:uketsugi:uketsugi");
   });
 
+  test("the Connect page names the server as Antigravity's list shows it, and what its take-out line answers of what was never there", async () => {
+    const { rows } = await rowsOf();
+    expect(rows["antigravity"]?.sign_in).toContain("choose `uketsugi_uketsugi`");
+    expect(rows["antigravity"]?.plugin?.replaces).toContain('answers "Uninstalled"');
+  });
+
   test("the Connect page gives Antigravity the same, and every harness with no plugin today's steps", async () => {
     const { info, rows } = await rowsOf();
     expect(rows["antigravity"]?.plugin).toMatchObject({

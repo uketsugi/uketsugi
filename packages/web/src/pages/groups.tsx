@@ -287,10 +287,10 @@ function Leave() {
           {count(stays.facts, "fact")} and {count(stays.tasks, "task")} you shared stay with the
           team, under your name. You will not see them in the dashboard or in your agents’ answers
           any more, but you can still download them from Your data. Everything private leaves with
-          you. What you showed the team, one fact at a time, stays shown, and after you have left
-          you cannot take it back. If you want to take back what you shared or showed, do it first:
-          make those projects private on the Projects page, and use “Take it back” on a fact you
-          showed.
+          you. If you delete your account later, the shared facts go too. What you showed the team,
+          one fact at a time, stays shown, and after you have left you cannot take it back. If you
+          want to take back what you shared or showed, do it first: make those projects private on
+          the Projects page, and use “Take it back” on a fact you showed.
           {seats ? " Your seat is free at once for the next person." : null}
         </ChangeDialog>
       </div>
@@ -342,7 +342,7 @@ function Name() {
  * Where people sign in through a provider, the link that brings a person into this organization.
  * It carries the name teammates will see, which the person gives above, in the one place for it.
  */
-function Invite() {
+function Invite({ data }: { data: GroupList }) {
   const { person } = useSession();
   const link = useChange((csrf, asked: JoinLinkRequest) => makeJoinLink(asked, csrf), refreshNames);
   return (
@@ -367,6 +367,12 @@ function Invite() {
               {link.data.note}
             </p>
           )}
+          {data.groups.some((group) => group.name !== "everyone") ? (
+            <p className="text-ink-muted">
+              Whoever opens it joins the group <b>everyone</b> only. Add them to another group on
+              its card once they have joined.
+            </p>
+          ) : null}
           <p className="text-ink-muted">
             Send it to the person yourself. It works once, for the person who opens it and signs in.
             Whoever runs this service has to have invited them to it first.
@@ -409,7 +415,7 @@ function Listed({ data }: { data: GroupList }) {
       {data.administrator ? (
         <div className="space-y-4">
           <Make />
-          {signsIn ? <Invite /> : null}
+          {signsIn ? <Invite data={data} /> : null}
           {others.length === 0 ? null : <HandOver people={others} />}
         </div>
       ) : signsIn ? (
