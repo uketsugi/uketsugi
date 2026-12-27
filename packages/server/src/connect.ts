@@ -28,6 +28,16 @@ import { embeddingState } from "./embedding.ts";
 /** Claude Code, as its MCP client names itself: the harness whose hooks the server answers. */
 export const CLAUDE_CODE = "claude-code";
 
+/**
+ * The tool Claude Code's hooks call on a server it has signed in to, where a plugin cannot send a
+ * header (`hooks.ts`). It is a public interface: installed plugins do not update themselves and
+ * go on calling it. `tools/list` does not name it, so no agent is offered it. Its fields (`ClaudeCodeHook`
+ * in the contract) may only be added to, and a new one is never made required: an installed plugin
+ * is old for ever and sends only the fields it had, and a server that required a newer one would
+ * fail every hook of every install made before.
+ */
+export const HOOK_TOOL = "hook";
+
 /** The plugin's name in each harness, and the name of the marketplace Claude Code installs it from. */
 export const PLUGIN_NAME = SERVER_NAME;
 
@@ -59,6 +69,29 @@ interface PluginRow {
   readonly addsServer: boolean;
   /** Whether the harness fetches it from an address only over TLS. */
   readonly httpsOnly: boolean;
+  /**
+   * The lines for a server its harnesses sign in to, whose plugin (`signed-in-plugins.ts`) is
+   * made by the server and installed from its address alone: the one line, its update, how it is
+   * taken out (signing out first), and what is said before it is pasted: to whoever already has
+   * one, the line that takes it out (`takeOut`, in two sentences with `replaces`), and after it
+   * what to do on the messages a paste without that gives (`ifStuck`). The names stay the server's
+   * own, so the harness's one uketsugi is replaced and never added to. What stands beside or hides
+   * what differs by address and scope and changes with the harness's versions: none of it is said.
+   */
+  readonly signedIn?: {
+    readonly install: string;
+    /** Left out where the install line is also the update. */
+    readonly update?: string;
+    readonly remove: string;
+    /** The two sentences before the line, which ask the new nothing: do you have one already, then take it out first. */
+    readonly replaces: string;
+    /** The line that takes out every way an earlier one came, which says "not found" of what was never there. */
+    readonly takeOut: string;
+    /** What the harness says to a paste made without it, and what to do. */
+    readonly ifStuck: string;
+    /** How it is signed in to, where the install line starts that: said in place of the row's own. */
+    readonly signIn?: string;
+  };
 }
 
 interface Harness {
@@ -117,14 +150,15 @@ function filled(line: string, slots: Slots): string {
 }
 
 /**
- * The slots every line of a row has, for the server at `mcpUrl`: the server's name, the plugin's,
- * the server's MCP address, and the variable that holds the token as a shell reads it and by name.
+ * The slots every line of a row has, for the server at `origin`: the server's name, the plugin's,
+ * its address and its MCP address, and the variable that holds the token as a shell reads it and by name.
  */
-function slotsOf(mcpUrl: string): Slots {
+function slotsOf(origin: string): Slots {
   return {
     name: SERVER_NAME,
     plugin: PLUGIN_NAME,
-    url: mcpUrl,
+    origin,
+    url: `${origin}/mcp`,
     token: `$${TOKEN_ENV}`,
     tokenVar: TOKEN_ENV,
   };
@@ -209,6 +243,21 @@ export const HARNESSES: readonly Harness[] = [
       remove: "claude plugin marketplace remove {plugin}",
       addsServer: true,
       httpsOnly: true,
+      signedIn: {
+        install:
+          "claude plugin install {plugin} --marketplace {origin}/plugins/marketplace.json && claude mcp login plugin:{plugin}:{name}",
+        update: "claude plugin update {plugin}@{plugin}",
+        // Without the sign-out the harness keeps the sign-in of the server it no longer has.
+        remove:
+          "claude mcp logout plugin:{plugin}:{name}; claude plugin marketplace remove {plugin}",
+        signIn:
+          "The line ends by signing you in: your browser opens, and you sign in there. Where no browser opens (a remote machine, a container), Claude Code prints an address: open it in a browser on any machine and sign in. The browser then ends at a page that cannot be reached: that is expected. Copy the whole address from the browser's address bar and paste it into Claude Code, where it asks for it. If you did not finish, run `claude mcp login plugin:{plugin}:{name}` again.",
+        replaces:
+          "Do you already have {name} in Claude Code, from a plugin or added by hand? Then take it out first with this line (it says not found of what you never had).",
+        takeOut: "claude mcp remove {name}; claude plugin marketplace remove {plugin}",
+        ifStuck:
+          'If you pasted the line without taking it out and Claude Code answered `No MCP server named "plugin:{plugin}:{name}"` or `Cannot add marketplace "{plugin}"`, you had one already: run the take-out line above, then the install line again. If the take-out line lists more than one place, run each line it prints.',
+      },
     },
   },
   {
@@ -238,6 +287,16 @@ export const HARNESSES: readonly Harness[] = [
       remove: "agy plugin uninstall {plugin}",
       addsServer: false,
       httpsOnly: false,
+      signedIn: {
+        install:
+          "d=$(mktemp -d) && curl -fsSL {origin}/plugins/antigravity.zip -o $d/p.zip && unzip -q $d/p.zip -d $d/{plugin} && agy plugin install $d/{plugin}",
+        remove: "agy plugin uninstall {plugin}",
+        replaces:
+          "Do you already have {name} in Antigravity, added by hand or from a plugin? Then take it out first with this line (it says not found of what you never had).",
+        takeOut: "agy mcp remove {name}; agy plugin uninstall {plugin}",
+        ifStuck:
+          "If you pasted the line without taking it out and `/mcp` lists two, `{name}` and `{plugin}_{name}`, you had one already: run the take-out line above, then the install line again.",
+      },
     },
   },
   {
@@ -390,8 +449,7 @@ export function connectInfo(
   plugins: PluginsFrom | null,
   needsToken: boolean,
 ): ConnectInfo {
-  const mcpUrl = `${origin}/mcp`;
-  const slots = { ...slotsOf(mcpUrl), origin };
+  const slots = slotsOf(origin);
   const command = (name: PromptName) => ({ name, description: PROMPT_DESCRIPTIONS[name] });
   const line = (text: string | undefined): string | undefined =>
     text === undefined ? undefined : filled(text, slots);
@@ -400,7 +458,7 @@ export function connectInfo(
       ? undefined
       : (pluginOf(row, slots, plugins, needsToken) ?? undefined);
   return {
-    mcp_url: mcpUrl,
+    mcp_url: `${origin}/mcp`,
     server_name: SERVER_NAME,
     needs_token: needsToken,
     token_env: TOKEN_ENV,
@@ -443,7 +501,8 @@ export function withoutToken(info: ConnectInfo): ConnectInfo {
   const named = { ...info };
   delete named.token_env;
   delete named.token_command;
-  const slots = slotsOf(info.mcp_url);
+  const origin = info.mcp_url.slice(0, -"/mcp".length);
+  const slots = slotsOf(origin);
   named.harnesses = info.harnesses.map((harness) => {
     const row = HARNESSES.find((known) => known.id === harness.id);
     const signing: ConnectHarness = {
@@ -451,6 +510,22 @@ export function withoutToken(info: ConnectInfo): ConnectInfo {
       sign_in: row?.signIn === undefined ? SIGN_IN_NOT_TRIED : filled(row.signIn, slots),
     };
     delete signing.known;
+    delete signing.plugin;
+    const plugin = row?.plugin;
+    // The plugin of the server's own address, and none where the harness would not fetch it from there.
+    if (plugin?.signedIn !== undefined && !(plugin.httpsOnly && !origin.startsWith("https://"))) {
+      const { install, update, remove, replaces, takeOut, ifStuck, signIn } = plugin.signedIn;
+      if (signIn !== undefined) signing.sign_in = filled(signIn, slots);
+      signing.plugin = {
+        install: filled(install, slots),
+        update: filled(update ?? install, slots),
+        remove: filled(remove, slots),
+        replaces: filled(replaces, slots),
+        take_out: filled(takeOut, slots),
+        if_stuck: filled(ifStuck, slots),
+        adds_server: true,
+      };
+    }
     if (row?.signInKnown !== undefined) signing.known = row.signInKnown;
     return signing;
   });

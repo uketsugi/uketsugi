@@ -2932,7 +2932,23 @@
             },
             "remove": {
               "type": "string",
-              "description": "The shell command that takes it out again."
+              "description": "The shell command that takes it out again; where the person signs in to the plugin's server, it signs them out first."
+            },
+            "update": {
+              "type": "string",
+              "description": "The shell command that brings an installed plugin up to date. An installed plugin does not update itself."
+            },
+            "replaces": {
+              "type": "string",
+              "description": "Said in two short sentences before the lines are pasted, where the plugin brings a server of the same name: do you already have one, then take it out first. It asks the new nothing."
+            },
+            "take_out": {
+              "type": "string",
+              "description": "The shell line that takes out an earlier one however it came, so that the plugin's is the one the harness has. It says not found of what was never there."
+            },
+            "if_stuck": {
+              "type": "string",
+              "description": "Said after the lines: what the harness answers to a paste made without taking the earlier one out, and what to do."
             },
             "adds_server": {
               "type": "boolean",

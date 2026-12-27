@@ -38,11 +38,49 @@ const connectSignIn: ConnectInfo = {
   // address added with no sign-in as how the row is known.
   harnesses: connect.harnesses.map((harness) => ({
     ...harness,
+    // The plugin of the open edition's folder is not given: where there is one it is the server's own (`connectSignInPlugin`).
+    plugin: undefined,
     known:
       harness.id === "claude-code"
         ? "run here: Claude Code 2.1.326 signed in with `claude mcp login`"
         : undefined,
     sign_in: harness.id === "claude-code" ? CLAUDE_SIGN_IN : NOT_TRIED,
+  })),
+};
+
+/** What such an edition describes at an address the harnesses fetch a plugin from. */
+const OLD = "claude plugin marketplace remove uketsugi";
+const connectSignInPlugin: ConnectInfo = {
+  ...connectSignIn,
+  harnesses: connectSignIn.harnesses.map((harness) => ({
+    ...harness,
+    plugin:
+      harness.id === "claude-code"
+        ? {
+            install:
+              "claude plugin install uketsugi --marketplace https://memory.example.com/plugins/marketplace.json && claude mcp login plugin:uketsugi:uketsugi",
+            update: "claude plugin update uketsugi@uketsugi",
+            remove:
+              "claude mcp logout plugin:uketsugi:uketsugi; claude plugin marketplace remove uketsugi",
+            replaces:
+              "Do you already have uketsugi in Claude Code? Then take it out first with this line.",
+            take_out: `claude mcp remove uketsugi; ${OLD}`,
+            if_stuck:
+              'If Claude Code answered `Cannot add marketplace "uketsugi"`, run the take-out line, then this one again.',
+            adds_server: true,
+          }
+        : harness.id === "antigravity"
+          ? {
+              install: "d=$(mktemp -d) && agy plugin install $d/uketsugi",
+              update: "d=$(mktemp -d) && agy plugin install $d/uketsugi",
+              remove: "agy plugin uninstall uketsugi",
+              replaces:
+                "Do you already have uketsugi in Antigravity? Then take it out first with this line.",
+              take_out: "agy mcp remove uketsugi; agy plugin uninstall uketsugi",
+              if_stuck: "If `/mcp` lists two, run the take-out line, then this one again.",
+              adds_server: true,
+            }
+          : undefined,
   })),
 };
 
@@ -140,6 +178,47 @@ describe("Connect", () => {
     const other = within(screen.getByRole("tabpanel"));
     expect(other.getByText(NOT_TRIED)).toBeTruthy();
     expect(other.queryByText(/How this is known/)).toBeNull();
+  });
+
+  it("gives, where the server's own plugin is the way in, one line and the sign-in, what it replaces before the line, and how to update and remove it", async () => {
+    api.use(
+      answer("/api/connect", connectSignInPlugin),
+      answer("/api/capabilities", signInCapabilities),
+    );
+    const user = open("/connect");
+    for (const harness of connectSignInPlugin.harnesses) {
+      if (harness.plugin === undefined) continue;
+      await user.click(await screen.findByRole("tab", { name: harness.name }));
+      const panel = within(screen.getByRole("tabpanel"));
+      const steps = panel.getAllByRole("heading", { level: 2 }).map((step) => step.textContent);
+      expect(steps).toEqual([
+        `Install the plugin in ${harness.name}`,
+        `Sign in from ${harness.name}`,
+      ]);
+      const [line] = panel.getAllByText(codeOf(harness.plugin.install));
+      // Whether one has uketsugi already is asked before the line, in view and not in a folded part,
+      // with the line that takes it out; the way out of a failed paste is said after it.
+      const before = (earlier: Node, later: Node) =>
+        earlier.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING;
+      const asked = panel.getByText(/Do you already have uketsugi/);
+      const [takeOut] = panel.getAllByText(codeOf(harness.plugin.take_out ?? "missing"));
+      const stuck = panel.getByText(/run the take-out line, then/);
+      expect(before(asked, takeOut ?? asked)).toBeTruthy();
+      expect(before(takeOut ?? asked, line ?? asked)).toBeTruthy();
+      expect(before(line ?? asked, stuck)).toBeTruthy();
+      expect(asked.closest("[hidden]")).toBeNull();
+      expect(panel.getByText(codeOf(harness.plugin.remove))).toBeTruthy();
+      expect(panel.getAllByText(codeOf(harness.plugin.update ?? "missing")).length).toBeGreaterThan(
+        0,
+      );
+      expect(panel.queryByRole("button", { name: "With the plugin as well" })).toBeNull();
+      expect(panel.queryByText(codeOf(harness.add))).toBeNull();
+    }
+    // A harness with no plugin keeps today's steps.
+    await user.click(screen.getByRole("tab", { name: "Cursor" }));
+    const cursor = within(screen.getByRole("tabpanel"));
+    expect(cursor.getByRole("heading", { name: "Add the server to Cursor" })).toBeTruthy();
+    expect(await violations()).toEqual([]);
   });
 
   it("offers the plugin as an extra, behind a disclosure, with the way to type set-up for every session", async () => {

@@ -83,9 +83,9 @@ import { connectInfo, withoutToken } from "./connect.ts";
 import { signInRoutes } from "./session-routes.ts";
 import { signsIn, wordsOf } from "./dashboard-words.ts";
 import { errorHandler, failed, noSnapshot, notFound, personOnly } from "./errors.ts";
-import { LOOPBACK_ADDRESSES, reachedAt } from "./guard.ts";
+import { LOOPBACK_ADDRESSES } from "./guard.ts";
 import { answerHookRequest } from "./hooks.ts";
-import { pluginsFrom } from "./plugins.ts";
+import { originOf, pluginsFrom } from "./plugins.ts";
 import { counted, MAX_BODY_BYTES } from "./counted.ts";
 import type { ToolUses } from "./tool-uses.ts";
 
@@ -295,7 +295,11 @@ function personRoutes(api: Hono<AuthEnv>, deps: ApiDeps): void {
     const words = deps.edition.dashboard;
     const signedIn = words !== undefined && signsIn(words);
     const tokenless = signedIn || (await takesNoToken(deps.app, deps.alone(c)));
-    const info = connectInfo(reachedAt(c), pluginsFrom(c, deps.plugins), !tokenless);
+    const info = connectInfo(
+      originOf(c, deps.edition.publicUrl),
+      pluginsFrom(c, deps.plugins),
+      !tokenless,
+    );
     if (words === undefined) return c.json(info);
     // An edition whose harnesses sign in has no token to name; any other says its own command.
     if (signsIn(words)) return c.json(withoutToken(info));

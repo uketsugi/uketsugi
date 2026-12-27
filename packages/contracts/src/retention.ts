@@ -22,7 +22,7 @@ export const RETENTION = [
     kept: "Kept until you remove it, or delete its project or your account.",
   },
   {
-    what: "What you and an agent said, kept for a language model to read",
+    what: "What you and an agent said in a turn, kept for a language model to read, where your harness sends turns",
     kept: "Deleted once the model has read it, or when you remove the session's note.",
   },
   {
@@ -87,7 +87,8 @@ export const KEPT_UNDER = {
   flags: "Confirmations, rulings and flags",
   confirmations: "Confirmations, rulings and flags",
   sessions: "A session's note",
-  session_turns: "What you and an agent said, kept for a language model to read",
+  session_turns:
+    "What you and an agent said in a turn, kept for a language model to read, where your harness sends turns",
   projects: "Your projects and how each is treated",
   project_names: "Your projects and how each is treated",
   project_choices: "Your projects and how each is treated",

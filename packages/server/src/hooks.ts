@@ -15,6 +15,11 @@
  *   turn is sent, as the turn's answer.
  * - `SessionEnd`: that note is the session's last word.
  *
+ * A server its harnesses sign in to has no token for a script to send: its plugin's hooks call the
+ * tool `hook` over the connection the harness signed in (`HOOK_TOOL`, answered in `mcp.ts` by
+ * `answerHook`, which is also what the route above uses). They name no folder: the session is the one
+ * the agent's calls opened.
+ *
  * A turn is kept only for a language model that reads the person's sessions (`keepTurn`): on a
  * server with none, a prompt that arrives is dropped where it lands.
  *
@@ -147,11 +152,40 @@ export function turnedAway(hook: ClaudeCodeHook, refusal: ToolFailure): ClaudeCo
 /** The largest closing note taken although the person's requests are being turned away. */
 const CLOSING_TAKEN_BYTES = 8 * 1024;
 
+/** What arrived of one hook request, by whatever road: who sent it, what the count said of it, and how large it was. */
+export interface HookArrived {
+  readonly caller: Caller;
+  /** What the edition's count said of the request: the hook is then answered in `turnedAway`'s words. */
+  readonly refused: ToolFailure | undefined;
+  /** What the request sent, in bytes; infinite where nothing says. */
+  readonly bytes: number;
+}
+
 /**
- * One request of a hook: what the edition's count said of it (it is turned away, as the harness
- * is told in `turnedAway`), or what Claude Code's hook is answered.
+ * One hook: what the edition's count said of it (it is turned away, as the harness is told in
+ * `turnedAway`), or what Claude Code's hook is answered.
  */
-export async function answerHookRequest(
+export async function answerHook(
+  deps: HookDeps,
+  { caller, refused, bytes }: HookArrived,
+  hook: ClaudeCodeHook,
+  sent: HookHeaders,
+): Promise<ClaudeCodeHookOutput> {
+  // What a session ends with is what the next session starts from: a small note turned away by the
+  // count is taken from the edition's allowance for such notes, if it has one (`Metering.closing`).
+  const closing = hook.hook_event_name === "Stop" || hook.hook_event_name === "SessionEnd";
+  const metering = deps.edition.metering;
+  const slowed =
+    closing && bytes <= CLOSING_TAKEN_BYTES && refused !== undefined
+      ? await metering?.closing?.(caller)
+      : refused;
+  const refusal = slowed ?? (await metering?.held?.(caller, hook.hook_event_name)) ?? null;
+  if (refusal !== null) return turnedAway(hook, refusal);
+  return answerClaudeCode(deps, caller, hook, sent);
+}
+
+/** One request of `/api/hooks/claude-code`, whose headers name the session's folder. */
+export function answerHookRequest(
   deps: HookDeps,
   c: Context<AuthEnv>,
   hook: ClaudeCodeHook,
@@ -162,17 +196,11 @@ export async function answerHookRequest(
     directory: c.req.header(DIRECTORY_HEADER),
     capture: isOn(c.req.header(CAPTURE_HEADER)),
   };
-  const caller = c.get("caller");
-  // What a session ends with is what the next session starts from: a small note turned away by the
-  // count is taken from the edition's allowance for such notes, if it has one (`Metering.closing`).
-  const closing = hook.hook_event_name === "Stop" || hook.hook_event_name === "SessionEnd";
-  const small = Number(c.req.header("content-length") ?? Infinity) <= CLOSING_TAKEN_BYTES;
-  const metering = deps.edition.metering;
-  const slowed =
-    closing && small && c.get("refused") !== undefined
-      ? await metering?.closing?.(caller)
-      : c.get("refused");
-  const refusal = slowed ?? (await metering?.held?.(caller, hook.hook_event_name)) ?? null;
-  if (refusal !== null) return turnedAway(hook, refusal);
-  return answerClaudeCode(deps, caller, hook, sent);
+  const bytes = Number(c.req.header("content-length") ?? Infinity);
+  return answerHook(
+    deps,
+    { caller: c.get("caller"), refused: c.get("refused"), bytes },
+    hook,
+    sent,
+  );
 }

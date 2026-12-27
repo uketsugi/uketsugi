@@ -1,35 +1,21 @@
 /**
  * Connect: for each harness the server describes, what the person runs to connect it: the
  * address added to the harness, then the command typed in a session. The lines are those this
- * server needs, with a token or without. A harness's plugin is an extra, behind a disclosure.
+ * server needs, with a token or without. A harness's plugin is an extra, behind a disclosure, except
+ * where the server's harnesses sign in themselves and it makes the plugin: that is the way in.
  * Where the harness offers no command, the block goes in its instruction file by hand.
  */
 import { Collapsible } from "@base-ui/react/collapsible";
 import { Tabs } from "@base-ui/react/tabs";
-import type {
-  ActivitySession,
-  CapabilityDescriptor,
-  ConnectHarness,
-  ConnectInfo,
-} from "@uketsugi/contracts";
+import type { CapabilityDescriptor, ConnectHarness, ConnectInfo } from "@uketsugi/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
-import { Ban, ChevronRight, Search, Upload } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { createContext, use, type ReactNode } from "react";
-import { activityQuery, capabilitiesQuery, connectQuery } from "../api.ts";
+import { capabilitiesQuery, connectQuery } from "../api.ts";
+import { RecentSessions } from "./recent-sessions.tsx";
 import { Page } from "../shell.tsx";
-import {
-  Ago,
-  Card,
-  CodeBlock,
-  CopyButton,
-  ErrorPanel,
-  INLINE_CODE,
-  Mark,
-  QueryState,
-  Said,
-  type Look,
-} from "../ui.tsx";
+import { Card, CodeBlock, CopyButton, INLINE_CODE, QueryState, Said } from "../ui.tsx";
 
 const route = getRouteApi("/connect");
 
@@ -43,11 +29,6 @@ function useWords(): Words {
   if (words === null) throw new Error("the Connect page was rendered without the server's words");
   return words;
 }
-
-/** How often the recent sessions are read again, so that a first session is seen to arrive. */
-const REFRESH_MS = 5000;
-/** How far back the recent sessions are asked for, in days. */
-const RECENT_DAYS = 7;
 
 function Step({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -266,18 +247,82 @@ function WithPlugin({ harness, info }: { harness: ConnectHarness; info: ConnectI
   );
 }
 
+/**
+ * Where the server's plugin is the way in (its harnesses sign in themselves, and the server makes
+ * the plugin for its own address): the one line and the sign-in, with what it replaces said before
+ * the line is pasted, and then how it is updated and taken out.
+ */
+function PluginSteps({
+  harness,
+  plugin,
+}: {
+  harness: ConnectHarness;
+  plugin: NonNullable<ConnectHarness["plugin"]>;
+}) {
+  return (
+    <>
+      <ol className="list-decimal space-y-5 pl-5 marker:font-semibold">
+        <Step title={`Install the plugin in ${harness.name}`}>
+          {plugin.replaces === undefined || plugin.take_out === undefined ? null : (
+            <div className="space-y-2 rounded-md border border-line bg-sunken p-3 text-ink-muted">
+              <p>
+                <Said text={plugin.replaces} />
+              </p>
+              <CodeBlock
+                text={plugin.take_out}
+                label={`what takes out an earlier uketsugi from ${harness.name}`}
+              />
+            </div>
+          )}
+          <CodeBlock text={plugin.install} label={`what installs the plugin for ${harness.name}`} />
+          <p className="text-ink-muted">
+            It adds the server and gives every session the block as a standing rule, so nothing is
+            typed in a session. Nothing here asks for a token.
+          </p>
+          {plugin.if_stuck === undefined ? null : (
+            <p className="text-ink-muted">
+              <Said text={plugin.if_stuck} />
+            </p>
+          )}
+        </Step>
+        <SignInStep harness={harness} />
+      </ol>
+      <div className="space-y-2 border-t border-line pt-3">
+        <p>
+          <span className="font-medium">To update it</span> (an installed plugin does not update
+          itself):
+        </p>
+        {plugin.update === undefined ? null : (
+          <CodeBlock text={plugin.update} label={`what updates the plugin for ${harness.name}`} />
+        )}
+        <p>
+          <span className="font-medium">To remove it</span>, signing out as well:
+        </p>
+        <CodeBlock text={plugin.remove} label={`what removes the plugin for ${harness.name}`} />
+      </div>
+    </>
+  );
+}
+
 function Steps({ harness, info }: { harness: ConnectHarness; info: ConnectInfo }) {
+  const signedInPlugin = "no_token" in useWords() ? harness.plugin : undefined;
   return (
     <div className="space-y-5 p-5">
-      <ol className="list-decimal space-y-5 pl-5 marker:font-semibold">
-        <AddServer harness={harness} info={info} />
-        <SignInStep harness={harness} />
-        <UseIt harness={harness} info={info} />
-        {harness.activate !== undefined && harness.setup !== undefined ? (
-          <WriteBlock harness={harness} info={info} />
-        ) : null}
-      </ol>
-      <WithPlugin harness={harness} info={info} />
+      {signedInPlugin === undefined ? (
+        <>
+          <ol className="list-decimal space-y-5 pl-5 marker:font-semibold">
+            <AddServer harness={harness} info={info} />
+            <SignInStep harness={harness} />
+            <UseIt harness={harness} info={info} />
+            {harness.activate !== undefined && harness.setup !== undefined ? (
+              <WriteBlock harness={harness} info={info} />
+            ) : null}
+          </ol>
+          <WithPlugin harness={harness} info={info} />
+        </>
+      ) : (
+        <PluginSteps harness={harness} plugin={signedInPlugin} />
+      )}
       {harness.note === undefined ? null : (
         <p className="text-ink-muted">
           <Said text={harness.note} />
@@ -363,59 +408,6 @@ function Harnesses({ info }: { info: ConnectInfo }) {
         </Tabs.Panel>
       ))}
     </Tabs.Root>
-  );
-}
-
-const DID: Look = { tone: "ok", icon: Search };
-const WROTE: Look = { tone: "ok", icon: Upload };
-const REFUSED: Look = { tone: "warn", icon: Ban };
-
-function SessionRow({ session }: { session: ActivitySession }) {
-  return (
-    <li className="space-y-1 rounded-md border border-line p-3">
-      <p>
-        <span className="font-semibold">{session.client}</span>{" "}
-        <span className="text-ink-muted">
-          {session.version === null ? "" : `${session.version} · `}
-          <span className="font-mono">{session.session}</span>
-        </span>
-      </p>
-      <p className="text-ink-muted">
-        {session.project ?? "no project named"} · last call <Ago at={session.last_call_at} />
-      </p>
-      <p className="flex flex-wrap gap-1.5">
-        {session.last_search_at === null ? null : <Mark look={DID}>searched</Mark>}
-        {session.last_publish_at === null ? null : <Mark look={WROTE}>published</Mark>}
-        {session.refused_calls === 0 ? null : (
-          <Mark look={REFUSED}>{session.refused_calls} refused for a missing project</Mark>
-        )}
-      </p>
-    </li>
-  );
-}
-
-function RecentSessions() {
-  const activity = useQuery(activityQuery(RECENT_DAYS, REFRESH_MS));
-  const sessions = activity.data?.recent ?? [];
-  return (
-    <Card label="Recent sessions">
-      <div className="space-y-3 p-5">
-        <h2 className="font-semibold">Recent sessions</h2>
-        {activity.isError ? <ErrorPanel error={activity.error} /> : null}
-        <p role="status" className="sr-only">
-          {activity.isSuccess ? `${sessions.length} recent sessions` : ""}
-        </p>
-        <ul className="space-y-2">
-          {sessions.map((session) => (
-            <SessionRow key={session.session} session={session} />
-          ))}
-        </ul>
-        <p className="rounded-md border border-dashed border-line-strong p-3 text-ink-muted">
-          Waiting for the {sessions.length === 0 ? "first" : "next"} session… this list updates by
-          itself.
-        </p>
-      </div>
-    </Card>
   );
 }
 

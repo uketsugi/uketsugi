@@ -1333,9 +1333,25 @@ export interface ConnectHarness {
      */
     install: string;
     /**
-     * The shell command that takes it out again.
+     * The shell command that takes it out again; where the person signs in to the plugin's server, it signs them out first.
      */
     remove: string;
+    /**
+     * The shell command that brings an installed plugin up to date. An installed plugin does not update itself.
+     */
+    update?: string;
+    /**
+     * Said in two short sentences before the lines are pasted, where the plugin brings a server of the same name: do you already have one, then take it out first. It asks the new nothing.
+     */
+    replaces?: string;
+    /**
+     * The shell line that takes out an earlier one however it came, so that the plugin's is the one the harness has. It says not found of what was never there.
+     */
+    take_out?: string;
+    /**
+     * Said after the lines: what the harness answers to a paste made without taking the earlier one out, and what to do.
+     */
+    if_stuck?: string;
     /**
      * Whether the plugin also adds the server to the harness: `add` is then for someone who goes without the plugin.
      */

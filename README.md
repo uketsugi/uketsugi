@@ -476,7 +476,7 @@ Each kind of record is kept as follows.
 - **Facts, tasks and the notes on them.** Kept until you delete them, their project or your account. There is no timer.
 - **Earlier wordings of a fact, and redacted facts.** An earlier wording stays with its fact until that is deleted. A redacted fact keeps no text.
 - **A session's note.** Kept until you remove it, or delete its project or your account.
-- **What you and an agent said, kept for a language model to read.** Deleted once the model has read it, or when you remove the session's note.
+- **What you and an agent said in a turn, kept for a language model to read, where your harness sends turns.** Deleted once the model has read it, or when you remove the session's note.
 - **The log of who did what.** Holds ids, kinds and hashes and no text. The entries about a record are deleted with it.
 - **Tokens.** Only a token's hash is kept, until the account is deleted.
 - **Confirmations, rulings and flags.** Kept with the fact or task they are about, and deleted with it. Your confirmations of other people’s facts are deleted with your account.

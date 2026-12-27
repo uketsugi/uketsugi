@@ -10,11 +10,12 @@
  */
 import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
-import { zipSync, type Zippable } from "fflate";
-import { Hono, type Context } from "hono";
-import type { PluginsFrom } from "./connect.ts";
+import { strToU8, zipSync, type Zippable } from "fflate";
+import { Hono, type Context, type MiddlewareHandler } from "hono";
+import { PLUGIN_NAME, type PluginsFrom } from "./connect.ts";
 import { notFound } from "./errors.ts";
 import { reachedAt, reachedLocally } from "./guard.ts";
+import { signedInPlugins } from "./signed-in-plugins.ts";
 
 /** Where the routes are mounted. */
 export const PLUGINS_PATH = "/plugins";
@@ -49,52 +50,101 @@ function filesOf(folder: string, under = ""): Zippable {
 }
 
 /**
- * One plugin's folder as a zip, its files at the top. The same files always make the same bytes:
- * Claude Code tells one version of the plugin from another by the zip's digest.
+ * One plugin's files as a zip, at the top. The same files always make the same bytes: Claude Code
+ * tells one version of the plugin from another by the zip's digest.
  */
-function zipOf(folder: string): Uint8Array<ArrayBuffer> {
-  return new Uint8Array(zipSync(filesOf(folder), { level: 9, mtime: ZIP_DATE }));
+function zipOf(files: Zippable): Uint8Array<ArrayBuffer> {
+  return new Uint8Array(zipSync(files, { level: 9, mtime: ZIP_DATE }));
 }
+
+/** Every answer is checked again before it is used: a server upgraded since is not shown as it was. */
+const noCache: MiddlewareHandler = async (c, next) => {
+  await next();
+  c.header("Cache-Control", "no-cache");
+};
 
 /** A marketplace's file as far as this reads it: each plugin by its folder. */
 interface Marketplace {
   readonly plugins: readonly { readonly source: string }[];
 }
 
+/** Where the plugins are fetched from: a server's public address where it has one, else the address the request came by. */
+export function originOf(c: Context, publicUrl: string | undefined): string {
+  return publicUrl ?? reachedAt(c);
+}
+
+/**
+ * The routes every server of plugins has: the marketplace file, each plugin as a zip under its
+ * name, and nothing else. Never cached.
+ */
+function pluginRouter(
+  marketplace: (c: Context) => object,
+  zipNamed: (c: Context, name: string) => Uint8Array<ArrayBuffer> | null,
+): Hono {
+  const routes = new Hono();
+  routes.use("*", noCache);
+  routes.get("/marketplace.json", (c) => c.json(marketplace(c)));
+  routes.get("/*", (c) => {
+    const named = /\/([a-z-]+)\.zip$/.exec(c.req.path)?.[1];
+    const zip = named === undefined ? null : zipNamed(c, named);
+    return zip === null ? notFound(c) : c.body(zip, 200, { "Content-Type": "application/zip" });
+  });
+  routes.all("*", notFound);
+  return routes;
+}
+
+/**
+ * The plugin routes of a server its harnesses sign in to: the same two kinds of file, made here
+ * for `publicUrl` (the server's own setting, or, where it has none, the address of the request).
+ * The marketplace names no digest, as the folder's does not: Claude Code keeps the file for a while.
+ */
+export function signedInPluginRoutes(publicUrl: string | undefined): Hono {
+  return pluginRouter(
+    (c) => ({
+      name: PLUGIN_NAME,
+      owner: { name: PLUGIN_NAME },
+      plugins: [
+        {
+          name: PLUGIN_NAME,
+          source: {
+            source: "archive",
+            url: `${originOf(c, publicUrl)}${PLUGINS_PATH}/claude-code.zip`,
+          },
+        },
+      ],
+    }),
+    (c, name) => {
+      const files = signedInPlugins(originOf(c, publicUrl))[name];
+      if (files === undefined) return null;
+      const bytes: Zippable = {};
+      for (const [path, text] of Object.entries(files)) bytes[path] = strToU8(text);
+      return zipOf(bytes);
+    },
+  );
+}
+
 /** The plugin routes over a folder of plugins. Each zip is made when it is first asked for. */
 export function pluginRoutes(folder: string): Hono {
-  const routes = new Hono();
   const zips = new Map<string, Uint8Array<ArrayBuffer>>();
   const names = readdirSync(folder, { withFileTypes: true })
     .filter((entry) => entry.isDirectory() && !entry.name.startsWith("."))
     .map((entry) => entry.name);
-  const zipNamed = (name: string): Uint8Array<ArrayBuffer> => {
-    const made = zips.get(name) ?? zipOf(join(folder, name));
-    zips.set(name, made);
-    return made;
-  };
-
-  routes.use("*", async (c, next) => {
-    await next();
-    c.header("Cache-Control", "no-cache");
-  });
   // The folder's own file names each plugin by its folder; from an address each is its zip. The
   // zip's digest is left out: Claude Code keeps this file for a while, and a digest in a kept
   // copy would refuse the plugin of a server upgraded since.
-  routes.get("/marketplace.json", (c) => {
+  const marketplace = (c: Context): object => {
     const listed = JSON.parse(readFileSync(join(folder, MARKETPLACE_FILE), "utf8")) as Marketplace;
     const plugins = listed.plugins.map((plugin) => {
       const name = plugin.source.replace(/^\.\//, "");
       const url = `${reachedAt(c)}${PLUGINS_PATH}/${name}.zip`;
       return { ...plugin, source: { source: "archive", url } };
     });
-    return c.json({ ...listed, plugins });
+    return { ...listed, plugins };
+  };
+  return pluginRouter(marketplace, (_c, name) => {
+    if (!names.includes(name)) return null;
+    const made = zips.get(name) ?? zipOf(filesOf(join(folder, name)));
+    zips.set(name, made);
+    return made;
   });
-  routes.get("/:file{[a-z-]+\\.zip}", (c) => {
-    const name = c.req.param("file").replace(/\.zip$/, "");
-    if (!names.includes(name)) return notFound(c);
-    return c.body(zipNamed(name), 200, { "Content-Type": "application/zip" });
-  });
-  routes.all("*", notFound);
-  return routes;
 }

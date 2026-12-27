@@ -7,6 +7,7 @@
 import type { ToolFailure } from "@uketsugi/core";
 import type { Context, MiddlewareHandler } from "hono";
 import type { AuthEnv } from "./auth.ts";
+import { HOOK_TOOL } from "./connect.ts";
 import { failed } from "./errors.ts";
 import type { Metering, MeteredRequest, RequestRefused } from "./metering.ts";
 
@@ -20,9 +21,17 @@ declare module "hono" {
   }
 }
 
-/** The roads that cost more than a read of a few rows are named by their paths here; every other `/api` path is one request. */
-export function roadOf(path: string): MeteredRequest["road"] {
-  if (path === "/mcp") return "mcp";
+/** What an `/mcp` request says, as far as a count reads it: one JSON-RPC message, by its method and the tool it names. */
+interface McpSaid {
+  readonly id?: unknown;
+  readonly method?: unknown;
+  readonly params?: { readonly name?: unknown };
+}
+
+/** The roads that cost more than a read of a few rows are named by their paths here; every other `/api` path is one request. A hook sent as a call of `HOOK_TOOL` over `/mcp` is on the hook road, which is how it is told of a limit. */
+export function roadOf(path: string, said?: McpSaid | null): MeteredRequest["road"] {
+  if (path === "/mcp")
+    return said?.method === "tools/call" && said.params?.name === HOOK_TOOL ? "hook" : "mcp";
   if (path === "/api/hooks/claude-code") return "hook";
   return path === "/api/export" || path.startsWith("/api/export/") ? "export" : "api";
 }
@@ -48,20 +57,22 @@ async function bytesOf(c: Context): Promise<number> {
   return Math.min(read, MAX_BODY_BYTES);
 }
 
+/** What an `/mcp` request says, null where it is not one JSON-RPC message that can be read. */
+async function mcpSaid(c: Context): Promise<McpSaid | null> {
+  const said: unknown = await c.req.raw
+    .clone()
+    .json()
+    .catch(() => null);
+  return typeof said === "object" && said !== null && !Array.isArray(said) ? said : null;
+}
+
 /**
  * A refused tool call, in the one answer an agent reads as it does a plan's refusal: the call's
  * result is an error that says what happened, when it frees and what to do. Any other request of
  * `/mcp` (the handshake, the list of tools) has no such answer and is a 429.
  */
-async function mcpRefusal(c: Context, refused: RequestRefused): Promise<Response | null> {
-  const said = (await c.req.raw
-    .clone()
-    .json()
-    .catch(() => null)) as {
-    id?: unknown;
-    method?: unknown;
-  } | null;
-  if (said === null || Array.isArray(said) || said.method !== "tools/call") return null;
+function mcpRefusal(c: Context, said: McpSaid | null, refused: RequestRefused): Response | null {
+  if (said?.method !== "tools/call") return null;
   const { failure } = refused;
   return c.json({
     jsonrpc: "2.0",
@@ -76,15 +87,16 @@ async function mcpRefusal(c: Context, refused: RequestRefused): Promise<Response
 
 /**
  * Counts the request against the person it was signed in as. A refusal answers it with a 429 and
- * when to come again (a tool call's is the call's own error result), except a hook's: that goes on
- * to its handler, which tells the harness in the hook's own words (`c.get("refused")`), so that the
+ * when to come again (a tool call's is the call's own error result), except a hook's, by either
+ * road: that goes on to its handler, which tells the harness in the hook's own words (`c.get("refused")`), so that the
  * person's session is not shown an error.
  */
 export function counted(metering: Metering | undefined): MiddlewareHandler<AuthEnv> {
   if (metering?.request === undefined) return (_c, next) => next();
   const ask = metering.request.bind(metering);
   return async (c, next) => {
-    const road = roadOf(c.req.path);
+    const said = c.req.path === "/mcp" ? await mcpSaid(c) : null;
+    const road = roadOf(c.req.path, said);
     const refused = await ask(c.get("caller"), { road, bytes: await bytesOf(c) });
     if (refused === null) return next();
     if (road === "hook") {
@@ -92,7 +104,7 @@ export function counted(metering: Metering | undefined): MiddlewareHandler<AuthE
       return next();
     }
     if (road === "mcp") {
-      const answer = await mcpRefusal(c, refused);
+      const answer = mcpRefusal(c, said, refused);
       if (answer !== null) return answer;
     }
     c.header("Retry-After", String(refused.seconds));

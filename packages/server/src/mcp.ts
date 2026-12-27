@@ -14,12 +14,15 @@ import {
   SERVER_INSTRUCTIONS,
   SERVER_NAME,
   TOOLS,
+  type ClaudeCodeHook,
   type PromptName,
   type ToolName,
 } from "@uketsugi/contracts";
 import {
   failedResult,
+  ToolFailure,
   UnknownToolError,
+  validateRequest,
   writesOf,
   type App,
   type Caller,
@@ -37,8 +40,10 @@ import {
   type McpHttpHandler,
   type ServerContext,
 } from "@modelcontextprotocol/server";
-import { CONVERSATION_ID_KEYS, instructionFileOf, toolUseOf } from "./connect.ts";
+import type { Edition } from "./compose.ts";
+import { CONVERSATION_ID_KEYS, HOOK_TOOL, instructionFileOf, toolUseOf } from "./connect.ts";
 import { createConnections, type Connections } from "./connections.ts";
+import { answerHook, turnedAway, type HookArrived, type HookDeps } from "./hooks.ts";
 import type { Metering } from "./metering.ts";
 import type { ToolUses } from "./tool-uses.ts";
 
@@ -76,6 +81,9 @@ interface Asked {
   readonly toolUses: ToolUses;
   readonly metering: Metering | undefined;
   readonly onError: (error: unknown) => void;
+  /** What a hook sent as a call of `HOOK_TOOL` is answered with, and what arrived of its request. */
+  readonly hooks: HookDeps;
+  readonly arrived: HookArrived;
 }
 
 /**
@@ -151,6 +159,37 @@ function servePrompts(server: Server, asked: Asked): void {
   });
 }
 
+/**
+ * A hook of the plugin's, which Claude Code sends as a call of `HOOK_TOOL` over the connection it
+ * signed in. It is answered as a hook of `/api/hooks/claude-code` is, and never with an error for a
+ * limit: the harness goes on and its person sees none. A hook that is not what the route takes
+ * is the one thing told as a failure.
+ */
+async function hookCall(
+  { hooks, arrived }: Asked,
+  args: Record<string, unknown>,
+): Promise<Partial<ToolCallResult> & Pick<ToolCallResult, "content" | "isError">> {
+  const said = (output: object) => ({
+    content: [{ type: "text" as const, text: JSON.stringify(output) }],
+    isError: false,
+  });
+  let hook: ClaudeCodeHook;
+  try {
+    hook = validateRequest("ClaudeCodeHook", "body", args);
+  } catch (error) {
+    if (error instanceof ToolFailure) return failedResult(error);
+    throw error;
+  }
+  // The hook names no folder: the session is the one the agent's calls opened.
+  const sent = { origin: undefined, machine: undefined, directory: undefined, capture: false };
+  try {
+    return said(await answerHook(hooks, arrived, hook, sent));
+  } catch (error) {
+    if (error instanceof ToolFailure) return said(turnedAway(hook, error));
+    throw error;
+  }
+}
+
 function serverFor(app: App, asked: Asked): Server {
   const server = new Server(
     { name: SERVER_NAME, version: CONTRACT_VERSION },
@@ -168,6 +207,7 @@ function serverFor(app: App, asked: Asked): Server {
   });
   server.setRequestHandler("tools/call", async (request, ctx) => {
     const { name, arguments: args } = request.params;
+    if (name === HOOK_TOOL) return hookCall(asked, args ?? {});
     try {
       const sent = args ?? {};
       const client = clientOf(server, ctx, asked, sent);
@@ -193,9 +233,9 @@ function serverFor(app: App, asked: Asked): Server {
   return server;
 }
 
-/** The MCP handler: `fetch(request, caller)` serves one request for an authenticated caller. */
+/** The MCP handler: `fetch(request, caller, refused)` serves one request for an authenticated caller, which the edition's count may have turned away (`refused`: told only to a hook). */
 export interface McpEndpoint {
-  fetch(request: Request, caller: Caller): Promise<Response>;
+  fetch(request: Request, caller: Caller, refused?: ToolFailure): Promise<Response>;
   close(): Promise<void>;
 }
 
@@ -204,23 +244,29 @@ export function createMcpEndpoint(
   ports: { clock: Clock; ids: IdGen },
   toolUses: ToolUses,
   onError: (error: unknown) => void,
-  metering?: Metering,
+  edition: Edition,
 ): McpEndpoint {
   const connections = createConnections(ports);
+  const hooks = { app, edition, toolUses, onError };
   const handler: McpHttpHandler = createMcpHandler(
     (ctx) => {
-      const caller = ctx.authInfo?.extra?.caller as Caller | undefined;
-      if (caller === undefined)
+      const arrived = ctx.authInfo?.extra?.arrived as HookArrived | undefined;
+      if (arrived === undefined)
         throw new Error("an MCP server was built for an unauthenticated request");
-      return serverFor(app, { caller, connections, toolUses, metering, onError });
+      const { caller } = arrived;
+      const { metering } = edition;
+      return serverFor(app, { caller, connections, toolUses, metering, onError, hooks, arrived });
     },
     { legacy: "stateless", onerror: onError },
   );
   return {
-    fetch: (request, caller) =>
-      handler.fetch(request, {
-        authInfo: { token: "", clientId: caller.principalId, scopes: [], extra: { caller } },
-      }),
+    fetch: (request, caller, refused) => {
+      const bytes = Number(request.headers.get("content-length") ?? Infinity);
+      const extra = { arrived: { caller, refused, bytes } };
+      return handler.fetch(request, {
+        authInfo: { token: "", clientId: caller.principalId, scopes: [], extra },
+      });
+    },
     close: () => handler.close(),
   };
 }

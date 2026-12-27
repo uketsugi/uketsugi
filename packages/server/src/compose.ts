@@ -46,9 +46,9 @@ import {
 import { createMcpEndpoint } from "./mcp.ts";
 import { counted } from "./counted.ts";
 import type { Metering } from "./metering.ts";
-import type { DashboardWords } from "./dashboard-words.ts";
+import { signsIn, wordsOf, type DashboardWords } from "./dashboard-words.ts";
 import { createPending, type Pending, type PendingOptions } from "./pending.ts";
-import { pluginRoutes, PLUGINS_PATH, pluginsFolder } from "./plugins.ts";
+import { pluginRoutes, PLUGINS_PATH, pluginsFolder, signedInPluginRoutes } from "./plugins.ts";
 import { startingApp, type Starting } from "./starting.ts";
 import { createToolUses } from "./tool-uses.ts";
 
@@ -75,6 +75,12 @@ export interface PersonApi {
 export interface Edition {
   /** The edition's name in the capability descriptor. */
   readonly name: string;
+  /**
+   * The address people reach the server by, with no path. Where it is given it is the address of
+   * the plugins and the Connect page's lines, as a proxy that ends TLS may hide it from the
+   * request; left out, the address a request came by.
+   */
+  readonly publicUrl?: string;
   /** Where a browser begins to sign in, where the edition does it itself; the sign-in page's button goes there. */
   readonly loginPath?: string;
   /** Where a person writes to the people who run the server, shown on every page of the dashboard. Left out, there is no such line. */
@@ -357,7 +363,7 @@ export function composeServer(options: ComposeOptions): UketsugiServer {
   checkEmbedder(ports.embedder);
   const app = createApp(ports, { onError });
   const toolUses = createToolUses(ports);
-  const mcp = createMcpEndpoint(app, ports, toolUses, onError, edition.metering);
+  const mcp = createMcpEndpoint(app, ports, toolUses, onError, edition);
   const plugins = pluginsFolder(options.pluginsDir);
   const signIn = createSignIn(ports, app, edition);
   // An address given with a slash at its end makes `//mcp` of `/mcp`: a path is read with its
@@ -398,7 +404,7 @@ export function composeServer(options: ComposeOptions): UketsugiServer {
   const alone = (c: Context): boolean => !reachable && fromThisMachine(c);
 
   http.use("/mcp", tokenAuth(app, alone, edition.refusals), counted(edition.metering));
-  http.all("/mcp", (c) => mcp.fetch(c.req.raw, c.get("caller")));
+  http.all("/mcp", (c) => mcp.fetch(c.req.raw, c.get("caller"), c.get("refused")));
   // A harness with no token asks here to sign in with OAuth: it is told what the server takes.
   http.all("/register", (c) => failed(c, edition.refusals.register()));
 
@@ -408,7 +414,9 @@ export function composeServer(options: ComposeOptions): UketsugiServer {
   );
   const api = { app, ports, edition, signIn, onError, operator, snapshot, toolUses };
   http.route("/api", apiRoutes({ ...api, plugins, alone }));
-  if (plugins !== null) http.route(PLUGINS_PATH, pluginRoutes(plugins));
+  // Where harnesses sign in themselves, their plugins are made here for the server's address; else the folder's.
+  if (signsIn(wordsOf(edition))) http.route(PLUGINS_PATH, signedInPluginRoutes(edition.publicUrl));
+  else if (plugins !== null) http.route(PLUGINS_PATH, pluginRoutes(plugins));
   if (webDir !== undefined && existsSync(webDir)) serveDashboard(http, webDir);
 
   const start = (): void => worker.start();

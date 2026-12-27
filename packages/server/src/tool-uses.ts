@@ -13,6 +13,10 @@
  * Each person has a pool of their own, so nobody's traffic pushes out another's word. A word is
  * kept for as long as a session may stay quiet: the person may be asked to allow the call, and
  * takes their time. One whose call never comes, because they said no, is dropped then.
+ *
+ * The words are kept in this process's memory, so a hook and its call must reach the same process:
+ * the hosted service is one process, and two replicas behind one address would lose words (a call
+ * whose word is lost goes by the other two means above).
  */
 import { SESSION_IDLE_MS, type Clock } from "@uketsugi/core";
 
