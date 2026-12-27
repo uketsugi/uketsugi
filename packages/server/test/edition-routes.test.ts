@@ -331,9 +331,15 @@ describe("the Connect page's lines, by edition and by caller", () => {
       // where nobody has run it. No row cites a run against a server that asked for no sign-in.
       const byId = Object.fromEntries(info.harnesses.map((harness) => [harness.id, harness]));
       expect(byId["claude-code"]?.sign_in).toBe(
-        "In Claude Code, type `/mcp`, choose uketsugi, then choose Authenticate. Your browser opens so that you can sign in.",
+        "In Claude Code, type `/mcp`, choose uketsugi, then choose Authenticate. Your browser opens so that you can sign in. Where no browser opens (a remote machine, a container), it prints an address instead: open it in a browser anywhere and sign in. The page the browser then ends at may show a connection error: that is expected. Paste the address in the browser's address bar where Claude Code asks for it.",
       );
-      for (const harness of info.harnesses.filter(({ id }) => id !== "claude-code")) {
+      expect(byId.antigravity?.sign_in).toBe(
+        "In Antigravity, type `/mcp`, choose uketsugi, then choose Authenticate. Your browser opens so that you can sign in; where none opens, it prints the address to open anywhere. When you have signed in, a page of Antigravity's shows a code: paste it where Antigravity asks for it.",
+      );
+      expect(byId.antigravity?.known).toMatch(/Antigravity 1\.5\.11 signed in .*pasted back/);
+      for (const harness of info.harnesses.filter(
+        ({ id }) => id !== "claude-code" && id !== "antigravity",
+      )) {
         expect(harness.sign_in).toBe("We have not tried signing in from this harness yet.");
         expect(harness.known).toBeUndefined();
       }

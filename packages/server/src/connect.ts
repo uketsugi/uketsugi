@@ -186,7 +186,7 @@ export const HARNESSES: readonly Harness[] = [
     setup: "/{name}:setup",
     activate: "/{name}:activate",
     signIn:
-      "In Claude Code, type `/mcp`, choose {name}, then choose Authenticate. Your browser opens so that you can sign in.",
+      "In Claude Code, type `/mcp`, choose {name}, then choose Authenticate. Your browser opens so that you can sign in. Where no browser opens (a remote machine, a container), it prints an address instead: open it in a browser anywhere and sign in. The page the browser then ends at may show a connection error: that is expected. Paste the address in the browser's address bar where Claude Code asks for it.",
     // The hosted server's own sign-in run (the hosted-signin lane): the command line's login, not the menu.
     signInKnown:
       "run here: Claude Code 2.1.326 signed in to a server of this kind with the command `claude mcp login`, not with the menu of the step above, and a session then called its tools",
@@ -221,6 +221,10 @@ export const HARNESSES: readonly Harness[] = [
       'agy mcp add --header "Authorization: Bearer {token}" {name} {url}\nchmod 600 ~/.gemini/config/mcp_config.json',
     addKind: "command",
     remove: "agy mcp remove {name}",
+    signIn:
+      "In Antigravity, type `/mcp`, choose {name}, then choose Authenticate. Your browser opens so that you can sign in; where none opens, it prints the address to open anywhere. When you have signed in, a page of Antigravity's shows a code: paste it where Antigravity asks for it.",
+    signInKnown:
+      "run here: Antigravity 1.5.11 signed in to a server of this kind with `/mcp`, Authenticate, the provider's page and the code pasted back, and a session then called its tools",
     // It lists no server's prompts, so there is nothing to type: the block is put in the file by hand.
     more: "`agy mcp list` says `enabled` of a server it could not reach or that refused it; the dashboard's Connect page lists the sessions that reached the server.",
     known:
