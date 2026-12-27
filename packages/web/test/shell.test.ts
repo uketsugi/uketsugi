@@ -13,6 +13,36 @@ const SIGNED_OUT = "You are signed out";
 describe("the shell and sign-in", () => {
   mockApi();
 
+  it("says on every page where to write when something is wrong, where the server has an address, and sends nothing", async () => {
+    api.use(answer("/api/capabilities", { ...hostedCapabilities, contact: "help@example.com" }));
+    open("/projects");
+    const link = await screen.findByRole("link", { name: "help@example.com" });
+    expect(link.getAttribute("href")).toBe("mailto:help@example.com");
+    expect(link.closest("p")?.textContent).toContain("Something wrong, or not clear?");
+    expect(await violations()).toEqual([]);
+  });
+
+  it("gives a person whose session ended one button back, which ends on the page they were on, and says nothing is lost", async () => {
+    api.use(
+      answer("/api/capabilities", { ...hostedCapabilities, login_path: "/auth/login" }),
+      http.get("*/api/projects", () => {
+        api.use(answer("/api/session", unauthorized, 401));
+        return HttpResponse.json(unauthorized, { status: 401 });
+      }),
+    );
+    open("/projects?filter=a");
+    const link = await screen.findByRole("link", { name: "Sign in" });
+    expect(link.getAttribute("href")).toBe("/auth/login?next=%2Fprojects%3Ffilter%3Da");
+    expect(screen.getByText(/Nothing you stored is lost/)).toBeTruthy();
+    expect(screen.getByRole("main").textContent).not.toContain("Open `/auth/login`");
+  });
+
+  it("has no such line where the server has no address", async () => {
+    open("/projects");
+    await screen.findByRole("heading", { name: "Projects" });
+    expect(screen.queryByText(/Something wrong, or not clear/)).toBeNull();
+  });
+
   it("tells a visitor who has not signed in the two ways in, and shows no failure and no page", async () => {
     api.use(answer("/api/session", unauthorized, 401));
     open("/facts");

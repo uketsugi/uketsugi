@@ -11,7 +11,7 @@ export function useNoAgentYet(): boolean {
 /** What a page of an agent's work offers while no agent of the person's has made a call. */
 export function ConnectAnAgent() {
   return (
-    <Empty sentence="No agent has connected yet">
+    <Empty sentence="No agent of yours has made a call in the last 7 days">
       <Link to="/connect" className={buttonClass({ tone: "primary" })}>
         Connect an agent
       </Link>

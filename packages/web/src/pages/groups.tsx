@@ -354,7 +354,9 @@ function Invite() {
         Make an invitation link
       </Button>
       {person === null ? (
-        <span className="ml-2 text-ink-muted">Give your name above first.</span>
+        <span className="ml-2 text-ink-muted">
+          First give your name, above, and save it. Then make the link.
+        </span>
       ) : null}
       {link.isSuccess ? (
         <>

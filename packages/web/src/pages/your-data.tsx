@@ -13,7 +13,13 @@ import {
 } from "@uketsugi/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { accountContentsQuery, billingQuery, capabilitiesQuery, deleteAccount } from "../api.ts";
+import {
+  accountContentsQuery,
+  accountDeletedQuery,
+  billingQuery,
+  capabilitiesQuery,
+  deleteAccount,
+} from "../api.ts";
 import { Page, useChange } from "../shell.tsx";
 import { Button, Card, count, QueryState, TextBox } from "../ui.tsx";
 import { ChangeDialog } from "../dialog.tsx";
@@ -159,7 +165,10 @@ function Delete({ pays }: { pays: boolean }) {
   const [typed, setTyped] = useState("");
   const gone = useChange(
     (csrf) => deleteAccount(typed.trim(), csrf),
-    (client) => client.invalidateQueries(),
+    (client) => {
+      client.setQueryData(accountDeletedQuery.queryKey, true);
+      return client.invalidateQueries();
+    },
   );
   const contents = useQuery(accountContentsQuery);
   return (

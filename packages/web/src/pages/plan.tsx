@@ -12,6 +12,7 @@ import { billingQuery, openPortal, startCheckout } from "../api.ts";
 import { leaveFor } from "../leave.ts";
 import { Page, useChange } from "../shell.tsx";
 import { Button, Card, count, ErrorPanel, QueryState, submitOnce, TextBox } from "../ui.tsx";
+import { Used } from "./usage.tsx";
 
 type Offer = BillingPage["offers"][number];
 
@@ -138,53 +139,6 @@ function Standing({ page }: { page: BillingPage }) {
   );
 }
 
-function Used({ page }: { page: BillingPage }) {
-  const { used, limits } = page;
-  // On a plan of the organization the day's reads and writes are the whole team's, counted together.
-  const team = page.plan.held_by === "organization";
-  const rows: [string, number, number, string][] = [
-    [
-      team ? "Reads today, your whole team" : "Reads today",
-      used.reads_today,
-      limits.reads,
-      "reads",
-    ],
-    [
-      team ? "Writes today, your whole team" : "Writes today",
-      used.writes_today,
-      limits.writes,
-      "writes",
-    ],
-    ["Facts and tasks you hold", used.stored, limits.stored, "stored"],
-  ];
-  return (
-    <Card label="What you have used">
-      <div className="space-y-2 p-4">
-        <h2 className="font-semibold">What you have used</h2>
-        <dl className="space-y-1">
-          {rows.map(([name, spent, of]) => (
-            <div key={name} className="flex flex-col sm:flex-row sm:gap-2">
-              <dt className="text-ink-muted sm:w-56">{name}</dt>
-              <dd className="whitespace-nowrap">
-                {spent.toLocaleString("en-US")} of {of.toLocaleString("en-US")}
-              </dd>
-            </div>
-          ))}
-        </dl>
-        {team ? (
-          <p className="text-ink-muted">
-            The day’s reads and writes are counted for your whole team together, and name nobody.
-            What you hold is yours alone.
-          </p>
-        ) : null}
-        <p className="text-ink-muted">
-          The day’s reads and writes start again at {new Date(page.day_resets_at).toUTCString()}.
-        </p>
-      </div>
-    </Card>
-  );
-}
-
 function Buy({ offer }: { offer: Offer }) {
   const [seats, setSeats] = useState(String(offer.min_seats));
   const wanted = Number(seats);
@@ -272,7 +226,7 @@ export function PlanPage() {
             {back === undefined ? null : <Returned page={page} back={back} />}
             <Standing page={page} />
             {page.other_subscription === null ? null : <Also other={page.other_subscription} />}
-            <Used page={page} />
+            <Used usage={{ ...page, held_by: page.plan.held_by }} />
             {page.offers.map((offer) => (
               <Buy key={offer.plan} offer={offer} />
             ))}

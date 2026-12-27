@@ -18,7 +18,14 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
-import { capabilitiesQuery, isSignedOut, sessionQuery, signIn, signOut } from "./api.ts";
+import {
+  accountDeletedQuery,
+  capabilitiesQuery,
+  isSignedOut,
+  sessionQuery,
+  signIn,
+  signOut,
+} from "./api.ts";
 import { Button, ErrorPanel, inWords, Loading, QueryFailed, Said } from "./ui.tsx";
 
 const SessionContext = createContext<DashboardSession | null>(null);
@@ -218,6 +225,15 @@ function Shell() {
         <TopBar edition={server?.edition} />
         <main id="main" ref={main} tabIndex={-1} className="flex-1 px-6 py-6 outline-none lg:px-8">
           <Outlet />
+          {server?.contact === undefined ? null : (
+            <p className="mt-8 border-t border-line pt-3 text-ink-muted">
+              Something wrong, or not clear? Write to{" "}
+              <a href={`mailto:${server.contact}`} className="underline">
+                {server.contact}
+              </a>
+              .
+            </p>
+          )}
         </main>
       </div>
     </div>
@@ -241,7 +257,11 @@ function KeySignIn() {
     event.preventDefault();
     setState({ pending: true });
     signIn(key).then(
-      () => client.resetQueries({ queryKey: sessionQuery.queryKey }),
+      () => {
+        // Somebody is signed in again: what was said of the account that was deleted is over.
+        client.setQueryData(accountDeletedQuery.queryKey, false);
+        return client.resetQueries({ queryKey: sessionQuery.queryKey });
+      },
       (failure: unknown) => setState({ pending: false, failure }),
     );
   };
@@ -268,6 +288,22 @@ function KeySignIn() {
   );
 }
 
+/** One click to the edition's own sign-in, which ends on the page the person was on. */
+function SignInAgain({ login }: { login: string }) {
+  const here = useLocation({ select: (location) => `${location.pathname}${location.searchStr}` });
+  const to = here === "/" ? login : `${login}?next=${encodeURIComponent(here)}`;
+  return (
+    <p>
+      <a
+        href={to}
+        className="inline-flex h-8 items-center rounded-md border border-accent bg-accent px-3 font-medium text-on-accent hover:opacity-90"
+      >
+        Sign in
+      </a>
+    </p>
+  );
+}
+
 /**
  * The sign-in page: the two ways in, in the page's own words. The server refuses a browser without
  * a session as it refuses any request, and that answer is no failure to a person who has not
@@ -276,6 +312,7 @@ function KeySignIn() {
  */
 function SignIn({ ended }: { ended: boolean }) {
   const capabilities = useQuery(capabilitiesQuery);
+  const deleted = useQuery(accountDeletedQuery).data;
   if (capabilities.isPending)
     return (
       <Alone>
@@ -290,18 +327,35 @@ function SignIn({ ended }: { ended: boolean }) {
     );
   }
   const { sign_in, key_form } = capabilities.data.dashboard;
+  const { login_path: login } = capabilities.data;
   return (
     <Alone>
       <title>Sign in · Uketsugi</title>
       <h1 className="text-xl font-semibold">
-        {ended ? "You are signed out" : "Sign in to Uketsugi"}
+        {deleted ? "Your account is deleted" : ended ? "You are signed out" : "Sign in to Uketsugi"}
       </h1>
-      {ended ? <p>This browser’s session has ended. Sign in again to carry on.</p> : null}
-      {sign_in.map((way) => (
-        <p key={way}>
-          <Said text={way} />
+      {deleted ? (
+        <p>
+          Your account and what it held are deleted, and it cannot be opened again. Your agents can
+          no longer reach it.
         </p>
-      ))}
+      ) : ended ? (
+        <p>
+          This browser’s session has ended. Sign in again to carry on.
+          {login === undefined
+            ? null
+            : " Nothing you stored is lost: a new release of the service ends every session."}
+        </p>
+      ) : null}
+      {login === undefined ? (
+        sign_in.map((way) => (
+          <p key={way}>
+            <Said text={way} />
+          </p>
+        ))
+      ) : (
+        <SignInAgain login={login} />
+      )}
       {key_form ? <KeySignIn /> : null}
     </Alone>
   );

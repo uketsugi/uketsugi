@@ -39,6 +39,7 @@ export const capabilities: CapabilityDescriptor = {
     brief: true,
     closing_note: false,
     billing: false,
+    usage: false,
     jobs: ["embed"],
   },
   model_runners: [],

@@ -30,6 +30,9 @@ const FERRY: ApiProject = {
   chosen: true,
 };
 
+/** What is said after a share of the facts that stay private. */
+const SUFFIX = " A fact of yours that others cannot check stays yours alone; open it to see why.";
+
 /** The line a person puts in a directory's instruction file, for a project. */
 function lineFor(key: string): string {
   return `The uketsugi project for this directory is \`${key}\`.`;
@@ -128,7 +131,7 @@ describe("Projects", () => {
     await user.click(dialog.getByRole("button", { name: "Share the project" }));
     expect(
       await screen.findByText(
-        `${PROJECT} is shared: 12 facts and 1 task of yours became visible to everyone in your organization.`,
+        `${PROJECT} is shared: 12 facts and 1 task of yours became visible to everyone in your organization.${SUFFIX}`,
       ),
     ).toBeTruthy();
     expect(sent).toEqual([{ body: { project: PROJECT, treatment: "shared" }, csrf: session.csrf }]);
@@ -182,7 +185,7 @@ describe("Projects", () => {
     await user.click(dialog.getByRole("button", { name: "Share the project" }));
     expect(
       await screen.findByText(
-        `${PROJECT} is shared: 2 facts and 0 tasks of yours became visible to the group design.`,
+        `${PROJECT} is shared: 2 facts and 0 tasks of yours became visible to the group design.${SUFFIX}`,
       ),
     ).toBeTruthy();
     expect(sent).toEqual([{ project: PROJECT, treatment: "shared", group: "design" }]);

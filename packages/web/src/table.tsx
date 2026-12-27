@@ -72,6 +72,14 @@ interface DataTableProps<TData extends RowData> {
   readonly current?: (row: TData) => boolean;
 }
 
+/** A column's name as the card of a phone shows it beside its cell; only a column named in plain words has one. */
+const labelOf = (header: unknown): string | undefined =>
+  typeof header === "string" ? header : undefined;
+
+/** A cell: beside its row's others on a screen that has the width, labelled and on a line of its own on a phone. */
+const CELL =
+  "px-4 py-2.5 align-top tabular-nums max-md:flex max-md:gap-3 max-md:py-1 max-md:break-words max-md:empty:hidden max-md:before:w-24 max-md:before:shrink-0 max-md:before:text-xs max-md:before:font-semibold max-md:before:tracking-wide max-md:before:text-ink-muted max-md:before:uppercase max-md:before:content-[attr(data-label)]";
+
 export function DataTable<TData extends RowData>({
   table,
   caption,
@@ -85,9 +93,10 @@ export function DataTable<TData extends RowData>({
       tabIndex={0}
       className="max-w-full overflow-x-auto"
     >
-      <table className="w-full border-collapse text-left">
+      {/* On a phone each row is a card, its cells labelled by their column: nothing is cut off, and every control of a row is in reach. */}
+      <table className="w-full border-collapse text-left max-md:block">
         <caption className="sr-only">{caption}</caption>
-        <thead>
+        <thead className="max-md:sr-only">
           {table.getHeaderGroups().map((group) => (
             <tr key={group.id}>
               {group.headers.map((header) => (
@@ -96,17 +105,21 @@ export function DataTable<TData extends RowData>({
             </tr>
           ))}
         </thead>
-        <tbody>
+        <tbody className="max-md:block">
           {table.getRowModel().rows.map((row) => (
             <tr
               key={row.id}
               className={cx(
-                "border-b border-line last:border-b-0",
+                "border-b border-line last:border-b-0 max-md:block max-md:py-2",
                 current?.(row.original) === true && "bg-accent-soft",
               )}
             >
               {row.getAllCells().map((cell) => (
-                <td key={cell.id} className="px-4 py-2.5 align-top tabular-nums">
+                <td
+                  key={cell.id}
+                  data-label={labelOf(cell.column.columnDef.header)}
+                  className={CELL}
+                >
                   <table.FlexRender cell={cell} />
                 </td>
               ))}

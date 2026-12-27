@@ -4,7 +4,7 @@
  * middleware or a fault throws is brought to the same shape by the one error handler.
  */
 import { API_ERROR_STATUS, TOKEN_ENV, type ErrorCode } from "@uketsugi/contracts";
-import { OrganizationChanged, ToolFailure } from "@uketsugi/core";
+import { OrganizationChanged, ToolFailure, type AuthError } from "@uketsugi/core";
 import type { Context, ErrorHandler } from "hono";
 import { HTTPException } from "hono/http-exception";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
@@ -32,8 +32,12 @@ export interface TokenRefusals {
   readonly none: (why: TokenNeed) => ToolFailure;
   /** An Authorization header that holds no token. */
   readonly empty: () => ToolFailure;
-  /** A token the server does not know. */
-  readonly unknown: () => ToolFailure;
+  /**
+   * A token the server does not take. `why` is what the identity said of it, for an edition that
+   * tells a person whose token is good but whose account is not let in something truer than that
+   * the token is unknown.
+   */
+  readonly unknown: (why?: AuthError) => ToolFailure;
 }
 
 /** What a harness is told: by `/mcp` when it does not accept it, and by `/register` when it asks to sign in with OAuth. */

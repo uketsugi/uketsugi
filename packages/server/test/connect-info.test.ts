@@ -51,3 +51,13 @@ describe("the harnesses the server knows", () => {
     expect(JSON.parse(JSON.stringify(HARNESSES))).toStrictEqual(HARNESSES);
   });
 });
+
+describe("the Antigravity row", () => {
+  test("says what it asks at the first calls and which answer lasts", () => {
+    const info = connectInfo("http://127.0.0.1:7410", null, false);
+    const row = info.harnesses.find((harness) => harness.id === "antigravity");
+    expect(row?.more).toContain('asks "Allow calling this tool?"');
+    expect(row?.more).toContain("it asks once for each tool");
+    expect(row?.more).toContain("answer the third choice, which keeps the answer");
+  });
+});

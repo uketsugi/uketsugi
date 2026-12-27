@@ -47,7 +47,7 @@ const CODE_TTL_MS = 2 * 60 * 1000;
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 
 /** What a handler behind either check reads: the person the request acts as. */
-export type AuthEnv = { Variables: { caller: Caller } };
+export type AuthEnv = { Variables: { caller: Caller; refusedFor?: AuthError } };
 
 /** Whether two secrets are the same, compared in constant time. */
 function sameSecret(a: string, b: string): boolean {
@@ -89,8 +89,9 @@ export function tokenAuth(
       c.set("caller", await app.authenticate(token));
       return true;
     } catch (error) {
-      if (error instanceof AuthError) return false;
-      throw error;
+      if (!(error instanceof AuthError)) throw error;
+      c.set("refusedFor", error);
+      return false;
     }
   };
   const bearer = bearerAuth<AuthEnv>({
@@ -98,7 +99,7 @@ export function tokenAuth(
     // Reached with no token only once the identity, if it was asked, has said no.
     noAuthenticationHeader: refused((c) => refusals.none(alone(c) ? "asks" : "reached")),
     invalidAuthenticationHeader: refused(() => refusals.empty()),
-    invalidToken: refused(() => refusals.unknown()),
+    invalidToken: refused((c) => refusals.unknown((c as Context<AuthEnv>).get("refusedFor"))),
   });
   return async (c, next) => {
     if (sentNoToken(c) && alone(c) && (await accept(c, undefined))) return next();

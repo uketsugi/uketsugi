@@ -137,7 +137,7 @@ export function JoinPage() {
   if (secret === "") {
     return (
       <Page title="This invitation" lead="">
-        <Refusal text="This link does not work. Ask for a new one." />
+        <Refusal text="This link does not work: the end of it is missing. A mail program can cut a long link short. Open it from the mail again and copy the whole of it, or ask for a new one." />
       </Page>
     );
   }

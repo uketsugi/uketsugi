@@ -5,7 +5,7 @@ import type { Caller, PersonProject, Project, ProjectRef } from "./domain.ts";
 import { invalidInput, notFound, projectRequired, ToolFailure } from "./failure.ts";
 import type { CorePorts } from "./ports.ts";
 import { remoteKey } from "./remote.ts";
-import { canShare, namedGroup, standing } from "./sharing.ts";
+import { asPerson, canShare, namedGroup, standing } from "./sharing.ts";
 
 const REPOSITORY = /^[a-z0-9._-]+\.[a-z0-9._-]+(\/[a-z0-9._-]+){2}$/;
 const NAMED = /^[a-z0-9][a-z0-9-]*\/[a-z0-9][a-z0-9-]*$/;
@@ -130,9 +130,51 @@ export async function resolveProject(
   const joined = await projects.nameFor(caller.orgId, caller.principalId, ref.key);
   if (joined !== null) return projects.find(caller.orgId, joined);
   if (ref.kind === "repository") return projects.ensure(caller.orgId, caller.principalId, ref);
-  if (ref.kind === "path") return projects.ensure(caller.orgId, caller.principalId, ref);
+  if (ref.kind === "path") return sameFolder(ports, caller, ref);
   const made = await projects.choice(caller.orgId, caller.principalId, ref.key);
   return made === null ? null : projects.find(caller.orgId, ref.key);
+}
+
+/** Moves everything of the caller's in project `from` to `into`, which exists, and makes `from` their other name for it; `{ shared }` and nothing moved where others read what is in `from`. */
+export function moveInto(ports: ProjectPorts, caller: Caller, from: string, into: string) {
+  const who = { caller, project: from, at: ports.clock.now() };
+  return asPerson(ports, who, (place) => place.own.joinProject(from, into));
+}
+
+/** What Antigravity's command sandbox answers `uname -n` with, on every machine. */
+const SANDBOX = "sandbox";
+
+function folderOf(key: string): { machine: string; path: string } {
+  const at = key.indexOf("/", "file://".length);
+  return { machine: key.slice("file://".length, at), path: key.slice(at) };
+}
+
+/**
+ * A folder with no origin, as the person's other harnesses name it. A sandboxed harness names a
+ * folder as machine `sandbox`, whatever the machine is, so the folder is one project when the
+ * person has but one real machine at that path: what was stored under the sandbox's name is
+ * joined into it (nothing is lost) and the sandbox's name is its other name. Where two real
+ * machines hold the path nothing is joined by guess; the person joins them on Projects.
+ */
+async function sameFolder(ports: ProjectPorts, caller: Caller, ref: ProjectRef): Promise<Project> {
+  const { projects } = ports.store;
+  const { orgId, principalId } = caller;
+  const { machine, path } = folderOf(ref.key);
+  const here = (await projects.listOf(orgId, principalId))
+    .filter((project) => project.kind === "path")
+    .map((project) => project.key)
+    .filter((key) => folderOf(key).path === path);
+  const real = new Set(here.filter((key) => folderOf(key).machine !== SANDBOX));
+  if (machine !== SANDBOX) real.add(ref.key);
+  const [only] = [...real];
+  const sandbox = `file://${SANDBOX}${path}`;
+  if (real.size !== 1 || only === undefined) return projects.ensure(orgId, principalId, ref);
+  const target = await projects.ensure(orgId, principalId, { kind: "path", key: only });
+  if (!here.includes(sandbox)) return target;
+  await keepFolder(ports, caller, only);
+  const joined = await moveInto(ports, caller, sandbox, only);
+  if ("shared" in joined) return projects.ensure(orgId, principalId, ref);
+  return target;
 }
 
 /**

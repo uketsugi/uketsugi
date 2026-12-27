@@ -15,8 +15,7 @@ import type { ProjectJoin, ProjectJoined } from "@uketsugi/contracts";
 import type { Caller } from "../domain.ts";
 import { invalidInput, ToolFailure } from "../failure.ts";
 import type { CorePorts } from "../ports.ts";
-import { keepFolder, ownProject, parseProject, resolveProject } from "../project.ts";
-import { asPerson } from "../sharing.ts";
+import { keepFolder, moveInto, ownProject, parseProject, resolveProject } from "../project.ts";
 
 type Ports = Pick<CorePorts, "store" | "clock" | "ids" | "embedder">;
 
@@ -48,8 +47,7 @@ export async function joinProjects(
   }
   // What is joined into a folder is written there, which makes the folder the person's own.
   await keepFolder(ports, caller, into.key);
-  const who = { caller, project: from, at: ports.clock.now() };
-  const joined = await asPerson(ports, who, (place) => place.own.joinProject(from, into.key));
+  const joined = await moveInto(ports, caller, from, into.key);
   if ("shared" in joined) {
     throw new ToolFailure("conflict", {
       what: `${from} holds ${joined.shared} shared ${joined.shared === 1 ? "record" : "records"} that others in your organization read.`,

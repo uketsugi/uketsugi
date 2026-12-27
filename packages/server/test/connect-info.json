@@ -46,7 +46,7 @@
         "add": "agy mcp add uketsugi http://127.0.0.1:7410/mcp",
         "add_kind": "command",
         "remove": "agy mcp remove uketsugi",
-        "more": "`agy mcp list` says `enabled` of a server it could not reach or that refused it; the dashboard's Connect page lists the sessions that reached the server.",
+        "more": "At the first call of each tool Antigravity asks \"Allow calling this tool?\": it asks once for each tool, so answer the third choice, which keeps the answer (it is saved in Antigravity's settings), and it does not ask again. `agy mcp list` says `enabled` of a server it could not reach or that refused it; the dashboard's Connect page lists the sessions that reached the server.",
         "known": "run here: Antigravity 1.5.9 takes the address with `agy mcp add`, and a session then called the server's tools",
         "instruction_file": "~/.gemini/GEMINI.md"
       },
@@ -131,7 +131,7 @@
         "add": "agy mcp add --header \"Authorization: Bearer $UKT_TOKEN\" uketsugi http://127.0.0.1:7410/mcp\nchmod 600 ~/.gemini/config/mcp_config.json",
         "add_kind": "command",
         "remove": "agy mcp remove uketsugi",
-        "more": "`agy mcp list` says `enabled` of a server it could not reach or that refused it; the dashboard's Connect page lists the sessions that reached the server.",
+        "more": "At the first call of each tool Antigravity asks \"Allow calling this tool?\": it asks once for each tool, so answer the third choice, which keeps the answer (it is saved in Antigravity's settings), and it does not ask again. `agy mcp list` says `enabled` of a server it could not reach or that refused it; the dashboard's Connect page lists the sessions that reached the server.",
         "known": "run here: Antigravity 1.5.9 takes the address with `agy mcp add`, and a session then called the server's tools",
         "instruction_file": "~/.gemini/GEMINI.md"
       },
@@ -216,7 +216,7 @@
         "add": "agy mcp add uketsugi https://memory.example.com/mcp",
         "add_kind": "command",
         "remove": "agy mcp remove uketsugi",
-        "more": "`agy mcp list` says `enabled` of a server it could not reach or that refused it; the dashboard's Connect page lists the sessions that reached the server.",
+        "more": "At the first call of each tool Antigravity asks \"Allow calling this tool?\": it asks once for each tool, so answer the third choice, which keeps the answer (it is saved in Antigravity's settings), and it does not ask again. `agy mcp list` says `enabled` of a server it could not reach or that refused it; the dashboard's Connect page lists the sessions that reached the server.",
         "known": "run here: Antigravity 1.5.9 takes the address with `agy mcp add`, and a session then called the server's tools",
         "instruction_file": "~/.gemini/GEMINI.md"
       },
@@ -301,7 +301,7 @@
         "add": "agy mcp add --header \"Authorization: Bearer $UKT_TOKEN\" uketsugi https://memory.example.com/mcp\nchmod 600 ~/.gemini/config/mcp_config.json",
         "add_kind": "command",
         "remove": "agy mcp remove uketsugi",
-        "more": "`agy mcp list` says `enabled` of a server it could not reach or that refused it; the dashboard's Connect page lists the sessions that reached the server.",
+        "more": "At the first call of each tool Antigravity asks \"Allow calling this tool?\": it asks once for each tool, so answer the third choice, which keeps the answer (it is saved in Antigravity's settings), and it does not ask again. `agy mcp list` says `enabled` of a server it could not reach or that refused it; the dashboard's Connect page lists the sessions that reached the server.",
         "known": "run here: Antigravity 1.5.9 takes the address with `agy mcp add`, and a session then called the server's tools",
         "instruction_file": "~/.gemini/GEMINI.md"
       },
@@ -381,7 +381,7 @@
         "add": "agy mcp add uketsugi http://192.0.2.7:7410/mcp",
         "add_kind": "command",
         "remove": "agy mcp remove uketsugi",
-        "more": "`agy mcp list` says `enabled` of a server it could not reach or that refused it; the dashboard's Connect page lists the sessions that reached the server.",
+        "more": "At the first call of each tool Antigravity asks \"Allow calling this tool?\": it asks once for each tool, so answer the third choice, which keeps the answer (it is saved in Antigravity's settings), and it does not ask again. `agy mcp list` says `enabled` of a server it could not reach or that refused it; the dashboard's Connect page lists the sessions that reached the server.",
         "known": "run here: Antigravity 1.5.9 takes the address with `agy mcp add`, and a session then called the server's tools",
         "instruction_file": "~/.gemini/GEMINI.md"
       },
@@ -461,7 +461,7 @@
         "add": "agy mcp add --header \"Authorization: Bearer $UKT_TOKEN\" uketsugi http://192.0.2.7:7410/mcp\nchmod 600 ~/.gemini/config/mcp_config.json",
         "add_kind": "command",
         "remove": "agy mcp remove uketsugi",
-        "more": "`agy mcp list` says `enabled` of a server it could not reach or that refused it; the dashboard's Connect page lists the sessions that reached the server.",
+        "more": "At the first call of each tool Antigravity asks \"Allow calling this tool?\": it asks once for each tool, so answer the third choice, which keeps the answer (it is saved in Antigravity's settings), and it does not ask again. `agy mcp list` says `enabled` of a server it could not reach or that refused it; the dashboard's Connect page lists the sessions that reached the server.",
         "known": "run here: Antigravity 1.5.9 takes the address with `agy mcp add`, and a session then called the server's tools",
         "instruction_file": "~/.gemini/GEMINI.md"
       },

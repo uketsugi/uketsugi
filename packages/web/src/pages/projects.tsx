@@ -12,17 +12,15 @@ import {
   type ProjectChoice,
   type ProjectChoiceRequest,
 } from "@uketsugi/contracts";
-import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTable } from "@tanstack/react-table";
 import { Input } from "@base-ui/react/input";
 import { createContext, use, useState } from "react";
 import {
   capabilitiesQuery,
   chooseTreatment,
-  deleteProject,
   groupsQuery,
   joinProject,
-  projectContentsQuery,
   projectsQuery,
   refreshFacts,
 } from "../api.ts";
@@ -31,6 +29,8 @@ import { columnsFor, DataTable, features } from "../table.tsx";
 import { Button, Card, count, Empty, ErrorPanel, Said, Mark, QueryState, SEEN_BY } from "../ui.tsx";
 import { ChangeDialog, ConfirmDialog } from "../dialog.tsx";
 import { NamedProjects } from "./named-project.tsx";
+import { Delete, everythingChanged } from "./project-delete.tsx";
+import { audienceNote, namesGroup, sameFolderOn } from "./project-audience.ts";
 
 type Treatment = ProjectChoiceRequest["treatment"];
 
@@ -60,9 +60,20 @@ const Choosing = createContext<{
   sharing: boolean;
   /** The groups the person may share with; one, `everyone`, on a server that has made no other. */
   groups: string[];
+  /** Who does not see a project shared with the group, when somebody does not. */
+  audience: (group: string | undefined) => string | null;
+  /** The machines that hold this folder under another name. */
+  twins: (project: ApiProject) => string[];
   pending: boolean;
   choose: (choice: ProjectChoiceRequest) => void;
-}>({ sharing: false, groups: [], pending: false, choose: () => undefined });
+}>({
+  sharing: false,
+  groups: [],
+  audience: () => null,
+  twins: () => [],
+  pending: false,
+  choose: () => undefined,
+});
 
 /**
  * A choice that moves what the person published: asked before it is made. A share names its group
@@ -79,9 +90,10 @@ function AskFirst({
   group?: string;
   named?: boolean;
 }) {
-  const { choose, pending } = use(Choosing);
+  const { choose, pending, audience } = use(Choosing);
   const [open, setOpen] = useState(false);
   const ask = ASK[to];
+  const note = to === "shared" ? audience(group ?? project.group) : null;
   const label = to === "shared" ? (named ? `Share with ${group}` : "Share") : "Keep private";
   const confirm = () => {
     setOpen(false);
@@ -99,52 +111,8 @@ function AskFirst({
     >
       <span className="block font-mono break-all">{project.key}</span>
       <span className="mt-2 block">{ask.body(group)}</span>
+      {note === null ? null : <span className="mt-2 block font-medium">{note}</span>}
     </ConfirmDialog>
-  );
-}
-
-/** What deleting the project takes, read when the question is opened, and what of other people's stays. */
-function Contents({ project }: { project: string }) {
-  const contents = useQuery(projectContentsQuery(project));
-  return (
-    <QueryState query={contents} what="what the project holds">
-      {(held) => (
-        <span className="mt-2 block">
-          This deletes {count(held.facts, "fact")}, {count(held.tasks, "task")} and{" "}
-          {count(held.sessions, "session")} of yours here, with the notes the sessions left, and
-          what the server’s log holds of them.
-          {held.others_facts + held.others_tasks === 0
-            ? ""
-            : ` ${count(held.others_facts, "fact")} and ${count(held.others_tasks, "task")} of other people’s stay.`}
-        </span>
-      )}
-    </QueryState>
-  );
-}
-
-/** What a delete or a join of a project changes: the facts, the tasks and the list itself. */
-const everythingChanged = (kept: QueryClient) =>
-  Promise.all([refreshFacts(kept), kept.invalidateQueries({ queryKey: ["tasks"] })]);
-
-/** Deletes everything of the person's in one project, asked about first and shown what goes. */
-function Delete({ project }: { project: ApiProject }) {
-  const deleted = useChange((csrf) => deleteProject(project.key, csrf), everythingChanged);
-  return (
-    <ChangeDialog
-      mutation={deleted}
-      trigger={<Button size="sm" tone="danger" aria-label={`Delete ${project.key}…`} />}
-      triggerText="Delete…"
-      title="Delete this project?"
-      keep="Keep the project"
-      text="Delete the project"
-    >
-      <span className="block font-mono break-all">{project.key}</span>
-      <Contents project={project.key} />
-      <span className="mt-2 block">
-        This cannot be undone. A copy can stay behind in the database’s own files and in a backup,
-        which Uketsugi does not remove. An agent that works here again starts the project afresh.
-      </span>
-    </ChangeDialog>
   );
 }
 
@@ -191,9 +159,14 @@ function Join({ project }: { project: ApiProject }) {
 
 function TreatmentCell({ project }: { project: ApiProject }) {
   const { treatment } = project;
+  const { audience } = use(Choosing);
+  const note = treatment === "shared" ? audience(project.group) : null;
   const shown = project.group === undefined ? treatment : `${treatment} with ${project.group}`;
   return (
-    <Mark look={SEEN_BY[treatment]}>{project.chosen ? shown : `${shown} · not chosen yet`}</Mark>
+    <span className="flex flex-col gap-1">
+      <Mark look={SEEN_BY[treatment]}>{project.chosen ? shown : `${shown} · not chosen yet`}</Mark>
+      {note === null ? null : <span className="text-ink-muted">{note}</span>}
+    </span>
   );
 }
 
@@ -204,7 +177,7 @@ function ChoiceCell({ project }: { project: ApiProject }) {
   if (project.treatment === "shared") return <AskFirst project={project} to="private" />;
   return (
     <span className="flex flex-wrap gap-2">
-      {groups.length > 1 ? (
+      {namesGroup(groups) ? (
         groups.map((group) => (
           <AskFirst key={group} project={project} to="shared" group={group} named />
         ))
@@ -237,7 +210,9 @@ function OtherNames({ names }: { names: string[] }) {
 
 /** A folder's key, `file://<machine>/<path>`, as its machine and its path. */
 function Name({ project }: { project: ApiProject }) {
+  const { twins } = use(Choosing);
   if (project.kind === "path") {
+    const same = twins(project);
     const folder = project.key.slice("file://".length);
     const at = folder.indexOf("/");
     return (
@@ -245,6 +220,12 @@ function Name({ project }: { project: ApiProject }) {
         <span className="text-ink-muted">{folder.slice(0, at)}</span>
         <span className="font-mono">{folder.slice(at)}</span>
         <OtherNames names={project.names} />
+        {same.length === 0 ? null : (
+          <span className="text-ink-muted break-normal">
+            The same folder is also held under {same.join(", ")}. If it is one folder, join one of
+            them into the other.
+          </span>
+        )}
       </span>
     );
   }
@@ -291,7 +272,7 @@ const columns = column.columns([
 function outcome({ project, treatment, group, moved }: ProjectChoice): string {
   const what = `${count(moved.facts, "fact")} and ${count(moved.tasks, "task")}`;
   return treatment === "shared"
-    ? `${project} is shared: ${what} of yours became visible to ${withWhom(group)}.`
+    ? `${project} is shared: ${what} of yours became visible to ${withWhom(group)}. A fact of yours that others cannot check stays yours alone; open it to see why.`
     : `${project} is private: ${what} of yours went back to being yours alone.`;
 }
 
@@ -324,7 +305,7 @@ export function ProjectsPage() {
     >
       <p>
         {sharing ? (
-          `A project is private until you share it. Sharing shows ${mine.length > 1 ? "the group you choose" : EVERYONE_WORDS} your facts there with a citation that can be looked up, and your tasks that are not steps of a plan. Everything else stays yours, and a fact that stays private says why when you open it. Whoever operates this server can read all of it.`
+          `A project is private until you share it. Sharing shows ${namesGroup(mine) ? "the group you choose" : EVERYONE_WORDS} your facts there with a citation that can be looked up, and your tasks that are not steps of a plan. Everything else stays yours, and a fact that stays private says why when you open it. Whoever operates this server can read all of it.`
         ) : (
           <>
             You are the only person here, so everything is private to you.{" "}
@@ -338,7 +319,14 @@ export function ProjectsPage() {
         <QueryState query={projects} what="your projects" inset="p-4">
           {(data) => (
             <Choosing
-              value={{ sharing, groups: mine, pending: choice.isPending, choose: choice.mutate }}
+              value={{
+                sharing,
+                groups: mine,
+                audience: (group) => audienceNote(groups.data, group),
+                twins: (project) => sameFolderOn(project, data.projects),
+                pending: choice.isPending,
+                choose: choice.mutate,
+              }}
             >
               <Listed projects={data.projects} />
             </Choosing>

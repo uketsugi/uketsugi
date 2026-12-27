@@ -209,12 +209,12 @@ describe("Join", () => {
     });
   });
 
-  it("is a link that does not work when the address holds none, and asks nothing", async () => {
+  it("is a link that does not work when the address holds none, says a mail program may have cut it short, and asks nothing", async () => {
     const server = serving(offered);
     open("/join");
     expect(
       within(await screen.findByRole("alert")).getByText(
-        "This link does not work. Ask for a new one.",
+        /This link does not work: the end of it is missing. A mail program can cut a long link short/,
       ),
     ).toBeTruthy();
     expect(server.looked).toEqual([]);

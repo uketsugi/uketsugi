@@ -12,6 +12,7 @@ import {
   type AdministratorHandover,
   type BillingLink,
   type BillingPage,
+  type Usage,
   type PortalRequest,
   type ApiError,
   type ApiProject,
@@ -132,6 +133,15 @@ export function partsOf(error: unknown): ApiError["error"] {
     retry: true,
   };
 }
+
+/** Whether this browser has just deleted its person's account, which the sign-in page says instead of only that the session ended. */
+export const accountDeletedQuery = queryOptions({
+  queryKey: ["account-deleted"],
+  queryFn: () => Promise.resolve(false),
+  initialData: false,
+  staleTime: Infinity,
+  enabled: false,
+});
 
 /** Whether a failure means nobody is signed in. */
 export function isSignedOut(error: unknown): boolean {
@@ -423,6 +433,12 @@ export function exportHref(project: string | undefined): string {
   if (project !== undefined) url.searchParams.set("project", project);
   return `${url.pathname}${url.search}`;
 }
+
+/** What the person has used of the day, on a server that limits it: asked again at every visit, as a call may have been made since. */
+export const usageQuery = queryOptions({
+  queryKey: ["usage"],
+  queryFn: () => request<Usage>("/api/usage"),
+});
 
 /** What the person is on, used and may buy: asked again at every visit, as a payment may have come in since. */
 export const billingQuery = queryOptions({

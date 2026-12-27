@@ -8,6 +8,7 @@
  */
 import {
   CONTRACT_VERSION,
+  oneLine,
   PROMPT_DESCRIPTIONS,
   promptText,
   SERVER_INSTRUCTIONS,
@@ -41,9 +42,9 @@ import { createConnections, type Connections } from "./connections.ts";
 import type { Metering } from "./metering.ts";
 import type { ToolUses } from "./tool-uses.ts";
 
-/** A client's word about itself, trimmed and bounded: it becomes part of a session's key. */
+/** A client's word about itself, on one line of printable text and bounded: it becomes part of a session's key, and an operator's terminal shows it. */
 function textOf(value: unknown, max = 120): string | null {
-  const text = typeof value === "string" ? value.trim().slice(0, max) : "";
+  const text = typeof value === "string" ? oneLine(value.slice(0, max)) : "";
   return text === "" ? null : text;
 }
 

@@ -296,7 +296,9 @@ describe("Groups", () => {
       expect(screen.getAllByRole("textbox", { name: /name/i })).toHaveLength(1);
       const make = screen.getByRole("button", { name: "Make an invitation link" });
       expect((make as HTMLButtonElement).disabled).toBe(true);
-      expect(screen.getByText("Give your name above first.")).toBeTruthy();
+      expect(
+        screen.getByText("First give your name, above, and save it. Then make the link."),
+      ).toBeTruthy();
       await user.type(question, "Ann");
       api.use(answer("/api/session", { ...session, person: "Ann" }));
       await user.click(screen.getByRole("button", { name: "Save the name" }));
@@ -309,7 +311,9 @@ describe("Groups", () => {
             .disabled,
         ).toBe(false),
       );
-      expect(screen.queryByText("Give your name above first.")).toBeNull();
+      expect(
+        screen.queryByText("First give your name, above, and save it. Then make the link."),
+      ).toBeNull();
     });
 
     it("says what the server says of a name someone in the organization has, and nothing more", async () => {

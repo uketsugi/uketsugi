@@ -279,6 +279,7 @@ export interface ContractTypes {
   GroupList?: GroupList;
   GroupChanged?: GroupChanged;
   BillingLink?: BillingLink;
+  Usage?: Usage;
   BillingPage?: BillingPage;
   JoinLink?: JoinLink;
   JoinResult?: JoinResult;
@@ -1152,6 +1153,10 @@ export interface CapabilityDescriptor {
      */
     billing: boolean;
     /**
+     * Whether the server counts a person's day and holds them to limits, so that the dashboard shows what they have used: `/api/usage`.
+     */
+    usage: boolean;
+    /**
      * The follow-up jobs this server runs.
      */
     jobs: string[];
@@ -1228,6 +1233,14 @@ export interface CapabilityDescriptor {
          */
         no_token: string;
       };
+  /**
+   * Where a browser begins to sign in, on an edition that signs people in itself: the sign-in page's button goes there, with `?next=` the page to come back to.
+   */
+  login_path?: string;
+  /**
+   * The address a person writes to the people who run this server, to say that something is wrong, where the server has one. The dashboard shows it on every page.
+   */
+  contact?: string;
   /**
    * What the dashboard says of a person's data, which an edition gives once.
    */
@@ -1837,6 +1850,38 @@ export interface GroupChanged {
  */
 export interface BillingLink {
   url: string;
+}
+/**
+ * `GET /api/usage`, on a server that limits a day: what the person has used of the day's reads and writes and of what they may hold, and when the day's start again. The Plan page shows the same, with what the plan costs.
+ */
+export interface Usage {
+  /**
+   * Whose plan the day's reads and writes are counted against: a team's are its people's together.
+   */
+  held_by: "person" | "organization";
+  limits: {
+    /**
+     * A day's.
+     */
+    reads: number;
+    /**
+     * A day's.
+     */
+    writes: number;
+    /**
+     * Facts and tasks one person may hold.
+     */
+    stored: number;
+  };
+  used: {
+    reads_today: number;
+    writes_today: number;
+    stored: number;
+  };
+  /**
+   * ISO 8601, UTC.
+   */
+  day_resets_at: string;
 }
 /**
  * `GET /api/billing`, on an edition that sells plans: what the person is on, what they have used of it today, what it costs and when it renews, what they may buy, and in plain words anything about a payment that went wrong.

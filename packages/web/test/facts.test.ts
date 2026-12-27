@@ -330,7 +330,9 @@ describe("Facts", () => {
       answer("/api/activity", { ...activity, clients: [], recent: [] }),
     );
     const user = open("/facts");
-    expect(await screen.findByText("No agent has connected yet")).toBeTruthy();
+    expect(
+      await screen.findByText("No agent of yours has made a call in the last 7 days"),
+    ).toBeTruthy();
     expect(screen.queryByText(/Facts appear here/)).toBeNull();
     await user.click(screen.getByRole("link", { name: "Connect an agent" }));
     expect(await screen.findByRole("heading", { name: "Connect an agent" })).toBeTruthy();

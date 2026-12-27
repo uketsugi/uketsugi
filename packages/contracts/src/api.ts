@@ -43,6 +43,8 @@
  * | POST   | `/api/team/join/look`     | cookie             | `JoinRequest`          | `JoinLook`             |
  * | POST   | `/api/team/join`          | cookie             | `JoinRequest`          | `JoinResult`, new cookie set |
  *   (only on a server whose edition signs people in itself)
+ * | GET    | `/api/usage`              | cookie             | none                   | `Usage`                |
+ *   (only on a server that limits a day: `features.usage`)
  * | GET    | `/api/billing`            | cookie             | none                   | `BillingPage`          |
  * | POST   | `/api/billing/checkout`   | cookie             | `CheckoutRequest`      | `BillingLink`          |
  * | POST   | `/api/billing/portal`     | cookie             | `PortalRequest`        | `BillingLink`          |

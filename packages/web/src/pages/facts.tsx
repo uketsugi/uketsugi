@@ -13,6 +13,7 @@ import { ConnectAnAgent, useNoAgentYet } from "../agent-absent.tsx";
 import { exportHref, factsQuery } from "../api.ts";
 import { ByProject, SeenByMark } from "../by-project.tsx";
 import { Page } from "../shell.tsx";
+import { UsageNow } from "./usage.tsx";
 import { columnsFor, DataTable, features, ShowMore } from "../table.tsx";
 import {
   Ago,
@@ -189,6 +190,7 @@ export function FactsPage() {
       lead="What agents have established, by project. Each fact carries where it comes from."
       drawerOpen={drawerOpen}
     >
+      <UsageNow />
       <ByProject page="/facts" chosen={project} about={holds} drawerOpen={drawerOpen}>
         <FactList />
       </ByProject>

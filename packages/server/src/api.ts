@@ -319,6 +319,8 @@ function personRoutes(api: Hono<AuthEnv>, deps: ApiDeps): void {
   );
   api.get("/projects", async (c) => c.json(await listProjects(ports, c.get("caller"))));
   api.get("/groups", async (c) => c.json(await listGroups(ports, c.get("caller"))));
+  const { usage } = deps.edition;
+  if (usage !== undefined) api.get("/usage", async (c) => c.json(await usage(c.get("caller"))));
   api.get(
     "/projects/contents",
     query("ProjectNamed"),

@@ -9,7 +9,7 @@ import {
 import { screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
-import { capabilities, hostedCapabilities, session } from "./fixtures.ts";
+import { capabilities, hostedCapabilities, session, unauthorized } from "./fixtures.ts";
 import { answer, api, mockApi, open, violations } from "./support.ts";
 import type { BillingPage } from "@uketsugi/contracts";
 
@@ -51,6 +51,8 @@ describe("Your data", () => {
       http.delete("*/api/account", async ({ request }) => {
         sent.push({ body: await request.json(), csrf: request.headers.get(API_CSRF_HEADER) });
         const done: AccountDeleted = { facts: 12, tasks: 2, sessions: 5, credentials_ended: 1 };
+        // The session ends with the account.
+        api.use(answer("/api/session", unauthorized, 401));
         return HttpResponse.json(done);
       }),
     );
@@ -80,6 +82,10 @@ describe("Your data", () => {
     await waitFor(() =>
       expect(sent).toEqual([{ body: { confirm: "delete my account" }, csrf: session.csrf }]),
     );
+    // The page says the account is deleted, and not only that the session ended.
+    expect(await screen.findByRole("heading", { name: "Your account is deleted" })).toBeTruthy();
+    expect(screen.getByText(/it cannot be opened again/)).toBeTruthy();
+    expect(screen.queryByText("You are signed out")).toBeNull();
   });
 
   it("gives the administrator the reason instead of the button", async () => {

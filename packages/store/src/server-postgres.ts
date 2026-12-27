@@ -125,8 +125,15 @@ async function requireExtensions(db: Db): Promise<void> {
  * Takes the database's lock on a connection of its own and returns that connection. Refuses with
  * `StoreInUseError`, naming where the holder connected from and since when, when another has it.
  */
-async function takeHold(connectionString: string): Promise<pg.Client> {
+async function takeHold(
+  connectionString: string,
+  begun: (client: pg.Client) => void,
+): Promise<pg.Client> {
   const client = new pg.Client({ connectionString, application_name: "uketsugi" });
+  // Cut while it connects or asks, its own statement fails; the event itself would end the process.
+  client.on("error", () => undefined);
+  // Told before it connects, so that whoever releases can end it wherever it is in connecting.
+  begun(client);
   await client.connect();
   try {
     const taken = await client.query<{ held: boolean }>("select pg_try_advisory_lock($1) as held", [
@@ -153,21 +160,51 @@ async function takeHold(connectionString: string): Promise<pg.Client> {
   }
 }
 
+/** Ends a connection wherever it is: one still connecting is cut, since it may never answer. */
+async function endHold(client: pg.Client, connected: boolean): Promise<void> {
+  if (connected) await client.end().catch(() => undefined);
+  else
+    (
+      client as unknown as { connection: { stream: { destroy(): void } } }
+    ).connection.stream.destroy();
+}
+
 /**
  * Holds the database for this process until `release` is called. A hold whose connection ends is
  * taken again as soon as the server lets it; if another process holds it by then, this one stops.
+ * Once `release` has returned no connection of the hold is open or will open, wherever the taking
+ * again was, and it returns whether or not the database answers.
  */
 async function holdDatabase(connectionString: string): Promise<() => Promise<void>> {
-  let client = await takeHold(connectionString);
+  /** The connections of the hold not yet ended, and whether each has connected. */
+  const open = new Map<pg.Client, boolean>();
   let released = false;
+  let retaking: Promise<void> | null = null;
+  const leave = new AbortController();
+
+  async function take(): Promise<pg.Client> {
+    let begun: pg.Client | undefined;
+    try {
+      const client = await takeHold(connectionString, (started) =>
+        open.set((begun = started), false),
+      );
+      open.set(client, true);
+      return client;
+    } catch (error) {
+      if (begun !== undefined) open.delete(begun);
+      throw error;
+    }
+  }
 
   async function retake(): Promise<void> {
     while (!released) {
       try {
-        client = await takeHold(connectionString);
-        watch(client);
+        const held = await take();
+        if (released) return;
+        watch(held);
         return;
       } catch (error) {
+        if (released) return;
         if (error instanceof StoreInUseError) {
           throw new Error(
             `uketsugi lost its hold on the database ${serverStoreName(connectionString)}: ` +
@@ -176,7 +213,9 @@ async function holdDatabase(connectionString: string): Promise<() => Promise<voi
           );
         }
         // The server is away: its statements fail too. Ask again when it may be back.
-        await wait(RETAKE_EVERY_MS, undefined, { ref: false });
+        await wait(RETAKE_EVERY_MS, undefined, { ref: false, signal: leave.signal }).catch(
+          () => undefined,
+        );
       }
     }
   }
@@ -185,14 +224,28 @@ async function holdDatabase(connectionString: string): Promise<() => Promise<voi
     // An error on an idle connection is followed by its end; without a listener it would end the process.
     held.on("error", () => undefined);
     held.on("end", () => {
-      if (!released) void retake();
+      open.delete(held);
+      if (released || retaking !== null) return;
+      const again = retake();
+      retaking = again;
+      // Not handled here: a hold lost to another process ends this one.
+      void again.finally(() => {
+        retaking = null;
+      });
     });
   }
 
-  watch(client);
+  const endAll = () =>
+    Promise.all([...open].map(([client, connected]) => endHold(client, connected)));
+
+  watch(await take());
   return async () => {
     released = true;
-    await client.end();
+    leave.abort();
+    await endAll();
+    await retaking?.catch(() => undefined);
+    // A connection the taking again made as the release began.
+    await endAll();
   };
 }
 

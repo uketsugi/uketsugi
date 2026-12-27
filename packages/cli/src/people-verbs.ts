@@ -6,7 +6,7 @@
  * data directory and given to no harness; a person's token, the operator's own included, is not
  * enough for any of them.
  */
-import { TOKEN_ENV, type ApiPerson, type Invitation } from "@uketsugi/contracts";
+import { plain, TOKEN_ENV, type ApiPerson, type Invitation } from "@uketsugi/contracts";
 import { resolveHome } from "./home.ts";
 import type { Program } from "./program.ts";
 import { CliFailure, confirmPlan, type Io, type Report } from "./report.ts";
@@ -31,9 +31,9 @@ function personLines(person: ApiPerson): string[] {
       token.revoked_at === null
         ? `last used ${minute(token.last_used_at)}`
         : `revoked ${minute(token.revoked_at)}`;
-    return `  ${token.id}  ${KIND[token.kind]}  "${token.label}"  made ${minute(token.created_at)}  ${state}`;
+    return `  ${token.id}  ${KIND[token.kind]}  "${plain(token.label)}"  made ${minute(token.created_at)}  ${state}`;
   });
-  return [person.name, ...(tokens.length === 0 ? ["  no credential"] : tokens)];
+  return [plain(person.name), ...(tokens.length === 0 ? ["  no credential"] : tokens)];
 }
 
 /** `ukt people`: everyone on the server, each with their credentials. No secret is shown, only what names it. */
@@ -164,7 +164,7 @@ export async function removeOne(
   await confirmPlan(
     io,
     [
-      `This removes ${person.name} from this server and ends their ${live} live credential${live === 1 ? "" : "s"}.`,
+      `This removes ${plain(person.name)} from this server and ends their ${live} live credential${live === 1 ? "" : "s"}.`,
       "What they shared stays, under their name. What was private to them stays and nobody can reach it.",
       listed.length === 2
         ? "You are then the only person here, and the harnesses on this machine need no token again."
@@ -176,7 +176,7 @@ export async function removeOne(
   return {
     data: { ...done },
     lines: [
-      `Removed ${done.name}. ${done.credentials_ended} credential${done.credentials_ended === 1 ? "" : "s"} ended.`,
+      `Removed ${plain(done.name)}. ${done.credentials_ended} credential${done.credentials_ended === 1 ? "" : "s"} ended.`,
       listed.length === 2
         ? "Nobody else is on this server: a harness on this machine needs no token again."
         : `${listed.length - 1} people are on this server: every harness still sends a token.`,

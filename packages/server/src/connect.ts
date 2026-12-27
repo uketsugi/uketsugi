@@ -186,10 +186,10 @@ export const HARNESSES: readonly Harness[] = [
     setup: "/{name}:setup",
     activate: "/{name}:activate",
     signIn:
-      "In Claude Code, type `/mcp`, choose {name}, then choose Authenticate. Your browser opens so that you can sign in. Where no browser opens (a remote machine, a container), it prints an address instead: open it in a browser anywhere and sign in. The page the browser then ends at may show a connection error: that is expected. Paste the address in the browser's address bar where Claude Code asks for it.",
+      "In Claude Code, type `/mcp`, choose {name}, then choose Authenticate. Your browser opens: sign in there. Where no browser opens (a remote machine, a container), Claude Code prints an address: open that address in a browser on any machine and sign in. The browser then ends at a page that cannot be reached: that is expected. Copy the whole address from the browser's address bar and paste it into Claude Code, where it asks for it.",
     // The hosted server's own sign-in run (the hosted-signin lane): the command line's login, not the menu.
     signInKnown:
-      "run here: Claude Code 2.1.326 signed in to a server of this kind with the command `claude mcp login`, not with the menu of the step above, and a session then called its tools",
+      "run here: Claude Code 2.1.358 signed in to a server of this kind with `/mcp`, Authenticate, the provider's page and the address pasted back, and a session then called its tools",
     more: `\`claude -p\` refuses every call to the server until its tools are allowed: add --allowedTools mcp__{name} (with the plugin, mcp__plugin_{plugin}_{name}). There its commands are /mcp__{name}__setup and /mcp__{name}__activate. Type set-up in an interactive session: with \`claude -p\` nobody is there to allow the edit of the file.`,
     known:
       "run here: Claude Code 2.1.325 takes the address alone from a server that needs no token, and both commands were typed in a session",
@@ -226,7 +226,7 @@ export const HARNESSES: readonly Harness[] = [
     signInKnown:
       "run here: Antigravity 1.5.11 signed in to a server of this kind with `/mcp`, Authenticate, the provider's page and the code pasted back, and a session then called its tools",
     // It lists no server's prompts, so there is nothing to type: the block is put in the file by hand.
-    more: "`agy mcp list` says `enabled` of a server it could not reach or that refused it; the dashboard's Connect page lists the sessions that reached the server.",
+    more: "At the first call of each tool Antigravity asks \"Allow calling this tool?\": it asks once for each tool, so answer the third choice, which keeps the answer (it is saved in Antigravity's settings), and it does not ask again. `agy mcp list` says `enabled` of a server it could not reach or that refused it; the dashboard's Connect page lists the sessions that reached the server.",
     known:
       "run here: Antigravity 1.5.9 takes the address with `agy mcp add`, and a session then called the server's tools",
     instructionFile: "~/.gemini/GEMINI.md",
@@ -339,7 +339,10 @@ async function degradedBy(ports: Pick<AppPorts, "embedder" | "store">): Promise<
 
 /** The descriptor of this server as it is composed now, for the edition of that name. */
 export async function capabilityDescriptor(
-  edition: Pick<Edition, "name" | "dashboard" | "personalData" | "billing">,
+  edition: Pick<
+    Edition,
+    "name" | "contact" | "loginPath" | "dashboard" | "personalData" | "billing" | "usage"
+  >,
   app: App,
   ports: Pick<AppPorts, "embedder" | "runner" | "store">,
 ): Promise<CapabilityDescriptor> {
@@ -355,6 +358,7 @@ export async function capabilityDescriptor(
       brief: true,
       closing_note: true,
       billing: edition.billing !== undefined,
+      usage: edition.usage !== undefined,
       // The reading of sessions by a model is a job of a server that has one.
       jobs: JOB_KINDS.filter((kind) => kind !== "digest" || runner !== "rules"),
     },
@@ -363,6 +367,8 @@ export async function capabilityDescriptor(
     prompts: Object.keys(PROMPT_DESCRIPTIONS),
     degraded: await degradedBy(ports),
     dashboard: wordsOf(edition),
+    ...(edition.loginPath === undefined ? {} : { login_path: edition.loginPath }),
+    ...(edition.contact === undefined ? {} : { contact: edition.contact }),
     data: {
       delete_account: edition.personalData !== undefined,
       backups: edition.personalData?.backups ?? LOCAL_BACKUPS,

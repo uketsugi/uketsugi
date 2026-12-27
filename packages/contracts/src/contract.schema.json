@@ -1108,6 +1108,10 @@
                 "type": "boolean",
                 "description": "Whether plans are bought here: the Plan page and `/api/billing`."
               },
+              "usage": {
+                "type": "boolean",
+                "description": "Whether the server counts a person's day and holds them to limits, so that the dashboard shows what they have used: `/api/usage`."
+              },
               "jobs": {
                 "type": "array",
                 "items": {
@@ -1116,7 +1120,7 @@
                 "description": "The follow-up jobs this server runs."
               }
             },
-            "required": ["vector", "tasks", "brief", "closing_note", "billing", "jobs"]
+            "required": ["vector", "tasks", "brief", "closing_note", "billing", "usage", "jobs"]
           },
           "model_runners": {
             "type": "array",
@@ -1229,6 +1233,14 @@
                 "additionalProperties": false
               }
             ]
+          },
+          "login_path": {
+            "type": "string",
+            "description": "Where a browser begins to sign in, on an edition that signs people in itself: the sign-in page's button goes there, with `?next=` the page to come back to."
+          },
+          "contact": {
+            "type": "string",
+            "description": "The address a person writes to the people who run this server, to say that something is wrong, where the server has one. The dashboard shows it on every page."
           },
           "data": {
             "type": "object",
@@ -1542,6 +1554,36 @@
           }
         },
         "required": ["url"]
+      },
+      "Usage": {
+        "type": "object",
+        "description": "`GET /api/usage`, on a server that limits a day: what the person has used of the day's reads and writes and of what they may hold, and when the day's start again. The Plan page shows the same, with what the plan costs.",
+        "properties": {
+          "held_by": {
+            "enum": ["person", "organization"],
+            "description": "Whose plan the day's reads and writes are counted against: a team's are its people's together."
+          },
+          "limits": {
+            "type": "object",
+            "properties": {
+              "reads": { "type": "integer", "description": "A day's." },
+              "writes": { "type": "integer", "description": "A day's." },
+              "stored": { "type": "integer", "description": "Facts and tasks one person may hold." }
+            },
+            "required": ["reads", "writes", "stored"]
+          },
+          "used": {
+            "type": "object",
+            "properties": {
+              "reads_today": { "type": "integer" },
+              "writes_today": { "type": "integer" },
+              "stored": { "type": "integer" }
+            },
+            "required": ["reads_today", "writes_today", "stored"]
+          },
+          "day_resets_at": { "type": "string", "description": "ISO 8601, UTC." }
+        },
+        "required": ["held_by", "limits", "used", "day_resets_at"]
       },
       "BillingPage": {
         "type": "object",

@@ -15,7 +15,7 @@ import type { AddressInfo } from "node:net";
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { localhostAllowedHostnames } from "@modelcontextprotocol/server";
-import { CONTRACT_VERSION, SIGN_IN_PATH } from "@uketsugi/contracts";
+import { CONTRACT_VERSION, SIGN_IN_PATH, type Usage } from "@uketsugi/contracts";
 import {
   createApp,
   createWorker,
@@ -75,6 +75,10 @@ export interface PersonApi {
 export interface Edition {
   /** The edition's name in the capability descriptor. */
   readonly name: string;
+  /** Where a browser begins to sign in, where the edition does it itself; the sign-in page's button goes there. */
+  readonly loginPath?: string;
+  /** Where a person writes to the people who run the server, shown on every page of the dashboard. Left out, there is no such line. */
+  readonly contact?: string;
   readonly refusals: HarnessRefusals;
   /** What a dashboard key no person owns is told. Left out, the open edition's words. */
   readonly unknownKey?: () => ToolFailure;
@@ -128,6 +132,11 @@ export interface Edition {
   readonly billing?: (api: PersonApi) => Hono<AuthEnv>;
   /** What counts and limits use at each tool call (`metering.ts`). Left out, no call is counted or refused. */
   readonly metering?: Metering;
+  /**
+   * What a person has used of the day's limits and when they free (`GET /api/usage`), for an
+   * edition that has limits, whether or not it sells plans. Left out, the dashboard shows none.
+   */
+  readonly usage?: (caller: Caller) => Promise<Usage>;
 }
 
 /** The open edition. */

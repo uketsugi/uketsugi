@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { endsWords } from "../src/ends.ts";
+import { endsWords, freesWords } from "../src/ends.ts";
 
 /** A moment as this machine's clock reads it, so that the test holds in any time zone. */
 const at = (...parts: [number, number, number, number?, number?, number?]) => new Date(...parts);
@@ -24,5 +24,17 @@ describe("when something ends", () => {
       "2 January 2027, 14:30 (ended)",
     );
     expect(endsWords(ends.toISOString(), at(2026, 11, 26))).not.toMatch(/T\d\d:|Z\b/);
+  });
+});
+
+describe("when a limit frees", () => {
+  it("says the day and the hour in the reader's own time, and how long it is", () => {
+    const frees = at(2026, 11, 26, 16, 0).toISOString();
+    expect(freesWords(frees, at(2026, 11, 26, 13, 0))).toBe("today at 4:00 PM (in 3 hours)");
+    expect(freesWords(frees, at(2026, 11, 26, 15, 30))).toBe(
+      "today at 4:00 PM (in less than an hour)",
+    );
+    expect(freesWords(frees, at(2026, 11, 25, 20, 0))).toBe("tomorrow at 4:00 PM (in 20 hours)");
+    expect(freesWords(frees, at(2026, 11, 26, 15, 0))).toBe("today at 4:00 PM (in an hour)");
   });
 });
