@@ -1,8 +1,8 @@
 /**
  * What a redaction leaves behind, for a person deciding whether a pasted secret is gone. The text
  * leaves every table. On the embedded store it can stay in the engine's own files, and so in a
- * backup made afterwards, until the engine rewrites the pages the old row sat on; the README says
- * so, and these cases hold it to what a run showed.
+ * backup made afterwards, until the engine rewrites the pages the old row sat on; the dashboard
+ * says so before a redaction, and these cases hold it to what a run showed.
  */
 import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";

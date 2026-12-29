@@ -39,6 +39,7 @@ describe("the tracked tree", () => {
       ["a plan", { "PLAN.md": "# plan" }],
       ["a design note in a package", { "packages/core/NOTES.md": "x" }],
       ["a document in another format", { "docs/report.pdf": "%PDF" }],
+      ["a page below docs/, where nothing links to it", { "docs/plans/next.md": "x" }],
       ["a release archive", { "deploy/uketsugi-0.2.0-linux-x64.tar.gz": "x" }],
       ["a dist folder", { "packages/web/dist/index.html": "<html>" }],
       ["an executable", { "deploy/ukt-bin": Buffer.from([0x7f, 0x45, 0x4c, 0x46, 2, 1]) }],
@@ -68,6 +69,11 @@ describe("the tracked tree", () => {
       expect(faults.join("\n")).toContain(`${path} states the version`);
     });
 
+    it("a harness's line, in a page of docs/", () => {
+      const faults = treeFaults(planted({ "docs/new.md": "agy mcp add memory http://x/mcp" }));
+      expect(faults.join("\n")).toContain("docs/new.md gives Antigravity a line");
+    });
+
     it("a harness's line, written differently from what the server renders", () => {
       const faults = treeFaults(
         planted(
@@ -75,13 +81,6 @@ describe("the tracked tree", () => {
         ),
       );
       expect(faults.join("\n")).toContain("Antigravity");
-    });
-
-    it("a limit, said differently from the source", () => {
-      const faults = treeFaults(
-        planted(edit("README.md", "holds at most 100 turns", "holds at most 90 turns")),
-      );
-      expect(faults.join("\n")).toContain("README.md says turns kept is 90");
     });
   });
 });

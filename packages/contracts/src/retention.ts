@@ -1,7 +1,7 @@
 /**
- * What is kept of a person's data and for how long, in the words the dashboard shows and the
- * READMEs repeat. A test holds each README to these lines, and the store's tests hold each line to
- * what the code does, so a change to one is a change to all.
+ * What is kept of a person's data and for how long, in the words the dashboard's Your data page
+ * shows. A test holds the page to these lines (`web/test/your-data.test.ts`), and the store's tests
+ * hold each line to what the code does. The hosted edition's README repeats them, held by its test.
  */
 
 /** How long a record of what the model step cost is kept: the pruning in the store and the words below are both this. */

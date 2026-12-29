@@ -1,0 +1,63 @@
+# Giving the server a language model
+
+The server needs no language model, and has none until you name one. With one, it reads each session
+once the session is over, and does three things:
+
+- It writes down what the agent established and did not record. Each such fact is marked as written by
+  a model, has to cite a source the session named, and is shown to nobody else until you or your agent
+  has confirmed it.
+- It merges facts that say the same thing in other words, and flags two that cannot both be true.
+- It chooses what the next session is shown first, in a project with many facts.
+
+It can only read what an agent said where [the Claude Code plugin](agents.md#the-claude-code-plugin)
+sends it. For other sessions it compares the facts they recorded.
+
+## Naming one
+
+```sh
+ukt setup --llm google/gemini-3.8-flash
+```
+
+Set-up asks for the provider's key and keeps it in the data directory, in a file that only you can
+read. `ukt setup --llm none` forgets both.
+
+The providers are `google`, `openai`, `anthropic` and `openai-compatible`. The last is for a model at
+an address of its own, on your machine for example:
+
+```sh
+ukt setup --llm openai-compatible/<model> --llm-url http://127.0.0.1:11434/v1
+```
+
+Only Google's models have been tried. `ukt doctor` asks the model one small question and says whether
+it answers.
+
+## What is sent to the provider
+
+- What the session's agent said: its last message, or, with `capture` on, what you asked and the final
+  answer of every turn.
+- The claims of facts you recorded in that project, private ones included.
+
+Never your files, what your tools printed, or another person's facts and sessions. On a shared server
+only the sessions of the person who runs it are read.
+
+## What it costs
+
+The server stops at 1,000,000 tokens in any 24 hours, in and out together, and reads the rest when
+there is room again. `--llm-budget <tokens>` on `ukt setup` changes that. `ukt doctor` shows what the
+last day cost, and the dashboard's Activity page what each session did.
+
+## Reading whole conversations
+
+By default the plugin sends the agent's last message of each turn, and the model reads the last one of
+the session. This has it send what you ask and the final answer of every turn as well:
+
+```sh
+printf '{"capture":"true"}' | claude plugin configure uketsugi@uketsugi --values-stdin
+```
+
+The server deletes the text once the model has read it, or after twelve hours if the model cannot be
+reached. A server with no model keeps none of it, but the plugin still sends it: if the server is on
+another machine, what you type crosses the network.
+
+**A password you type into a prompt is sent too**, and goes on to the provider unless it has a shape the
+server knows. Leave `capture` off where that could happen.

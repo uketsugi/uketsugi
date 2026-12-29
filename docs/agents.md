@@ -1,0 +1,82 @@
+# Connecting an agent
+
+The [quick start](../README.md#quickstart) connects Claude Code and Antigravity. `ukt doctor`
+prints the line that adds the server to any agent it knows, with a token where your server asks for
+one, and the dashboard's Connect page (`ukt ui`) shows the block that goes in an agent's instruction
+file.
+
+- [For one session only](#for-one-session-only)
+- [The Claude Code plugin](#the-claude-code-plugin)
+- [With nobody at the terminal](#with-nobody-at-the-terminal)
+- [Other agents](#other-agents)
+
+## For one session only
+
+In Claude Code, `/uketsugi:activate` turns the memory on for the session you type it in and writes
+nothing. If Claude Code answers "Unknown command", the server did not answer when the session
+started. Run `ukt doctor`, then start a new session.
+
+## The Claude Code plugin
+
+The plugin takes the place of both `claude mcp add` and `/uketsugi:setup`. If you have added the
+server already, take it out first with `claude mcp remove uketsugi -s user`.
+
+```sh
+claude plugin install uketsugi --marketplace ~/.local/lib/uketsugi/plugins \
+  --config url=http://127.0.0.1:7410
+```
+
+Claude Code says that two options are not set. On your own machine neither is needed.
+
+With the plugin, a session starts with its project's brief: what is open, how your last session there
+ended and what the memory holds. Without it, the brief comes with the agent's first search. The
+plugin also keeps the last message of each turn, so a session you quit still tells the next one where
+it stopped.
+
+**What it sends.** Claude Code runs the plugin's hook when a session starts, before each call to the
+memory, as each turn ends and when the session ends. The hook passes on to your server what Claude
+Code hands it, which includes the agent's last message, and the repository's origin remote without
+any password in it. Where the remote is not a plain `owner/name` one, it also sends the machine's
+name and the folder. What you type is not sent, unless you turn on
+[`capture`](language-model.md#reading-whole-conversations). All of it goes to your server and nowhere
+else, which matters if [the server is another person's](sharing.md).
+
+To take it out: `claude plugin marketplace remove uketsugi`.
+
+## With nobody at the terminal
+
+An agent run from a script cannot ask you to allow a tool, so it goes on without the memory unless
+you allow the server's tools beforehand.
+
+**Claude Code** (`claude -p`): name them, and the tools the agent works with.
+
+```sh
+claude -p "Why does the first retry wait so long?" --allowedTools mcp__uketsugi Bash Read
+```
+
+With the plugin the name is `mcp__plugin_uketsugi_uketsugi`. To turn the memory on for one such
+session, begin the prompt with `/mcp__uketsugi__activate`. `/mcp__uketsugi__setup` cannot write your
+`CLAUDE.md` here: type `/uketsugi:setup` in an ordinary session once.
+
+**Antigravity** (`agy -p`): add this to `~/.gemini/antigravity-cli/settings.json`, and keep what is
+there.
+
+```json
+{ "permissions": { "allow": ["mcp(uketsugi/*)"] } }
+```
+
+**Codex** (`codex exec`): add the last line here to `~/.codex/config.toml`, under the heading that
+`codex mcp add` wrote.
+
+```toml
+[mcp_servers.uketsugi]
+default_tools_approval_mode = "approve"
+```
+
+## Other agents
+
+Any agent that takes a remote MCP server by its URL can use `http://127.0.0.1:7410/mcp`, over
+Streamable HTTP. Where your server asks for a token, it goes in the header
+`Authorization: Bearer <token>`, and `ukt token` prints it. Then put the Connect page's block at the
+top of the instruction file the agent reads: without it, an agent has the tools and is not told to use
+them.
