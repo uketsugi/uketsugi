@@ -42,6 +42,153 @@ function fact(id: string, changes: Partial<Fact> = {}): Fact {
   };
 }
 
+// The table of pairs of the merge rule: every pair is tried both ways. A symbol that carries
+// meaning (`<` against `>`, `!ready` against `ready`) makes two claims, and two notes are never
+// merged because their words match.
+// Merged today, says another thing: must part.
+const PART: [string, string][] = [
+  ["The request timeout < 30s triggers a retry", "The request timeout > 30s triggers a retry"],
+  ["Retries >= 3 are allowed", "Retries <= 3 are allowed"],
+  ["Retries > 3 are allowed", "Retries >= 3 are allowed"],
+  ["Only when a<b", "Only when a>b"],
+  ["Runs when `size` < `limit`", "Runs when `size` > `limit`"],
+  ["The flag !ready is set during warmup", "The flag ready is set during warmup"],
+  ["It returns !(a) here", "It returns (a) here"],
+  ["Skips when !`done`", "Skips when `done`"],
+  ["The guard tests x == y", "The guard tests x != y"],
+  ["The guard tests x === y", "The guard tests x == y"],
+  ["The guard tests x = y", "The guard tests x == y"],
+  ["The guard tests x ≠ y", "The guard tests x = y"],
+  ["The map goes a -> b", "The map goes a <- b"],
+  ["The map goes a → b", "The map goes a ← b"],
+  ["Holds when a < b and c > d", "Holds when a > b and c < d"],
+  ["Needs a && b", "Needs a || b"],
+  ["The mask is a & b", "The mask is a | b"],
+  ["The mask is a ^ b", "The mask is a | b"],
+  ["The total is a + b", "The total is a - b"],
+  ["The total is a * b", "The total is a / b"],
+  ["The total is a*b", "The total is a + b"],
+  ["The total is a * b", "The total is a - b"],
+  ["The total is a / b", "The total is a - b"],
+  ["The total is a * b", "The total is a ** b"],
+  ["The slot is x % y", "The slot is x ^ y"],
+  ["The slot is x % y", "The slot is x / y"],
+  ["The step is x += y", "The step is x -= y"],
+  ["The step is x -= y", "The step is x = y"],
+  ["The worker is written in C++", "The worker is written in C"],
+  ["The worker is written in C++", "The worker is written in C#"],
+  ["The worker is written in C#", "The worker is written in C"],
+  ["Holds when x ∈ s", "Holds when x ∉ s"],
+  ["Needs 5+ years", "Needs 5 years"],
+  ["It reads x?.y there", "It reads x.y there"],
+  ["It is in ~/bin there", "It is in /bin there"],
+];
+// Merged today, says the same: must stay merged.
+const ENDS = [".", ",", ";", ":", "!", "?"];
+const AROUND: [string, string][] = [
+  ["`", "`"],
+  ['"', '"'],
+  ["'", "'"],
+  ["“", "”"],
+  ["(", ")"],
+  ["[", "]"],
+  ["**", "**"],
+  ["*", "*"],
+  ["_", "_"],
+  ["{", "}"],
+];
+// Each of these, bare, against itself with every ending and inside every wrapper.
+const CORES = [
+  "Promise<void>",
+  "List<String>",
+  "Map<K, V>",
+  "C++",
+  "C#",
+  "a < b",
+  "a >= b",
+  "a -> b",
+  "a && b",
+  "a | b",
+  "a * b",
+  "a / b",
+  "x % y",
+  "!ready",
+  "x = y",
+  "x++",
+  "a <-> b",
+  "a == b",
+  "a != b",
+  "a || b",
+  "a & b",
+  "a ^ b",
+  "a + b",
+  "a += b",
+  "a <- b",
+  "a => b",
+  "x?.y",
+  "~/bin",
+];
+const STAY = CORES.flatMap((core): [string, string][] => [
+  ...ENDS.map((end): [string, string] => [`It uses ${core}${end}`, `It uses ${core}`]),
+  ...ENDS.map((end): [string, string] => [
+    `It uses ${core}${end} then stops`,
+    `It uses ${core} then stops`,
+  ]),
+  ...AROUND.map(([l, r]): [string, string] => [
+    `It uses ${l}${core}${r} there`,
+    `It uses ${core} there`,
+  ]),
+  ...AROUND.map(([l, r]): [string, string] => [`It uses ${l}${core}${r}.`, `It uses ${core}`]),
+]).concat([
+  ["Invoice webhooks retry five times.", "invoice webhooks retry five times"],
+  ["The handler is idempotent on `event.id`", "Handler is idempotent on event.id"],
+  ["Retries use a 30s back-off (see retry.ts)", "retries use a 30s back-off, see retry.ts"],
+  ["It returns Map<K,V>", "It returns Map<K, V>"],
+  ["Holds when a<b", "Holds when a < b"],
+  ["Holds when `a` < `b`", "Holds when `a < b`"],
+  ["The total is a+b", "The total is a + b"],
+  ["The total is a*b", "The total is a * b"],
+  ["The total is `a` * `b`", "The total is `a * b`"],
+  ["The mask is a|b", "The mask is a | b"],
+  ["The slot is x%y", "The slot is x % y"],
+  ["The R&D budget is fixed", "The R & D budget is fixed"],
+  ["The map goes a → b", "The map goes a -> b"],
+  ["Holds when a ≤ b", "Holds when a <= b"],
+  ["Holds when a ≠ b", "Holds when a != b"],
+  ["Works! Nothing else is needed", "Works, nothing else is needed"],
+  ["It works!", "It works"],
+  ["**Bold** claim about *x* here", "Bold claim about x here"],
+  ["__Bold__ claim", "Bold claim"],
+  ["Use the queue - not the cron", "Use the queue, not the cron"],
+  ["Use the queue — not the cron", "Use the queue, not the cron"],
+  ["The limit = five", "The limit: five"],
+  ["* Retries stop", "Retries stop"],
+  ["Uses:\n* one\n* two", "Uses: one, two"],
+  ["See [the guide](docs)", "See the guide (docs)"],
+  ["The `src/*` files", "The src/ files"],
+  ["Coverage is 50%.", "Coverage is 50%"],
+] as [string, string][]);
+// Merged today, says another thing, and stays merged: what the plan names as left, and why.
+const LEFT: [string, string][] = [
+  ["Calls user.save! first", "Calls user.save first"],
+  ["The total is a - b", "The total is a, b"],
+  ["The char *p is freed", "The char p is freed"],
+  ["Run it with --force", "Run it with force"],
+  ["Pinned to ~1.2", "Pinned to 1.2"],
+  ["Matches ^a$ there", "Matches ^a there"],
+  // `~1` is "about 1" in prose, as `~1.2` is; `#1` is a number in a ticket's name, as in "issue 1".
+  ["Retries about ~1 time", "Retries about 1 time"],
+  ["See issue #1 for it", "See issue 1 for it"],
+];
+// Merged today, says the same, and parts from now on: two similar notes, neither hidden.
+const APART: [string, string][] = [
+  ["Press Ctrl+C", "Press Ctrl-C"],
+  ["See <https://example.com>", "See https://example.com"],
+  ["Run it with <name>", "Run it with name"],
+  ["The read / write split", "The read, write split"],
+  ["> Retries stop", "Retries stop"],
+];
+
 describe("the merge rule", () => {
   test.each([
     ["Invoice webhooks retry five times.", "invoice webhooks retry five times"],
@@ -62,6 +209,25 @@ describe("the merge rule", () => {
     ["The key is user_id", "The key is user id"],
   ])("%j and %j are not merged by rule", (a, b) => {
     expect(sameClaim(a, b)).toBe(false);
+  });
+
+  const both = (pairs: [string, string][]) =>
+    pairs.flatMap(
+      ([a, b]) =>
+        [
+          [a, b],
+          [b, a],
+        ] as const,
+    );
+  test.each(both(PART))("%j and %j are two claims: a symbol differs", (a, b) => {
+    expect(sameClaim(a, b)).toBe(false);
+  });
+  test.each(both(APART))("%j and %j are parted, and named to the agent as similar", (a, b) => {
+    expect(sameClaim(a, b)).toBe(false);
+  });
+  test("every pair that says the same, or that a symbol does not tell apart, stays merged", () => {
+    const parted = both([...STAY, ...LEFT]).filter(([a, b]) => !sameClaim(a, b));
+    expect(parted).toEqual([]);
   });
 
   test("the best member is confirmed, then has a source anyone can open, then is newest", () => {

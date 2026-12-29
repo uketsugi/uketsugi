@@ -2,8 +2,8 @@
  * Duplicates: which stored facts are near a claim, which of them say the same thing, and what a
  * merge keeps. The store's search finds the near ones by their text; the rule here decides, and
  * decides only what a rule can be sure of. Two claims are the same when they hold the same words
- * in the same order and the same numbers and identifiers, whatever their case, punctuation and
- * articles. A closer call than that (one word changed) is reported to the agent as `similar` and
+ * in the same order, the same numbers and identifiers and the same symbols (`<` is not `>`),
+ * whatever their case, punctuation and articles. A closer call than that (one word changed) is reported to the agent as `similar` and
  * never merged by rule: one changed word is as often a correction as a rewording.
  *
  * Vectors take no part. A fact's vector is made from its question and citations as well as its
@@ -47,13 +47,58 @@ function fixedTokensOf(claim: string): string[] {
   return [...new Set([...extractIdentifiers(claim), ...numbers])].sort();
 }
 
+/** One spelling for a symbol that has two. */
+const PLAIN: Record<string, string> = {
+  "≠": "!=",
+  "≤": "<=",
+  "≥": ">=",
+  "→": "->",
+  "←": "<-",
+  "↔": "<->",
+  "⇒": "=>",
+  "×": "*",
+  "÷": "/",
+};
+/**
+ * The symbols that carry meaning, the longest first. Each stands where it is not mostly
+ * punctuation: a spaced dash, a lone `=`, a `$`, a `--flag`, a `*p` and a `save!` are left out, since
+ * a rewording turns them into a comma or a colon, and parting two notes costs less than hiding one.
+ */
+const SYMBOL = new RegExp(
+  [
+    "[!=]==?|<=>|<=|>=|<->|<-(?!\\d)|->|=>", // comparison and arrows
+    "&&|\\|\\||[-+*/%&|^]=", // and, or, and an assignment that also reckons
+    "[<>+&|^∈∉¬±]", // alone, wherever they stand
+    "\\?\\.(?=\\p{L})|~(?=/)", // x?.y, ~/bin
+    "(?<!\\d)%", // not a percentage, which is part of its number
+    "(?<= )(?:\\*\\*?|/)(?= )", // with a space on both sides: else markdown, or a path
+    "(?<=[\\p{L}\\p{N}_])\\*(?=[\\p{L}\\p{N}_])", // a*b
+    "(?<![\\p{L}\\p{N})\\]])!+(?=[\\p{L}\\p{N}_(])", // before what it negates, never after a word
+    "(?<=\\p{L})#(?![\\p{L}\\p{N}])", // C#
+  ].join("|"),
+  "gu",
+);
+
+/** A claim's symbols in order. Quotes and a list's bullets are not symbols. */
+function symbolsOf(claim: string): string[] {
+  const bare = claim
+    .replace(/^\s*[*+]\s/gm, "")
+    .replace(/[`'"“”‘’]/g, "")
+    .replace(/[≠≤≥→←↔⇒×÷]/g, (one) => PLAIN[one] ?? one);
+  return normalizeText(bare).match(SYMBOL) ?? [];
+}
+
 function equal(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((value, index) => value === b[index]);
 }
 
 /** Whether two claims say the same thing in the same words: the only likeness a rule merges on. */
 export function sameClaim(a: string, b: string): boolean {
-  return equal(fixedTokensOf(a), fixedTokensOf(b)) && equal(wordsOf(a), wordsOf(b));
+  return (
+    equal(fixedTokensOf(a), fixedTokensOf(b)) &&
+    equal(wordsOf(a), wordsOf(b)) &&
+    equal(symbolsOf(a), symbolsOf(b))
+  );
 }
 
 /** A fact with text that search still returns. */
