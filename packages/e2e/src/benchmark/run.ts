@@ -162,6 +162,9 @@ export interface Figures {
   readonly unanswerableLow: number;
 }
 
+/** Retrieval parity: the predecessor's recorded hit@5 on the held-out half, on this same engine. The floor of the benchmark, and of the check that search on another machine is as good. */
+export const PARITY_HIT_AT_5 = 67;
+
 /** The 1-based place of the first right answer, or null when none was returned. */
 export function firstRightRank(result: QuestionResult): number | null {
   const index = result.returned.findIndex((id) => result.question.answers.includes(id));

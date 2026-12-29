@@ -3,11 +3,14 @@
  * the figures, and fails when retrieval parity is lost. It needs no model and is not part of
  * `pnpm test`.
  */
-import { figuresOf, firstRightRank, runBenchmark, type QuestionResult } from "./run.ts";
+import {
+  figuresOf,
+  firstRightRank,
+  PARITY_HIT_AT_5,
+  runBenchmark,
+  type QuestionResult,
+} from "./run.ts";
 import { loadTeamMemory } from "./team-memory.ts";
-
-/** Retrieval parity: the predecessor's recorded hit@5 on the held-out half, on this same engine. */
-const PARITY_HIT_AT_5 = 67;
 
 const RUNS = [
   {

@@ -174,8 +174,7 @@ describe("a server that keeps failing", () => {
     const [service] = (report.data["findings"] as Finding[]).filter((f) => f.check === "service");
 
     expect(service?.state).toBe("fail");
-    expect(service?.fix).toContain("launchctl bootout");
-    expect(service?.fix).toContain("launchctl bootstrap");
+    expect(service?.fix).toContain("launchctl kickstart -k");
     const state = await serviceState(made.io(), made.env);
     expect(state.manager && state.failing).toBe(true);
   });

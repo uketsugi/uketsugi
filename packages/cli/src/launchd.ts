@@ -109,6 +109,7 @@ export const launchd: ServiceManager = {
     "launchd",
     "bootstrap",
     "bootout",
+    "kickstart",
     "LaunchAgents",
     "io.github.uketsugi",
     "plist",
@@ -177,8 +178,8 @@ export const launchd: ServiceManager = {
   commands({ file, loaded: there }: Standing, home: Home): Lines {
     const start = `launchctl bootstrap ${domain()} ${typed(file ?? `~/Library/LaunchAgents/${FILE}`)}`;
     const stop = `launchctl bootout ${target()}`;
-    // `bootout` returns before the agent is gone, and a load while launchd lists it is refused: wait for it to go, however long the server takes to close.
-    const restart = `${stop}; while launchctl list ${LABEL} >/dev/null 2>&1; do sleep 1; done; ${start}`;
+    // Measured on macOS 15, 26 and 27: `kickstart -k` sends the server SIGTERM and starts it again once it has closed.
+    const restart = `launchctl kickstart -k ${target()}`;
     return {
       stop,
       start,
@@ -186,7 +187,7 @@ export const launchd: ServiceManager = {
       log: `tail -n 50 ${typed(join(home.dataDir, LOG))}`,
       // An agent that is loaded and not running is waiting to be started again: it is loaded already.
       startNow: there ? restart : start,
-      restartNow: restart,
+      restartNow: there ? restart : start,
     };
   },
 

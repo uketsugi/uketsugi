@@ -177,23 +177,68 @@ service_kill() {
   [ "$after" != "$before" ]
 }
 
+# The server prints no line when it stops, so "stopped in good order" is read from what only a
+# clean close leaves behind: its record of where it listens (server.json) is removed, and the data
+# folder's lock (the folder lock) is released once the store is closed. A server that was killed
+# leaves both (shown on Linux: SIGTERM removes them, SIGKILL leaves them). The process was told to
+# stop by launchd's SIGTERM, and the question probe `term` shows launchd sends it and waits.
 service_stop() {
   use_home service
-  local log="$HOME/.local/share/uketsugi/server.log" began pid
+  local data="$HOME/.local/share/uketsugi" began pid
   pid=$(pid_of_server)
+  [ -e "$data/server.json" ] && [ -e "$data/lock" ] || { echo "a running server has no server.json and lock: the check cannot tell a clean close"; return 1; }
   began=$SECONDS
   launchctl bootout "gui/$uid/$label" || return 1
   within '! launchctl list | grep -q '"$label" 30 || return 1
   echo "bootout: the label was gone $((SECONDS - began)) s later"
   sleep 15
   [ -z "$(pid_of_server)" ] || { echo "it started again by itself"; return 1; }
-  echo "--- the server's own last lines:"
-  tail -n 5 "$log"
-  # A server that closed cleanly says so last; its exit status is launchd's, which has no entry left.
-  tail -n 3 "$log" | grep -qi 'stopp\|clos\|bye\|shut' || echo "no closing line found: read the log above"
+  kill -0 "$pid" 2>/dev/null && { echo "process $pid is still there"; return 1; }
+  if [ -e "$data/server.json" ] || [ -e "$data/lock" ]; then
+    echo "the server was killed and did not close: server.json or the lock is left"
+    ls -a "$data"
+    return 1
+  fi
+  echo "the server closed in good order: server.json removed and the lock released"
   launchctl bootstrap "gui/$uid" "$HOME/Library/LaunchAgents/$label.plist" || return 1
   within 'answers' 60 || return 1
   (cd "$here" && node --conditions=@uketsugi/source packages/cli/test/fact-check.ts "$(server_url)/mcp" "$(ukt token)")
+}
+
+# The lines a person is given for their service (stop, start, restart), as the product prints them,
+# are typed here as they are, and the server is seen to follow each.
+printed_line() {
+  (cd "$here" && node --conditions=@uketsugi/source --input-type=module -e "
+    import { launchd } from './packages/cli/src/launchd.ts';
+    const lines = launchd.commands(
+      { file: process.env.HOME + '/Library/LaunchAgents/$label.plist', loaded: true },
+      { dataDir: process.env.HOME + '/.local/share/uketsugi' },
+    );
+    console.log(lines['$1']);")
+}
+
+service_lines() {
+  use_home service
+  local line before after began
+  line=$(printed_line restartNow) || return 1
+  before=$(pid_of_server)
+  echo "restart line: $line"
+  began=$SECONDS
+  sh -c "$line" || return 1
+  # The old server may still answer for a moment: wait for a new process, and then for its answer.
+  within '[ -n "$(pid_of_server)" ] && [ "$(pid_of_server)" != "'"$before"'" ]' 60 || { echo "the restart line did not start a new server"; return 1; }
+  within 'answers' 60 || return 1
+  after=$(pid_of_server)
+  echo "restart: process $before, then $after, answering $((SECONDS - began)) s after the line was typed"
+  line=$(printed_line stop) || return 1
+  echo "stop line: $line"
+  sh -c "$line" || return 1
+  within '! launchctl list | grep -q '"$label" 30 || return 1
+  line=$(printed_line start) || return 1
+  echo "start line: $line"
+  sh -c "$line" || return 1
+  within 'answers' 60 || return 1
+  echo "the three lines worked"
 }
 
 service_upgrade() {
@@ -217,6 +262,7 @@ service_checks() {
   check service-setup service_setup
   check service-kill service_kill
   check service-stop service_stop
+  check service-lines service_lines
   check service-upgrade-rollback service_upgrade
   check service-uninstall service_uninstall
 }
@@ -245,6 +291,7 @@ EOF
 drop_agent() { launchctl bootout "gui/$uid/probe.$1" 2>/dev/null; }
 
 questions() {
+  local slow_failed=no
   # Does the agent get SIGTERM on bootout, and does it close, and how long until the label is gone?
   probe_agent term 'trap "echo TERM at $(date +%s); sleep 1; echo closed; exit 0" TERM; echo started; while :; do sleep 1; done' || return 1
   sleep 3
@@ -261,6 +308,27 @@ questions() {
   echo "--- after kickstart -k (a line TERM and closed means it was told to stop and given time; none means it was killed):"
   cat "$out/kick.agent.log"
   drop_agent kick
+  # Does kickstart -k wait for a server that takes 20 s to close, or kill it at the old 5 s? The
+  # handler is a function so that its timestamps are taken when it runs, not when it is defined.
+  # This fails the check where the server was not given its 20 s.
+  probe_agent slow 'closing() { echo "TERM at $(date +%s)"; sleep 20; echo "closed at $(date +%s)"; exit 0; }; trap closing TERM; echo "started at $(date +%s)"; while :; do sleep 1; done' || return 1
+  sleep 3
+  launchctl kickstart -k "gui/$uid/probe.slow"
+  sleep 32
+  echo "--- after kickstart -k of a server that takes 20 s to close:"
+  cat "$out/slow.agent.log"
+  local term_at closed_at started_again
+  term_at=$(sed -n 's/^TERM at //p' "$out/slow.agent.log" | head -n 1)
+  closed_at=$(sed -n 's/^closed at //p' "$out/slow.agent.log" | head -n 1)
+  started_again=$(sed -n 's/^started at //p' "$out/slow.agent.log" | sed -n 2p)
+  if [ -n "$term_at" ] && [ -n "$closed_at" ] && [ -n "$started_again" ] \
+    && [ $((closed_at - term_at)) -ge 19 ] && [ "$started_again" -ge "$closed_at" ]; then
+    echo "kickstart -k waited: TERM, closed $((closed_at - term_at)) s later, started again $((started_again - closed_at)) s after that"
+  else
+    echo "KICKSTART DID NOT WAIT for a slow close: it is not the restart line a person can be given"
+    slow_failed=yes
+  fi
+  drop_agent slow
   # What an ExitTimeOut of 60 loads as (the text is read by a person, not by the product).
   probe_agent exit 'echo started; while :; do sleep 1; done' || return 1
   sleep 2
@@ -281,13 +349,29 @@ questions() {
   probe_agent failing 'echo "uketsugi could not start: the store is locked by another process (a line like the real one)"; exit 1' || return 1
   sleep 35
   echo "in 35 s a server that cannot start was tried $(wc -l <"$out/failing.agent.log") times, $(wc -c <"$out/failing.agent.log") bytes"
+  # Does kickstart -k start a loaded agent that is waiting out its throttle at once?
+  probe_agent failing2 'echo "started at $(date +%s)"; exit 1' || return 1
+  sleep 2
+  before=$(wc -l <"$out/failing2.agent.log")
+  launchctl kickstart -k "gui/$uid/probe.failing2"
+  sleep 1
+  echo "kickstart -k of an agent that keeps failing: $before lines before, $(wc -l <"$out/failing2.agent.log") a second after"
+  drop_agent failing2
   drop_agent failing
+  [ "$slow_failed" = no ]
 }
 
 # ---- clauses 13 and 14: the hook and the model, with this machine's own tools --------------------
 
 hook() {
   (cd "$here" && pnpm vitest run packages/server/test/to-server-script.test.ts)
+}
+
+retrieval() {
+  use_home service
+  local model="$HOME/.local/share/uketsugi/model"
+  [ -d "$model" ] || { echo "no model was set up in this home"; return 77; }
+  (cd "$here" && UKT_MODEL_DIR=$model pnpm vitest run -c deploy/vitest.config.js retrieval-on-this-machine)
 }
 
 vectors() {
@@ -314,7 +398,7 @@ check install-zsh install_zsh
 check install-bash install_bash
 check install-rosetta install_rosetta
 
-service_names="questions service-setup service-kill service-stop service-upgrade-rollback service-uninstall"
+service_names="questions service-setup service-kill service-stop service-lines service-upgrade-rollback service-uninstall"
 skip_service() { for name in $service_names; do printf 'SKIP %s: %s\n' "$name" "$1" >>"$out/report.txt"; done; }
 
 # The service checks need the desktop session, "Aqua": a shell outside it is told by the product
@@ -355,6 +439,7 @@ else
 fi
 check hook hook
 check vectors vectors
+check retrieval retrieval
 
 cat "$out/report.txt"
 ! grep -q '^FAIL' "$out/report.txt"

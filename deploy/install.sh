@@ -42,7 +42,7 @@ platform_words() {
       manager="launchctl"
       service="io.github.uketsugi"
       uid=$(id -u)
-      restart="$manager bootout gui/$uid/$service; while $manager list $service >/dev/null 2>&1; do sleep 1; done; $manager bootstrap gui/$uid $HOME/Library/LaunchAgents/$service.plist"
+      restart="$manager kickstart -k gui/$uid/$service"
       needs="It needs a Mac with Apple silicon and macOS 14 or newer."
       ;;
   esac

@@ -3,9 +3,20 @@
  * record the retrieval benchmark runs on (`packages/e2e/data/team-memory`) is embedded again, with
  * the real model, and compared with its recorded vector.
  *
- * The tolerance: each vector's cosine with its record is at least 0.9999. The cut-off search
- * applies to a cosine is 0.78, and a different runtime moved cosines by up to 0.013, so 0.0001 is
- * far inside what matters and still catches a wrong pooling, precision or runtime.
+ * The tolerance: each vector's cosine with its record is at least 0.9999 on the processor the
+ * record was made on (x86-64). The cut-off search applies to a cosine is 0.78, and a different
+ * runtime moved cosines by up to 0.013, so 0.0001 is far inside what matters and still catches a
+ * wrong pooling, precision or runtime.
+ *
+ * On Apple silicon (arm64) the same model, runtime and weights give vectors that differ from the
+ * record by up to 0.0116 in a component, none bit-identical, the lowest cosine 0.9978 (measured on
+ * GitHub's macOS 15, 26 and 27 images). The cause is a reading and not shown: the int8 model
+ * quantizes its activations while it runs, and a different processor's integer kernels may round
+ * them differently, which a different order of float sums (differences of 1e-6) would not. Run
+ * again on the same machine the vectors are identical (the test prints whether), so it is the
+ * processor and not chance. There the cosine must be at least 0.995, which a fault does not
+ * meet (a different precision moved cosines by 0.013, a wrong pooling by far more); that the drift
+ * does not hurt search is `retrieval-on-this-machine.live.ts`, which runs the benchmark on it.
  *
  * Needs UKT_MODEL_DIR (a model directory). UKT_RECORDED_VECTORS names another record in the same
  * format. See deploy/vitest.config.js for how to run it.
@@ -19,7 +30,7 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 const RECORD =
   process.env["UKT_RECORDED_VECTORS"] ??
   fileURLToPath(new URL("../../e2e/data/team-memory", import.meta.url));
-const TOLERANCE = 0.0001;
+const TOLERANCE = process.arch === "arm64" ? 0.005 : 0.0001;
 
 interface Record {
   readonly header: { embedModel: string; dims: number; pooling: string };
@@ -67,6 +78,7 @@ describe("the local embedder against the recorded vectors", () => {
   test("reproduces every recorded vector within the tolerance", async () => {
     const { dims } = embedder;
     let [worstCosine, worstDifference, identical] = [1, 0, 0];
+    const cosines: number[] = [];
     for (const [row, key] of record.keys.entries()) {
       const split = key.indexOf("\0");
       const kind = key.slice(0, split) === "query" ? "query" : "document";
@@ -77,10 +89,21 @@ describe("the local embedder against the recorded vectors", () => {
         (most, x, i) => Math.max(most, Math.abs(x - (recorded[i] ?? 0))),
         0,
       );
-      worstCosine = Math.min(worstCosine, cosine(made, recorded));
+      const cos = cosine(made, recorded);
+      cosines.push(cos);
+      worstCosine = Math.min(worstCosine, cos);
       worstDifference = Math.max(worstDifference, difference);
       if (difference === 0) identical += 1;
     }
+    cosines.sort((a, b) => a - b);
+    const [again] = await embedder.embed(["the same text, asked twice"], "query");
+    const [twice] = await embedder.embed(["the same text, asked twice"], "query");
+    console.log(
+      `asked twice on this machine, a text gives the same vector: ${String(again !== undefined && twice !== undefined && again.every((x, i) => x === twice[i]))}`,
+    );
+    console.log(
+      `cosines with the record: lowest ${worstCosine}, 5th percentile ${cosines[Math.floor(cosines.length * 0.05)] ?? 0}, median ${cosines[Math.floor(cosines.length / 2)] ?? 0}`,
+    );
     console.log(
       `${record.keys.length} texts: ${identical} bit-identical; lowest cosine ${worstCosine}; largest component difference ${worstDifference}`,
     );
