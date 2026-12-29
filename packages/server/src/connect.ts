@@ -312,9 +312,18 @@ export const HARNESSES: readonly Harness[] = [
     // Codex is told the name of the variable and reads the token from it each time it starts.
     addWithToken: "codex mcp add {name} --url {url} --bearer-token-env-var {tokenVar}",
     addKind: "command",
+    // What it stores is the variable's name, not the token (seen, 0.172.0): a terminal where the variable is not set has no tools.
+    tokenNote:
+      "Codex stores the name of the variable, not the token, and reads the token from it each time it starts: a new terminal, or a restart, where {tokenVar} is not set has no uketsugi tools. Put the export line in your shell's startup file. After `ukt token --rotate` it needs only the new token in the variable.",
     remove: "codex mcp remove {name}",
+    // Codex lists none of a server's prompts as commands (seen in its interactive form, 0.172.0), so
+    // nothing is typed: the block is put in the file by hand. It reads that file at the start of a session.
+    instructionFile: "~/.codex/AGENTS.md",
+    note: 'If CODEX_HOME is set, AGENTS.md and config.toml are in the folder it names. At the first call of each tool Codex asks "Allow the {name} MCP server to run tool": it asks once for each tool, so answer the third choice, "Always allow", which keeps the answer (it is saved in config.toml), and it does not ask again.',
+    // `codex exec` asks nobody, so a tool with no saved answer is refused.
+    more: '`codex exec` has nobody to ask, so it refuses every tool that has no saved answer until `default_tools_approval_mode = "approve"` stands under `[mcp_servers.{name}]` in config.toml (~/.codex/config.toml, or in the folder CODEX_HOME names).',
     known:
-      "run here: Codex 0.166.0 stores the address with `codex mcp add` and lists a server that needs no token as enabled; no session was started, so whether it offers the server's commands and which file it reads are not established",
+      "run here: Codex 0.172.0 stores the address with `codex mcp add`, sessions (interactive and `codex exec`) then called the server's tools, read the block from $CODEX_HOME/AGENTS.md, and used facts that Claude Code, Antigravity and Codex had recorded, and took up and closed tasks that Claude Code had recorded; its interactive form offers no server command to type, and asks before the first call of each tool",
   },
   {
     id: "vscode",

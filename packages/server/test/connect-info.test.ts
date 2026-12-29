@@ -61,3 +61,51 @@ describe("the Antigravity row", () => {
     expect(row?.more).toContain("answer the third choice, which keeps the answer");
   });
 });
+
+describe("the Codex row", () => {
+  const row = connectInfo("http://127.0.0.1:7410", null, false).harnesses.find(
+    (harness) => harness.id === "codex",
+  );
+
+  test("says where the block goes, and that no command is typed", () => {
+    expect(row?.instruction_file).toBe("~/.codex/AGENTS.md");
+    expect(row?.setup).toBeUndefined();
+    expect(row?.activate).toBeUndefined();
+    expect(row?.note).toContain(
+      "If CODEX_HOME is set, AGENTS.md and config.toml are in the folder it names",
+    );
+  });
+
+  test("says what it asks at the first call of a tool and which answer keeps", () => {
+    expect(row?.note).toContain('asks "Allow the uketsugi MCP server to run tool"');
+    expect(row?.note).toContain("it asks once for each tool");
+    expect(row?.note).toContain('answer the third choice, "Always allow"');
+  });
+
+  test("says that `codex exec` refuses the tools without the approval setting", () => {
+    expect(row?.more).toContain("every tool that has no saved answer");
+    expect(row?.more).toContain("or in the folder CODEX_HOME names");
+    expect(row?.more).toContain(
+      'default_tools_approval_mode = "approve"` stands under `[mcp_servers.uketsugi]` in config.toml (~/.codex/config.toml',
+    );
+  });
+
+  test("says what was seen, with the version", () => {
+    expect(row?.known).toContain("Codex 0.172.0");
+    expect(row?.known).not.toContain("no session was started");
+    expect(row?.known).toContain("took up and closed tasks that Claude Code had recorded");
+  });
+});
+
+describe("the Codex row on a server that asks for a token", () => {
+  const row = connectInfo("http://127.0.0.1:7410", null, true).harnesses.find(
+    (harness) => harness.id === "codex",
+  );
+
+  test("says that Codex keeps the variable's name, so a terminal without the variable has no tools", () => {
+    expect(row?.add).toContain("--bearer-token-env-var UKT_TOKEN");
+    expect(row?.note).toContain("stores the name of the variable, not the token");
+    expect(row?.note).toContain("where UKT_TOKEN is not set has no uketsugi tools");
+    expect(row?.note).not.toContain("{");
+  });
+});

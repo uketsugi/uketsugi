@@ -13,3 +13,16 @@ test("Cursor's lines say which file to edit and what to put in it, not only the 
     `  "${SERVER_NAME}": {"url": "${ORIGIN}/mcp"}`,
   ]);
 });
+
+test("Codex's lines say which file the block goes in, since it offers no command to type", () => {
+  const lines = connectLines(
+    connectInfo("http://127.0.0.1:7410", null, false),
+    "export UKT_TOKEN=x",
+  );
+  const at = lines.indexOf("Codex");
+  expect(lines.slice(at, at + 3)).toEqual([
+    "Codex",
+    `  codex mcp add ${SERVER_NAME} --url http://127.0.0.1:7410/mcp`,
+    "  then put the block in ~/.codex/AGENTS.md: `ukt ui` shows it",
+  ]);
+});

@@ -28,7 +28,7 @@ export const OPEN_DASHBOARD_WORDS: TokenWords = {
   shell_intro: `Run these in one terminal on the server's host. The first line puts your token in \`${TOKEN_ENV}\`, where the rest read it:`,
   shell_elsewhere: `On another machine, set \`${TOKEN_ENV}\` to the token you were given in place of the first line.`,
   token_change:
-    "{harness} keeps the token it was added with. To give it another, after `ukt token --rotate` for one, first remove the server with `{remove}`, then run the lines above again.",
+    "To give {harness} another token, after `ukt token --rotate` for one, first remove the server with `{remove}`, then run the lines above again.",
 };
 
 /** The words an edition gives, or the open edition's where it gives none. */
