@@ -23,6 +23,7 @@ import { HANG_GUARD_MS } from "./packages/testkit/src/guard.ts";
  * into twenty failed files in code no one had touched. A wait inside a test polls for its state
  * and gives up after the same guard (`HANG_GUARD_MS`, which the web tests import).
  *
+ * No test opens a connection to the default port, which is a person's own server (`no-default-port.ts`).
  * The engine's disk syncs are dropped in every test file but the one about them (`no-disk-sync.ts`).
  */
 export default defineConfig({
@@ -32,7 +33,10 @@ export default defineConfig({
     include: ["packages/*/test/**/*.test.ts", "scripts/*.test.ts"],
     environment: "node",
     globalSetup: ["packages/testkit/src/own-home.ts"],
-    setupFiles: ["packages/store/test/support/no-disk-sync.ts"],
+    setupFiles: [
+      "packages/store/test/support/no-disk-sync.ts",
+      "packages/testkit/src/no-default-port.ts",
+    ],
     maxWorkers: "50%",
     testTimeout: HANG_GUARD_MS,
     hookTimeout: HANG_GUARD_MS,

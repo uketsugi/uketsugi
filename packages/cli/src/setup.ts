@@ -51,7 +51,7 @@ import {
   type Part,
   type SetupOptions,
 } from "./setup-parts.ts";
-import { restartOf, serviceState, startCommand } from "./service.ts";
+import { commandFor, serviceState } from "./service.ts";
 import { uninstallVerb } from "./uninstall.ts";
 
 /** Label and lines as two columns: the label once, the lines under each other. A label too long for its column has a line of its own. */
@@ -318,7 +318,7 @@ export async function setup(
   const modelUnused =
     ["installed", "present"].includes(ended("model").state) && degraded.includes("no_model")
       ? [
-          `is running without the model it now has, so search matches words only: ${restartOf(startCommand(await serviceState(io, env), home))}`,
+          `is running without the model it now has, so search matches words only: ${commandFor(await serviceState(io, env), home, "restart")}`,
         ]
       : [];
   const onFile = (await readTokenFile(home)) !== null;

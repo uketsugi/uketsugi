@@ -1,0 +1,68 @@
+# Shows that the release installs and runs on a Mac with Apple silicon: a Linux job builds both
+# archives from the commit, and jobs on three macOS images install the Mac one and run
+# deploy/macos-check.sh, which reports every check and keeps what each command printed.
+# Nothing is published. It runs when started by hand and on a push to main that touches what it
+# tests, never on a pull request, and it holds no secret: what it uploads is public.
+name: macos
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - deploy/**
+      - packages/cli/**
+      - packages/server/plugins/**
+      - .github/workflows/macos.yml
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.21.0
+      - run: corepack enable && pnpm install --frozen-lockfile
+      # The install line is served from the machine that checks it, at this address.
+      - run: UKT_RELEASE_URL=http://127.0.0.1:8765 deploy/build.sh
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: release
+          path: |
+            deploy/dist/install.sh
+            deploy/dist/*.tar.gz
+            deploy/dist/*.tar.gz.sha256
+          if-no-files-found: error
+
+  check:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [macos-26, macos-15, xcode-27]
+    runs-on: ${{ matrix.image }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.21.0
+      - run: corepack enable && pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: release
+      # Every check runs and is reported; the step fails afterwards where one did.
+      - run: deploy/macos-check.sh release macos-check-out
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: always()
+        with:
+          name: macos-check-${{ matrix.image }}
+          path: macos-check-out

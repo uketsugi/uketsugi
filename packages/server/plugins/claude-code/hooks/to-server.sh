@@ -54,7 +54,7 @@ if printf %s "$origin" | LC_ALL=C grep -qE "^((https?|ssh|git|git\+ssh|ssh\+git|
 else
   # Each is sent with every byte as %xx: a directory can hold a quote, a backslash, a newline or
   # any character, and a header and curl's settings hold none of those.
-  encode() { printf %s "$1" | od -An -v -tx1 | tr -d '\n' | sed 's/ /%/g'; }
+  encode() { printf %s "$1" | od -An -v -tx1 | tr -d ' \n' | sed 's/../%&/g'; }
   machine=$(encode "$(uname -n 2>/dev/null)")
   directory=$(encode "${CLAUDE_PROJECT_DIR:-}")
   place="header = \"X-Uketsugi-Machine: $machine\"

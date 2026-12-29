@@ -48,6 +48,7 @@ export function terminal(): Io {
         () => true,
         () => false,
       ),
+    platform: process.platform,
     run: runProgram,
   };
 }

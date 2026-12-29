@@ -6,7 +6,7 @@ import { SERVER_NAME } from "@uketsugi/server";
 import { resolveHome } from "../src/home.ts";
 import { main } from "../src/index.ts";
 import type { Report } from "../src/report.ts";
-import { unitText } from "../src/service.ts";
+import { systemd } from "../src/systemd.ts";
 import { setup } from "../src/setup.ts";
 import { uninstall } from "../src/uninstall.ts";
 import { account } from "./machine.ts";
@@ -89,7 +89,7 @@ describe("ukt setup on a machine with a service manager", () => {
     expect(plan).toContain("                  Restart=on-failure");
     // A stop gives the server time to close its store, which takes minutes on a busy disk.
     const stopSeconds = /^TimeoutStopSec=(\d+)$/m.exec(
-      unitText([LAUNCHER], resolveHome(dataDir, env)),
+      systemd.render([LAUNCHER], resolveHome(dataDir, env)),
     );
     expect(Number(stopSeconds?.[1])).toBeGreaterThanOrEqual(600);
     // A server that cannot start is not started for good.
@@ -109,7 +109,7 @@ describe("ukt setup on a machine with a service manager", () => {
 
     expect(first.failure).toBeUndefined();
     expect(await readFile(machine.unitFile, "utf8")).toBe(
-      unitText([LAUNCHER], resolveHome(dataDir, env)),
+      systemd.render([LAUNCHER], resolveHome(dataDir, env)),
     );
     expect(changes.filter((line) => line.startsWith("systemctl"))).toEqual([
       "systemctl --user daemon-reload",
@@ -191,7 +191,7 @@ describe("ukt setup on a machine with a service manager", () => {
   test("repairs what is not right: a unit of a release that moved, and a stopped service", async () => {
     const { dataDir, machine, env, io, options } = await account({ manager: true });
     await setup(io(), { ...options, yes: true }, env);
-    await writeFile(machine.unitFile, unitText(["/old/ukt"], resolveHome(dataDir, env)));
+    await writeFile(machine.unitFile, systemd.render(["/old/ukt"], resolveHome(dataDir, env)));
     await machine.onStop?.();
     machine.running = false;
 

@@ -38,7 +38,7 @@ import {
   signInWords,
   startingAt,
 } from "./server-client.ts";
-import { lingers, serves, serviceState, startCommand, startFix } from "./service.ts";
+import { atLogout, commandFor, serves, serviceState, startFix } from "./service.ts";
 
 /** One thing looked at. `warn` works but is less than it could be; `fail` needs its fix. */
 export interface Finding {
@@ -276,7 +276,7 @@ async function checkStore(home: Home): Promise<Finding> {
 async function checkModel(
   home: Home,
   servedWithVectors: boolean | null,
-  start: string,
+  restart: string,
 ): Promise<Finding> {
   const check = "model";
   const embedder = openLocalEmbedder(home.modelDir);
@@ -307,7 +307,7 @@ async function checkModel(
         check,
         state: "warn",
         detail: `${verified.model} is installed, but the running server started without it`,
-        fix: start === "ukt serve" ? "restart `ukt serve`" : start.replace(" start ", " restart "),
+        fix: restart,
       };
     return { check, state: "ok", detail: `${verified.model}, intact and running` };
   } finally {
@@ -376,13 +376,10 @@ export async function doctor(
     failed("store", error),
   );
   const service = await serviceState(io, env);
-  // A server that is down is started by its service where it has one.
-  const start = startCommand(service, home);
+  // A server that started without what it has now is started again the way it is started.
+  const restart = commandFor(service, home, "restart");
   // A service the manager keeps starting, and that keeps failing.
-  const restarting =
-    service.manager &&
-    serves(service, home) &&
-    /activating|failed|auto-restart/.test(service.standing);
+  const restarting = service.manager && serves(service, home) && service.failing;
   const server = await checkServer(
     home,
     startFix(service, home),
@@ -399,12 +396,12 @@ export async function doctor(
       env,
       service,
       home,
-      serves(service, home) ? await lingers(io, env) : null,
+      serves(service, home) ? await atLogout(io, env) : null,
     ),
     ...about("server"),
     ...storeFindings(home, store, about("store")[0]),
-    await checkModel(home, server.vector, start),
-    ...serverModelFindings(start, server),
+    await checkModel(home, server.vector, restart),
+    ...serverModelFindings(restart, server),
     ...about("language model"),
     ...about("jobs"),
     ...(server.vector === null ? [] : await checkHarnesses(home, dirFlag(options))),

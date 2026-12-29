@@ -14,16 +14,69 @@
 # after an upgrade that went well.
 set -eu
 
-# Set by deploy/build.sh in the copy that ships with a release.
-BUILT_TARBALL=""
-BUILT_SHA256=""
+# Set by deploy/build.sh in the copy that ships with a release: where the release is served, and
+# for each platform its archive's name, SHA-256 and size.
 BUILT_URL=""
-BUILT_SIZE=""
+BUILT_LINUX_X64=""
+BUILT_DARWIN_ARM64=""
 
 fail() {
   printf 'install.sh: %s\n' "$1" >&2
   printf 'Nothing was installed. %s\n' "$2" >&2
   exit 1
+}
+
+# What each platform is called in what a person is shown, and how its service manager is spoken
+# to: the one place this script names a manager. Sets `built`, `manager`, `service`, `restart` and `needs`.
+platform_words() {
+  case "$1" in
+    linux-x64)
+      built=$BUILT_LINUX_X64
+      manager="systemctl"
+      service="uketsugi.service"
+      restart="$manager --user restart uketsugi"
+      needs="It needs Linux on x86-64 with glibc 2.28 or newer."
+      ;;
+    darwin-arm64)
+      built=$BUILT_DARWIN_ARM64
+      manager="launchctl"
+      service="io.github.uketsugi"
+      uid=$(id -u)
+      restart="$manager bootout gui/$uid/$service; while $manager list $service >/dev/null 2>&1; do sleep 1; done; $manager bootstrap gui/$uid $HOME/Library/LaunchAgents/$service.plist"
+      needs="It needs a Mac with Apple silicon and macOS 14 or newer."
+      ;;
+  esac
+}
+
+# Which platform's release this machine takes, or why none: sets `platform`, or `refusal` and `hint`.
+# `uname -m` answers for the shell and not for the machine (a Terminal under Rosetta says x86_64 on
+# Apple silicon), so a Mac is asked which it is: `hw.optional.arm64` is 1 on Apple silicon, and
+# `sysctl.proc_translated` is 1 in a translated process, which only Apple silicon has.
+detect_platform() {
+  platform=""
+  machine="$(uname -s)-$(uname -m)"
+  hint="A machine whose harness uses a uketsugi server elsewhere needs no install: add that server's URL to the harness."
+  case "$(uname -s)" in
+    Linux)
+      if [ "$machine" = "Linux-x86_64" ]; then platform=linux-x64; return; fi
+      refusal="this release is built for Linux on x86-64 and for Macs with Apple silicon, and this machine is $machine."
+      ;;
+    Darwin)
+      if [ "$(sysctl -n hw.optional.arm64 2>/dev/null)" != 1 ] && [ "$(sysctl -n sysctl.proc_translated 2>/dev/null)" != 1 ]; then
+        refusal="this release is built for Macs with Apple silicon, and this Mac has an Intel processor."
+      else
+        macos=$(sw_vers -productVersion 2>/dev/null || true)
+        case "${macos%%.*}" in
+          '' | *[!0-9]*) refusal="this Mac's macOS version could not be read (sw_vers said \"$macos\")." ;;
+          *)
+            if [ "${macos%%.*}" -lt 14 ]; then refusal="this release needs macOS 14 or newer, and this Mac has macOS $macos."
+            else platform=darwin-arm64; return; fi
+            ;;
+        esac
+      fi
+      ;;
+    *) refusal="this release is built for Linux on x86-64 and for Macs with Apple silicon, and this machine is $machine." ;;
+  esac
 }
 
 # After the swap the service is the business of a `ukt` that knows how it is run: this release's, or
@@ -36,7 +89,7 @@ settle() {
   if "$lib/bin/ukt" --help 2>&1 | grep -q '^  upgrade '; then settler=$lib/bin/ukt
   elif "$lib.previous/bin/ukt" --help 2>&1 | grep -q '^  upgrade '; then settler=$lib.previous/bin/ukt
   else
-    printf 'Neither release can restart or check your service. If it is running, restart it: systemctl --user restart uketsugi\n'
+    printf 'Neither release can restart or check your service. If it is running, restart it: %s\n' "$restart"
     return 0
   fi
   "$settler" upgrade --settle "$lib"
@@ -60,9 +113,12 @@ done
 lib=${UKT_LIB_DIR:-$HOME/.local/lib/uketsugi}
 bin=${UKT_BIN_DIR:-$HOME/.local/bin}
 
-machine="$(uname -s)-$(uname -m)"
-[ "$machine" = "Linux-x86_64" ] || fail "this release is built for Linux on x86-64, and this machine is $machine." \
-  "A machine whose harness uses a uketsugi server elsewhere needs no install: add that server's URL to the harness."
+detect_platform
+[ -n "$platform" ] || fail "$refusal" "$hint"
+platform_words "$platform"
+read -r BUILT_TARBALL BUILT_SHA256 BUILT_SIZE <<BUILT || true
+$built
+BUILT
 
 here=$(CDPATH='' cd -- "$(dirname -- "$0")" 2>/dev/null && pwd -P) || here=""
 if [ -z "$tarball" ] && [ -n "$BUILT_TARBALL" ]; then
@@ -138,14 +194,14 @@ set -- "$work/unpacked"/*
 release=$1
 
 version=$("$release/bin/ukt" --version 2>&1) || fail "the runtime in the release does not run on this machine: $version" \
-  "It needs Linux on x86-64 with glibc 2.28 or newer."
+  "$needs"
 
 upgrade=no
 if [ -e "$lib" ]; then
   upgrade=yes
   was=$(sed -n '1s/^uketsugi //p' "$lib/VERSION" 2>/dev/null || true)
   printf 'Upgrading uketsugi %s to %s in %s.\n' "${was:-(unknown version)}" "$version" "$lib"
-  printf 'The release you have is kept at %s.previous. If your service (uketsugi.service) is this install'"'"'s and running, it is restarted on the new release, and\n' "$lib"
+  printf 'The release you have is kept at %s.previous. If your service (%s) is this install'"'"'s and running, it is restarted on the new release, and\n' "$lib" "$service"
   printf 'if its server does not answer, the release you have is put back and started again.\n'
   mv -- "$lib" "$work/previous"
 fi
@@ -178,7 +234,18 @@ case ":${PATH:-}:" in
     shell=${SHELL:-}
     case "${shell##*/}" in
       zsh) startup="$HOME/.zshrc" ;;
-      bash) startup="$HOME/.bashrc" ;;
+      bash)
+        # A Mac's Terminal opens login shells, and a login bash reads the first of these three that
+        # exists and not the others, so the line goes to that one: a new .bash_profile would stop
+        # bash reading the person's own .profile. Elsewhere a bash is not a login shell.
+        startup="$HOME/.bashrc"
+        if [ "$platform" = darwin-arm64 ]; then
+          startup="$HOME/.bash_profile"
+          for file in .bash_profile .bash_login .profile; do
+            if [ -e "$HOME/$file" ]; then startup="$HOME/$file"; break; fi
+          done
+        fi
+        ;;
       *) startup="$HOME/.profile" ;;
     esac
     printf '\n%s is not on your PATH. Add it for this shell:\n' "$bin"

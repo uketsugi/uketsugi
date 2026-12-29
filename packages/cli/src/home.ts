@@ -279,6 +279,12 @@ export async function removeStartFailure(home: Home): Promise<void> {
 }
 
 /** The record of the server on this data directory, or null when none was left or it is unreadable. */
+/** The lines of a text file that say anything; none where there is no such file. */
+export async function readLines(file: string): Promise<string[]> {
+  const text = await readFile(file, "utf8").catch(() => "");
+  return text.split("\n").filter((line) => line.trim() !== "");
+}
+
 export async function readRecord(home: Home): Promise<ServerRecord | null> {
   const record = (await readJson(home.recordFile)) as Partial<ServerRecord> | null;
   if (typeof record?.url !== "string") return null;

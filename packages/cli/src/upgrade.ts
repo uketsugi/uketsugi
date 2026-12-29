@@ -38,15 +38,15 @@ import { version } from "./version.ts";
 import type { Program } from "./program.ts";
 import { CliFailure, confirmPlan, size, type Io, type Report } from "./report.ts";
 import {
+  linesOf,
+  managerOf,
   pauseFor,
   runsLauncher,
-  SERVICE_COMMANDS,
+  servedDataDir,
   serviceState,
   type ServiceState,
   start,
-  startCommand,
-  UNIT,
-  unitDataDir,
+  commandFor,
 } from "./service.ts";
 import { snapshotTo, stamp } from "./store-verbs.ts";
 
@@ -129,11 +129,10 @@ function notRestarted(state: ServiceState, home: Home, launcher: string): string
   if (state.text === null || !runsLauncher(state, launcher))
     return "If `ukt serve` is running, stop it and start it again: it still runs the release this one replaced.";
   if (!state.manager)
-    return `Your service (${UNIT}) could not be reached from this shell (${state.why}), so it still runs the release this one replaced. From a shell of your own login: ${SERVICE_COMMANDS.stop.replace("stop", "restart")}`;
+    return `Your service (${state.via.name}) could not be reached from this shell (${state.why}), so it still runs the release this one replaced. From a shell of your own login: ${linesOf(state, home).restart}`;
   // One the manager keeps starting and that keeps failing is as good as down, and a new release is what may mend it.
-  const failing = /activating|failed|auto-restart/.test(state.standing);
-  if (!state.running && !failing)
-    return `Your service (${UNIT}) is not running, so nothing was restarted. Start it with: ${startCommand(state, home)}`;
+  if (!state.running && !state.failing)
+    return `Your service (${state.via.name}) is not running, so nothing was restarted. Start it with: ${commandFor(state, home, "start")}`;
   return null;
 }
 
@@ -155,7 +154,7 @@ export async function settle(
   const kept = (await isDir(previous)) ? previous : null;
   const launcher = join(lib, "bin", "ukt");
   const state = await serviceState(io, env);
-  const home = resolveHome(unitDataDir(state) ?? options.dataDir, env);
+  const home = resolveHome(servedDataDir(state) ?? options.dataDir, env);
   const at = new Date();
   const record: UpgradeRecord = { from, to, at: at.toISOString(), previous: kept, snapshot: null };
   const left = notRestarted(state, home, launcher);
@@ -170,7 +169,7 @@ export async function settle(
     return {
       data: { from, to, restarted: true, snapshot },
       lines: [
-        `uketsugi ${from} is now ${to}. Your service (${UNIT}) was restarted and answers on it.`,
+        `uketsugi ${from} is now ${to}. Your service (${state.via.name}) was restarted and answers on it.`,
         ...(snapshot === null
           ? [`The store needed no migration. \`ukt rollback\` brings back ${from}.`]
           : [
@@ -196,7 +195,7 @@ async function putBack(back: {
   at: Date;
 }): Promise<CliFailure> {
   const { io, env, home, lib, kept, from, to, why, at } = back;
-  const next = `Run \`ukt doctor\`, which shows the reason, or \`${SERVICE_COMMANDS.log}\`.`;
+  const next = `Run \`ukt doctor\`, which shows the reason, or \`${linesOf(await serviceState(io, env), home).log}\`.`;
   if (kept === null)
     return new CliFailure({
       what: `The new release (${to}) did not start: ${why}`,
@@ -231,12 +230,12 @@ async function fetchText(url: string): Promise<string> {
 }
 
 /** What the person is told before `ukt upgrade` does anything. */
-function planOf(lib: string, url: string): string[] {
+function planOf(lib: string, url: string, service: string): string[] {
   return [
     `This fetches the install script from ${url} and runs it. It then:`,
     `  - checks the release's SHA-256 and unpacks it beside ${lib};`,
     `  - replaces ${lib} with it and keeps the release you have at ${lib}.previous;`,
-    `  - restarts your service (${UNIT}) if it is this install's and running, and waits until the new server answers;`,
+    `  - restarts your service (${service}) if it is this install's and running, and waits until the new server answers;`,
     "  - if it does not answer, puts the release you had back, starts it, and says why.",
   ];
 }
@@ -258,7 +257,7 @@ export async function upgrade(
       next: "Run the install line again, or name the address: ukt upgrade --from <address>.",
     });
   const url = `${served}/install.sh`;
-  for (const line of planOf(lib, url)) io.out(line);
+  for (const line of planOf(lib, url, managerOf(io).name)) io.out(line);
   const script = await fetchText(url).catch((error: unknown) => {
     throw new CliFailure({
       what: `The install script could not be fetched from ${url}: ${error instanceof Error ? error.message : String(error)}`,

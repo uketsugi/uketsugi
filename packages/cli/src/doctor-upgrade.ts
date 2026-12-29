@@ -12,7 +12,7 @@ const LATELY_DAYS = 7;
 /** An instant to the minute, in UTC. */
 const minute = (at: string): string => `${at.slice(0, 16).replace("T", " ")}Z`;
 
-/** How long ago an instant was, in the largest whole unit. */
+/** How long ago an instant was, in the largest whole step of time. */
 function ago(at: string, now: Date): string {
   const minutes = Math.max(0, Math.round((now.getTime() - Date.parse(at)) / 60_000));
   if (minutes < 60) return `${minutes} minute${minutes === 1 ? "" : "s"} ago`;

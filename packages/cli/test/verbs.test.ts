@@ -22,7 +22,7 @@ vi.mock("@uketsugi/server", async (original) => ({
   DEFAULT_PORT: await (await import("./support.ts")).unusedPort(),
 }));
 
-const LISTEN = { host: "127.0.0.1", port: "7410" };
+const LISTEN = { host: "127.0.0.1", port: String(await unusedPort()) };
 const modeOf = async (path: string): Promise<number> => (await stat(path)).mode & 0o777;
 
 describe("what a verb prints", () => {
@@ -190,7 +190,7 @@ describe("ukt setup and ukt token", () => {
     expect(first.data).toMatchObject({
       created: { data_dir: true, token: true },
       model: { state: "skipped" },
-      mcp_url: "http://127.0.0.1:7410/mcp",
+      mcp_url: `http://127.0.0.1:${LISTEN.port}/mcp`,
     });
     expect(second.data).toMatchObject({ created: { data_dir: false, token: false } });
     expect(held).toMatch(/^ukt_[0-9a-f]{48}\n$/);
@@ -226,7 +226,8 @@ describe("ukt setup and ukt token", () => {
       (await setup(fakeIo(), { dataDir, host, port, model: false }, {})).data["mcp_url"];
 
     expect(await urlFor("0.0.0.0", "8000")).toBe("http://127.0.0.1:8000/mcp");
-    expect(await urlFor("::1", "7410")).toBe("http://[::1]:7410/mcp");
+    const free = String(await unusedPort());
+    expect(await urlFor("::1", free)).toBe(`http://[::1]:${free}/mcp`);
     await expect(urlFor("127.0.0.1", "http")).rejects.toMatchObject({
       failure: { what: '"http" is not a value --port takes.' },
     });

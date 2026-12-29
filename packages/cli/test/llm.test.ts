@@ -22,7 +22,7 @@ import { token } from "../src/host-verbs.ts";
 import { setup } from "../src/setup.ts";
 import { hostModel, sentLine } from "../src/llm.ts";
 import { digestLine, serve, type Serving } from "../src/serve.ts";
-import { fakeIo, tempDir, type FakeIo } from "./support.ts";
+import { fakeIo, tempDir, unusedPort, type FakeIo } from "./support.ts";
 
 const PROJECT = "github.com/acme/billing-service";
 const SAID =
@@ -315,7 +315,7 @@ describe("the language model a host is given", () => {
 
   test("ukt setup remembers it with its key in a file that is the person's alone, and a bare ukt serve finds it", async () => {
     const dataDir = await tempDir();
-    const base = { dataDir, host: "127.0.0.1", port: "7410", model: false };
+    const base = { dataDir, host: "127.0.0.1", port: String(await unusedPort()), model: false };
     const told = await setup(
       fakeIo(),
       { ...base, llm: "google/gemini-3.8-flash" },
@@ -363,7 +363,13 @@ describe("the language model a host is given", () => {
     const dataDir = await tempDir();
     const env = { UKT_LLM: "google/gemini-3.8-flash", UKT_LLM_KEY: "sk-held" };
     const io = fakeIo();
-    expect(await main(["setup", "--data-dir", dataDir, "--no-model"], io, env)).toBe(0);
+    expect(
+      await main(
+        ["setup", "--data-dir", dataDir, "--no-model", "--port", String(await unusedPort())],
+        io,
+        env,
+      ),
+    ).toBe(0);
     expect(io.outLines.join("\n")).not.toContain("language model");
     // The run itself still has its model, from the same environment, and none once that is gone.
     expect(await llmOf(dataDir, { llm: env.UKT_LLM }, env)).toMatchObject({ apiKey: "sk-held" });
@@ -396,7 +402,7 @@ describe("the language model a host is given", () => {
 
   test("ukt setup asks for the key at the terminal, unseen, where the environment holds none", async () => {
     const dataDir = await tempDir();
-    const base = { dataDir, host: "127.0.0.1", port: "7410", model: false };
+    const base = { dataDir, host: "127.0.0.1", port: String(await unusedPort()), model: false };
     const io = fakeIo({ interactive: true, secret: "sk-typed" });
     await setup(io, { ...base, llm: "anthropic/claude-haiku-4-5" }, {});
     expect(io.questions).toEqual(["The key for anthropic · claude-haiku-4-5"]);

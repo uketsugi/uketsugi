@@ -263,7 +263,7 @@ describe("ukt doctor on a server that gave up a job long ago", () => {
 
 describe("ukt doctor on a server whose model is not the one that made the store's vectors", () => {
   test("says what is wrong, what it costs and what to do", () => {
-    const [finding, ...others] = serverModelFindings("ukt serve", {
+    const [finding, ...others] = serverModelFindings("restart `ukt serve`", {
       degraded: ["embedder_not_the_stores"],
       jobs: null,
     });

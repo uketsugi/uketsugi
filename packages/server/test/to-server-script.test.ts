@@ -1,6 +1,6 @@
 /** What the plugin's script sends a server: the machine and the directory a session started in, where the origin names no project. */
 import { execFileSync, spawn } from "node:child_process";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer, type IncomingHttpHeaders } from "node:http";
 import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
@@ -11,13 +11,24 @@ import { afterAll, beforeAll, expect, test } from "vitest";
 const SCRIPT = fileURLToPath(new URL("../plugins/claude-code/hooks/to-server.sh", import.meta.url));
 
 let root = "";
+/** A folder holding an `od` that pads its bytes wider than the real one's single space, as Apple's does. */
+let wideOd = "";
 beforeAll(async () => {
   root = await mkdtemp(join(tmpdir(), "to-server-"));
+  wideOd = join(root, "wide-od-bin");
+  await mkdir(wideOd);
+  const real = execFileSync("sh", ["-c", "command -v od"], { encoding: "utf8" }).trim();
+  const widened = `exec '${real}' "$@" | sed 's/ \\([0-9a-f][0-9a-f]\\)/   \\1/g'`;
+  await writeFile(join(wideOd, "od"), `#!/bin/sh\n${widened}\n`);
+  await chmod(join(wideOd, "od"), 0o755);
 });
 afterAll(() => rm(root, { recursive: true, force: true }));
 
 /** Runs the script for a session started in `directory`; resolves with the headers a server was sent. */
-async function headersSentFor(directory: string): Promise<IncomingHttpHeaders> {
+async function headersSentFor(
+  directory: string,
+  path = process.env.PATH ?? "",
+): Promise<IncomingHttpHeaders> {
   const received = Promise.withResolvers<IncomingHttpHeaders>();
   const listener = createServer((request, response) => {
     received.resolve(request.headers);
@@ -30,7 +41,7 @@ async function headersSentFor(directory: string): Promise<IncomingHttpHeaders> {
   const child = spawn("sh", [SCRIPT, "Stop"], {
     cwd: root,
     env: {
-      PATH: process.env.PATH ?? "",
+      PATH: path,
       HOME: root,
       CLAUDE_PLUGIN_OPTION_URL: `http://127.0.0.1:${port}`,
       CLAUDE_PROJECT_DIR: directory,
@@ -58,12 +69,18 @@ const DIRECTORIES = [
   "tab\there",
 ];
 
-test.each(DIRECTORIES)(
-  "the script sends this machine's name and the directory %j so that the server names the agent's own folder",
-  async (name) => {
+const ODS = [
+  ["this machine's od", ""],
+  ["an od that pads its bytes wider", "wide"],
+] as const;
+
+test.each(DIRECTORIES.flatMap((name) => ODS.map(([od, wide]) => [name, od, wide] as const)))(
+  "the script sends this machine's name and the directory %j so that the server names the agent's own folder, with %s",
+  async (name, _od, wide) => {
     const directory = join(root, name);
     await mkdir(directory, { recursive: true });
-    const sent = await headersSentFor(directory);
+    const path = wide === "wide" ? `${wideOd}:${process.env.PATH ?? ""}` : undefined;
+    const sent = await headersSentFor(directory, path);
     const machine = hostname();
     const text = (header: string | string[] | undefined) =>
       decodeURIComponent(typeof header === "string" ? header : "");

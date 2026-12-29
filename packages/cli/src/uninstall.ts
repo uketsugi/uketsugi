@@ -8,7 +8,7 @@ import { connectInfo, word } from "@uketsugi/server";
 import { resolveHome } from "./home.ts";
 import type { Program } from "./program.ts";
 import { confirmPlan, type Io, type Report } from "./report.ts";
-import { removeService, SERVICE_COMMANDS, serves, serviceState, UNIT } from "./service.ts";
+import { linesOf, removeService, serves, serviceState } from "./service.ts";
 
 export interface UninstallOptions {
   readonly dataDir?: string;
@@ -52,20 +52,23 @@ export async function uninstall(
   const home = resolveHome(options.dataDir, env);
   const state = await serviceState(io, env);
   const service = state.manager && serves(state, home) ? state : null;
-  // The unit is there and this shell cannot reach the manager that runs it: said, not passed over.
+  // The service is there and this shell cannot reach the manager that runs it: said, not passed over.
   const unreached = !state.manager && serves(state, home);
   const left = [...harnessesKeepIt(), ...whatIsLeft(env, home.dataDir)];
   if (service === null)
     return {
       data: { data_dir: home.dataDir, removed: [] },
-      lines: ["Nothing to undo: no service runs this data directory.", ...left],
+      lines: [
+        ...(unreached ? [] : ["Nothing to undo: no service runs this data directory."]),
+        ...left,
+      ],
       ...(!unreached
         ? {}
         : {
             failure: {
               what: "The service is still there.",
               meaning: "This shell cannot reach the manager that runs it, so it was not removed.",
-              next: `Run \`ukt uninstall\` from a shell of your own login, where \`${SERVICE_COMMANDS.stop}\` works.`,
+              next: `Run \`ukt uninstall\` from a shell of your own login, where \`${linesOf(state, home).stop}\` works.`,
             },
           }),
     };
@@ -73,12 +76,12 @@ export async function uninstall(
     io,
     [
       "This takes uketsugi out of what `ukt setup` put it in:",
-      `  the service: ${UNIT} is stopped and disabled, and ${service.unitFile} is deleted`,
+      `  the service: ${service.via.name} is ${service.via.removal}, and ${service.file} is deleted`,
       `The data directory, ${home.dataDir}, and the release are not touched.`,
     ],
     options,
   );
-  const failed = await removeService(io, env, home, service);
+  const failed = await removeService(service, io, env, home);
   return {
     data: { data_dir: home.dataDir, removed: failed === null ? ["the service"] : [] },
     lines: [

@@ -41,7 +41,7 @@ import {
 } from "./program.ts";
 import { CliFailure, describe, type Io, type Report } from "./report.ts";
 import { servingNow } from "./server-client.ts";
-import { SERVICE_COMMANDS, serves, serviceState, UNIT } from "./service.ts";
+import { linesOf, serves, serviceState } from "./service.ts";
 
 /** What `ukt serve` is told. How the server runs is what it is told here, else what `ukt setup` kept. */
 export interface ServeOptions extends Told, OnStore, LlmOptions {
@@ -210,10 +210,10 @@ async function alreadyServed(
   return new CliFailure({
     what: `A server is already running on ${home.dataDir} (at ${url}).`,
     meaning: service
-      ? `It runs as your service (${UNIT}), which \`ukt setup\` installed: it starts when you log in and is started again if it stops. Two servers on one store would lose writes, so this one did not start.`
+      ? `It runs as your service (${state.via.name}), which \`ukt setup\` installed: it starts when you log in and is started again if it stops. Two servers on one store would lose writes, so this one did not start.`
       : "Two servers on one store would lose writes, so this one did not start.",
     next: service
-      ? `Use the running server. To run one by hand instead, stop the service first: ${SERVICE_COMMANDS.stop}`
+      ? `Use the running server. To run one by hand instead, stop the service first: ${linesOf(state, home).stop}`
       : "Use the running server, or stop it first.",
   });
 }
@@ -388,7 +388,8 @@ async function startServing(
               `language model: ${sentLine(modelName(llm))}`,
               `language model: at most ${llm.dailyTokens ?? DEFAULT_DAILY_TOKENS} tokens a day; readings wait once it is reached, and \`ukt doctor\` shows what has been used.`,
             ]),
-        "Stop it with Ctrl-C.",
+        // A server a service runs has no one at a terminal, and its lines are kept in a log.
+        ...(io.interactive ? ["Stop it with Ctrl-C."] : []),
       ],
     },
     async close() {

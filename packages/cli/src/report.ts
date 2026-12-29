@@ -56,6 +56,8 @@ export interface Ran {
 export interface Io {
   /** Whether a person is at the terminal, so a question can be asked and a browser opened. */
   readonly interactive: boolean;
+  /** The system `ukt` runs on, which decides how its service is run and by what. */
+  readonly platform: NodeJS.Platform;
   out(line: string): void;
   err(line: string): void;
   confirm(question: string): Promise<boolean>;

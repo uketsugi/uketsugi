@@ -4,7 +4,7 @@
  * it would change and where, which is what the person reads before they agree, and then does it.
  * Nothing here touches a harness: a person adds the server to each one by its address.
  */
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { installModel, verifyModel } from "@uketsugi/embed";
 import type { Home } from "./home.ts";
 import { llmChange, rememberModel, sentLine, type LlmOptions } from "./llm.ts";
@@ -12,14 +12,12 @@ import { dirFlag, type OnStore, type Serving } from "./program.ts";
 import type { Failure, Io } from "./report.ts";
 import { servingNow, whoAnswers } from "./server-client.ts";
 import {
+  atLogout,
   installService,
-  lingers,
   ownCommand,
-  SERVICE_COMMANDS,
+  linesOf,
   serves,
   serviceState,
-  UNIT,
-  unitText,
   type ServiceState,
 } from "./service.ts";
 
@@ -144,7 +142,7 @@ export async function modelPart(io: Io, home: Home, wanted: boolean): Promise<Pa
 
 /**
  * The language model the server reads sessions with, remembered in the data directory, where the
- * service finds it: the unit carries no environment. Nothing to show where none is remembered or
+ * service finds it: the service carries no environment. Nothing to show where none is remembered or
  * told. A change restarts a service that is in place, which `pending` tells.
  */
 export async function llmPart(
@@ -182,7 +180,11 @@ export async function llmPart(
 
 /** The word for a service that runs. */
 export const RUNNING = "running";
-const HOW_TO_RUN_IT = `stop: ${SERVICE_COMMANDS.stop} · start: ${SERVICE_COMMANDS.start} · log: ${SERVICE_COMMANDS.log}`;
+/** The commands that run the service, in one line. */
+const howToRunIt = (state: ServiceState, home: Home): string => {
+  const lines = linesOf(state, home);
+  return `stop: ${lines.stop} · start: ${lines.start} · log: ${lines.log}`;
+};
 const LASTING = "starts when you log in and is started again if it stops";
 
 /** Why the service cannot be started as things stand, and what to do, or null: its port is another program's, or its store a server's started by hand. */
@@ -206,17 +208,12 @@ async function inTheWay(
       };
 }
 
-/** What a person is told where the manager stops their services at their last logout (no lingering): the server stops with it. */
-async function whenItStops(io: Io, env: NodeJS.ProcessEnv): Promise<string[]> {
-  return (await lingers(io, env)) === false
-    ? [
-        "It stops when you log out of this machine and starts at your next login. To keep it",
-        "running while you are logged out: loginctl enable-linger (set-up does not change that).",
-      ]
-    : [];
+/** What a person is told where the manager stops their services at their last logout: the server stops with it. */
+async function whenItStops(io: Io, env: NodeJS.ProcessEnv): Promise<readonly string[]> {
+  return (await atLogout(io, env))?.long ?? [];
 }
 
-/** What a person is told where a model directory of their shell's is not the service's: the unit carries no environment. */
+/** What a person is told where a model directory of their shell's is not the service's: the service carries no environment. */
 function modelNotice(home: Home): string[] {
   return home.modelIsOurs
     ? []
@@ -239,7 +236,11 @@ async function installPart(
   const failed = blocked === null ? await installService(io, env, home, state) : null;
   if (blocked === null && failed === null)
     return {
-      lines: [`${UNIT} is enabled and running: it ${LASTING}`, HOW_TO_RUN_IT, ...notes],
+      lines: [
+        `${state.via.name} is ${state.via.onAndRunning}: it ${LASTING}`,
+        howToRunIt(state, home),
+        ...notes,
+      ],
       state: RUNNING,
     };
   const why = blocked?.why ?? failed?.split("\n")[0] ?? "";
@@ -283,34 +284,41 @@ export async function servicePart(
         "give it a terminal of its own, or start it with whatever starts programs on this machine.",
       ],
     };
-  // One unit, one data directory: a second host on this account is served by hand.
+  // One service, one data directory: a second host on this account is served by hand.
   if (state.text !== null && !serves(state, home))
     return {
       ...part,
       state: SKIPPED,
-      plan: [`${UNIT} is there and serves another data directory: left as it is.`, `${byHand}.`],
+      plan: [
+        `${state.via.name} is there and serves another data directory: left as it is.`,
+        `${byHand}.`,
+      ],
     };
   const stops = await whenItStops(io, env);
-  const text = unitText(ownCommand(env), home);
+  const text = state.via.render(ownCommand(env), home);
   if (state.text === text && state.enabled && state.running && restartFor.length === 0)
     return {
       ...part,
       state: RUNNING,
-      plan: [`in place: ${UNIT} is enabled and running`, HOW_TO_RUN_IT, ...stops],
+      plan: [
+        `in place: ${state.via.name} is ${state.via.onAndRunning}`,
+        howToRunIt(state, home),
+        ...stops,
+      ],
     };
   const change =
     state.text === null
-      ? `write ${state.unitFile}, enable it (the manager adds a link to it in ${join(dirname(state.unitFile), "default.target.wants")}) and start it.`
+      ? state.via.writePlan(state.file)
       : state.text !== text
-        ? `write ${state.unitFile} again, which runs another command, and start the server on it.`
+        ? `write ${state.file} again, which runs another command, and start the server on it.`
         : state.running
-          ? `${UNIT} is running what was set up before: enable it and start it again, to take up ${restartFor.join(" and ")}.`
-          : `${UNIT} is not running, ${state.standing}: enable it and start it again.`;
-  const unit =
+          ? `${state.via.name} is running what was set up before: ${state.via.turnOn}, to take up ${restartFor.join(" and ")}.`
+          : `${state.via.name} is not running, ${state.standing}: ${state.via.turnOn}.`;
+  const written =
     state.text === text
       ? []
       : [
-          "The unit:",
+          `The ${state.via.noun}:`,
           ...text
             .trimEnd()
             .split("\n")
@@ -327,7 +335,7 @@ export async function servicePart(
       `The server then ${LASTING}.`,
       ...stops,
       ...model,
-      ...unit,
+      ...written,
     ],
     pending: true,
     blocked: blocked !== null,

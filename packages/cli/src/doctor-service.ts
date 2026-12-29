@@ -5,14 +5,7 @@ import type { Home } from "./home.ts";
 import { servingOf } from "./program.ts";
 import type { Io } from "./report.ts";
 import { whoAnswers } from "./server-client.ts";
-import {
-  lastWords,
-  SERVICE_COMMANDS,
-  serves,
-  startFix,
-  UNIT,
-  type ServiceState,
-} from "./service.ts";
+import { lastWords, linesOf, serves, startFix, type ServiceState } from "./service.ts";
 
 /** The address this data directory's server listens on, as it is told to. */
 export async function listensAt(home: Home): Promise<string> {
@@ -37,7 +30,7 @@ export async function checkService(
   env: NodeJS.ProcessEnv,
   service: ServiceState,
   home: Home,
-  lingering: boolean | null,
+  logout: { short: string } | null,
 ): Promise<Finding> {
   const check = "service";
   const byHand = "the server runs while `ukt serve` does";
@@ -48,17 +41,18 @@ export async function checkService(
     return {
       check,
       state: "warn",
-      detail: `${UNIT} serves another data directory, so here ${byHand}`,
+      detail: `${service.via.name} serves another data directory, so here ${byHand}`,
       fix: "ukt setup",
     };
+  const lines = linesOf(service, home);
   const notes = [
-    ...Object.entries(SERVICE_COMMANDS).map(([what, typed]) => `${what}: ${typed}`),
-    ...(lingering === false
-      ? ["it stops when you log out of this machine; to keep it running: loginctl enable-linger"]
-      : []),
+    `stop: ${lines.stop}`,
+    `start: ${lines.start}`,
+    `log: ${lines.log}`,
+    ...(logout === null ? [] : [logout.short]),
   ];
   if (!service.running) {
-    const detail = `${UNIT} is installed and not running: ${service.standing}`;
+    const detail = `${service.via.name} is installed and not running: ${service.standing}`;
     const origin = await foreignAnswer(home);
     if (origin !== null)
       return {
@@ -73,11 +67,11 @@ export async function checkService(
     return { check, state: "fail", detail, fix, notes: [...notes, ...why] };
   }
   return service.enabled
-    ? { check, state: "ok", detail: `${UNIT} is enabled and running`, notes }
+    ? { check, state: "ok", detail: `${service.via.name} is ${service.via.onAndRunning}`, notes }
     : {
         check,
         state: "warn",
-        detail: `${UNIT} is running, but not enabled: it will not start at your next login`,
+        detail: `${service.via.name} is running, but not enabled: it will not start at your next login`,
         fix: "ukt setup",
         notes,
       };

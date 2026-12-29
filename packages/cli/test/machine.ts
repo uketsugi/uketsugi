@@ -13,10 +13,22 @@ import { afterEach } from "vitest";
 import { describe, type Io, type Ran } from "../src/report.ts";
 import { serve } from "../src/serve.ts";
 import type { SetupOptions } from "../src/setup-parts.ts";
+import { LaunchdMachine } from "./launchd-machine.ts";
 import { fakeIo, tempDir, type FakeIoOptions } from "./support.ts";
 
 /** How long `ukt` waits for a program that it was not told to wait longer for. */
 const RUN_WITHIN_MS = 120_000;
+
+/** The job counts a server with nothing to do reports. */
+const NO_JOBS = {
+  waiting: 0,
+  dead: 0,
+  deadRecent: 0,
+  deadEmbeds: 0,
+  readingsWaiting: 0,
+  readingsGivenUp: 0,
+  lastReadingFailure: null,
+};
 
 const ok = (stdout = ""): Ran => ({ code: 0, stdout, stderr: "" });
 const failed = (stderr: string): Ran => ({ code: 1, stdout: "", stderr });
@@ -51,9 +63,33 @@ export class Machine {
   /** How long each command that ran was waited for, as `ukt` said: left out where it said nothing. */
   readonly waits: { line: string; within: number | undefined }[] = [];
   private readonly options: MachineOptions;
+  /** Whether the manager answers: false once `cutOff`, which is what a shell that is not its person's own meets. */
+  private reachable: boolean | undefined;
 
   constructor(options: MachineOptions) {
     this.options = options;
+    this.reachable = options.manager;
+  }
+
+  /** The server stops, as it does when its person or the manager stops it. */
+  async stopServer(): Promise<void> {
+    await this.onStop?.();
+    this.running = false;
+  }
+
+  /** The manager has the server failing again and again. */
+  keepFailing(): void {
+    this.gaveUp = true;
+  }
+
+  /** The shell the verbs run in can no longer reach the manager. */
+  cutOff(): void {
+    this.reachable = false;
+  }
+
+  /** The file that is the service, whatever the manager calls it. */
+  get serviceFile(): string {
+    return this.unitFile;
   }
 
   /** Where `ukt` writes the unit for the account of this home. */
@@ -79,7 +115,7 @@ export class Machine {
     this.ran.push(line);
     this.waits.push({ line, within });
     if (program === "systemctl")
-      return this.options.manager === undefined ? null : this.systemctl(args.slice(1), within);
+      return this.reachable === undefined ? null : this.systemctl(args.slice(1), within);
     if (program === "loginctl")
       return this.options.linger === undefined ? null : ok(`${this.options.linger}\n`);
     return null;
@@ -89,7 +125,7 @@ export class Machine {
     [verb = "", ...rest]: readonly string[],
     within = RUN_WITHIN_MS,
   ): Promise<Ran> {
-    if (this.options.manager !== true) return failed("Failed to connect to bus: No medium found");
+    if (this.reachable !== true) return failed("Failed to connect to bus: No medium found");
     const unit = await readFile(this.unitFile, "utf8").catch(() => null);
     if (verb === "show") return ok(this.shown(unit !== null));
     if (verb === "daemon-reload") return ok();
@@ -178,10 +214,20 @@ async function standIn(dataDir: string, port: number): Promise<{ close(): Promis
         asked.pathname === "/api/host-proof"
           ? { proof: hostProof(key.trim(), challenge) }
           : asked.pathname === "/api/capabilities"
-            ? { degraded: [] }
-            : asked.pathname === "/api/connect"
-              ? connectInfo(url, null, false)
-              : { jsonrpc: "2.0", id: 1, result: { tools: [{ name: "search_facts" }] } };
+            ? {
+                edition: "personal",
+                contract_version: "1",
+                tools: [{ name: "search_facts" }],
+                features: { vector: false },
+                degraded: [],
+              }
+            : asked.pathname === "/api/projects"
+              ? { projects: [] }
+              : asked.pathname === "/healthz"
+                ? { jobs: NO_JOBS }
+                : asked.pathname === "/api/connect"
+                  ? connectInfo(url, null, false)
+                  : { jsonrpc: "2.0", id: 1, result: { tools: [{ name: "search_facts" }] } };
       response.setHeader("content-type", "application/json").end(JSON.stringify(answer));
     });
   });
@@ -202,17 +248,30 @@ async function standIn(dataDir: string, port: number): Promise<{ close(): Promis
  * server that proves it is that data directory's: a stand-in for it, or with `real` the server
  * itself, in this process.
  */
-export async function account(has: Omit<MachineOptions, "home"> & { real?: boolean } = {}) {
+export function account(has: Omit<MachineOptions, "home"> & { real?: boolean } = {}) {
+  return accountOn((home) => new Machine({ home, ...has }), "linux", has.real === true);
+}
+
+/** The same account on a Mac, whose service manager is launchd. */
+export function macAccount(has: { real?: boolean; folder?: string } = {}) {
+  return accountOn((home) => new LaunchdMachine({ home }), "darwin", has.real === true, has.folder);
+}
+
+async function accountOn<M extends Machine | LaunchdMachine>(
+  made: (home: string) => M,
+  platform: NodeJS.Platform,
+  real: boolean,
+  folder = "data",
+) {
   const home = await tempDir();
-  const dataDir = join(home, "data");
-  const machine = new Machine({ home, ...has });
+  const dataDir = join(home, folder);
+  const machine = made(home);
   const { port, release } = await reservedPort();
   let serving: { close(): Promise<void> } | undefined;
   const start = async (): Promise<void> => {
-    serving =
-      has.real === true
-        ? await serve(fakeIo(), { dataDir, host: "127.0.0.1", port: String(port) }, {})
-        : await standIn(dataDir, port);
+    serving = real
+      ? await serve(fakeIo(), { dataDir, host: "127.0.0.1", port: String(port) }, {})
+      : await standIn(dataDir, port);
     servers.push(serving);
   };
   machine.beforeStart = release;
@@ -227,7 +286,7 @@ export async function account(has: Omit<MachineOptions, "home"> & { real?: boole
     machine,
     origin: `http://127.0.0.1:${port}`,
     env: { HOME: home, UKT_LAUNCHER: "/opt/uketsugi/bin/ukt" } as NodeJS.ProcessEnv,
-    io: (options: FakeIoOptions = {}) => fakeIo({ run: machine.run, ...options }),
+    io: (options: FakeIoOptions = {}) => fakeIo({ run: machine.run, platform, ...options }),
     /** What set-up is told: this data directory, this port, no model. */
     options: {
       dataDir,

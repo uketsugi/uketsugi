@@ -15,6 +15,8 @@ export interface FakeIo extends Io {
 
 export interface FakeIoOptions {
   interactive?: boolean;
+  /** The system the verb runs on; Linux where it is left out. */
+  platform?: NodeJS.Platform;
   answer?: boolean;
   secret?: string;
   /**
@@ -27,6 +29,7 @@ export interface FakeIoOptions {
 export function fakeIo(options: FakeIoOptions = {}): FakeIo {
   const io: FakeIo = {
     interactive: options.interactive ?? false,
+    platform: options.platform ?? "linux",
     outLines: [],
     errLines: [],
     questions: [],
