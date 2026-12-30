@@ -5,6 +5,7 @@
 | `~/.local/share/uketsugi` | the memory, your token, the settings, the search model and `backups/`   |
 | `~/.local/lib/uketsugi`   | the program; the release before it is beside it, in `uketsugi.previous` |
 | `~/.config/systemd/user`  | `uketsugi.service`, the service that set-up installed                   |
+| `~/Library/LaunchAgents`  | on a Mac, `io.github.uketsugi.plist`, the service that set-up installed |
 
 `ukt setup --data-dir <folder>` keeps the first one somewhere else.
 
@@ -27,3 +28,8 @@ Markdown.
 
 **How long it is kept.** Facts and tasks stay until you delete them, or their project on the Projects
 page. The Your data page says how long each other kind of record is kept.
+
+**Merged notes.** Notes of yours that say the same thing in the same words become one: one of them
+stays and takes the others' sources. Two that differ in a symbol, such as `<` and `>`, stay two. The
+dashboard's Activity page lists every merge under "Recent rulings", each with a Revert button that
+brings the other note back, and a note that has been brought back is not merged again.

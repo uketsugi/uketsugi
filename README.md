@@ -23,18 +23,20 @@ repositories, and each one starts out knowing nothing of what the last one learn
 - **Work can stop half-way** and be left as a task, which another agent takes up.
 - **You can see all of it** in a dashboard, and correct or delete it. It is stored on your machine.
 
-> **Early release.** It runs on Linux on x86-64 only. It has been used most with Claude Code and
-> Antigravity, and less with [other agents](#other-agents). Agents are told to search the memory
-> before they investigate, and do not always do it. Commands, and what is stored, may still change
-> between versions.
+> **Early release.** It runs on Linux on x86-64 and on Macs with Apple silicon. On a Mac, the install,
+> the service and the search have been tried, and no agent has yet been signed in on one: see
+> [Using it on a Mac](docs/macos.md). It has been used most with Claude Code and Antigravity, and less
+> with [other agents](#other-agents). Agents are told to search the memory before they investigate,
+> and do not always do it. Commands, and what is stored, may still change between versions.
 
 The name is Japanese, 受け継ぎ: handing on, taking over from someone.
 
 ## Quickstart
 
-You need Linux on x86-64, and Claude Code or Antigravity. No root and no Node.js.
+You need Linux on x86-64, or a Mac with Apple silicon and macOS 14 or newer, and Claude Code or
+Antigravity. No root and no Node.js.
 
-**1. Install** (a download of about 60 MB, into `~/.local`):
+**1. Install** (a download of 54 to 59 MB, into `~/.local`):
 
 ```sh
 curl -fsSL https://github.com/uketsugi/uketsugi/releases/latest/download/install.sh | sh
@@ -49,7 +51,8 @@ ukt setup
 ```
 
 It shows what it will do and asks: choose Yes. It downloads a model for searching by meaning (about
-170 MB) and runs the server as a service of yours, at `http://127.0.0.1:7410`.
+170 MB) and runs the server as a service of yours (a systemd service on Linux, a launchd agent on a
+Mac), at `http://127.0.0.1:7410`.
 
 **If other people have accounts on this machine**, use `ukt setup --require-token`: without it, any
 account on the machine can read and write the memory. Set-up then prints the `mcp add` lines of step 3
@@ -153,13 +156,18 @@ on its Connect page, shows a block of text to put at the top of the agent's inst
 
 `ukt --help` lists the rest, and `ukt <command> --help` its options.
 
+With your memory in your own PostgreSQL database, `ukt rollback` does not apply: take a copy with
+`pg_dump` before you upgrade. [Running the server](docs/server.md#upgrading-and-going-back) says how to go
+back.
+
 ## More
 
 - [Connecting an agent](docs/agents.md): the Claude Code plugin, agents run from a script, other
   agents
 - [Which project a session is in](docs/projects.md): a folder with no origin remote, a repository that
   was renamed
-- [Running the server](docs/server.md): settings, upgrading, PostgreSQL, removing it
+- [Running the server](docs/server.md): settings, upgrading and going back, PostgreSQL, removing it
+- [Using it on a Mac](docs/macos.md): what it needs, what has been tried, the service
 - [Your data](docs/your-data.md): where it is, what leaves your machine, secrets, backups
 - [Sharing a server](docs/sharing.md) with other people or other machines
 - [Giving the server a language model](docs/language-model.md), which it does not need
@@ -172,7 +180,7 @@ The code is a TypeScript workspace. It needs Node.js 24.21 or newer in the 24 li
 pnpm install
 pnpm check                          # types, lint, formatting, tests
 pnpm ukt serve --data-dir ./data    # the server, run from source
-deploy/build.sh                     # the release archive and its install.sh, in deploy/dist
+deploy/build.sh                     # the two release archives and install.sh, in deploy/dist (on Linux)
 ```
 
 ## Licence

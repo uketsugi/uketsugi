@@ -12,13 +12,14 @@ Run `ukt setup` again with what you want changed, such as `--port 7500`. It keep
 starts the service again and leaves the rest alone. `ukt setup --plan` shows what it would do and
 changes nothing, and `ukt setup --help` lists the options.
 
-Where there is no systemd, as in most containers, set-up installs no service. Give the server a
-terminal of its own with `ukt serve`.
+Where there is no service manager, such as systemd in most containers, set-up installs no service.
+Give the server a terminal of its own with `ukt serve`. [On a Mac](macos.md#the-service) the service
+is a launchd agent.
 
 ## Installing without a network
 
-Copy two files of the release into one folder, `install.sh` and the `.tar.gz`, and run
-`sh install.sh` there. For the search model, copy the folder `~/.local/share/uketsugi/model` from a
+Copy two files of the release into one folder, `install.sh` and the `.tar.gz` of your machine
+(`-linux-x64` for Linux, `-darwin-arm64` for a Mac), and run `sh install.sh` there. For the search model, copy the folder `~/.local/share/uketsugi/model` from a
 machine that has it to the same place, before you run `ukt setup`. To do without it, use
 `ukt setup --no-model`: search then matches words and not meaning.
 
@@ -34,6 +35,9 @@ Your facts and tasks are kept. Two things outside the server are not upgraded wi
   `<!-- uketsugi:end -->`, and add it again as you did the first time.
 - **The Antigravity plugin.** Run its `agy plugin install` line again.
 
+The Claude Code plugin needs nothing: Claude Code reads it from the release's folder, so a session
+started after the upgrade has the new one (`claude plugin list` shows its version).
+
 `ukt rollback` goes back to the release before. If the upgrade changed how the memory is stored, the
 memory goes back too, to a copy made just before: **what was stored since the upgrade is lost from
 it**. The command says so before it does anything, and keeps that newer memory in a file.
@@ -43,9 +47,28 @@ database, and `ukt rollback` refuses a host whose store is one, since the releas
 open a database a newer release has changed. So before it changes anything, the install script
 (which `ukt upgrade` runs, whichever release you are on) says so and asks whether you have taken a
 copy with `pg_dump`; it goes on only if you answer yes. Where nobody can be asked, such as a script
-run by cron, it stops with nothing changed. Take the copy, then go on with `UKT_COPY_TAKEN=1 ukt upgrade`.
-To go back afterwards, install the release you want again and put the copy into an empty database with
-`pg_restore`. `ukt doctor` says the same after the upgrade.
+run by cron, it stops with nothing changed. Take the copy, then go on with `UKT_COPY_TAKEN=1 ukt upgrade`. `ukt doctor` says the same after the upgrade.
+
+To go back afterwards, do these in this order. The install script starts your service on the release
+it installs and, if that server does not answer, puts the other release back; and a release will not
+open a database a newer one has changed. So the database has to hold the copy before the old release
+is started on it.
+
+1. Stop the service. `ukt doctor` prints the line for your machine.
+2. Put the copy into an empty database with `pg_restore`.
+3. Install the release you want. The install line installs the newest release, so name the release
+   by the address of its own files. For 0.4.0, which has no Mac archive:
+
+   ```sh
+   curl -fsSL https://github.com/uketsugi/uketsugi/releases/download/v0.4.0/install.sh | sh -s -- \
+     --tarball https://github.com/uketsugi/uketsugi/releases/download/v0.4.0/uketsugi-0.4.0-linux-x64.tar.gz
+   ```
+
+   For a later release, put its number in both addresses and name the archive for your machine
+   (`linux-x64` or `darwin-arm64`). Its script asks whether you have taken a copy: answer yes. 0.4.0's
+   script knows nothing of PostgreSQL and asks nothing.
+
+4. The script does not start a service that is stopped. Start it, with the other line `ukt doctor` printed.
 
 ## Keeping the memory in PostgreSQL
 

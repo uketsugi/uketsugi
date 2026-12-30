@@ -3,7 +3,8 @@
 #
 #   deploy/macos-check.sh <release folder> [<output folder>]
 #
-# The release folder is what deploy/build.sh made (install.sh and the two archives), built with
+# The release folder is what deploy/build.sh made (install.sh and the two archives, and in earlier/ the
+# same tree built again under another version number, for the upgrade check), built with
 # UKT_RELEASE_URL=http://127.0.0.1:8765 so that `curl .../install.sh | sh` works from the server this
 # script starts on that port. Everything runs in a scratch home; nothing of the person's is touched,
 # except that the service is a real launchd agent of their login session, which the checks remove.
@@ -153,15 +154,17 @@ server_url() { sed -n 's/.*"url": *"\([^"]*\)".*/\1/p' "$HOME/.local/share/ukets
 answers() { curl -fsS "$(server_url)/api/capabilities" >/dev/null; }
 pid_of_server() { launchctl list | awk -v l="$label" '$3 == l && $1 ~ /^[0-9]+$/ { print $1 }'; }
 
+# A fact is stored and found again by its meaning, by the server of the home in use.
+# With --find the fact is not stored again: it has to be in the store already.
+fact_check() { (cd "$here" && node --conditions=@uketsugi/source packages/cli/test/fact-check.ts "$(server_url)/mcp" "$(ukt token)" "$@"); }
+
 service_setup() {
   fresh_home service
   sh -c "curl -fsSL http://127.0.0.1:$port/install.sh | sh" || return 1
   ukt setup --yes || return 1
   ukt doctor || return 1
   plutil -lint "$HOME/Library/LaunchAgents/$label.plist" || return 1
-  local token
-  token=$(ukt token) || return 1
-  (cd "$here" && node --conditions=@uketsugi/source packages/cli/test/fact-check.ts "$(server_url)/mcp" "$token")
+  fact_check
 }
 
 service_kill() {
@@ -202,7 +205,7 @@ service_stop() {
   echo "the server closed in good order: server.json removed and the lock released"
   launchctl bootstrap "gui/$uid" "$HOME/Library/LaunchAgents/$label.plist" || return 1
   within 'answers' 60 || return 1
-  (cd "$here" && node --conditions=@uketsugi/source packages/cli/test/fact-check.ts "$(server_url)/mcp" "$(ukt token)")
+  fact_check
 }
 
 # The lines a person is given for their service (stop, start, restart), as the product prints them,
@@ -241,13 +244,30 @@ service_lines() {
   echo "the three lines worked"
 }
 
+# The upgrade is from a different release: the release folder's earlier/ holds this tree built again
+# under another version number (the workflow makes it, because no earlier release of the Mac exists).
+# It is put in place over what set-up installed, the release is installed over it by the install line,
+# and the version before is put back. The fact set-up stored is looked for, and not stored again, after
+# the upgrade and after the rollback: a store that was lost on the way fails the check.
 service_upgrade() {
   use_home service
+  local was now
+  [ -f "$release/earlier/install.sh" ] || { echo "the release folder has no earlier/: there is no other release to upgrade from"; return 1; }
+  sh "$release/earlier/install.sh" || return 1
+  within 'answers' 60 || return 1
+  was=$(ukt --version) || return 1
+  fact_check --find || { echo "the fact set-up stored is not in the store before the upgrade"; return 1; }
   sh -c "curl -fsSL http://127.0.0.1:$port/install.sh | sh" || return 1
   within 'answers' 60 || return 1
+  now=$(ukt --version) || return 1
+  echo "upgraded from $was to $now"
+  [ "$now" != "$was" ] || { echo "the upgrade left the same version"; return 1; }
   ukt doctor || return 1
+  fact_check --find || return 1
   ukt rollback --yes || return 1
   within 'answers' 60 || return 1
+  [ "$(ukt --version)" = "$was" ] || { echo "rollback did not bring back $was"; return 1; }
+  fact_check --find
 }
 
 service_uninstall() {

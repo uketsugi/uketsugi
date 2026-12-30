@@ -22,6 +22,10 @@ From now on **every agent sends a token, yours included**. Take the server out o
 `ukt people` lists who is on the server. `ukt revoke <id>` ends one token or key, and
 `ukt remove <name>` ends all of a person's at once. What they shared stays, under their name.
 
+On the Groups page, "Remove" beside a person in `everyone` asks before it does anything, and then
+takes them off the server: their credentials end, and what was private to them can no longer be
+reached. "Take out", in any other group, only takes them out of that group.
+
 ## What others can see
 
 Nothing, until a person shares a project on the dashboard's Projects page. Others then see that

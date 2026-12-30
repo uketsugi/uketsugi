@@ -12,7 +12,11 @@
 #
 # Usage: deploy/build.sh
 # A release that people install with `curl …/install.sh | sh` must be built with UKT_RELEASE_URL
-# set to the URL the files are served under: the install script fetches the tarball from there.
+# set to the URL the install script is served under (and `ukt upgrade` fetches it from). The install
+# script fetches the archive from there too, unless UKT_ARCHIVE_URL names where the archives are: a
+# release served under `latest` must name its own version's address, so that no script ever asks for
+# another release's archive (UKT_RELEASE_URL=.../releases/latest/download
+# UKT_ARCHIVE_URL=.../releases/download/v<version>).
 # Built without it, install.sh installs only from a tarball beside it, and the build ends by saying
 # so. The macOS Node is fetched from nodejs.org (UKT_DARWIN_NODE_TARBALL names a copy already at
 # hand) and must have the SHA-256 pinned below.
@@ -172,7 +176,9 @@ darwin_sum=$(cut -d' ' -f1 "$out/$darwin_name.tar.gz.sha256")
 megabytes() { echo $(( ($(stat -c %s "$out/$1.tar.gz") + 500000) / 1000000 )); }
 url=${UKT_RELEASE_URL:-}
 url=${url%/}
-sed -e "s|^BUILT_URL=.*|BUILT_URL=\"$url\"|" \
+archive_url=${UKT_ARCHIVE_URL:-$url}
+archive_url=${archive_url%/}
+sed -e "s|^BUILT_URL=.*|BUILT_URL=\"$archive_url\"|" \
   -e "s|^BUILT_LINUX_X64=.*|BUILT_LINUX_X64=\"$name.tar.gz $sum $(megabytes "$name") MB\"|" \
   -e "s|^BUILT_DARWIN_ARM64=.*|BUILT_DARWIN_ARM64=\"$darwin_name.tar.gz $darwin_sum $(megabytes "$darwin_name") MB\"|" \
   "$root/deploy/install.sh" >"$out/install.sh"

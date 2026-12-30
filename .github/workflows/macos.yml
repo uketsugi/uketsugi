@@ -1,5 +1,6 @@
 # Shows that the release installs and runs on a Mac with Apple silicon: a Linux job builds both
-# archives from the commit, and jobs on three macOS images install the Mac one and run
+# archives from the commit, and a second release of the same tree under another version number to
+# upgrade from, and jobs on three macOS images install the Mac one and run
 # deploy/macos-check.sh, which reports every check and keeps what each command printed.
 # Nothing is published. It runs when started by hand and on a push to main that touches what it
 # tests, never on a pull request, and it holds no secret: what it uploads is public.
@@ -30,14 +31,22 @@ jobs:
           node-version: 24.21.0
       - run: corepack enable && pnpm install --frozen-lockfile
       # The install line is served from the machine that checks it, at this address.
-      - run: UKT_RELEASE_URL=http://127.0.0.1:8765 deploy/build.sh
+      - run: |
+          UKT_RELEASE_URL=http://127.0.0.1:8765 deploy/build.sh
+          mkdir release
+          cp deploy/dist/install.sh deploy/dist/*.tar.gz deploy/dist/*.tar.gz.sha256 release/
+      # No earlier release of the Mac exists to upgrade from, so the same tree is built again under
+      # another version number, and the checks upgrade from that one.
+      - run: |
+          sed -i '0,/^  "version": ".*"/s//  "version": "0.0.1"/' packages/cli/package.json
+          pnpm -C packages/contracts generate
+          UKT_RELEASE_URL=http://127.0.0.1:8765 deploy/build.sh
+          mkdir release/earlier
+          cp deploy/dist/install.sh deploy/dist/uketsugi-0.0.1+*-darwin-arm64.tar.gz* release/earlier/
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: release
-          path: |
-            deploy/dist/install.sh
-            deploy/dist/*.tar.gz
-            deploy/dist/*.tar.gz.sha256
+          path: release
           if-no-files-found: error
 
   check:
