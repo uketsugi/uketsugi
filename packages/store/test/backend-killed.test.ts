@@ -35,5 +35,5 @@ describe.runIf(TEST_POSTGRES_URL !== "")("on a PostgreSQL server", () => {
     expect((await sql`select 1 as one`.execute(db)).rows).toEqual([{ one: 1 }]);
     await store.close();
     await database.drop();
-  }, 30_000);
+  });
 });

@@ -13,7 +13,7 @@ import writeFileAtomic from "write-file-atomic";
 import { readLines, readRecord, readStartFailure, type Home } from "./home.ts";
 import { launchd } from "./launchd.ts";
 import { dirFlag } from "./program.ts";
-import { CliFailure, type Io } from "./report.ts";
+import { CliFailure, describe, type Io } from "./report.ts";
 import { servingNow, whoAnswers } from "./server-client.ts";
 import type { How, Lines, Reached, ServiceManager } from "./service-manager.ts";
 import { systemd } from "./systemd.ts";
@@ -287,8 +287,25 @@ export async function pauseFor(
           next: `Stop it with \`${lines.stop}\`, then run \`ukt ${verb}\` again.`,
         });
       const done = await work().catch(async (error: unknown) => {
-        await start(io, env, home, "start");
-        throw error;
+        const down = await start(io, env, home, "start");
+        if (down === null) throw error;
+        // The work's own failure is the first thing to say; that the server is not back is as much to know.
+        const failure =
+          error instanceof CliFailure
+            ? error.failure
+            : {
+                what: describe(error),
+                meaning: alone,
+                next: "Run it again once that is put right.",
+              };
+        throw new CliFailure(
+          {
+            what: failure.what,
+            meaning: `${failure.meaning} The service could not be started again either: ${down}. No agent reaches its memory until the server runs.`,
+            next: `${failure.next} Start the service with \`${lines.start}\`; \`${lines.log}\` shows what it printed.`,
+          },
+          error instanceof CliFailure ? error.data : undefined,
+        );
       });
       const down = await start(io, env, home, "start");
       if (down === null) return done;

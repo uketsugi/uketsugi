@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { installModel, verifyModel } from "@uketsugi/embed";
 import type { Home } from "./home.ts";
 import { llmChange, rememberModel, sentLine, type LlmOptions } from "./llm.ts";
-import { dirFlag, type OnStore, type Serving } from "./program.ts";
+import { dirFlag, type OnStore, type Told } from "./program.ts";
 import type { Failure, Io } from "./report.ts";
 import { servingNow, whoAnswers } from "./server-client.ts";
 import {
@@ -21,7 +21,7 @@ import {
   type ServiceState,
 } from "./service.ts";
 
-export interface SetupOptions extends Serving, OnStore, LlmOptions {
+export interface SetupOptions extends Told, OnStore, LlmOptions {
   readonly dataDir?: string;
   /** False with `--no-model`: the model is left out and search matches words only. */
   readonly model: boolean;

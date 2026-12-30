@@ -10,10 +10,12 @@ export {
   BACKUPS_DIR,
   ENGINE_DIR,
   holdsEmbeddedStore,
+  isUpgradeSnapshot,
   lockOwner,
   processRuns,
   StoreInUseError,
   StoreUnreadableError,
+  upgradeSnapshotName,
   usable,
   writeSnapshot,
 } from "./data-dir.ts";

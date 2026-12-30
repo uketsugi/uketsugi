@@ -12,7 +12,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { doctor } from "../src/doctor.ts";
-import { resolveHome, writeUpgrade } from "../src/home.ts";
+import { keepSettings, resolveHome, writeUpgrade } from "../src/home.ts";
 import { runVerb, type Report } from "../src/report.ts";
 import { serve } from "../src/serve.ts";
 import { pauseFor } from "../src/service.ts";
@@ -34,6 +34,7 @@ export const STATES = [
   "not installed",
   "serving another data folder",
   "out of this shell's reach",
+  "running, its store in PostgreSQL",
 ] as const;
 const JSON_STATES: ReadonlySet<State> = new Set([
   "running",
@@ -60,6 +61,7 @@ export const INSTALLS = [
   "over an earlier release",
   "a runtime that does not start",
   "neither release able to restart the service",
+  "over an earlier release, the store in PostgreSQL",
 ] as const;
 
 const INSTALLER =
@@ -120,6 +122,11 @@ async function scene(kind: Kind, state: State) {
     made.machine.keepFailing();
   }
   if (state === "out of this shell's reach") made.machine.cutOff();
+  // The service is a stand-in that never opens the database, whose address is only what the host's settings say.
+  if (state === "running, its store in PostgreSQL")
+    await keepSettings(resolveHome(made.dataDir, env), {
+      databaseUrl: "postgres://person:secret@db.example:5432/notes",
+    });
   await writeUpgrade(resolveHome(made.dataDir, env), {
     from: "0.2.0",
     to: "0.3.0+abc1234",
@@ -313,7 +320,15 @@ echo ${label}
     return `${done.stdout}${done.stderr.replaceAll(/^/gm, "(stderr) ")}`;
   };
   const withVerb = situation !== "neither release able to restart the service";
-  if (situation === "over an earlier release" || !withVerb)
+  if (situation === "over an earlier release, the store in PostgreSQL") {
+    const data = join(home, ".local", "share", "uketsugi");
+    await mkdir(data, { recursive: true });
+    await writeFile(
+      join(data, "settings.json"),
+      '{"databaseUrl":"postgres://person:secret@db.example:5432/notes"}\n',
+    );
+  }
+  if (situation.startsWith("over an earlier release") || !withVerb)
     await install(await tarballOf("old", scripted("0.1.0", true, withVerb), "0.1.0"));
   const printed = await install(
     await tarballOf(

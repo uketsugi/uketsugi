@@ -11,7 +11,7 @@ import { CATALOG, openLocalEmbedder } from "@uketsugi/embed";
 import type { JobCounts } from "@uketsugi/core";
 import type { Starting } from "@uketsugi/server";
 import { describeRecovery, ENGINE_DIR, usable } from "@uketsugi/store";
-import { jobsFinding, plural, serverModelFindings } from "./doctor-jobs.ts";
+import { jobsFinding, serverModelFindings } from "./doctor-jobs.ts";
 import { checkCalls, checkUpgrade, startFailureFinding } from "./doctor-upgrade.ts";
 import { checkService, foreignAnswer, listensAt } from "./doctor-service.ts";
 import { connectLines } from "./harness-lines.ts";
@@ -25,7 +25,7 @@ import {
 } from "./home.ts";
 import { hostStore, storePlace, type HostStore } from "./host-store.ts";
 import { dirFlag, onStore, type OnStore, type Program } from "./program.ts";
-import { CliFailure, describe, type Io, type Report } from "./report.ts";
+import { CliFailure, describe, plural, type Io, type Report } from "./report.ts";
 import {
   capabilities,
   connect,

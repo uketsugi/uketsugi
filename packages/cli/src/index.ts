@@ -21,7 +21,7 @@ import { version } from "./version.ts";
 
 /** The terminal a person runs `ukt` in. Prompts and the spinner are drawn only when one is there. */
 export function terminal(): Io {
-  const interactive = process.stdin.isTTY && process.stdout.isTTY;
+  const interactive = process.stdin.isTTY === true && process.stdout.isTTY === true;
   return {
     interactive,
     out: (line) => console.log(line),

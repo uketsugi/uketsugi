@@ -79,6 +79,43 @@ detect_platform() {
   esac
 }
 
+# Whoever keeps their notes in a PostgreSQL database is told, before anything is changed, that no
+# copy of it is made, and the script goes on only when they say a copy is taken: this release may
+# change the database, and the release before cannot open it afterwards. Where nobody can be asked
+# (no terminal) it stops with nothing changed and says how to go on. The release that started this
+# script may predate the check (older releases say nothing of it), so it is made here. `ukt upgrade` of a
+# release that says the words itself sets UKT_STORE_TOLD, and a person who has a copy sets
+# UKT_COPY_TAKEN. The answer is read from the terminal (UKT_TTY moves it, for a test).
+store_notice() {
+  [ -z "${UKT_COPY_TAKEN:-}" ] || return 0
+  # The host's settings (store.json in the first release): in the data directory the environment names,
+  # the usual one, and the one the person's service says it serves.
+  unit=$HOME/.config/systemd/user/uketsugi.service
+  agent=$HOME/Library/LaunchAgents/io.github.uketsugi.plist
+  served=$(sed -n 's/^ExecStart=.*--data-dir "\{0,1\}\([^" ]*\).*/\1/p' "$unit" 2>/dev/null | head -n 1)
+  served=${served:-$(sed -n '/--data-dir/{n;s/.*<string>\(.*\)<\/string>.*/\1/p;}' "$agent" 2>/dev/null | head -n 1)}
+  found=no
+  for data in "${UKT_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/uketsugi}" "$served"; do
+    [ -n "$data" ] || continue
+    if grep -qs '"databaseUrl" *: *"postgres' "$data/settings.json" "$data/store.json"; then found=yes; fi
+  done
+  [ "$found" = yes ] || return 0
+  if [ -z "${UKT_STORE_TOLD:-}" ]; then
+    printf 'Your store is a PostgreSQL database. This makes no copy of it: take one with pg_dump before you go on. A release that changes the database\n' >&2
+    printf 'cannot be undone by `ukt rollback`, and the release you have may not open it afterwards.\n' >&2
+  fi
+  tty=${UKT_TTY:-/dev/tty}
+  if [ -r "$tty" ] && ( : <"$tty" ) 2>/dev/null; then
+    printf 'Have you taken a copy, and shall the upgrade go on? [y/N] ' >&2
+    reply=""
+    read -r reply <"$tty" || reply=""
+    case $reply in y | Y | yes | Yes | YES) return 0 ;; esac
+    fail "you did not say a copy was taken." "Take one with pg_dump, then run it again."
+  fi
+  fail "nobody is here to ask whether a copy of your PostgreSQL database is taken." \
+    "Take one with pg_dump, then go on with: UKT_COPY_TAKEN=1 ukt upgrade (or UKT_COPY_TAKEN=1 sh install.sh)."
+}
+
 # After the swap the service is the business of a `ukt` that knows how it is run: this release's, or
 # where this release predates the verb (a release put back over a newer one), the release it
 # replaced, which has it. Where neither has, nothing here can restart or check the service, and
@@ -163,6 +200,8 @@ fetch() {
   esac
 }
 
+# Before anything is fetched or changed.
+if [ -e "$lib" ]; then store_notice; fi
 case "$tarball" in
   http://* | https://*) printf 'Downloading uketsugi%s from %s\n' "${BUILT_SIZE:+ ($BUILT_SIZE)}" "$tarball" >&2 ;;
   *) printf 'Installing uketsugi from the file %s\n' "$tarball" >&2 ;;

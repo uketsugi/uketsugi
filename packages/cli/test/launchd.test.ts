@@ -227,12 +227,14 @@ describe("a server launchd has loaded and not yet started", () => {
   test("is told at once where it did start and ended badly", async () => {
     const made = await macAccount();
     made.machine.onStart = () => Promise.reject(new Error("the store is locked"));
-    const began = Date.now();
 
     const report = await setup(made.io(), { ...made.options, yes: true }, made.env);
 
     expect(report.failure?.what).toContain("The service was not started");
-    expect(Date.now() - began).toBeLessThan(10_000);
+    // How long that took is the machine's; whether it waited is not: a wait asks the manager again every quarter of a second.
+    expect(made.machine.ran.filter((line) => line === "launchctl list").length).toBeLessThanOrEqual(
+      10,
+    );
   });
 
   test("is waited for by an upgrade, which does not put the release before back", async () => {

@@ -219,7 +219,7 @@ test("no origin the script reads as naming a project is one the server refuses",
     expect(hookProject(header, undefined, undefined), origin).toBe(header);
   }
   expect(plain).toBeGreaterThan(5);
-}, 60_000);
+});
 
 test("a repository named like .github is read as naming a project", async () => {
   const sent = await headersSentFor(await repository("git@github.com:org/.github.git"));

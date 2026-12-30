@@ -1,9 +1,7 @@
 /** What `ukt doctor` says of the jobs the server holds and of its embedding model, as the server tells them. */
 import type { JobCounts } from "@uketsugi/core";
 import type { Finding } from "./doctor.ts";
-
-export const plural = (count: number, noun: string): string =>
-  `${count} ${noun}${count === 1 ? "" : "s"}`;
+import { plural } from "./report.ts";
 
 /**
  * The jobs the server holds: those waiting, those it gave up, and why readings wait. A reading

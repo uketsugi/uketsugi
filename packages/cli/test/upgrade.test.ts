@@ -4,14 +4,16 @@ import { createServer } from "node:http";
 import { once } from "node:events";
 import { describe, expect, test, vi } from "vitest";
 import { doctor, type Finding } from "../src/doctor.ts";
-import { keepStartFailure, readUpgrade, resolveHome } from "../src/home.ts";
+import { keepSettings, keepStartFailure, readUpgrade, resolveHome } from "../src/home.ts";
+import { storeFailure } from "../src/host-store.ts";
 import type { Report } from "../src/report.ts";
 import { servingNow } from "../src/server-client.ts";
 import { setup } from "../src/setup.ts";
 import { backup, restore } from "../src/store-verbs.ts";
 import { rollback, upgrade } from "../src/upgrade.ts";
-import { restoreEmbeddedStore } from "@uketsugi/store";
+import { restoreEmbeddedStore, StoreNewerError, StoreUnavailableError } from "@uketsugi/store";
 import type * as Store from "@uketsugi/store";
+import { HANG_GUARD_MS } from "@uketsugi/testkit";
 import { account } from "./machine.ts";
 import { tempDir } from "./support.ts";
 
@@ -32,8 +34,8 @@ async function release(dir: string, version: string): Promise<void> {
 }
 
 /** An account whose service has been set up from the release at `lib`, with the release before it kept beside. */
-async function installed() {
-  const made = await account({ manager: true, linger: "no", real: true });
+async function installed(real = true) {
+  const made = await account({ manager: true, linger: "no", real });
   const base = await tempDir();
   const lib = join(base, "uketsugi");
   await release(lib, "0.3.0+abc1234");
@@ -44,7 +46,7 @@ async function installed() {
   // A server of this test's own process answers late while it is busy.
   await vi.waitFor(
     async () => expect(await servingNow(resolveHome(made.dataDir, env))).not.toBeNull(),
-    { timeout: 60_000 },
+    { timeout: HANG_GUARD_MS },
   );
   return { ...made, lib, env };
 }
@@ -125,6 +127,75 @@ describe("settling an upgrade that has swapped the release", () => {
     expect(report.lines.join("\n")).toContain("systemctl --user restart uketsugi");
     expect(report.lines.join("\n")).not.toContain("was restarted");
     expect(machine.changes).toEqual([]);
+  });
+});
+
+/** The same install whose host keeps its store in a PostgreSQL database: its address is in the settings, and the service is a stand-in that never opens it. */
+async function installedOnPostgres() {
+  const made = await installed(false);
+  await keepSettings(resolveHome(made.dataDir, made.env), {
+    databaseUrl: "postgres://person:hunter2@db.example:5432/notes",
+  });
+  return made;
+}
+
+describe("an upgrade of a host whose store is a PostgreSQL database", () => {
+  test("says before it fetches anything that no copy is made and to take a pg_dump, never the password", async () => {
+    const { dataDir, env, io } = await installedOnPostgres();
+    const told = io();
+
+    await upgrade(told, { dataDir, from: "http://127.0.0.1:1" }, env).catch(() => undefined);
+
+    const said = told.outLines.join("\n");
+    expect(said).toContain("Your store is the PostgreSQL database db.example:5432/notes.");
+    expect(said).toContain("take one with pg_dump before you go on");
+    expect(said).not.toContain("hunter2");
+  });
+
+  test("says afterwards that no copy was made, and does not say the store needed no migration or that rollback goes back", async () => {
+    const { lib, dataDir, env, io } = await installedOnPostgres();
+
+    const report = await upgrade(io(), { settle: lib, dataDir }, env);
+
+    const said = report.lines.join("\n");
+    expect(said).toContain("No copy of the PostgreSQL database was made");
+    expect(said).not.toContain("needed no migration");
+    expect(said).not.toContain("brings back");
+  });
+
+  test("says it too where the service could not be restarted from this shell", async () => {
+    const { lib, dataDir, env, io } = await installedOnPostgres();
+    const su = io({ run: () => Promise.resolve({ code: 1, stdout: "", stderr: "no bus" }) });
+
+    const report = await upgrade(su, { settle: lib, dataDir }, env);
+
+    expect(report.lines.join("\n")).toContain("could not be reached from this shell");
+    expect(report.lines.join("\n")).toContain("No copy of the PostgreSQL database was made");
+  });
+
+  test("tells doctor's reader the same, and not that no migration changed the store", async () => {
+    const { lib, dataDir, env, io } = await installedOnPostgres();
+    await upgrade(io(), { settle: lib, dataDir }, env);
+
+    const detail = findingsOf(await doctor(io(), { dataDir }, env), "upgrade")[0]?.detail ?? "";
+
+    expect(detail).toContain("no copy of the PostgreSQL database was made");
+    expect(detail).not.toContain("no migration has changed");
+    expect(detail).not.toContain("returns to");
+  });
+
+  test("names PostgreSQL's own tools, and not `ukt rollback`, for a database a newer release made", () => {
+    const newer = new StoreNewerError("migration 0099_x is missing", undefined);
+
+    const postgres = storeFailure(newer, "It did not start.", "postgres")?.failure.next ?? "";
+    const embedded = storeFailure(newer, "It did not start.", "embedded")?.failure.next ?? "";
+
+    // PostgreSQL's store opens through its own error, which holds the newer-store one.
+    const opened = new StoreUnavailableError("postgres://person@db.example:5432/notes", newer);
+    expect(storeFailure(opened, "It did not start.", "postgres")?.failure.next).toBe(postgres);
+    expect(postgres).toContain("pg_restore");
+    expect(postgres).not.toContain("brings back");
+    expect(embedded).toContain("`ukt rollback` brings back the one before");
   });
 });
 

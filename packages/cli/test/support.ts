@@ -1,7 +1,10 @@
+import { execFile } from "node:child_process";
+import { createHash } from "node:crypto";
 import { createServer } from "node:net";
-import { mkdtemp, rm } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { promisify } from "node:util";
 import { afterEach } from "vitest";
 import type { Io } from "../src/report.ts";
 
@@ -74,4 +77,27 @@ export async function unusedPort(): Promise<number> {
   const { port } = probe.address() as { port: number };
   await new Promise((closed) => probe.close(closed));
   return port;
+}
+
+const run = promisify(execFile);
+
+/** A tarball shaped like a release, whose `ukt` only says its version, and the tarball's SHA-256. */
+export async function fakeRelease(
+  dir: string,
+  ukt = "#!/bin/sh\necho 0.0.0\n",
+  version = "0.0.0",
+): Promise<{ file: string; sha256: string }> {
+  const bin = join(dir, "uketsugi-0.0.0-linux-x64", "bin");
+  await mkdir(bin, { recursive: true });
+  await writeFile(join(bin, "ukt"), ukt);
+  await writeFile(join(dir, "uketsugi-0.0.0-linux-x64", "VERSION"), `uketsugi ${version}\n`);
+  await chmod(join(bin, "ukt"), 0o755);
+  const file = join(dir, "release.tar.gz");
+  await run("tar", ["-czf", file, "-C", dir, "uketsugi-0.0.0-linux-x64"]);
+  return {
+    file,
+    sha256: createHash("sha256")
+      .update(await readFile(file))
+      .digest("hex"),
+  };
 }

@@ -32,5 +32,5 @@ describeUseCases("an export while a fact is edited", (w) => {
     expect(text.split(`- Id: ${oldest}`)).toHaveLength(2);
     expect(text).toContain("Export fact number 0 is stored");
     expect((text.match(/^## /gm) ?? []).length).toBe(205);
-  }, 60_000);
+  });
 });

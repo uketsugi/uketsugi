@@ -42,5 +42,5 @@ describe("the near-duplicate check among many facts that share the claim's words
     server.clock.advance(1_000);
     const later = await publish("Dunning retries a declined card on days one, three and seven");
     expect(later.similar?.map((fact) => fact.id)).toContain(target.id);
-  }, 120_000);
+  });
 });

@@ -272,6 +272,36 @@ async function runsWithoutModel(home: Home, origin: string, model: Part): Promis
   );
 }
 
+/** Keeps what the verb was told, unless a part refused it. Whether that changed how the server is set to run. */
+async function keepTold(home: Home, options: SetupOptions, refused: boolean): Promise<boolean> {
+  if (refused) return false;
+  const { changed } = await settingsWith(home, toldOf(options));
+  await keepSettings(home, toldOf(options));
+  return changed;
+}
+
+/** What a server that started before the settings changed is told: it still runs the old ones. A server a person started by hand is one. */
+async function settingsUnused(
+  io: Io,
+  env: NodeJS.ProcessEnv,
+  home: Home,
+  changed: boolean,
+  answers: boolean,
+): Promise<string[]> {
+  if (!changed || !(await startedBefore(home, answers))) return [];
+  const restart = commandFor(await serviceState(io, env), home, "restart");
+  return [`is running with the settings it started with, not the ones given here: ${restart}`];
+}
+
+/** Whether a server answers that wrote its record before the settings file was last written. */
+async function startedBefore(home: Home, answers: boolean): Promise<boolean> {
+  const [record, settings] = await Promise.all([
+    stat(home.recordFile).catch(() => null),
+    stat(home.settingsFile).catch(() => null),
+  ]);
+  return answers && record !== null && settings !== null && record.mtimeMs <= settings.mtimeMs;
+}
+
 /** What set-up does about a data directory or secret file that other accounts can reach: before it is done, and after. */
 function modeLines(loose: readonly LooseMode[], done: boolean): string[] {
   return loose.map(({ path, mode, allowed }) =>
@@ -308,7 +338,7 @@ export async function setup(
   const tightened = await tightenModes(home);
   // What was told is kept only where the service can run on it: a refused port is not kept.
   const refused = parts.some((part) => part.blocked && chosen.has(part.id));
-  if (!refused) await keepSettings(home, toldOf(options));
+  const changed = await keepTold(home, options, refused);
   const madeToken = await ensureStoreAndToken(home, store);
   await ensureHostKey(home);
   const done = await carryOut(io, options, parts, chosen);
@@ -348,7 +378,11 @@ export async function setup(
       ...column("language model", ended("llm").lines),
       `server URL      ${origin}/mcp`,
       ...outside.flatMap((part) => column(part.label, ended(part.id).lines)),
-      ...column("server", [...checked.lines, ...modelUnused]),
+      ...column("server", [
+        ...checked.lines,
+        ...modelUnused,
+        ...(await settingsUnused(io, env, home, changed, info !== null)),
+      ]),
       ...nextLines(options, serviceStanding(ended("service")), info, signsInThemselves),
     ],
     failure: [...parts.map((part) => ended(part.id).failure), checked.failure].find(

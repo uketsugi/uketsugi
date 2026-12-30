@@ -3,7 +3,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, resolve, sep } from "node:path";
 import { resolveHome } from "./home.ts";
 import type { Program } from "./program.ts";
-import { CliFailure, size, type Io, type Report } from "./report.ts";
+import { CliFailure, plural, size, type Io, type Report } from "./report.ts";
 import { connect, connectAsHost, exportMarkdown, projects, signInCode } from "./server-client.ts";
 
 export interface UiOptions {
@@ -65,7 +65,7 @@ export async function exportFacts(options: ExportOptions, env: NodeJS.ProcessEnv
         ? ["Nothing to export: the store holds no project yet."]
         : [
             ...files.map(({ file, bytes }) => `${file} (${size(bytes)})`),
-            `Exported ${files.length} project${files.length === 1 ? "" : "s"} to ${folder}.`,
+            `Exported ${plural(files.length, "project")} to ${folder}.`,
           ],
   };
 }

@@ -47,4 +47,4 @@ read on the way: put it behind a proxy that adds TLS.
 
 **A proxy or tunnel on the server's own machine** needs one thing more. While you are the only person,
 the server takes programs on its own machine without a token, and what comes through the proxy can look
-like one of them. Run `ukt setup --require-token` before you start the proxy.
+like one of them. Run `ukt setup --require-token` before you start the proxy. To turn it off again, run `ukt setup --no-require-token`.

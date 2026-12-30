@@ -120,10 +120,11 @@ export async function servingNow(home: Home): Promise<ServerRecord | null> {
   if (record === null) return null;
   // Only a refused connection, or an answer that is not ours, says nothing listens. A connection
   // that is dropped, or that says nothing in time, may be a server holding the store: its process says.
+  // A server that is starting or recovering answers every route in our own error's shape: that is a server too.
   const answered = await fetch(new URL("/api/capabilities", record.url), {
     signal: AbortSignal.timeout(PROBE_WITHIN_MS),
   }).then(
-    (response) => response.ok,
+    async (response) => response.ok || isApiError(await response.json().catch(() => undefined)),
     (error: unknown) => (refused(error) ? false : "unwell"),
   );
   if (answered !== "unwell") return answered ? record : null;

@@ -208,5 +208,5 @@ onEachHost("writes in the middle of a join", (open) => {
     } finally {
       await holder.end();
     }
-  }, 120_000);
+  });
 });

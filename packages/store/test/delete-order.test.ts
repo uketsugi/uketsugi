@@ -126,7 +126,7 @@ onEachHost("an account's deletion against each act that lands before it is erase
     await stillWhole(s, bob, answer, "done");
     expect(await factsOf(bob)).toBe(0);
     expect(await liveRows(bob)).toEqual([]);
-  }, 60_000);
+  });
 
   test("the administrator's Remove, in between: refused, every fact still there, and then it is done", async () => {
     const { s, ann, bob } = await world();
@@ -136,7 +136,7 @@ onEachHost("an account's deletion against each act that lands before it is erase
     expect(answer).toMatch(/moved to another organization/);
     await stillWhole(s, bob, answer, "done");
     expect(await factsOf(bob)).toBe(0);
-  }, 60_000);
+  });
 
   test("a hand-over to the person, in between: refused in words, every fact still there", async () => {
     const { s, ann, bob } = await world();
@@ -145,7 +145,7 @@ onEachHost("an account's deletion against each act that lands before it is erase
     );
     expect(answer).toMatch(/other people/i);
     await stillWhole(s, bob, answer, /other people/i);
-  }, 60_000);
+  });
 
   test("a person who joins the person's team, in between: refused in words, every fact still there", async () => {
     const { s } = await world();
@@ -159,7 +159,7 @@ onEachHost("an account's deletion against each act that lands before it is erase
     expect(answer).toMatch(/other people/i);
     expect(await factsOf(lone)).toBe(1);
     expect(await liveRows(lone)).toHaveLength(1);
-  }, 60_000);
+  });
 
   test("a session of theirs that writes in between: done in full, the late fact gone with the rest", async () => {
     const { s, bob } = await world();
@@ -169,7 +169,7 @@ onEachHost("an account's deletion against each act that lands before it is erase
     expect(answer).toBe("done");
     expect(await factsOf(bob)).toBe(0);
     expect(await liveRows(bob)).toEqual([]);
-  }, 60_000);
+  });
 });
 
 test("the edition is told the person's sign-in for every place they were in, in the one transaction", async () => {

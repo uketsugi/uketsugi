@@ -37,8 +37,11 @@ export const OUTGOING_DIR = "pg.replaced";
 /** Where snapshots are kept, under the data directory. */
 export const BACKUPS_DIR = "backups";
 
-/** A snapshot kept before an upgrade, named after the first migration the upgrade applied. */
+/** The name of the snapshot kept before an upgrade: after the first migration the upgrade applied. */
+export const upgradeSnapshotName = (migration: string): string => `before-${migration}.tgz`;
 const UPGRADE_SNAPSHOT = /^before-\d{4}_\w+\.tgz$/;
+/** Whether a file of the backups folder is one the store kept before an upgrade; the copies `ukt restore` and `ukt rollback` make of what they replace are not. */
+export const isUpgradeSnapshot = (name: string): boolean => UPGRADE_SNAPSHOT.test(name);
 /** How many of them are kept: the newest, by the order of their migrations. */
 const UPGRADE_SNAPSHOTS_KEPT = 3;
 
@@ -298,7 +301,7 @@ export async function keepUpgradeSnapshot(
   snapshot: Blob,
 ): Promise<void> {
   const backups = join(dataDir, BACKUPS_DIR);
-  await writeSnapshot(join(backups, `before-${migration}.tgz`), snapshot);
-  const kept = (await readdir(backups)).filter((name) => UPGRADE_SNAPSHOT.test(name)).sort();
+  await writeSnapshot(join(backups, upgradeSnapshotName(migration)), snapshot);
+  const kept = (await readdir(backups)).filter(isUpgradeSnapshot).sort();
   for (const name of kept.slice(0, -UPGRADE_SNAPSHOTS_KEPT)) await rm(join(backups, name));
 }

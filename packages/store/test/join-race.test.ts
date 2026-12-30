@@ -97,7 +97,7 @@ onEachHost("joins that meet", (open) => {
   beforeAll(() => {
     host = open();
     rounds = host.database === null ? 3 : 12;
-  }, 120_000);
+  });
 
   test("two people alone pressing each other's links: one joins, the other now runs a team with someone in it", async () => {
     for (let round = 0; round < rounds; round += 1) {
@@ -116,7 +116,7 @@ onEachHost("joins that meet", (open) => {
       );
       await intact(host, [p, q]);
     }
-  }, 120_000);
+  });
 
   test("one link pressed by two people alone: one joins and the other is told the link was used", async () => {
     for (let round = 0; round < rounds; round += 1) {
@@ -132,7 +132,7 @@ onEachHost("joins that meet", (open) => {
       expect(refusalsOf(outcomes)[0]).toMatch(/This link has already been used/);
       await intact(host, [p, q]);
     }
-  }, 120_000);
+  });
 
   test("one person pressing twice is in the team, and told so the second time", async () => {
     for (let round = 0; round < rounds; round += 1) {
@@ -148,7 +148,7 @@ onEachHost("joins that meet", (open) => {
       expect(joined.filter((outcome) => "already" in outcome && outcome.already)).toHaveLength(1);
       await intact(host, [p]);
     }
-  }, 120_000);
+  });
 
   test("taken out of one team while accepting another's link, a person ends in one place, with all of their memory", async () => {
     for (let round = 0; round < rounds; round += 1) {
@@ -175,7 +175,7 @@ onEachHost("joins that meet", (open) => {
       expect(joined.caller.orgId).toBe(other.ann.orgId);
       await intact(host, [s.bob]);
     }
-  }, 120_000);
+  });
 
   test("a join against a leave, a hand-over and a deletion of the team's only person", async () => {
     for (let round = 0; round < rounds; round += 1) {
@@ -193,7 +193,7 @@ onEachHost("joins that meet", (open) => {
       expect(joinedOf(outcomes)).toHaveLength(2);
       await intact(host, [p, q, s.bob, s.cy]);
     }
-  }, 120_000);
+  });
 
   test("the team's only person deletes their account as someone with the same repository presses their link", async (context) => {
     if (host.database === null) return context.skip();
@@ -219,7 +219,7 @@ onEachHost("joins that meet", (open) => {
         expect(again === "done" || /other people/i.test(again), again).toBe(true);
       }
     }
-  }, 300_000);
+  });
 
   test("removals of a project, a person or a note meet a join into, and a leave out of, the same organization", async (context) => {
     if (host.database === null) return context.skip();
@@ -245,7 +245,7 @@ onEachHost("joins that meet", (open) => {
       expect(joinedOf([results[0]]).length + refusalsOf([results[0]]).length).toBe(1);
       await intact(host, [guest, s.bob, s.cy]);
     }
-  }, 300_000);
+  });
 });
 
 /** What a call came to: `done`, or the words it was refused in. Any other failure is a fault of the server. */

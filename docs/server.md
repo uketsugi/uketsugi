@@ -38,6 +38,15 @@ Your facts and tasks are kept. Two things outside the server are not upgraded wi
 memory goes back too, to a copy made just before: **what was stored since the upgrade is lost from
 it**. The command says so before it does anything, and keeps that newer memory in a file.
 
+**If your memory is in PostgreSQL, none of this applies to it.** An upgrade makes no copy of the
+database, and `ukt rollback` refuses a host whose store is one, since the release before may not
+open a database a newer release has changed. So before it changes anything, the install script
+(which `ukt upgrade` runs, whichever release you are on) says so and asks whether you have taken a
+copy with `pg_dump`; it goes on only if you answer yes. Where nobody can be asked, such as a script
+run by cron, it stops with nothing changed. Take the copy, then go on with `UKT_COPY_TAKEN=1 ukt upgrade`.
+To go back afterwards, install the release you want again and put the copy into an empty database with
+`pg_restore`. `ukt doctor` says the same after the upgrade.
+
 ## Keeping the memory in PostgreSQL
 
 The memory can live in a database of yours. It needs the extensions `vector` (pgvector 0.7 or newer)

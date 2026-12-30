@@ -37,9 +37,10 @@ import {
   servingOf,
   type OnStore,
   type Program,
-  type Serving as Told,
+  type Serving as Chosen,
+  type Told,
 } from "./program.ts";
-import { CliFailure, describe, type Io, type Report } from "./report.ts";
+import { CliFailure, describe, plural, type Io, type Report } from "./report.ts";
 import { servingNow } from "./server-client.ts";
 import { linesOf, serves, serviceState } from "./service.ts";
 
@@ -50,8 +51,6 @@ export interface ServeOptions extends Told, OnStore, LlmOptions {
   /** Given the way to close the store once it is open: what a stop that comes during the start closes. */
   readonly onStoreOpen?: (close: () => Promise<void>) => void;
 }
-
-const count = (n: number, noun: string): string => `${n} ${noun}${n === 1 ? "" : "s"}`;
 
 /** What the model step did with one session, as the server's terminal shows it: counts and cost, never text. */
 export function digestLine(report: DigestReport): string {
@@ -65,21 +64,21 @@ export function digestLine(report: DigestReport): string {
     return `language model: session ${report.session} waits, the day's budget has no room for it yet (${budget})`;
   return [
     `language model: read session ${report.session}`,
-    `wrote ${count(report.written, "fact")}`,
+    `wrote ${plural(report.written, "fact")}`,
     ...(left === 0 ? [] : [`left out ${left} (${why})`]),
     ...(report.merged === 0 ? [] : [`merged ${report.merged}`]),
-    ...(report.flagged === 0 ? [] : [`raised ${count(report.flagged, "flag")}`]),
+    ...(report.flagged === 0 ? [] : [`raised ${plural(report.flagged, "flag")}`]),
     ...(report.chose ? ["chose the next brief's facts"] : []),
     ...(report.failure === null ? [] : [`the provider failed: ${report.failure}`]),
     ...(report.kept === 0
       ? []
       : [
-          `${count(report.kept, "turn")} wait for ${report.failure === null ? "the day's budget" : "the provider"}`,
+          `${plural(report.kept, "turn")} wait for ${report.failure === null ? "the day's budget" : "the provider"}`,
         ]),
     ...(report.unread === 0
       ? []
       : [
-          `${count(report.unread, "turn")} dropped unread, the session reached what a session may cost`,
+          `${plural(report.unread, "turn")} dropped unread, the session reached what a session may cost`,
         ]),
     `${report.tokens.input} tokens in, ${report.tokens.output} out`,
     budget,
@@ -219,7 +218,7 @@ async function alreadyServed(
 }
 
 /** A start that failed for a reason the person can act on, in the three parts; anything else as it came. */
-function startFailure(error: unknown, home: Home, listen: string): unknown {
+function startFailure(error: unknown, home: Home, listen: string, store: HostStore): unknown {
   if (!(error instanceof Error)) return error;
   if ("code" in error && error.code === "EADDRINUSE")
     return new CliFailure({
@@ -236,7 +235,7 @@ function startFailure(error: unknown, home: Home, listen: string): unknown {
           ? "Run `ukt token --rotate`, then start the server again."
           : `${TOKEN_ENV} in this shell holds the revoked token. Set it to the current one (\`ukt token\` prints it) or unset it, then start the server again.`,
     });
-  return storeFailure(error, DID_NOT_START) ?? error;
+  return storeFailure(error, DID_NOT_START, store.kind) ?? error;
 }
 
 /** Where the store is, in a line that never shows a database's password. */
@@ -251,7 +250,7 @@ function storeLine(home: Home, store: HostStore): string {
  * it is reached by, since it refuses a request under any other. One that listens on every address
  * and was told no name answers this machine alone, which the line says.
  */
-function sharedLines(told: Told & { readonly host: string }, port: number): string[] {
+function sharedLines(told: Chosen & { readonly host: string }, port: number): string[] {
   const names = told.allowedHost ?? [];
   if (names.length === 0)
     return loopbackOfEvery(told.host) === null
@@ -271,7 +270,7 @@ function sharedLines(told: Told & { readonly host: string }, port: number): stri
  * by its address alone; the line says what ends that, since a harness added that way is refused
  * from then on.
  */
-function tokenNeedLine(told: Told, beyond: boolean): string {
+function tokenNeedLine(told: Chosen, beyond: boolean): string {
   if (told.requireToken === true) return "harnesses: each sends a token (--require-token).";
   return beyond
     ? "harnesses: each sends a token, because this server listens beyond this machine."
@@ -313,6 +312,29 @@ function failureText(error: unknown): string {
   if (!(error instanceof CliFailure)) return describe(error);
   const { what, meaning, next } = error.failure;
   return `${what}\n${meaning}\nNext: ${next}`;
+}
+
+/**
+ * Writes down that the server runs: where its store is, the token it issued, and its record. A
+ * write that fails closes the server, which is not yet `started` for the signals and which
+ * nothing else would close, with no record of it.
+ */
+async function recordStart(
+  home: Home,
+  store: HostStore,
+  server: Awaited<ReturnType<typeof startLocalServer>>,
+  embedder: { close(): Promise<void> } | null,
+): Promise<void> {
+  try {
+    await rememberStore(home, store);
+    if (server.issuedToken !== null) await writeToken(home, server.issuedToken);
+    // The server names the address it is reached at; the other verbs and the person use that one.
+    await writeRecord(home, { url: server.url, pid: process.pid, host: hostname() });
+  } catch (error) {
+    await server.close();
+    await embedder?.close();
+    throw error;
+  }
 }
 
 async function startServing(
@@ -360,12 +382,9 @@ async function startServing(
   }).catch(async (error: unknown) => {
     recovery.stop();
     await embedder?.close();
-    throw startFailure(error, home, `Port ${port} on ${told.host}`);
+    throw startFailure(error, home, `Port ${port} on ${told.host}`, store);
   });
-  await rememberStore(home, store);
-  if (server.issuedToken !== null) await writeToken(home, server.issuedToken);
-  // The server names the address it is reached at; the other verbs and the person use that one.
-  await writeRecord(home, { url: server.url, pid: process.pid, host: hostname() });
+  await recordStart(home, store, server, embedder);
   return {
     report: {
       data: {

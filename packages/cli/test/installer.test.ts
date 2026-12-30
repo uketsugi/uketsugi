@@ -1,5 +1,4 @@
 import { execFile, spawn } from "node:child_process";
-import { createHash } from "node:crypto";
 import { chmod, copyFile, mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -7,33 +6,12 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { describe, expect, test } from "vitest";
-import { tempDir } from "./support.ts";
+import { fakeRelease, tempDir } from "./support.ts";
 
 const run = promisify(execFile);
 const INSTALLER = fileURLToPath(new URL("../../../deploy/install.sh", import.meta.url));
 /** The tests that run the script on this machine itself need it to be the one the script installs for. */
 const here = process.platform === "linux" && process.arch === "x64";
-
-/** A tarball shaped like a release, whose `ukt` only says its version, and the tarball's SHA-256. */
-async function fakeRelease(
-  dir: string,
-  ukt = "#!/bin/sh\necho 0.0.0\n",
-  version = "0.0.0",
-): Promise<{ file: string; sha256: string }> {
-  const bin = join(dir, "uketsugi-0.0.0-linux-x64", "bin");
-  await mkdir(bin, { recursive: true });
-  await writeFile(join(bin, "ukt"), ukt);
-  await writeFile(join(dir, "uketsugi-0.0.0-linux-x64", "VERSION"), `uketsugi ${version}\n`);
-  await chmod(join(bin, "ukt"), 0o755);
-  const file = join(dir, "release.tar.gz");
-  await run("tar", ["-czf", file, "-C", dir, "uketsugi-0.0.0-linux-x64"]);
-  return {
-    file,
-    sha256: createHash("sha256")
-      .update(await readFile(file))
-      .digest("hex"),
-  };
-}
 
 describe.runIf(here)("deploy/install.sh, as a person's first command", () => {
   test("says how to put the command on the PATH, for this shell and for new ones", async () => {

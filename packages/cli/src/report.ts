@@ -180,6 +180,13 @@ export function progressLine(
   return line.length <= room ? line : `${line.slice(0, room - 1)}…`;
 }
 
+/** A count and its noun, in the plural unless the count is one: `3 facts`. */
+export const plural = (count: number, noun: string): string =>
+  `${count} ${noun}${count === 1 ? "" : "s"}`;
+
+/** An instant to the minute, in UTC. */
+export const minute = (at: string): string => `${at.slice(0, 16).replace("T", " ")}Z`;
+
 /** A whole number of megabytes or kilobytes, for a line a person reads. */
 export function size(bytes: number): string {
   return bytes >= 1_000_000

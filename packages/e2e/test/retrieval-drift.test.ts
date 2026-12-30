@@ -42,5 +42,5 @@ describe("the parity floor catches a fault, and a machine that is exact", () => 
   test("the recorded vectors pass it, and noise that is a fault (lowest cosine about 0.92) does not", async () => {
     expect(judge(await runBenchmark(set, "predecessor", "recorded"))).toEqual([]);
     expect(judge(await ran(0.02))).toHaveLength(1);
-  }, 120_000);
+  });
 });

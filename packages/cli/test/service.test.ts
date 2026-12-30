@@ -4,6 +4,7 @@ import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { describe, expect, test, vi } from "vitest";
 import { SERVER_NAME } from "@uketsugi/server";
+import { HANG_GUARD_MS } from "@uketsugi/testkit";
 import { doctor, type Finding } from "../src/doctor.ts";
 import { resolveHome } from "../src/home.ts";
 import { token } from "../src/host-verbs.ts";
@@ -289,7 +290,7 @@ describe("a server that runs as the service", () => {
     await vi.waitFor(
       async () => expect(await servingNow(resolveHome(dataDir, env))).not.toBeNull(),
       {
-        timeout: 60_000,
+        timeout: HANG_GUARD_MS,
       },
     );
 

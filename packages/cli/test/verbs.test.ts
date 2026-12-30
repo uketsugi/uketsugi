@@ -8,7 +8,7 @@ import type * as Server from "@uketsugi/server";
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import { doctor, type Finding } from "../src/doctor.ts";
 import { token } from "../src/host-verbs.ts";
-import { main } from "../src/index.ts";
+import { main, terminal } from "../src/index.ts";
 import { exportFacts, ui } from "../src/remote-verbs.ts";
 import { CliFailure, confirmPlan, progressLine, runVerb, type Report } from "../src/report.ts";
 import { nextCommands, setup } from "../src/setup.ts";
@@ -456,5 +456,19 @@ describe("ukt doctor names what keeps the server from running", () => {
       detail: expect.stringContaining("cannot be read and written by this user") as string,
       fix: `give this user access: chown -R $USER ${dataDir}`,
     });
+  });
+});
+
+describe("the terminal `ukt` runs in", () => {
+  test("is not interactive, as a fact and not as a missing value, when input or output is a pipe", () => {
+    const piped = { value: undefined, configurable: true };
+    Object.defineProperty(process.stdin, "isTTY", piped);
+    Object.defineProperty(process.stdout, "isTTY", piped);
+    try {
+      expect(terminal().interactive).toBe(false);
+    } finally {
+      Reflect.deleteProperty(process.stdin, "isTTY");
+      Reflect.deleteProperty(process.stdout, "isTTY");
+    }
   });
 });

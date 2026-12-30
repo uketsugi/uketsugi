@@ -3,7 +3,14 @@ import { word } from "@uketsugi/server";
 import { Option, type Command } from "commander";
 import { readSettings, type Home } from "./home.ts";
 import type { Io, Report } from "./report.ts";
-import { SERVING, SERVING_KEYS, type Serving } from "./settings.ts";
+import {
+  forgettable,
+  SERVING,
+  SERVING_KEYS,
+  type Serving,
+  type Setting,
+  type Told,
+} from "./settings.ts";
 
 export interface Program {
   readonly io: Io;
@@ -24,7 +31,7 @@ export interface Program {
  * and `ukt serve` starts with what it is told, else what was kept, else what is built in
  * (`servingOf`).
  */
-export type { Serving };
+export type { Serving, Told };
 
 const names = (value: string, earlier: string[] = []): string[] => [
   ...earlier,
@@ -33,28 +40,33 @@ const names = (value: string, earlier: string[] = []): string[] => [
 
 export function serving(command: Command): Command {
   for (const key of SERVING_KEYS) {
-    const { option, about, env, kind } = SERVING[key];
+    const { option, about, env, kind, undo = about } = SERVING[key] as Setting;
     const added = new Option(option, about).env(env);
     command.addOption(kind === "names" ? added.argParser(names) : added);
+    // Where a setting is kept, it can be turned back: `--no-require-token`, `--no-allowed-host`.
+    if (forgettable(key))
+      command.addOption(new Option(option.replace(/^--/, "--no-").split(" ")[0] ?? "", undo));
   }
   return command;
 }
 
 /** What a verb was told of how the server runs, and nothing else of its options. */
-export function toldOf(options: Serving): Serving {
+export function toldOf(options: Told): Told {
   return Object.fromEntries(SERVING_KEYS.map((key) => [key, options[key]]));
 }
 
 /** How the server on a data directory runs: what the verb is told, else what set-up kept, else what is built in. */
 export async function servingOf(
   home: Home,
-  told: Serving,
+  told: Told,
 ): Promise<Serving & { readonly host: string; readonly port: string }> {
   const kept = await readSettings(home);
   const chosen = Object.fromEntries(
     SERVING_KEYS.map((key) => {
       const { fallback } = SERVING[key] as { readonly fallback?: string };
-      return [key, told[key] ?? kept[key] ?? fallback];
+      // Told to forget a setting, a start has none of it, whatever was kept.
+      const given = told[key] === false ? undefined : (told[key] ?? kept[key]);
+      return [key, given ?? fallback];
     }),
   );
   return chosen as Serving & { readonly host: string; readonly port: string };

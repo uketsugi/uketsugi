@@ -146,5 +146,5 @@ onEachHost("writes in the middle of the departure", (open) => {
       `select principal_id as p, tokens as t from model_spend where org_id = '${bob.orgId}'`,
     );
     expect(spend).toEqual([{ p: null, t: 33 }]);
-  }, 60_000);
+  });
 });

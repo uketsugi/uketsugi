@@ -320,7 +320,7 @@ describe("the script a hook runs", () => {
       expect(Date.now() - started, event).toBeLessThan(4500);
     };
     for (const event of ["Stop", "SessionEnd", "PreToolUse"]) await quick(event);
-  }, 30_000);
+  });
 
   test("a server that accepts the connection and does not answer is one that is still starting, not one to start", async () => {
     const held: Socket[] = [];
@@ -338,7 +338,7 @@ describe("the script a hook runs", () => {
       for (const socket of held) socket.destroy();
       await new Promise((resolve) => silent.close(resolve));
     }
-  }, 30_000);
+  });
 
   test("an address nothing can be reached at is told quickly as that, not as a server that is starting: one that does not resolve and one that nothing answers at", async () => {
     for (const address of ["http://no-such-host.invalid:7410", "http://10.255.255.1:81"]) {
@@ -349,7 +349,7 @@ describe("the script a hook runs", () => {
       expect(said, address).toMatch(/could not be reached.*address in the plugin's options/);
       expect(said, address).not.toMatch(/still starting/);
     }
-  }, 30_000);
+  });
 
   test("a connection that is made and then fails, by a handshake that does not complete or a reset, is told quickly as unreachable, not as a server that is starting", async () => {
     const reset = createNetServer((socket) => socket.destroy());
@@ -370,7 +370,7 @@ describe("the script a hook runs", () => {
     } finally {
       await new Promise((resolve) => reset.close(resolve));
     }
-  }, 30_000);
+  });
 
   test("says so when curl is not there, instead of an error from a server that never answered", async () => {
     const { out } = await hook("{}", { event: "SessionStart", path: "/nonexistent" });

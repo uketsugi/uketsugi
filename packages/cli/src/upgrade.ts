@@ -22,7 +22,7 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { restoreEmbeddedStore } from "@uketsugi/store";
+import { isUpgradeSnapshot, restoreEmbeddedStore } from "@uketsugi/store";
 import { Option } from "commander";
 import {
   readUpgrade,
@@ -33,7 +33,12 @@ import {
   type Home,
   type UpgradeRecord,
 } from "./home.ts";
-import { embeddedHostOf } from "./host-store.ts";
+import {
+  embeddedHostOf,
+  POSTGRES_AFTER_UPGRADE,
+  postgresBeforeUpgrade,
+  postgresNameOf,
+} from "./host-store.ts";
 import { version } from "./version.ts";
 import type { Program } from "./program.ts";
 import { CliFailure, confirmPlan, size, type Io, type Report } from "./report.ts";
@@ -49,9 +54,6 @@ import {
   commandFor,
 } from "./service.ts";
 import { snapshotTo, stamp } from "./store-verbs.ts";
-
-/** A snapshot the store keeps before a migration, named after the first migration it applied. */
-const UPGRADE_SNAPSHOT = /^before-\d{4}_\w+\.tgz$/;
 
 /** The first line of a release folder's `VERSION` file, as `ukt --version` says it; "unknown" where there is none. */
 async function versionIn(dir: string): Promise<string> {
@@ -76,7 +78,7 @@ async function isDir(path: string): Promise<boolean> {
 }
 
 /** Puts `previous` where `lib` is, and drops what was there. Where the second step fails the first is undone. */
-async function swap(lib: string, previous: string): Promise<void> {
+export async function swap(lib: string, previous: string): Promise<void> {
   const aside = `${lib}.replaced`;
   await rm(aside, { recursive: true, force: true });
   await rename(lib, aside);
@@ -91,9 +93,7 @@ async function swap(lib: string, previous: string): Promise<void> {
 
 /** The newest snapshot of a migration made since `since`: the copy of the store from before the upgrade changed it. */
 async function snapshotMadeSince(home: Home, since: Date): Promise<string | null> {
-  const names = (await readdir(home.backupsDir).catch(() => [])).filter((name) =>
-    UPGRADE_SNAPSHOT.test(name),
-  );
+  const names = (await readdir(home.backupsDir).catch(() => [])).filter(isUpgradeSnapshot);
   const made = await Promise.all(
     names.map(async (name) => ({
       file: join(home.backupsDir, name),
@@ -158,24 +158,31 @@ export async function settle(
   const at = new Date();
   const record: UpgradeRecord = { from, to, at: at.toISOString(), previous: kept, snapshot: null };
   const left = notRestarted(state, home, launcher);
+  const postgres = await postgresNameOf(home);
   if (left !== null) {
     await writeUpgrade(home, record);
-    return { data: { from, to, restarted: false }, lines: [left] };
+    return {
+      data: { from, to, restarted: false },
+      lines: [left, ...(postgres === null ? [] : [POSTGRES_AFTER_UPGRADE])],
+    };
   }
   const failed = await start(io, env, home, "restart");
   if (failed === null) {
-    const snapshot = await snapshotMadeSince(home, at);
+    // A PostgreSQL database is migrated with no copy, so no copy found is no proof that nothing was migrated.
+    const snapshot = postgres === null ? await snapshotMadeSince(home, at) : null;
     await writeUpgrade(home, { ...record, snapshot });
     return {
       data: { from, to, restarted: true, snapshot },
       lines: [
         `uketsugi ${from} is now ${to}. Your service (${state.via.name}) was restarted and answers on it.`,
-        ...(snapshot === null
-          ? [`The store needed no migration. \`ukt rollback\` brings back ${from}.`]
-          : [
-              `The store was migrated, and the copy of it from before is ${snapshot}.`,
-              `\`ukt rollback\` returns to ${from} and to that copy; what is stored from now on would be lost by it.`,
-            ]),
+        ...(postgres !== null
+          ? [POSTGRES_AFTER_UPGRADE]
+          : snapshot === null
+            ? [`The store needed no migration. \`ukt rollback\` brings back ${from}.`]
+            : [
+                `The store was migrated, and the copy of it from before is ${snapshot}.`,
+                `\`ukt rollback\` returns to ${from} and to that copy; what is stored from now on would be lost by it.`,
+              ]),
       ],
     };
   }
@@ -230,8 +237,9 @@ async function fetchText(url: string): Promise<string> {
 }
 
 /** What the person is told before `ukt upgrade` does anything. */
-function planOf(lib: string, url: string, service: string): string[] {
+function planOf(lib: string, url: string, service: string, postgres: string | null): string[] {
   return [
+    ...(postgres === null ? [] : [postgresBeforeUpgrade(postgres)]),
     `This fetches the install script from ${url} and runs it. It then:`,
     `  - checks the release's SHA-256 and unpacks it beside ${lib};`,
     `  - replaces ${lib} with it and keeps the release you have at ${lib}.previous;`,
@@ -257,7 +265,9 @@ export async function upgrade(
       next: "Run the install line again, or name the address: ukt upgrade --from <address>.",
     });
   const url = `${served}/install.sh`;
-  for (const line of planOf(lib, url, managerOf(io).name)) io.out(line);
+  const state = await serviceState(io, env);
+  const postgres = await postgresNameOf(resolveHome(servedDataDir(state) ?? options.dataDir, env));
+  for (const line of planOf(lib, url, managerOf(io).name, postgres)) io.out(line);
   const script = await fetchText(url).catch((error: unknown) => {
     throw new CliFailure({
       what: `The install script could not be fetched from ${url}: ${error instanceof Error ? error.message : String(error)}`,
@@ -276,7 +286,8 @@ export async function upgrade(
     const code = await new Promise<number>((done) => {
       const child = spawn("sh", [file, ...args], {
         stdio: "inherit",
-        env: { ...env, UKT_LIB_DIR: lib },
+        // The script says the same of a PostgreSQL store when it is not told that this has.
+        env: { ...env, UKT_LIB_DIR: lib, ...(postgres === null ? {} : { UKT_STORE_TOLD: "1" }) },
       });
       child.on("close", (status) => done(status ?? 1));
       child.on("error", () => done(1));

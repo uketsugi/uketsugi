@@ -9,7 +9,7 @@
 import { plain, TOKEN_ENV, type ApiPerson, type Invitation } from "@uketsugi/contracts";
 import { resolveHome } from "./home.ts";
 import type { Program } from "./program.ts";
-import { CliFailure, confirmPlan, type Io, type Report } from "./report.ts";
+import { CliFailure, confirmPlan, minute, plural, type Io, type Report } from "./report.ts";
 import { connectAsHost, invite, people, removePerson, revoke } from "./server-client.ts";
 
 interface PeopleOptions {
@@ -18,9 +18,7 @@ interface PeopleOptions {
 }
 
 /** An instant to the minute, in UTC; `never` for one that has not come. */
-function minute(at: string | null): string {
-  return at === null ? "never" : `${at.slice(0, 16).replace("T", " ")}Z`;
-}
+const when = (at: string | null): string => (at === null ? "never" : minute(at));
 
 /** What each kind of credential is called where a person reads it. */
 const KIND = { agent: "harness token", person: "dashboard key" } as const;
@@ -29,9 +27,9 @@ function personLines(person: ApiPerson): string[] {
   const tokens = person.tokens.map((token) => {
     const state =
       token.revoked_at === null
-        ? `last used ${minute(token.last_used_at)}`
-        : `revoked ${minute(token.revoked_at)}`;
-    return `  ${token.id}  ${KIND[token.kind]}  "${plain(token.label)}"  made ${minute(token.created_at)}  ${state}`;
+        ? `last used ${when(token.last_used_at)}`
+        : `revoked ${when(token.revoked_at)}`;
+    return `  ${token.id}  ${KIND[token.kind]}  "${plain(token.label)}"  made ${when(token.created_at)}  ${state}`;
   });
   return [plain(person.name), ...(tokens.length === 0 ? ["  no credential"] : tokens)];
 }
@@ -164,7 +162,7 @@ export async function removeOne(
   await confirmPlan(
     io,
     [
-      `This removes ${plain(person.name)} from this server and ends their ${live} live credential${live === 1 ? "" : "s"}.`,
+      `This removes ${plain(person.name)} from this server and ends their ${plural(live, "live credential")}.`,
       "What they shared stays, under their name. What was private to them stays and nobody can reach it.",
       listed.length === 2
         ? "You are then the only person here, and the harnesses on this machine need no token again."
@@ -176,7 +174,7 @@ export async function removeOne(
   return {
     data: { ...done },
     lines: [
-      `Removed ${plain(done.name)}. ${done.credentials_ended} credential${done.credentials_ended === 1 ? "" : "s"} ended.`,
+      `Removed ${plain(done.name)}. ${plural(done.credentials_ended, "credential")} ended.`,
       listed.length === 2
         ? "Nobody else is on this server: a harness on this machine needs no token again."
         : `${listed.length - 1} people are on this server: every harness still sends a token.`,

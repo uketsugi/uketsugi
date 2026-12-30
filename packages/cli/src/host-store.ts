@@ -102,20 +102,52 @@ export function storePlace(home: Home, store: HostStore): string {
   return store.kind === "postgres" ? `PostgreSQL at ${store.name}` : home.dataDir;
 }
 
-/** What to do about a store that a newer release made. Starting again with this release does not help. */
-const NEWER_STORE_WAY_OUT =
-  "Run the release that made it: after an upgrade, `ukt rollback` brings back the one before; otherwise install that release again. Or put back a snapshot taken before (`ukt restore <file>`; `ukt doctor` names the one an upgrade made).";
+/**
+ * What to do about a store that a newer release made. Starting again with this release does not
+ * help. A database on a PostgreSQL server is not copied by an upgrade, and `ukt rollback` is
+ * refused for it: its way back is PostgreSQL's own tools.
+ */
+const NEWER_STORE_WAY_OUT = {
+  embedded:
+    "Run the release that made it: after an upgrade, `ukt rollback` brings back the one before; otherwise install that release again. Or put back a snapshot taken before (`ukt restore <file>`; `ukt doctor` names the one an upgrade made).",
+  postgres:
+    "Run the release that made it: install that release again with the install script. Or put back a copy of the database taken before it was changed, with PostgreSQL's own tools (`pg_restore` of a `pg_dump`). `ukt rollback` and `ukt restore` do not apply to a database.",
+} as const;
+
+/** What a person on a PostgreSQL host is told before an upgrade: no copy of the database is made. */
+export function postgresBeforeUpgrade(name: string): string {
+  return `Your store is the PostgreSQL database ${name}. This makes no copy of it: take one with pg_dump before you go on. A release that changes the database cannot be undone by \`ukt rollback\`, and the release you have may not open it afterwards.`;
+}
+
+/** What the same person is told after it: that none was made, and what holds the way back. */
+export const POSTGRES_AFTER_UPGRADE =
+  "No copy of the PostgreSQL database was made, and `ukt rollback` does not apply to it. If this release changed the database, going back to the release before needs the copy you took with pg_dump, put back with pg_restore.";
+
+/** The PostgreSQL database a host's settings name, as `host:port/database`; null where its store is the embedded one. */
+export async function postgresNameOf(home: Home): Promise<string | null> {
+  const store = await hostStore(home, undefined).catch(() => null);
+  return store?.kind === "postgres" ? store.name : null;
+}
 
 /**
  * The failure of a store that could not be opened, in the three parts, or null when the error is
  * not about that: another process holds it, or its database could not be reached.
  */
-export function storeFailure(error: unknown, meaning: string): CliFailure | null {
+export function storeFailure(
+  error: unknown,
+  meaning: string,
+  kind: HostStore["kind"] = "embedded",
+): CliFailure | null {
   const failed = (next: string): CliFailure =>
     new CliFailure({ what: describe(error), meaning, next });
   if (error instanceof StoreInUseError)
     return failed("Use the server that is running, or stop it, then run this again.");
-  if (error instanceof StoreNewerError) return failed(NEWER_STORE_WAY_OUT);
+  // A database that is too new is opened through the server's own error, which holds this one.
+  if (
+    error instanceof StoreNewerError ||
+    (error instanceof StoreUnavailableError && error.cause instanceof StoreNewerError)
+  )
+    return failed(NEWER_STORE_WAY_OUT[kind]);
   if (error instanceof StoreUnreadableError)
     return failed(
       error.permission
@@ -141,7 +173,7 @@ export async function withStore<T>(
   work: (local: LocalPorts) => Promise<T>,
 ): Promise<T> {
   const local = await openLocalPorts(storeOptions(home, store)).catch((error: unknown) => {
-    throw storeFailure(error, "Nothing was changed.") ?? error;
+    throw storeFailure(error, "Nothing was changed.", store.kind) ?? error;
   });
   try {
     await rememberStore(home, store);

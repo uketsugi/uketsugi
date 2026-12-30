@@ -1,21 +1,19 @@
 /** The checks of `ukt doctor` about change: the last upgrade, why a server will not start, and whether a harness is in use. */
 import { stat } from "node:fs/promises";
 import type { Finding } from "./doctor.ts";
+import { postgresNameOf } from "./host-store.ts";
 import { readStartFailure, readUpgrade, type Home } from "./home.ts";
-import { size } from "./report.ts";
+import { minute, plural, size } from "./report.ts";
 import { snapshotOf } from "./upgrade.ts";
 import { activity, connect } from "./server-client.ts";
 
 /** How far back "lately" is, in days. */
 const LATELY_DAYS = 7;
 
-/** An instant to the minute, in UTC. */
-const minute = (at: string): string => `${at.slice(0, 16).replace("T", " ")}Z`;
-
 /** How long ago an instant was, in the largest whole step of time. */
 function ago(at: string, now: Date): string {
   const minutes = Math.max(0, Math.round((now.getTime() - Date.parse(at)) / 60_000));
-  if (minutes < 60) return `${minutes} minute${minutes === 1 ? "" : "s"} ago`;
+  if (minutes < 60) return `${plural(minutes, "minute")} ago`;
   return minutes < 2880
     ? `${Math.round(minutes / 60)} hours ago`
     : `${Math.round(minutes / 1440)} days ago`;
@@ -58,6 +56,15 @@ export async function checkUpgrade(home: Home): Promise<Finding[]> {
           .slice(0, 6),
       },
     ];
+  // A database on a PostgreSQL server is migrated with no copy: what is not found is not known to be absent.
+  if ((await postgresNameOf(home)) !== null)
+    return [
+      {
+        check,
+        state: "ok",
+        detail: `${about}; no copy of the PostgreSQL database was made, and \`ukt rollback\` does not apply to it: if this release changed the database, going back needs the copy you took with pg_dump, put back with pg_restore`,
+      },
+    ];
   const snapshot = await snapshotOf(home, record);
   const copy = snapshot === null ? null : await stat(snapshot).catch(() => null);
   const store =
@@ -94,7 +101,7 @@ export async function checkCalls(home: Home, now = new Date()): Promise<Finding[
       {
         check,
         state: "ok",
-        detail: `${[...new Set(named)].join(", ")}: last call ${ago(last.last_call_at, now)}, ${sessions} session${sessions === 1 ? "" : "s"} in ${LATELY_DAYS} days`,
+        detail: `${[...new Set(named)].join(", ")}: last call ${ago(last.last_call_at, now)}, ${plural(sessions, "session")} in ${LATELY_DAYS} days`,
       },
     ];
   } catch {

@@ -14,7 +14,7 @@ import { BACKUPS_DIR } from "@uketsugi/store";
 import writeFileAtomic from "write-file-atomic";
 import { xdgData } from "xdg-basedir";
 import { CliFailure } from "./report.ts";
-import { SERVING, SERVING_KEYS, type ServingKey, type Serving } from "./settings.ts";
+import { SERVING, SERVING_KEYS, type ServingKey, type Serving, type Told } from "./settings.ts";
 
 export interface Home {
   readonly dataDir: string;
@@ -190,19 +190,27 @@ function written(settings: Settings): string {
   );
 }
 
-/** What would be kept with `given` added, a key left out staying as it was, and whether that changes how the server is set to run. */
+/**
+ * What would be kept with `given` added, a key left out staying as it was and a key given `false`
+ * going out of the file, and whether that changes how the server is set to run.
+ */
 export async function settingsWith(
   home: Home,
-  given: Settings,
+  given: Told & { readonly databaseUrl?: string },
 ): Promise<{ readonly next: Settings; readonly changed: boolean }> {
   const kept = await readSettings(home);
   const told = Object.fromEntries(Object.entries(given).filter(([, value]) => value !== undefined));
-  const next: Settings = { ...kept, ...told };
+  const next = Object.fromEntries(
+    Object.entries({ ...kept, ...told }).filter(([, value]) => value !== false),
+  ) as Settings;
   return { next, changed: written(next) !== written(kept) };
 }
 
 /** Keeps what it is given beside what is kept already. Returns whether that changed how the server is set to run. */
-export async function keepSettings(home: Home, given: Settings): Promise<boolean> {
+export async function keepSettings(
+  home: Home,
+  given: Told & { readonly databaseUrl?: string },
+): Promise<boolean> {
   const { next, changed } = await settingsWith(home, given);
   // What 0.1.0 recorded in a file of its own moves here with the first thing kept.
   if (written(next) !== written(await settingsIn(home.settingsFile))) {
