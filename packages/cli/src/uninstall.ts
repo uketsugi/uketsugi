@@ -4,6 +4,7 @@
  * The data directory and the release stay; its last lines say how to delete them.
  */
 import { dirname } from "node:path";
+import { BLOCK_END, BLOCK_START } from "@uketsugi/contracts";
 import { connectInfo, word } from "@uketsugi/server";
 import { resolveHome } from "./home.ts";
 import type { Program } from "./program.ts";
@@ -33,14 +34,26 @@ function whatIsLeft(env: NodeJS.ProcessEnv, dataDir: string): string[] {
   ];
 }
 
-/** What takes the server out of each harness it was added to: the rows' own remove lines, which only the person's harness can run. */
+/**
+ * What takes the server out of each harness it was added to, its plugin out where it has one, and
+ * the block out of its instruction file where the agent put it there: all from the rows, and all
+ * of them the person's harness's to run or their own to edit.
+ */
 function harnessesKeepIt(): string[] {
-  const removes = connectInfo("", null, false).harnesses.flatMap(({ name, remove }) =>
-    remove === undefined ? [] : [`  ${name}: ${remove}`],
-  );
+  const taken = connectInfo("", { folder: "" }, false).harnesses.flatMap((harness) => [
+    ...(harness.remove === undefined ? [] : [`  ${harness.name}: ${harness.remove}`]),
+    ...(harness.plugin === undefined
+      ? []
+      : [`  ${harness.name}'s plugin, if you installed it: ${harness.plugin.remove}`]),
+    ...(harness.instruction_file === undefined
+      ? []
+      : [
+          `  ${harness.name}'s block, in ${harness.instruction_file}: delete the lines from ${BLOCK_START} to ${BLOCK_END}`,
+        ]),
+  ]);
   return [
     "A harness you added the server to keeps it, and set-up never touched it. To take it out:",
-    ...removes,
+    ...taken,
   ];
 }
 

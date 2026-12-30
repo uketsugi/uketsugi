@@ -8,7 +8,7 @@
  * undoes it.
  */
 import { stat } from "node:fs/promises";
-import { TOKEN_ENV, type ConnectInfo } from "@uketsugi/contracts";
+import { TOKEN_ENV, tokenCommand, type ConnectInfo } from "@uketsugi/contracts";
 import { issueToken } from "@uketsugi/core";
 import { CATALOG } from "@uketsugi/embed";
 import { localUrl } from "@uketsugi/server";
@@ -111,7 +111,7 @@ export function nextCommands(options: { readonly dataDir?: string }): {
   const dir = dirFlag(options);
   return {
     serve: `ukt serve${dir}`,
-    token: `export ${TOKEN_ENV}="$(ukt token${dir})"`,
+    token: tokenCommand(dir),
     ui: `ukt ui${dir}`,
   };
 }
@@ -126,6 +126,7 @@ function nextLines(
   served: "yes" | "no" | "refused",
   info: ConnectInfo | null,
   signsInThemselves: string | undefined,
+  oldSettings: boolean,
 ): string[] {
   const next = nextCommands(options);
   return [
@@ -133,8 +134,10 @@ function nextLines(
     ...(served === "no" ? [`Start the server:  ${next.serve}`, ""] : []),
     ...(served === "refused"
       ? []
-      : info === null
-        ? [`Once it runs, \`ukt doctor${dirFlag(options)}\` prints what to type for each harness.`]
+      : info === null || oldSettings
+        ? [
+            `Once it runs${oldSettings ? " with the settings kept here" : ""}, \`ukt doctor${dirFlag(options)}\` prints what to type for each harness.`,
+          ]
         : [
             "Add the server to each harness you use, then type its command in a session:",
             ...connectLines(info, next.token, signsInThemselves).map((line) => `  ${line}`),
@@ -272,23 +275,22 @@ async function runsWithoutModel(home: Home, origin: string, model: Part): Promis
   );
 }
 
-/** Keeps what the verb was told, unless a part refused it. Whether that changed how the server is set to run. */
-async function keepTold(home: Home, options: SetupOptions, refused: boolean): Promise<boolean> {
-  if (refused) return false;
-  const { changed } = await settingsWith(home, toldOf(options));
-  await keepSettings(home, toldOf(options));
-  return changed;
+/** Keeps what the verb was told, unless a part refused it. */
+async function keepTold(home: Home, options: SetupOptions, refused: boolean): Promise<void> {
+  if (!refused) await keepSettings(home, toldOf(options));
 }
 
-/** What a server that started before the settings changed is told: it still runs the old ones. A server a person started by hand is one. */
+/**
+ * What a server that started before the settings last changed is told: it still runs the old
+ * ones, on this run and on every run until it is started again. A server a person started by hand is one.
+ */
 async function settingsUnused(
   io: Io,
   env: NodeJS.ProcessEnv,
   home: Home,
-  changed: boolean,
   answers: boolean,
 ): Promise<string[]> {
-  if (!changed || !(await startedBefore(home, answers))) return [];
+  if (!(await startedBefore(home, answers))) return [];
   const restart = commandFor(await serviceState(io, env), home, "restart");
   return [`is running with the settings it started with, not the ones given here: ${restart}`];
 }
@@ -354,7 +356,7 @@ export async function setup(
   const tightened = await tightenModes(home);
   // What was told is kept only where the service can run on it: a refused port is not kept.
   const refused = parts.some((part) => part.blocked && chosen.has(part.id));
-  const changed = await keepTold(home, options, refused);
+  await keepTold(home, options, refused);
   const madeToken = await ensureStoreAndToken(home, store);
   await ensureHostKey(home);
   const done = await carryOut(io, options, parts, chosen);
@@ -367,6 +369,7 @@ export async function setup(
           `is running without the model it now has, so search matches words only: ${commandFor(await serviceState(io, env), home, "restart")}`,
         ]
       : [];
+  const unused = await settingsUnused(io, env, home, info !== null);
   const onFile = (await readTokenFile(home)) !== null;
   const tokenText = onFile
     ? `${home.tokenFile}${madeToken ? " (created)" : ""}`
@@ -398,9 +401,15 @@ export async function setup(
         ...checked.lines,
         ...modelUnused,
         ...movedFrom(wasAt, origin, madeToken),
-        ...(await settingsUnused(io, env, home, changed, info !== null)),
+        ...unused,
       ]),
-      ...nextLines(options, serviceStanding(ended("service")), info, signsInThemselves),
+      ...nextLines(
+        options,
+        serviceStanding(ended("service")),
+        info,
+        signsInThemselves,
+        unused.length > 0,
+      ),
     ],
     failure: [...parts.map((part) => ended(part.id).failure), checked.failure].find(
       (failure) => failure !== undefined,

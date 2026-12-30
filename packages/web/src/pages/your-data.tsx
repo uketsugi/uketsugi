@@ -6,6 +6,7 @@
 import {
   AFTER_DELETION,
   DELETE_ACCOUNT_WORDS,
+  harnessesSignIn,
   RETENTION,
   type AccountContents,
   type BillingPage,
@@ -253,7 +254,7 @@ export function YourDataPage() {
   const capabilities = useQuery(capabilitiesQuery).data;
   const data = capabilities?.data;
   const deletes = data?.delete_account === true;
-  const signsIn = capabilities !== undefined && !capabilities.dashboard.key_form;
+  const signsIn = capabilities !== undefined && harnessesSignIn(capabilities.dashboard);
   return (
     <Page
       title="Your data"

@@ -79,7 +79,7 @@ export const BLOCK_TEXT = blockWith(OPEN_FAILURE_LINE);
 
 /** The lines that fence the block inside an instruction file. */
 export const BLOCK_START = "<!-- uketsugi:start -->";
-const BLOCK_END = "<!-- uketsugi:end -->";
+export const BLOCK_END = "<!-- uketsugi:end -->";
 
 /** The block as it stands in an instruction file. */
 export function fenced(block: string): string {

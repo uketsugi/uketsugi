@@ -4,6 +4,7 @@
  * what it is handed and stays out of the session's way when anything is wrong.
  */
 import { execFile, spawn } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer, type IncomingMessage } from "node:http";
 import { createServer as createNetServer, type AddressInfo, type Socket } from "node:net";
@@ -22,6 +23,15 @@ const PLUGINS = fileURLToPath(new URL("../plugins", import.meta.url));
 const SCRIPT = join(PLUGINS, "claude-code/hooks/to-server.sh");
 const TOKEN = "ukt_test_token_for_the_plugins";
 const run = promisify(execFile);
+/** What a hook of the plugin may take before Claude Code ends it: its own `timeout`, from hooks.json. */
+const hookSeconds = (event: string): number => {
+  const { hooks } = JSON.parse(
+    readFileSync(join(PLUGINS, "claude-code/hooks/hooks.json"), "utf8"),
+  ) as { hooks: Record<string, { hooks: { timeout: number }[] }[]> };
+  return hooks[event]?.[0]?.hooks[0]?.timeout ?? 0;
+};
+/** The shortest wait of a server that is still starting; anything that ends sooner was told as something else. */
+const STARTING_WAIT_MS = 9000;
 const json = async (path: string) =>
   JSON.parse(await readFile(join(PLUGINS, path), "utf8")) as unknown;
 
@@ -310,14 +320,14 @@ describe("the script a hook runs", () => {
     answer = { status: 503, body: "{}" };
     const began = Date.now();
     const late = (await hook("{}", start)).out;
-    expect(Date.now() - began).toBeGreaterThan(9000);
+    expect(Date.now() - began).toBeGreaterThan(STARTING_WAIT_MS);
     expect((JSON.parse(late) as { systemMessage: string }).systemMessage).toMatch(/still starting/);
-    // Every other event is tried once and is quick, whatever answers: a hook's timeout is five seconds.
+    // Every other event is tried once and is quick, whatever answers: within the hook's own timeout.
     const quick = async (event: string, address = url) => {
       const started = Date.now();
       const result = await hook(`{"hook_event_name":"${event}"}`, { url: address });
       expect(result, event).toEqual({ code: 0, out: "" });
-      expect(Date.now() - started, event).toBeLessThan(4500);
+      expect(Date.now() - started, event).toBeLessThan(hookSeconds(event) * 1000);
     };
     for (const event of ["Stop", "SessionEnd", "PreToolUse"]) await quick(event);
   });
@@ -330,7 +340,7 @@ describe("the script a hook runs", () => {
     try {
       const began = Date.now();
       const { out } = await hook("{}", { event: "SessionStart", url: address });
-      expect(Date.now() - began).toBeGreaterThan(9000);
+      expect(Date.now() - began).toBeGreaterThan(STARTING_WAIT_MS);
       const said = (JSON.parse(out) as { systemMessage: string }).systemMessage;
       expect(said).toMatch(/still starting/);
       expect(said).not.toMatch(/ukt serve/);
@@ -345,7 +355,7 @@ describe("the script a hook runs", () => {
       const began = Date.now();
       const { out } = await hook("{}", { event: "SessionStart", url: address });
       const said = (JSON.parse(out) as { systemMessage: string }).systemMessage;
-      expect(Date.now() - began, address).toBeLessThan(5000);
+      expect(Date.now() - began, address).toBeLessThan(STARTING_WAIT_MS);
       expect(said, address).toMatch(/could not be reached.*address in the plugin's options/);
       expect(said, address).not.toMatch(/still starting/);
     }
@@ -363,7 +373,7 @@ describe("the script a hook runs", () => {
         const began = Date.now();
         const { out } = await hook("{}", { event: "SessionStart", url: address });
         const said = (JSON.parse(out) as { systemMessage: string }).systemMessage;
-        expect(Date.now() - began, address).toBeLessThan(5000);
+        expect(Date.now() - began, address).toBeLessThan(STARTING_WAIT_MS);
         expect(said, address).toMatch(/could not be reached.*`ukt serve`.*`ukt doctor`.*address/);
         expect(said, address).not.toMatch(/still starting/);
       }

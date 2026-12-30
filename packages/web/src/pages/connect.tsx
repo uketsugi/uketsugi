@@ -7,7 +7,12 @@
  */
 import { Collapsible } from "@base-ui/react/collapsible";
 import { Tabs } from "@base-ui/react/tabs";
-import type { CapabilityDescriptor, ConnectHarness, ConnectInfo } from "@uketsugi/contracts";
+import {
+  harnessesSignIn,
+  type CapabilityDescriptor,
+  type ConnectHarness,
+  type ConnectInfo,
+} from "@uketsugi/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
@@ -52,7 +57,7 @@ function ServerAndToken({ info }: { info: ConnectInfo }) {
         </code>
         <CopyButton text={info.mcp_url} shown={url} label="the server URL" />
       </dd>
-      {"no_token" in words ? null : (
+      {harnessesSignIn(words) ? null : (
         <>
           <dt className="text-ink-muted">Token</dt>
           <dd>
@@ -308,7 +313,7 @@ function PluginSteps({
 }
 
 function Steps({ harness, info }: { harness: ConnectHarness; info: ConnectInfo }) {
-  const signedInPlugin = "no_token" in useWords() ? harness.plugin : undefined;
+  const signedInPlugin = harnessesSignIn(useWords()) ? harness.plugin : undefined;
   return (
     <div className="space-y-5 p-5">
       {signedInPlugin === undefined ? (

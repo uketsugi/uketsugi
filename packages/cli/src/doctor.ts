@@ -6,7 +6,7 @@
  */
 import { access } from "node:fs/promises";
 import { join } from "node:path";
-import { TOKEN_ENV } from "@uketsugi/contracts";
+import { TOKEN_ENV, tokenCommand } from "@uketsugi/contracts";
 import { CATALOG, openLocalEmbedder } from "@uketsugi/embed";
 import type { JobCounts } from "@uketsugi/core";
 import type { Starting } from "@uketsugi/server";
@@ -325,7 +325,7 @@ async function checkHarnesses(home: Home, dir: string): Promise<Finding[]> {
   try {
     const server = await connect(home);
     const info = await connectInfo(server);
-    const token = `export ${TOKEN_ENV}="$(ukt token${dir})"`;
+    const token = tokenCommand(dir);
     const [need, ...rest] = connectLines(info, token, signInWords(await capabilities(server)));
     return [{ check, state: "ok", detail: need ?? "", notes: rest }];
   } catch {

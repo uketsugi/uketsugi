@@ -50,3 +50,4 @@ export const ERROR_RETRY: Readonly<Record<ErrorCode, boolean>> = {
   conflict: false,
   unauthorized: false,
 };
+export * from "./dashboard-words.ts";

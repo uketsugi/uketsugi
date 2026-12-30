@@ -121,6 +121,9 @@ export const DELETE_ACCOUNT_WORDS = "delete my account";
 /** The environment variable a harness reads the bearer token from. */
 export const TOKEN_ENV = "UKT_TOKEN";
 
+/** The line that puts the token in that variable, typed in a shell on the server's host; `dir` is the data folder's flag where it is not the default (` --data-dir x`). */
+export const tokenCommand = (dir = ""): string => `export ${TOKEN_ENV}="$(ukt token${dir})"`;
+
 /** Where the link `ukt ui` prints points: `<base>/sign-in?code=<code>`. */
 export const SIGN_IN_PATH = "/sign-in";
 

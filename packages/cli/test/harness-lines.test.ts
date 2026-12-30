@@ -40,3 +40,11 @@ test("Antigravity's lines name its plugin, the way the README does, where the se
   expect(lines.join("\n")).not.toContain("GEMINI.md");
   expect(lines.join("\n")).toContain("then type /uketsugi:activate in a session");
 });
+
+test("a server with no plugins to give leaves the block to be put in by hand", () => {
+  const lines = connectLines(
+    connectInfo("http://127.0.0.1:7410", null, false),
+    "export UKT_TOKEN=x",
+  );
+  expect(lines).toContain("  then put the block in ~/.gemini/GEMINI.md: `ukt ui` shows it");
+});

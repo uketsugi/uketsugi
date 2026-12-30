@@ -12,13 +12,10 @@ import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { strToU8, zipSync, type Zippable } from "fflate";
 import { Hono, type Context, type MiddlewareHandler } from "hono";
-import { PLUGIN_NAME, type PluginsFrom } from "./connect.ts";
+import { HARNESSES, PLUGIN_NAME, PLUGINS_PATH, type PluginsFrom } from "./connect.ts";
 import { notFound } from "./errors.ts";
 import { reachedAt, reachedLocally } from "./guard.ts";
 import { signedInPlugins } from "./signed-in-plugins.ts";
-
-/** Where the routes are mounted. */
-export const PLUGINS_PATH = "/plugins";
 
 /** Where Claude Code looks for a marketplace's file, in its folder. */
 const MARKETPLACE_FILE = ".claude-plugin/marketplace.json";
@@ -31,10 +28,14 @@ export function pluginsFolder(dir: string | undefined): string | null {
   return dir !== undefined && existsSync(join(dir, MARKETPLACE_FILE)) ? realpathSync(dir) : null;
 }
 
-/** Where the person at the other end of a request gets the plugins from. */
-export function pluginsFrom(c: Context, folder: string | null): PluginsFrom | null {
+/** Where the person at the other end of a request gets the plugins from: at the server's public address where it has one. */
+export function pluginsFrom(
+  c: Context,
+  folder: string | null,
+  publicUrl: string | undefined,
+): PluginsFrom | null {
   if (folder === null) return null;
-  return reachedLocally(c) ? { folder } : { url: `${reachedAt(c)}${PLUGINS_PATH}` };
+  return reachedLocally(c) ? { folder } : { url: `${originOf(c, publicUrl)}${PLUGINS_PATH}` };
 }
 
 /** Every file under a folder, by its path from there. */
@@ -103,15 +104,15 @@ export function signedInPluginRoutes(publicUrl: string | undefined, block: strin
     (c) => ({
       name: PLUGIN_NAME,
       owner: { name: PLUGIN_NAME },
-      plugins: [
-        {
+      plugins: HARNESSES.filter((harness) => harness.plugin?.source === "marketplace").map(
+        (harness) => ({
           name: PLUGIN_NAME,
           source: {
             source: "archive",
-            url: `${originOf(c, publicUrl)}${PLUGINS_PATH}/claude-code.zip`,
+            url: `${originOf(c, publicUrl)}${PLUGINS_PATH}/${harness.id}.zip`,
           },
-        },
-      ],
+        }),
+      ),
     }),
     (c, name) => {
       const files = signedInPlugins(originOf(c, publicUrl), block)[name];
@@ -124,7 +125,7 @@ export function signedInPluginRoutes(publicUrl: string | undefined, block: strin
 }
 
 /** The plugin routes over a folder of plugins. Each zip is made when it is first asked for. */
-export function pluginRoutes(folder: string): Hono {
+export function pluginRoutes(folder: string, publicUrl: string | undefined): Hono {
   const zips = new Map<string, Uint8Array<ArrayBuffer>>();
   const names = readdirSync(folder, { withFileTypes: true })
     .filter((entry) => entry.isDirectory() && !entry.name.startsWith("."))
@@ -136,7 +137,7 @@ export function pluginRoutes(folder: string): Hono {
     const listed = JSON.parse(readFileSync(join(folder, MARKETPLACE_FILE), "utf8")) as Marketplace;
     const plugins = listed.plugins.map((plugin) => {
       const name = plugin.source.replace(/^\.\//, "");
-      const url = `${reachedAt(c)}${PLUGINS_PATH}/${name}.zip`;
+      const url = `${originOf(c, publicUrl)}${PLUGINS_PATH}/${name}.zip`;
       return { ...plugin, source: { source: "archive", url } };
     });
     return { ...listed, plugins };

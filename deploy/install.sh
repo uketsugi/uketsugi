@@ -92,8 +92,12 @@ store_notice() {
   # the usual one, and the one the person's service says it serves.
   unit=$HOME/.config/systemd/user/uketsugi.service
   agent=$HOME/Library/LaunchAgents/io.github.uketsugi.plist
-  served=$(sed -n 's/^ExecStart=.*--data-dir "\{0,1\}\([^" ]*\).*/\1/p' "$unit" 2>/dev/null | head -n 1)
-  served=${served:-$(sed -n '/--data-dir/{n;s/.*<string>\(.*\)<\/string>.*/\1/p;}' "$agent" 2>/dev/null | head -n 1)}
+  # Each is read back as `ukt setup` wrote it: a unit quotes a word with a space or a quote and doubles
+  # `%` and `$`; a property list says `&`, `<` and `>` as entities.
+  served=$(sed -n 's/^ExecStart=.* --data-dir \(.*\)$/\1/p' "$unit" 2>/dev/null | head -n 1 |
+    sed -e 's/^"\(.*\)"$/\1/' -e 's/\\\(.\)/\1/g' -e 's/%%/%/g' -e 's/\$\$/$/g')
+  served=${served:-$(sed -n '/--data-dir/{n;s/.*<string>\(.*\)<\/string>.*/\1/p;}' "$agent" 2>/dev/null | head -n 1 |
+    sed -e 's/&lt;/</g' -e 's/&gt;/>/g' -e 's/&amp;/\&/g')}
   found=no
   for data in "${UKT_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/uketsugi}" "$served"; do
     [ -n "$data" ] || continue

@@ -1,5 +1,5 @@
 /** `ukt token`: prints the token a harness sends, or replaces it and ends the old ones. */
-import { TOKEN_ENV } from "@uketsugi/contracts";
+import { TOKEN_ENV, tokenCommand } from "@uketsugi/contracts";
 import { replaceTokens } from "@uketsugi/core";
 import { readToken, resolveHome, writeToken, type Home } from "./home.ts";
 import { hostOf, requireStore, withStore, type Host } from "./host-store.ts";
@@ -47,9 +47,7 @@ function rotated(
       ),
       ...(home.givenToken === undefined
         ? []
-        : [
-            `This shell's ${TOKEN_ENV} still holds an old token: export ${TOKEN_ENV}="$(ukt token)"`,
-          ]),
+        : [`This shell's ${TOKEN_ENV} still holds an old token: ${tokenCommand()}`]),
     ],
   };
 }

@@ -1,10 +1,13 @@
 /** What the install script asks of a person whose store is a PostgreSQL database, before it changes anything. */
 import { execFile } from "node:child_process";
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { describe, expect, test } from "vitest";
+import { launchd } from "../src/launchd.ts";
+import { systemd } from "../src/systemd.ts";
+import type { Home } from "../src/home.ts";
 import { fakeRelease, tempDir } from "./support.ts";
 
 const run = promisify(execFile);
@@ -29,8 +32,9 @@ interface Host {
   readonly told?: boolean;
   /** The person says a copy is taken. */
   readonly copy?: boolean;
-  /** The settings are in this folder of the home, which the person's service names. */
+  /** The settings are in this folder of the home, which the person's service names, written as the service manager's file holds it. */
   readonly served?: string;
+  readonly manager?: "systemd" | "launchd";
   readonly settings?: string;
 }
 
@@ -60,12 +64,11 @@ async function upgradeOver(host: Host) {
     );
   await install(releases[0] as { file: string; sha256: string });
   if (host.served !== undefined) {
-    const unit = join(home, ".config", "systemd", "user");
-    await mkdir(unit, { recursive: true });
-    await writeFile(
-      join(unit, "uketsugi.service"),
-      `[Service]\nExecStart=/x/ukt serve --data-dir "${join(home, host.served)}"\n`,
-    );
+    const manager = host.manager === "launchd" ? launchd : systemd;
+    const file = manager.fileOf({ HOME: home });
+    if (file === null) throw new Error("no place for the service's file");
+    await mkdir(dirname(file), { recursive: true });
+    await writeFile(file, manager.render(["/x/ukt"], { dataDir: join(home, host.served) } as Home));
   }
   const data = join(home, host.served ?? ".local/share/uketsugi");
   await mkdir(data, { recursive: true });
@@ -123,4 +126,21 @@ describe.runIf(here)("deploy/install.sh over an earlier release whose store is P
 
     expect(upgraded.stderr).toContain(WORDS);
   });
+
+  test.each([
+    ["a space", "d with space", "systemd"],
+    ["a quote", 'd"q', "systemd"],
+    ["a percent sign", "d%p", "systemd"],
+    ["a dollar sign", "d$p", "systemd"],
+    ["a backslash", "d\\p", "systemd"],
+    ["an ampersand, in a Mac's service file", "d&p", "launchd"],
+    ["a less-than sign, in a Mac's service file", "d<p>q", "launchd"],
+  ] as const)(
+    "finds the settings in a folder with %s in its name",
+    async (_name, folder, manager) => {
+      const { upgraded } = await upgradeOver({ served: folder, manager });
+
+      expect(upgraded.stderr).toContain(WORDS);
+    },
+  );
 });

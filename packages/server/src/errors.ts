@@ -3,7 +3,7 @@
  * them as a `ToolFailure`; the few the server itself raises are worded here, and whatever a
  * middleware or a fault throws is brought to the same shape by the one error handler.
  */
-import { API_ERROR_STATUS, TOKEN_ENV, type ErrorCode } from "@uketsugi/contracts";
+import { API_ERROR_STATUS, TOKEN_ENV, tokenCommand, type ErrorCode } from "@uketsugi/contracts";
 import { OrganizationChanged, ToolFailure, type AuthError } from "@uketsugi/core";
 import type { Context, ErrorHandler } from "hono";
 import { HTTPException } from "hono/http-exception";
@@ -46,7 +46,7 @@ export interface HarnessRefusals extends TokenRefusals {
 }
 
 /** How a person puts the token where a harness reads it, and adds the server again. */
-const ADD_AGAIN = `set ${TOKEN_ENV} in the shell (if you run this server, on its host: export ${TOKEN_ENV}="$(ukt token)"; if someone else runs it, ask them for your token), remove the server from the harness and add it again with the command on the dashboard's Connect page`;
+const ADD_AGAIN = `set ${TOKEN_ENV} in the shell (if you run this server, on its host: ${tokenCommand()}; if someone else runs it, ask them for your token), remove the server from the harness and add it again with the command on the dashboard's Connect page`;
 
 /**
  * What a harness is told when the open edition does not accept it, one for each way that happens. A harness

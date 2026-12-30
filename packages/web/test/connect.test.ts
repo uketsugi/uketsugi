@@ -1,23 +1,26 @@
 // @vitest-environment jsdom
-import { BLOCK_START, type CapabilityDescriptor, type ConnectInfo } from "@uketsugi/contracts";
+import {
+  BLOCK_START,
+  type CapabilityDescriptor,
+  type ConnectInfo,
+  type TokenWords,
+} from "@uketsugi/contracts";
 import { screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  capabilities,
-  connect,
-  connectWithToken,
-  hostedCapabilities,
-  hostedWords,
-} from "./fixtures.ts";
+import { capabilities, connect, connectWithToken, signInWords } from "./fixtures.ts";
 import { activity } from "./activity-fixtures.ts";
 import { answer, api, mockApi, open, violations } from "./support.ts";
 
-/** What an edition whose harnesses sign in themselves says: nothing of a token, and why there is none. */
-const signInWords = {
-  add_person: "To add someone, make an invitation link on the Groups page.",
-  sign_in: ["Open the service's address in your browser and sign in at your provider."],
-  key_form: false as const,
-  no_token: "none to paste: your harness signs in itself, at your provider.",
+/** An edition that gives a token and says so in its own words. */
+const otherWords: TokenWords = {
+  add_person: "To add someone, ask the people who run the server.",
+  sign_in: ["Paste the key you were given."],
+  key_form: true,
+  token_command: "other-sign-in",
+  token_row: "given to your harness when it signs in; there is nothing to copy.",
+  shell_intro: "Run these in a terminal, then sign in from the harness:",
+  shell_elsewhere: "Run them on any machine you use.",
+  token_change: "{harness} signs in again when it is told to: run `{remove}`, then the lines.",
 };
 
 const signInCapabilities: CapabilityDescriptor = {
@@ -127,13 +130,13 @@ describe("Connect", () => {
     api.use(
       answer("/api/connect", {
         ...connectWithToken,
-        token_command: hostedWords.token_command,
+        token_command: otherWords.token_command,
       }),
-      answer("/api/capabilities", hostedCapabilities),
+      answer("/api/capabilities", { ...capabilities, dashboard: otherWords }),
     );
     open("/connect");
     const panel = within(await screen.findByRole("tabpanel"));
-    const words = hostedWords;
+    const words = otherWords;
     expect(panel.getByText(words.token_row, { exact: false })).toBeTruthy();
     expect(panel.getByText(words.shell_intro)).toBeTruthy();
     expect(panel.getByText(words.shell_elsewhere)).toBeTruthy();

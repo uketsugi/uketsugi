@@ -166,3 +166,45 @@ test("a session in a subgroup repository begins in its project, and no key holds
     await close();
   }
 });
+
+test("a turn is kept only where the script says `true`, the one word it sends for sending each turn", async () => {
+  const local = await openLocalPorts({});
+  await acceptToken(local.ports, local.owner, TOKEN, "test");
+  const kept: unknown[] = [];
+  const sessions = Object.create(local.ports.store.sessions) as typeof local.ports.store.sessions;
+  sessions.addTurn = (...turn) => {
+    kept.push(turn[2]);
+    return Promise.resolve();
+  };
+  // A model that serves this person, so that what a hook hands over is kept for it to read.
+  const runner = { kind: "stand-in", serves: () => Promise.resolve(true) } as never;
+  const server = composeServer({
+    ports: { ...local.ports, runner, store: { ...local.ports.store, sessions } },
+  });
+  try {
+    const sendPrompt = async (prompt: string, capture?: string) => {
+      const response = await server.fetch(
+        new Request("http://127.0.0.1/api/hooks/claude-code", {
+          method: "POST",
+          headers: {
+            host: "127.0.0.1",
+            authorization: `Bearer ${TOKEN}`,
+            "content-type": "application/json",
+            "x-uketsugi-origin": "https://github.com/acme/turns.git",
+            ...(capture === undefined ? {} : { "x-uketsugi-capture": capture }),
+          },
+          body: JSON.stringify({ hook_event_name: "UserPromptSubmit", session_id: "c-9", prompt }),
+        }),
+      );
+      expect(response.status).toBe(200);
+    };
+    for (const capture of [undefined, "", "false", "yes", "on", "1", "TRUE"])
+      await sendPrompt(`dropped ${capture ?? "absent"}`, capture);
+    expect(kept).toEqual([]);
+    await sendPrompt("kept", "true");
+    expect(kept).toMatchObject([{ request: "kept" }]);
+  } finally {
+    await server.close();
+    await local.close();
+  }
+});

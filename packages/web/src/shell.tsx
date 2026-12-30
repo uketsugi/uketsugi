@@ -4,7 +4,11 @@
  * build lacks is absent, never dimmed.
  */
 import { Input } from "@base-ui/react/input";
-import type { CapabilityDescriptor, DashboardSession } from "@uketsugi/contracts";
+import {
+  harnessesSignIn,
+  type CapabilityDescriptor,
+  type DashboardSession,
+} from "@uketsugi/contracts";
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { Link, Outlet, useLocation } from "@tanstack/react-router";
 import { cx } from "class-variance-authority";
@@ -363,7 +367,8 @@ function SignIn({ ended }: { ended: boolean }) {
       </Alone>
     );
   }
-  const { sign_in, key_form } = capabilities.data.dashboard;
+  const { sign_in } = capabilities.data.dashboard;
+  const keyForm = !harnessesSignIn(capabilities.data.dashboard);
   const { login_path: login } = capabilities.data;
   return (
     <Alone>
@@ -393,7 +398,7 @@ function SignIn({ ended }: { ended: boolean }) {
       ) : (
         <SignInAgain login={login} />
       )}
-      {key_form ? <KeySignIn /> : null}
+      {keyForm ? <KeySignIn /> : null}
     </Alone>
   );
 }

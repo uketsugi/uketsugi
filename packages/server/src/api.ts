@@ -13,6 +13,7 @@
  */
 import { getConnInfo } from "@hono/node-server/conninfo";
 import {
+  harnessesSignIn,
   SIGN_IN_PATH,
   type HostProof,
   type SignInCode,
@@ -73,7 +74,7 @@ import { onBody, onQuery, onRecord, query, body } from "./request.ts";
 import { teamRoutes } from "./team-routes.ts";
 import { blockOf, connectInfo, withoutToken } from "./connect.ts";
 import { signInRoutes } from "./session-routes.ts";
-import { signsIn, wordsOf } from "./dashboard-words.ts";
+import { wordsOf } from "./dashboard-words.ts";
 import { errorHandler, failed, noSnapshot, notFound, personOnly, tooLarge } from "./errors.ts";
 import { LOOPBACK_ADDRESSES } from "./guard.ts";
 import { answerHookRequest } from "./hooks.ts";
@@ -278,17 +279,17 @@ function personRoutes(api: Hono<AuthEnv>, deps: ApiDeps): void {
   api.get("/connect", async (c) => {
     // The lines depend on whether a harness added from where this request came needs a token.
     const words = deps.edition.dashboard;
-    const signedIn = words !== undefined && signsIn(words);
+    const signedIn = words !== undefined && harnessesSignIn(words);
     const tokenless = signedIn || (await takesNoToken(deps.app, deps.alone(c)));
     const info = connectInfo(
       originOf(c, deps.edition.publicUrl),
-      pluginsFrom(c, deps.plugins),
+      pluginsFrom(c, deps.plugins, deps.edition.publicUrl),
       !tokenless,
       blockOf(deps.edition),
     );
     if (words === undefined) return c.json(info);
     // An edition whose harnesses sign in has no token to name; any other says its own command.
-    if (signsIn(words)) return c.json(withoutToken(info));
+    if (harnessesSignIn(words)) return c.json(withoutToken(info));
     return c.json({ ...info, token_command: words.token_command });
   });
   api.get(

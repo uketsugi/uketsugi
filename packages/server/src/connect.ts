@@ -42,6 +42,9 @@ export const HOOK_TOOL = "hook";
 /** The plugin's name in each harness, and the name of the marketplace Claude Code installs it from. */
 export const PLUGIN_NAME = SERVER_NAME;
 
+/** Where the plugin routes are mounted: the marketplace file, and each plugin as a zip named by its harness's id. */
+export const PLUGINS_PATH = "/plugins";
+
 /**
  * Where the person who asks gets the plugins from: the folder of them on this machine, for
  * someone on the server's host, or this server, which serves each as a zip under `url`.
@@ -59,9 +62,10 @@ interface PluginRow {
   /**
    * How the harness takes it: from the marketplace file of the folder of plugins (served, with
    * each plugin as a zip, from an address), or as one plugin's folder, which from an address is
-   * fetched as its zip and unpacked first.
+   * fetched as its zip and unpacked first. The plugin's folder, and its zip, are named by the
+   * harness's id.
    */
-  readonly source: "marketplace" | { readonly folder: string };
+  readonly source: "marketplace" | "folder";
   readonly install: string;
   /** The line that gives it the token, added where the server needs one. */
   readonly giveToken?: string;
@@ -75,7 +79,8 @@ interface PluginRow {
    * made by the server and installed from its address alone: the one line, its update, how it is
    * taken out (signing out first), and what is said before it is pasted: to whoever already has
    * one, the line that takes it out (`takeOut`, in two sentences with `replaces`), and after it
-   * what to do on the messages a paste without that gives (`ifStuck`). The names stay the server's
+   * what to do on the messages a paste without that gives (`ifStuck`). The lines say `{marketplace}`
+   * and `{zip}` for the addresses that are served (`PLUGINS_PATH`). The names stay the server's
    * own, so the harness's one uketsugi is replaced and never added to. What stands beside or hides
    * what differs by address and scope and changes with the harness's versions: none of it is said.
    */
@@ -171,16 +176,19 @@ export function word(text: string): string {
 }
 
 /** Where a plugin is installed from on the person's machine, and the lines that put it there first. */
-function sourceOf(row: PluginRow, from: PluginsFrom): { source: string; fetch: string[] } {
+function sourceOf(
+  id: string,
+  row: PluginRow,
+  from: PluginsFrom,
+): { source: string; fetch: string[] } {
   if (row.source === "marketplace") {
     const source = "folder" in from ? word(from.folder) : `${from.url}/marketplace.json`;
     return { source, fetch: [] };
   }
-  const plugin = row.source.folder;
-  if ("folder" in from) return { source: word(`${from.folder}/${plugin}`), fetch: [] };
-  const folder = `${PLUGIN_NAME}-${plugin}`;
+  if ("folder" in from) return { source: word(`${from.folder}/${id}`), fetch: [] };
+  const folder = `${PLUGIN_NAME}-${id}`;
   const zip = `${folder}.zip`;
-  const fetch = [`curl -fsSL ${from.url}/${plugin}.zip -o ${zip}`, `unzip -o ${zip} -d ${folder}`];
+  const fetch = [`curl -fsSL ${from.url}/${id}.zip -o ${zip}`, `unzip -o ${zip} -d ${folder}`];
   return { source: folder, fetch };
 }
 
@@ -190,13 +198,14 @@ function sourceOf(row: PluginRow, from: PluginsFrom): { source: string; fetch: s
  * would have to.
  */
 function pluginOf(
+  id: string,
   row: PluginRow,
   slots: Slots,
   from: PluginsFrom,
   needsToken: boolean,
 ): Plugin | null {
   if ("url" in from && row.httpsOnly && !from.url.startsWith("https://")) return null;
-  const { source, fetch } = sourceOf(row, from);
+  const { source, fetch } = sourceOf(id, row, from);
   const line = (text: string) => filled(text, { ...slots, source });
   const give = needsToken && row.giveToken !== undefined ? [line(row.giveToken)] : [];
   return {
@@ -250,7 +259,7 @@ export const HARNESSES: readonly Harness[] = [
       httpsOnly: true,
       signedIn: {
         install:
-          "claude plugin install {plugin} --marketplace {origin}/plugins/marketplace.json && claude mcp login plugin:{plugin}:{name}",
+          "claude plugin install {plugin} --marketplace {marketplace} && claude mcp login plugin:{plugin}:{name}",
         update: "claude plugin update {plugin}@{plugin}",
         // Without the sign-out the harness keeps the sign-in of the server it no longer has.
         remove:
@@ -286,14 +295,14 @@ export const HARNESSES: readonly Harness[] = [
     conversationIdKey: "antigravity.google/conversation_id",
     // The plugin is the block, as a rule that is always on. Antigravity installs one from a folder.
     plugin: {
-      source: { folder: "antigravity" },
+      source: "folder",
       install: "agy plugin install {source}",
       remove: "agy plugin uninstall {plugin}",
       addsServer: false,
       httpsOnly: false,
       signedIn: {
         install:
-          "d=$(mktemp -d) && curl -fsSL {origin}/plugins/antigravity.zip -o $d/p.zip && unzip -q $d/p.zip -d $d/{plugin} && agy plugin install $d/{plugin}",
+          "d=$(mktemp -d) && curl -fsSL {zip} -o $d/p.zip && unzip -q $d/p.zip -d $d/{plugin} && agy plugin install $d/{plugin}",
         remove: "agy plugin uninstall {plugin}",
         // The plugin's server is listed as `{plugin}_{name}`, where one added by hand is `{name}`.
         signIn: antigravitySignIn("`{plugin}_{name}` (the list shows it so)"),
@@ -474,10 +483,10 @@ export function connectInfo(
   const command = (name: PromptName) => ({ name, description: PROMPT_DESCRIPTIONS[name] });
   const line = (text: string | undefined): string | undefined =>
     text === undefined ? undefined : filled(text, slots);
-  const plugin = (row: PluginRow | undefined) =>
+  const plugin = (id: string, row: PluginRow | undefined) =>
     row === undefined || plugins === null
       ? undefined
-      : (pluginOf(row, slots, plugins, needsToken) ?? undefined);
+      : (pluginOf(id, row, slots, plugins, needsToken) ?? undefined);
   return {
     mcp_url: `${origin}/mcp`,
     server_name: SERVER_NAME,
@@ -489,7 +498,7 @@ export function connectInfo(
     harnesses: HARNESSES.map((harness) => ({
       id: harness.id,
       name: harness.name,
-      plugin: plugin(harness.plugin),
+      plugin: plugin(harness.id, harness.plugin),
       add: filled(needsToken ? harness.addWithToken : harness.add, slots),
       add_kind: harness.addKind,
       add_where: harness.addWhere,
@@ -523,9 +532,13 @@ export function withoutToken(info: ConnectInfo): ConnectInfo {
   delete named.token_env;
   delete named.token_command;
   const origin = info.mcp_url.slice(0, -"/mcp".length);
-  const slots = slotsOf(origin);
   named.harnesses = info.harnesses.map((harness) => {
     const row = HARNESSES.find((known) => known.id === harness.id);
+    const slots = {
+      ...slotsOf(origin),
+      marketplace: `${origin}${PLUGINS_PATH}/marketplace.json`,
+      zip: `${origin}${PLUGINS_PATH}/${harness.id}.zip`,
+    };
     const signing: ConnectHarness = {
       ...harness,
       sign_in: row?.signIn === undefined ? SIGN_IN_NOT_TRIED : filled(row.signIn, slots),

@@ -1,19 +1,19 @@
 /**
- * What the Connect page is given, held byte for byte to what the server gave when every harness's
- * plugin was code: for plugins from a folder, from a server reached over HTTPS and from one
- * reached over plain HTTP, each where the harness is added with a token and where it is not.
+ * What the Connect page is given, held by what it must be and not by a recording of it: for plugins
+ * from a folder, from a server reached over HTTPS and from one reached over plain HTTP, each where
+ * the harness is added with a token and where it is not. The sentences that were measured are held
+ * by the rows' own tests below and by `tree.ts`.
  */
-import { readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { BLOCK_TEXT, fenced, type ConnectInfo } from "@uketsugi/contracts";
 import { describe, expect, test } from "vitest";
 import { connectInfo, HARNESSES, type PluginsFrom } from "../src/connect.ts";
 
-/** The six answers, as JSON, recorded when the characterization was written. */
-const RECORDED = JSON.parse(
-  readFileSync(new URL("./connect-info.json", import.meta.url), "utf8"),
-) as Record<string, unknown>;
+const FOLDER = fileURLToPath(new URL("../plugins", import.meta.url));
 
 const CASES: Record<string, { origin: string; from: PluginsFrom }> = {
-  folder: { origin: "http://127.0.0.1:7410", from: { folder: "/srv/the plugins" } },
+  folder: { origin: "http://127.0.0.1:7410", from: { folder: FOLDER } },
   https: {
     origin: "https://memory.example.com",
     from: { url: "https://memory.example.com/plugins" },
@@ -21,28 +21,92 @@ const CASES: Record<string, { origin: string; from: PluginsFrom }> = {
   http: { origin: "http://192.0.2.7:7410", from: { url: "http://192.0.2.7:7410/plugins" } },
 };
 
-/** Every case, by the key it is recorded under. */
-function answers(): Record<string, string> {
-  const all: Record<string, string> = {};
-  for (const [name, { origin, from }] of Object.entries(CASES)) {
-    for (const needsToken of [false, true]) {
-      all[`${name}, ${needsToken ? "token" : "no token"}`] = JSON.stringify(
-        connectInfo(origin, from, needsToken),
-        null,
-        2,
-      );
-    }
-  }
-  return all;
-}
+/** Every case, with what the server gives it. */
+const ANSWERS = Object.entries(CASES).flatMap(([name, { origin, from }]) =>
+  [false, true].map((needsToken) => ({
+    name: `${name}, ${needsToken ? "token" : "no token"}`,
+    origin,
+    from,
+    needsToken,
+    info: connectInfo(origin, from, needsToken),
+  })),
+);
+
+/** Every text a row gives, one by one. */
+const textsOf = (info: ConnectInfo): string[] =>
+  info.harnesses.flatMap((harness) => [
+    harness.add,
+    ...[harness.add_where, harness.remove, harness.setup, harness.activate, harness.note].flatMap(
+      (text) => text ?? [],
+    ),
+    ...[harness.more, harness.known].flatMap((text) => text ?? []),
+    ...(harness.plugin === undefined ? [] : [harness.plugin.install, harness.plugin.remove]),
+  ]);
 
 describe("what the Connect page is given", () => {
-  test("is, for every harness, what it was before the harnesses were data", () => {
-    const now = answers();
-    expect(Object.keys(now)).toHaveLength(6);
-    for (const [key, text] of Object.entries(now)) {
-      expect(text, key).toBe(JSON.stringify(RECORDED[key], null, 2));
+  test.each(ANSWERS)("$name: every slot of every row is filled", ({ info }) => {
+    for (const text of textsOf(info)) expect(text).not.toMatch(/\{\w+\}/);
+  });
+
+  test.each(ANSWERS)(
+    "$name: the block is the server's, once, and each row's address is the server's",
+    ({ info, origin }) => {
+      expect(info.block).toBe(fenced(BLOCK_TEXT));
+      expect(info.mcp_url).toBe(`${origin}/mcp`);
+      expect(info.harnesses.map((harness) => harness.id)).toEqual(HARNESSES.map((row) => row.id));
+      for (const harness of info.harnesses) expect(harness.add).toContain(`${origin}/mcp`);
+    },
+  );
+
+  test.each(ANSWERS)("$name: how a row is added fits what it gives", ({ info }) => {
+    for (const harness of info.harnesses) {
+      expect(harness.add_where !== undefined, harness.id).toBe(harness.add_kind === "file");
+      if (harness.add_kind === "url") expect(harness.add, harness.id).toBe(info.mcp_url);
     }
+  });
+
+  test.each(ANSWERS)(
+    "$name: a token appears only where the server needs one",
+    ({ info, needsToken }) => {
+      expect(info.needs_token).toBe(needsToken);
+      expect(JSON.stringify(info.harnesses).includes("Authorization")).toBe(needsToken);
+    },
+  );
+
+  test("a plugin line names what exists: the folder's plugin where the folder is on the machine, the zip of the server otherwise", () => {
+    const folder = ANSWERS.find(({ name }) => name === "folder, no token")?.info;
+    for (const harness of folder?.harnesses ?? []) {
+      if (harness.plugin === undefined) continue;
+      const path = /(\/\S+\/plugins)(?:\/(\w[\w-]*))?/.exec(harness.plugin.install);
+      expect(path, harness.id).not.toBeNull();
+      expect(existsSync(`${path?.[1]}/${path?.[2] ?? ""}`), harness.id).toBe(true);
+    }
+    const away = ANSWERS.find(({ name }) => name === "https, no token")?.info;
+    for (const harness of away?.harnesses ?? []) {
+      if (harness.plugin === undefined) continue;
+      expect(harness.plugin.install, harness.id).toMatch(
+        /https:\/\/memory\.example\.com\/plugins\/(marketplace\.json|[\w-]+\.zip)/,
+      );
+    }
+  });
+
+  test("the three addresses give three shapes: a folder, a zip over TLS, and a zip over plain HTTP where Claude Code takes none", () => {
+    const plugins = (name: string) =>
+      Object.fromEntries(
+        (ANSWERS.find((answer) => answer.name === name)?.info.harnesses ?? []).map((harness) => [
+          harness.id,
+          harness.plugin?.install,
+        ]),
+      );
+    const folder = plugins("folder, no token");
+    const https = plugins("https, no token");
+    const http = plugins("http, no token");
+    expect(folder["antigravity"]).not.toContain("curl");
+    expect(https["antigravity"]).toContain("curl -fsSL https://");
+    expect(http["antigravity"]).toContain("curl -fsSL http://");
+    expect(folder["claude-code"]).toBeDefined();
+    expect(https["claude-code"]).toContain("marketplace https://");
+    expect(http["claude-code"]).toBeUndefined();
   });
 });
 

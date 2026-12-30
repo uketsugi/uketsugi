@@ -46,15 +46,11 @@ export const ORIGIN_HEADER = "x-uketsugi-origin";
 export const MACHINE_HEADER = "x-uketsugi-machine";
 export const DIRECTORY_HEADER = "x-uketsugi-directory";
 /**
- * The header the script says in that its person turned on sending each turn: the plugin's
- * `capture` option as Claude Code hands it to a hook.
+ * The header the script says in that its person turned on sending each turn: `true` where the
+ * plugin's `capture` option was on, as the script reads it, and empty or absent where not. The
+ * script decides how the option is spelled; this is the only word it sends.
  */
 export const CAPTURE_HEADER = "x-uketsugi-capture";
-
-/** Whether a plugin option that is a switch reads as on, however the harness spells that. */
-export function isOn(option: string | undefined): boolean {
-  return /^(?:true|1|yes|on)$/i.test(option?.trim() ?? "");
-}
 
 /** What the script sent beside the hook's own input. */
 export interface HookHeaders {
@@ -198,7 +194,7 @@ export function answerHookRequest(
     origin: c.req.header(ORIGIN_HEADER),
     machine: c.req.header(MACHINE_HEADER),
     directory: c.req.header(DIRECTORY_HEADER),
-    capture: isOn(c.req.header(CAPTURE_HEADER)),
+    capture: c.req.header(CAPTURE_HEADER) === "true",
   };
   const bytes = Number(c.req.header("content-length") ?? Infinity);
   return answerHook(

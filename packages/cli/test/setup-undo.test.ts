@@ -15,7 +15,8 @@ test("says that a running server still has the settings it started with, whichev
 
   const said = "is running with the settings it started with, not the ones given here";
   expect(on.lines.join("\n")).toContain(said);
-  expect(same.lines.join("\n")).not.toContain(said);
+  // Run again with nothing changed, it is still so: the server has not been started since.
+  expect(same.lines.join("\n")).toContain(said);
   expect(off.lines.join("\n")).toContain(said);
 });
 
@@ -34,4 +35,17 @@ test("says, when a server set up before moves to another port, that agents added
   expect(text).not.toContain("line below");
   expect(first.lines.join("\n")).not.toContain("still points");
   expect(same.lines.join("\n")).not.toContain("still points");
+});
+
+test("does not say that no harness needs a token while the running server, which says so, is to need one when it starts again", async () => {
+  const { byHand, env, io, options } = await account();
+  const alone = { ...options, service: false, yes: true };
+  await setup(io(), alone, env);
+  await byHand();
+
+  const said = (await setup(io(), { ...alone, requireToken: true }, env)).lines.join("\n");
+
+  expect(said).toContain("is running with the settings it started with");
+  expect(said).not.toContain("No harness here needs a token");
+  expect(said).toContain("Once it runs with the settings kept here");
 });

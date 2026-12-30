@@ -13,6 +13,7 @@ import {
   retries,
   retriesDetail,
   session,
+  signInWords,
   tasks,
   TASK,
   unauthorized,
@@ -268,7 +269,7 @@ describe("What the dashboard shows when something is slow or fails", () => {
       api.use(
         answer("/api/capabilities", {
           ...capabilities,
-          dashboard: { ...capabilities.dashboard, key_form: false },
+          dashboard: signInWords,
         }),
         answer("/api/groups", {
           groups: [{ name: "everyone", mine: true, members: [] }],

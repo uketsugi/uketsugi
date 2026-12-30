@@ -5,7 +5,12 @@
  * to another of its people; everyone else sees the groups they are in and who is in them and,
  * where people sign in through a provider, can leave the team.
  */
-import { EVERYONE, type GroupList, type JoinLinkRequest } from "@uketsugi/contracts";
+import {
+  EVERYONE,
+  harnessesSignIn,
+  type GroupList,
+  type JoinLinkRequest,
+} from "@uketsugi/contracts";
 import { useQuery, type QueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import {
@@ -323,7 +328,7 @@ function Invite({ data }: { data: GroupList }) {
 function Listed({ data }: { data: GroupList }) {
   const capabilities = useQuery(capabilitiesQuery).data?.dashboard;
   const others = data.people.filter((one) => one.id !== data.you);
-  const signsIn = capabilities !== undefined && !capabilities.key_form;
+  const signsIn = capabilities !== undefined && harnessesSignIn(capabilities);
   return (
     <div className="space-y-4">
       {signsIn ? <Name /> : null}

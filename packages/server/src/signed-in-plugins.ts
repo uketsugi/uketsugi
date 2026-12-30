@@ -6,15 +6,23 @@
  * OAuth, is not used. Made here from the server's own public address, so they cannot differ from
  * the server that serves them.
  */
+import { readFileSync } from "node:fs";
 import { SERVER_NAME } from "@uketsugi/contracts";
-import { HOOK_TOOL, PLUGIN_NAME } from "./connect.ts";
+import { CLAUDE_CODE, HOOK_TOOL, PLUGIN_NAME } from "./connect.ts";
 
 const json = (value: unknown): string => `${JSON.stringify(value, null, 2)}\n`;
-const about = {
-  name: PLUGIN_NAME,
-  description: "Memory and task handoff for this project's agents.",
-  homepage: "https://github.com/uketsugi/uketsugi",
-};
+
+/**
+ * What a plugin of the folder says of itself, its name and its address, read from the folder's own
+ * manifest: `manifest` is that file's path under `plugins/`. The description is this server's own,
+ * and the version is left out, since the folder's is stamped at a build.
+ */
+function aboutOf(manifest: string): { name: string; description: string; homepage: string } {
+  const { name, homepage } = JSON.parse(
+    readFileSync(new URL(`../plugins/${manifest}`, import.meta.url), "utf8"),
+  ) as { name: string; homepage: string };
+  return { name, description: "Memory and task handoff for this project's agents.", homepage };
+}
 
 /**
  * A hook that hands the server the fields it reads of the event, each as Claude Code fills it in.
@@ -35,7 +43,7 @@ const tell = (event: string, fields: readonly string[]) => ({
 });
 
 /**
- * Each plugin's files by path, for the server at `origin`. Not hooked, on purpose: `SessionEnd`
+ * Each plugin's files by path, for the server at `origin`, under the id of the harness (`HARNESSES`) it is for. Not hooked, on purpose: `SessionEnd`
  * (in an interactive session it prints an error at every exit, even when all is well) and
  * `SessionStart` as a call of the server (Claude Code skips those at launch), so the block is
  * printed from a file at the start and the brief comes with the session's first call.
@@ -46,9 +54,9 @@ export function signedInPlugins(
 ): Record<string, Record<string, string>> {
   const url = `${origin}/mcp`;
   return {
-    "claude-code": {
+    [CLAUDE_CODE]: {
       ".claude-plugin/plugin.json": json({
-        ...about,
+        ...aboutOf("claude-code/.claude-plugin/plugin.json"),
         mcpServers: { [SERVER_NAME]: { type: "http", url } },
       }),
       "block.md": block,
@@ -72,7 +80,7 @@ export function signedInPlugins(
       }),
     },
     antigravity: {
-      "plugin.json": json(about),
+      "plugin.json": json(aboutOf("antigravity/plugin.json")),
       "mcp_config.json": json({ mcpServers: { [SERVER_NAME]: { url } } }),
       "rules/AGENTS.md": block,
     },

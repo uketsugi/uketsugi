@@ -15,7 +15,13 @@ import type { AddressInfo } from "node:net";
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { localhostAllowedHostnames } from "@modelcontextprotocol/server";
-import { CONTRACT_VERSION, SIGN_IN_PATH, type MessageList, type Usage } from "@uketsugi/contracts";
+import {
+  CONTRACT_VERSION,
+  harnessesSignIn,
+  SIGN_IN_PATH,
+  type MessageList,
+  type Usage,
+} from "@uketsugi/contracts";
 import {
   createApp,
   createWorker,
@@ -47,10 +53,10 @@ import { createMcpEndpoint } from "./mcp.ts";
 import { counted } from "./counted.ts";
 import { mcpBody } from "./mcp-body.ts";
 import type { Metering } from "./metering.ts";
-import { signsIn, wordsOf, type DashboardWords } from "./dashboard-words.ts";
+import { wordsOf, type DashboardWords } from "./dashboard-words.ts";
 import { createPending, type Pending, type PendingOptions } from "./pending.ts";
-import { blockOf } from "./connect.ts";
-import { pluginRoutes, PLUGINS_PATH, pluginsFolder, signedInPluginRoutes } from "./plugins.ts";
+import { blockOf, PLUGINS_PATH } from "./connect.ts";
+import { pluginRoutes, pluginsFolder, signedInPluginRoutes } from "./plugins.ts";
 import { startingApp, type Starting } from "./starting.ts";
 import { createToolUses } from "./tool-uses.ts";
 
@@ -428,9 +434,9 @@ export function composeServer(options: ComposeOptions): UketsugiServer {
   const api = { app, ports, edition, signIn, onError, operator, snapshot, toolUses };
   http.route("/api", apiRoutes({ ...api, plugins, alone }));
   // Where harnesses sign in themselves, their plugins are made here for the server's address; else the folder's.
-  if (signsIn(wordsOf(edition)))
+  if (harnessesSignIn(wordsOf(edition)))
     http.route(PLUGINS_PATH, signedInPluginRoutes(edition.publicUrl, blockOf(edition)));
-  else if (plugins !== null) http.route(PLUGINS_PATH, pluginRoutes(plugins));
+  else if (plugins !== null) http.route(PLUGINS_PATH, pluginRoutes(plugins, edition.publicUrl));
   if (webDir !== undefined && existsSync(webDir)) serveDashboard(http, webDir);
 
   const start = (): void => worker.start();

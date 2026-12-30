@@ -8,6 +8,8 @@ import {
   isApiError,
   type CapabilityDescriptor,
   type ConnectInfo,
+  type DashboardWords,
+  harnessesSignIn,
   MCP_REVISIONS,
   type HostProof,
   type Invitation,
@@ -255,10 +257,9 @@ export async function connect(home: Home): Promise<Running> {
  * not signed in as a harness is, which is its ordinary answer.
  */
 export function signInWords(described: CapabilityDescriptor): string | undefined {
-  const words: unknown = described.dashboard;
-  return typeof words === "object" && words !== null && "no_token" in words
-    ? String(words.no_token)
-    : undefined;
+  // A server of an earlier release has no words to give: it is a server that asks for a token.
+  const words: DashboardWords | undefined = described.dashboard;
+  return words !== undefined && harnessesSignIn(words) ? words.no_token : undefined;
 }
 
 /** What the Connect page shows this machine's shell: the address, whether a harness here sends a token, and each harness's lines. */
