@@ -9,7 +9,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { TriangleAlert } from "lucide-react";
 import { useState } from "react";
-import { joinTeam, lookAtInvitation } from "../api.ts";
+import { joinTeam, lookAtInvitation, somebodyElse } from "../api.ts";
 import { Page, useChange, useSession } from "../shell.tsx";
 import { Button, ErrorPanel, QueryState, submitOnce, TextBox } from "../ui.tsx";
 
@@ -64,21 +64,21 @@ function Refusal({ text }: { text: string }) {
 
 /** The invitation as shown: what joining does, the name to be known by and the two buttons. */
 function Offer({ shown, secret }: { shown: JoinLook; secret: string }) {
-  const navigate = useNavigate();
   const [typed, setTyped] = useState<string | null>(null);
+  const navigate = useNavigate();
   const joining = useChange(
     (token, name: string) => joinTeam({ invitation: secret, name }, token),
-    (client) => client.invalidateQueries(),
+    // The person is in another organization now, and the page they were on goes with what it knew.
+    (client) => {
+      void navigate({ to: "/projects" });
+      return somebodyElse(client);
+    },
   );
   const owner = `${shown.team ?? "the administrator"}’s`;
   const name = typed ?? shown.your_name ?? "";
   const busy = name.trim() === "" || joining.isPending;
-  const toProjects = () => void navigate({ to: "/projects" });
   return (
-    <form
-      onSubmit={submitOnce(busy, () => joining.mutate(name, { onSuccess: toProjects }))}
-      className="max-w-xl space-y-5"
-    >
+    <form onSubmit={submitOnce(busy, () => joining.mutate(name))} className="max-w-xl space-y-5">
       <div className="space-y-1">
         <label htmlFor="join-name" className="font-medium">
           Your name in the team

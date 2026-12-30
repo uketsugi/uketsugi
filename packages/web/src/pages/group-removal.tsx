@@ -1,0 +1,86 @@
+/** Taking a person out of a group, asked about first, and what a change to a group asks the dashboard to read again. */
+import { useQuery, type QueryClient } from "@tanstack/react-query";
+import { capabilitiesQuery, groupsQuery, removeFromGroup } from "../api.ts";
+import { ChangeDialog } from "../dialog.tsx";
+import { useChange } from "../shell.tsx";
+import { Button } from "../ui.tsx";
+
+/** What a change to a group asks to be read again. */
+export const refreshGroups = (client: QueryClient) =>
+  Promise.all([
+    client.invalidateQueries({ queryKey: groupsQuery.queryKey }),
+    client.invalidateQueries({ queryKey: ["projects"] }),
+    client.invalidateQueries({ queryKey: ["facts"] }),
+  ]);
+
+/** Whether the server sells seats: where it does, leaving and removing say what becomes of one. */
+export function useSeats(): boolean {
+  return useQuery(capabilitiesQuery).data?.features.billing === true;
+}
+
+/** What is said before a person is taken out of `everyone`: the edition says what becomes of them. */
+function Gone({ name, signsIn, seats }: { name: string; signsIn: boolean; seats: boolean }) {
+  if (!signsIn) {
+    return (
+      <>
+        {name}’s access to this server ends at once: every key and token of theirs stops working.
+        What they shared stays here, under their name. What was private to them stays too, and
+        nobody can reach it. This cannot be undone.
+      </>
+    );
+  }
+  return (
+    <>
+      {name} keeps what is private and goes on alone, in an organization of their own, with the same
+      sign-in. What they shared stays here, under their name.
+      {seats ? (
+        <>
+          {" "}
+          Their seat is free at once for the next person. What you pay does not go down until you
+          lower the seats on the Plan page.
+        </>
+      ) : null}
+    </>
+  );
+}
+
+/**
+ * Takes one person out of a group, asked about first. Out of `everyone` is out of the
+ * organization: where people sign in through a provider the person goes on alone with what is
+ * private, and on a server with keys of its own their access ends; the question says which.
+ */
+export function Remove({
+  group,
+  person,
+  name,
+  signsIn,
+}: {
+  group: string;
+  person: string;
+  name: string;
+  signsIn: boolean;
+}) {
+  const removed = useChange((csrf) => removeFromGroup(group, person, csrf), refreshGroups);
+  const seats = useSeats();
+  const out = group === "everyone";
+  return (
+    <ChangeDialog
+      mutation={removed}
+      trigger={<Button size="sm" tone="danger" aria-label={`Take ${name} out of ${group}`} />}
+      triggerText={out ? "Remove" : "Take out"}
+      title={out ? `Remove ${name}?` : `Take ${name} out of ${group}?`}
+      keep={out ? "Keep them" : "Keep them in"}
+      text={out ? `Remove ${name}` : `Take ${name} out`}
+      tone={out ? "destroy" : "primary"}
+    >
+      {out ? (
+        <Gone name={name} signsIn={signsIn} seats={seats} />
+      ) : (
+        <>
+          {name} will no longer read what is shared with {group}. They stay in the organization, and
+          you can add them to the group again.
+        </>
+      )}
+    </ChangeDialog>
+  );
+}

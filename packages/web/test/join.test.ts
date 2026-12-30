@@ -1,5 +1,10 @@
 // @vitest-environment jsdom
-import { API_CSRF_HEADER, type JoinLook, type JoinRequest } from "@uketsugi/contracts";
+import {
+  API_CSRF_HEADER,
+  API_REQUEST_SCHEMAS,
+  type JoinLook,
+  type JoinRequest,
+} from "@uketsugi/contracts";
 import { screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
@@ -53,6 +58,11 @@ describe("Join", () => {
     expect(await screen.findByRole("heading", { name: "Join Ana’s team" })).toBeTruthy();
     expect(screen.getByText("Three people are in this team.")).toBeTruthy();
     expect(screen.getByLabelText("Your name in the team")).toHaveProperty("value", "Bob");
+    // It is a person's name, held to the limit of one, which the contract states.
+    expect(screen.getByLabelText("Your name in the team")).toHaveProperty(
+      "maxLength",
+      (API_REQUEST_SCHEMAS.PersonName.properties as { name: { maxLength: number } }).name.maxLength,
+    );
     expect(
       screen.getByText(
         "Your teammates see this name, and what you choose to share from then on. Nothing else of yours.",

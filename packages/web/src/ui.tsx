@@ -36,8 +36,16 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react";
-import { useEffect, useState, type ComponentProps, type FormEvent, type ReactNode } from "react";
-import { partsOf } from "./api.ts";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+  type FormEvent,
+  type ReactNode,
+  type RefObject,
+} from "react";
+import { isGone, partsOf } from "./request.ts";
 
 export const buttonClass = cva(
   "inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-md border font-medium whitespace-nowrap select-none disabled:cursor-default disabled:opacity-60",
@@ -233,23 +241,49 @@ export function Ago({ at }: { at: string }) {
   );
 }
 
-export function CopyButton({ text, label, tone }: { text: string; label: string; tone?: "code" }) {
-  const [copied, setCopied] = useState(false);
+/**
+ * Copies `text`. Where the browser has no clipboard (it offers one to an https page or a local one
+ * only) or refuses the copy, the button says so and selects `shown`, the text on the page, which
+ * the person then copies by hand.
+ */
+export function CopyButton({
+  text,
+  shown,
+  label,
+  tone,
+}: {
+  text: string;
+  shown: RefObject<HTMLElement | null>;
+  label: string;
+  tone?: "code";
+}) {
+  const [copied, setCopied] = useState<boolean | null>(null);
   useEffect(() => {
-    if (!copied) return;
-    const timer = setTimeout(() => setCopied(false), 2000);
+    if (copied !== true) return;
+    const timer = setTimeout(() => setCopied(null), 2000);
     return () => clearTimeout(timer);
   }, [copied]);
-  const copy = () => void navigator.clipboard.writeText(text).then(() => setCopied(true));
-  const Icon = copied ? Check : Copy;
+  const byHand = () => {
+    setCopied(false);
+    if (shown.current !== null) window.getSelection()?.selectAllChildren(shown.current);
+  };
+  const copy = () => {
+    if (navigator.clipboard === undefined) return byHand();
+    navigator.clipboard.writeText(text).then(() => setCopied(true), byHand);
+  };
+  const Icon = copied === true ? Check : Copy;
   return (
     <>
       <Button size="sm" tone={tone} aria-label={`Copy ${label}`} onClick={copy}>
         <Icon aria-hidden className="size-3" />
-        {copied ? "Copied" : "Copy"}
+        {copied === true ? "Copied" : copied === false ? "Copy by hand" : "Copy"}
       </Button>
       <span role="status" className="sr-only">
-        {copied ? `Copied ${label}` : ""}
+        {copied === true
+          ? `Copied ${label}`
+          : copied === false
+            ? `Could not copy ${label}: the text is selected, copy it by hand.`
+            : ""}
       </span>
     </>
   );
@@ -274,12 +308,13 @@ export function Said({ text }: { text: string }) {
 
 /** Text a person copies or types: a command, a URL, a configuration. It wraps and never scrolls. */
 export function CodeBlock({ text, label }: { text: string; label: string }) {
+  const shown = useRef<HTMLElement>(null);
   return (
     <div className="flex items-start gap-3 rounded-md bg-code p-3 text-code-ink [--focus:var(--focus-on-code)]">
       <pre className="min-w-0 flex-1 font-mono text-[0.8125rem] leading-relaxed break-words whitespace-pre-wrap">
-        <code>{text}</code>
+        <code ref={shown}>{text}</code>
       </pre>
-      <CopyButton text={text} label={label} tone="code" />
+      <CopyButton text={text} shown={shown} label={label} tone="code" />
     </div>
   );
 }
@@ -337,7 +372,9 @@ export function QueryFailed({ query, inset }: { query: Queried<unknown>; inset?:
 
 /**
  * Where a query stands: "Loading" the `what` until it has its data, its failure with a retry, and
- * once it has the data, what `children` makes of it.
+ * once it has the data, what `children` makes of it. A read that fails after the data came leaves
+ * the data on screen with the failure beside it, unless the answer is that the thing is gone or
+ * not the person's (401, 403, 404): what was shown of it must not stay.
  */
 export function QueryState<T>(props: {
   query: Queried<T>;
@@ -346,9 +383,16 @@ export function QueryState<T>(props: {
   children: (data: T) => ReactNode;
 }) {
   const { query } = props;
-  if (query.isError) return <QueryFailed query={query} inset={props.inset} />;
+  if (query.isError && (query.data === undefined || isGone(query.error))) {
+    return <QueryFailed query={query} inset={props.inset} />;
+  }
   if (query.data === undefined) return <Loading what={props.what} />;
-  return props.children(query.data);
+  return (
+    <>
+      {query.isError ? <QueryFailed query={query} inset={props.inset} /> : null}
+      {props.children(query.data)}
+    </>
+  );
 }
 
 export function Loading({ what }: { what: string }) {
@@ -371,10 +415,13 @@ export function Empty({ sentence, children }: { sentence: ReactNode; children?: 
 
 /** An empty page's action when it is something to say to an agent: the words, and a button that copies them. */
 export function ToSay({ text, label }: { text: string; label: string }) {
+  const shown = useRef<HTMLSpanElement>(null);
   return (
     <p className="flex flex-wrap items-center justify-center gap-2">
-      <span>“{text}”</span>
-      <CopyButton text={text} label={label} />
+      <span>
+        “<span ref={shown}>{text}</span>”
+      </span>
+      <CopyButton text={text} shown={shown} label={label} />
     </p>
   );
 }

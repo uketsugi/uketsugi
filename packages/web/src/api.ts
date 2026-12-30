@@ -1,11 +1,8 @@
 /**
- * The typed client of the server's `/api`. Every shape comes from `@uketsugi/contracts`; this file
- * adds only the transport: the cookie, the CSRF header on a change, and one failure type.
+ * The typed client of the server's `/api`. Every shape comes from `@uketsugi/contracts`, and the
+ * transport (the cookie, the CSRF header on a change, the limit on waiting) is `request.ts`.
  */
 import {
-  API_CSRF_HEADER,
-  API_ERROR_STATUS,
-  isApiError,
   type AccountContents,
   type AccountDeleted,
   type ActivityReport,
@@ -14,7 +11,6 @@ import {
   type BillingPage,
   type Usage,
   type PortalRequest,
-  type ApiError,
   type ApiProject,
   type CapabilityDescriptor,
   type CheckoutRequest,
@@ -53,86 +49,8 @@ import {
   type TaskListParams,
   type TaskPage,
 } from "@uketsugi/contracts";
-import {
-  infiniteQueryOptions,
-  keepPreviousData,
-  queryOptions,
-  type QueryClient,
-} from "@tanstack/react-query";
-
-type Params = Readonly<Record<string, string | number | undefined>>;
-
-interface Change {
-  readonly method: "POST" | "DELETE";
-  /** The value `GET /api/session` returned; absent only for the request that signs in. */
-  readonly csrf?: string;
-  /** What the request sends, as JSON. */
-  readonly body?: unknown;
-}
-
-/** A request the server refused, with the three parts every error carries. */
-export class ApiFailure extends Error {
-  readonly status: number;
-  readonly parts: ApiError["error"];
-
-  constructor(status: number, parts: ApiError["error"]) {
-    super(parts.what);
-    this.name = "ApiFailure";
-    this.status = status;
-    this.parts = parts;
-  }
-}
-
-/** The parts of a failure whose body is not the server's error shape: a proxy's page, or no answer. */
-function unreadable(status: number): ApiError["error"] {
-  return {
-    code: "unavailable",
-    what: `The server answered ${status} with no explanation.`,
-    meaning: "This page could not be loaded or the change was not made.",
-    next: "Check that the server is running, then reload the page.",
-    retry: true,
-  };
-}
-
-async function failure(response: Response): Promise<ApiFailure> {
-  const body: unknown = await response.json().catch(() => undefined);
-  return new ApiFailure(
-    response.status,
-    isApiError(body) ? body.error : unreadable(response.status),
-  );
-}
-
-/** One request. The address is made absolute so that it reads the same in a browser and a test. */
-async function request<T>(path: string, params: Params = {}, change?: Change): Promise<T> {
-  const url = new URL(path, window.location.origin);
-  for (const [name, value] of Object.entries(params)) {
-    if (value !== undefined) url.searchParams.set(name, String(value));
-  }
-  const headers: Record<string, string> = { accept: "application/json" };
-  if (change?.csrf !== undefined) headers[API_CSRF_HEADER] = change.csrf;
-  if (change?.body !== undefined) headers["content-type"] = "application/json";
-  const response = await fetch(url, {
-    method: change?.method ?? "GET",
-    credentials: "same-origin",
-    headers,
-    ...(change?.body === undefined ? {} : { body: JSON.stringify(change.body) }),
-  });
-  if (!response.ok) throw await failure(response);
-  if (response.status === 204) return undefined as T;
-  return (await response.json()) as T;
-}
-
-/** The three parts of any failure: the server's own, or what a request with no answer means. */
-export function partsOf(error: unknown): ApiError["error"] {
-  if (error instanceof ApiFailure) return error.parts;
-  return {
-    code: "unavailable",
-    what: "The server could not be reached.",
-    meaning: "What this page shows may be out of date, and a change was not made.",
-    next: "Check that the server is running, then try again.",
-    retry: true,
-  };
-}
+import { infiniteQueryOptions, queryOptions, type QueryClient } from "@tanstack/react-query";
+import { request } from "./request.ts";
 
 /** Whether this browser has just deleted its person's account, which the sign-in page says instead of only that the session ended. */
 export const accountDeletedQuery = queryOptions({
@@ -143,17 +61,27 @@ export const accountDeletedQuery = queryOptions({
   enabled: false,
 });
 
-/** Whether a failure means nobody is signed in. */
-export function isSignedOut(error: unknown): boolean {
-  return error instanceof ApiFailure && error.status === API_ERROR_STATUS.unauthorized;
-}
-
 export const sessionQuery = queryOptions({
   queryKey: ["session"],
   queryFn: () => request<DashboardSession>("/api/session"),
   retry: false,
   staleTime: Infinity,
 });
+
+/** What nobody else's sign-in changes: who is signed in is asked again, and the rest is the server's, not a person's. */
+const SAME_FOR_ALL = ["session", "capabilities", "account-deleted"];
+
+/**
+ * Somebody else is signed in now, or the same person in another organization: nothing that was
+ * read for the one is kept for the other. Every query but the three that are not a person's goes,
+ * and the session is asked again, which shows a page that is mounted nothing until it is answered.
+ * Not `client.clear()`, which leaves a mounted page what it had, and not a reset of everything,
+ * which has each query ask again and be refused again.
+ */
+export function somebodyElse(client: QueryClient): Promise<unknown> {
+  client.removeQueries({ predicate: (query) => !SAME_FOR_ALL.includes(String(query.queryKey[0])) });
+  return client.resetQueries({ queryKey: sessionQuery.queryKey });
+}
 
 export const capabilitiesQuery = queryOptions({
   queryKey: ["capabilities"],
@@ -208,13 +136,19 @@ const TASKS_REFRESH_MS = 30_000;
 
 /**
  * The tasks list, in the order an agent could pick the tasks up: every project's or one's, the
- * ones that are not done or the ones in one state. A longer list replaces the shorter in place.
+ * ones that are not done or the ones in one state. A longer list replaces the shorter in place,
+ * and another project's or state's list does not stand in for this one while it is on its way.
  */
 export function tasksQuery(filter: Pick<TaskListParams, "project" | "status" | "limit">) {
   return queryOptions({
     queryKey: ["tasks", "list", filter],
     queryFn: () => request<TaskPage>("/api/tasks", filter),
-    placeholderData: keepPreviousData,
+    placeholderData: (before, was) => {
+      const asked = was?.queryKey[2] as typeof filter | undefined;
+      return asked?.project === filter.project && asked?.status === filter.status
+        ? before
+        : undefined;
+    },
     refetchInterval: TASKS_REFRESH_MS,
   });
 }

@@ -19,6 +19,7 @@ import {
   billingQuery,
   capabilitiesQuery,
   deleteAccount,
+  somebodyElse,
 } from "../api.ts";
 import { Page, useChange } from "../shell.tsx";
 import { Button, Card, count, QueryState, TextBox } from "../ui.tsx";
@@ -167,7 +168,7 @@ function Delete({ pays }: { pays: boolean }) {
     (csrf) => deleteAccount(typed.trim(), csrf),
     (client) => {
       client.setQueryData(accountDeletedQuery.queryKey, true);
-      return client.invalidateQueries();
+      return somebodyElse(client);
     },
   );
   const contents = useQuery(accountContentsQuery);

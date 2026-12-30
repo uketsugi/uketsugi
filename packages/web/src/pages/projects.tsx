@@ -305,22 +305,26 @@ export function ProjectsPage() {
     onSuccess: () => refreshFacts(client),
   });
   const sharing = projects.data?.sharing === true;
+  // Neither sentence is true until the answer is in, and neither is when it has not come.
+  const known = projects.data !== undefined;
   const mine = (groups.data?.groups ?? []).filter((group) => group.mine).map((group) => group.name);
   return (
     <Page
       title="Projects"
       lead="The projects your agents work in, and who sees what you publish in each."
     >
-      <p>
-        {sharing ? (
-          `A project is private until you share it. Sharing shows ${namesGroup(mine) ? "the group you choose" : EVERYONE_WORDS} your facts there with a citation that can be looked up, and your tasks that are not steps of a plan. Everything else stays yours, and a fact that stays private says why when you open it. Whoever operates this server can read all of it.`
-        ) : (
-          <>
-            You are the only person here, so everything is private to you.{" "}
-            <Said text={capabilities?.dashboard.add_person ?? ""} />
-          </>
-        )}
-      </p>
+      {known ? (
+        <p>
+          {sharing ? (
+            `A project is private until you share it. Sharing shows ${namesGroup(mine) ? "the group you choose" : EVERYONE_WORDS} your facts there with a citation that can be looked up, and your tasks that are not steps of a plan. Everything else stays yours, and a fact that stays private says why when you open it. Whoever operates this server can read all of it.`
+          ) : (
+            <>
+              You are the only person here, so everything is private to you.{" "}
+              <Said text={capabilities?.dashboard.add_person ?? ""} />
+            </>
+          )}
+        </p>
+      ) : null}
       <p role="status">{choice.isSuccess ? outcome(choice.data) : ""}</p>
       {choice.isError ? <ErrorPanel error={choice.error} /> : null}
       <Card label="Your projects">

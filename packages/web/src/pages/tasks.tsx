@@ -188,7 +188,7 @@ function keyOf(project: ApiProject): string | null {
 }
 
 export function TasksPage() {
-  const { project, task } = route.useSearch();
+  const { project, status, task } = route.useSearch();
   const drawerOpen = task !== undefined;
   return (
     <Page
@@ -197,7 +197,8 @@ export function TasksPage() {
       drawerOpen={drawerOpen}
     >
       <ByProject page="/tasks" chosen={project} about={keyOf} drawerOpen={drawerOpen}>
-        <TaskList />
+        {/* Another project's or state's list starts with a first page again. */}
+        <TaskList key={`${project}/${status}`} />
       </ByProject>
       <TaskDrawer />
     </Page>

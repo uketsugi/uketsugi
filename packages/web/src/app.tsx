@@ -1,7 +1,8 @@
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider, type RouterHistory } from "@tanstack/react-router";
 import { useState } from "react";
-import { isSignedOut, sessionQuery } from "./api.ts";
+import { sessionQuery, somebodyElse } from "./api.ts";
+import { isSignedOut } from "./request.ts";
 import { createAppRouter } from "./router.tsx";
 
 /**
@@ -10,7 +11,7 @@ import { createAppRouter } from "./router.tsx";
  */
 function createQueryClient(): QueryClient {
   const askSession = (error: unknown) => {
-    if (isSignedOut(error)) void client.resetQueries({ queryKey: sessionQuery.queryKey });
+    if (isSignedOut(error)) void somebodyElse(client);
   };
   const client = new QueryClient({
     queryCache: new QueryCache({

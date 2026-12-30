@@ -36,10 +36,10 @@ const columns = column.columns([
   column.accessor("refused", { header: "Refused for a missing project" }),
 ]);
 
-function Clients({ report }: { report: ActivityReport }) {
+function Clients({ report, days }: { report: ActivityReport; days: number }) {
   const table = useTable({ features, columns, data: report.clients });
   if (report.clients.length === 0) {
-    return <ConnectAnAgent />;
+    return <ConnectAnAgent days={days} />;
   }
   const since = new Date(report.since).toLocaleDateString(undefined, { dateStyle: "medium" });
   return <DataTable table={table} caption={`Sessions by client since ${since}`} />;
@@ -199,7 +199,7 @@ export function ActivityPage() {
       <Card label="Sessions by client">
         <h2 className="px-4 pt-4 pb-2 font-semibold">Sessions by client</h2>
         <QueryState query={activity} what="activity" inset="p-4">
-          {(data) => <Clients report={data} />}
+          {(data) => <Clients report={data} days={days} />}
         </QueryState>
       </Card>
       {activity.data === undefined ? null : <Notes sessions={activity.data.recent} />}

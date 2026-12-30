@@ -11,7 +11,7 @@ import type { CapabilityDescriptor, ConnectHarness, ConnectInfo } from "@uketsug
 import { useQuery } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
-import { createContext, use, type ReactNode } from "react";
+import { createContext, use, useRef, type ReactNode } from "react";
 import { capabilitiesQuery, connectQuery } from "../api.ts";
 import { RecentSessions } from "./recent-sessions.tsx";
 import { Page } from "../shell.tsx";
@@ -42,12 +42,15 @@ function Step({ title, children }: { title: string; children: ReactNode }) {
 /** Where the server is and what it asks of a harness: what every way of connecting starts from. */
 function ServerAndToken({ info }: { info: ConnectInfo }) {
   const words = useWords();
+  const url = useRef<HTMLElement>(null);
   return (
     <dl className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-1.5">
       <dt className="text-ink-muted">Server URL</dt>
       <dd className="flex flex-wrap items-center gap-2">
-        <code className={INLINE_CODE}>{info.mcp_url}</code>
-        <CopyButton text={info.mcp_url} label="the server URL" />
+        <code ref={url} className={INLINE_CODE}>
+          {info.mcp_url}
+        </code>
+        <CopyButton text={info.mcp_url} shown={url} label="the server URL" />
       </dd>
       {"no_token" in words ? null : (
         <>

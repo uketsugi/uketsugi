@@ -21,11 +21,12 @@ import {
 import {
   accountDeletedQuery,
   capabilitiesQuery,
-  isSignedOut,
   sessionQuery,
   signIn,
+  somebodyElse,
   signOut,
 } from "./api.ts";
+import { isSignedOut } from "./request.ts";
 import { Button, ErrorPanel, inWords, Loading, QueryFailed, Said } from "./ui.tsx";
 
 const SessionContext = createContext<DashboardSession | null>(null);
@@ -129,7 +130,7 @@ function TopBar({ edition }: { edition: string | undefined }) {
   const client = useQueryClient();
   const leave = useMutation({
     mutationFn: () => signOut(session.csrf),
-    onSuccess: () => client.resetQueries({ queryKey: sessionQuery.queryKey }),
+    onSuccess: () => somebodyElse(client),
   });
   return (
     <header className="flex h-12 items-center justify-end gap-3 border-b border-line px-6">
@@ -260,7 +261,7 @@ function KeySignIn() {
       () => {
         // Somebody is signed in again: what was said of the account that was deleted is over.
         client.setQueryData(accountDeletedQuery.queryKey, false);
-        return client.resetQueries({ queryKey: sessionQuery.queryKey });
+        return somebodyElse(client);
       },
       (failure: unknown) => setState({ pending: false, failure }),
     );

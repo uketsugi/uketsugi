@@ -1,31 +1,12 @@
 // @vitest-environment jsdom
-import {
-  API_CSRF_HEADER,
-  type GroupChanged,
-  type GroupList,
-  type JoinLink,
-} from "@uketsugi/contracts";
+import { API_CSRF_HEADER, type GroupChanged, type JoinLink } from "@uketsugi/contracts";
 import { endsWords } from "../src/ends.ts";
 import { screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 import { capabilities, groups, hostedCapabilities, session } from "./fixtures.ts";
+import { administered, ANN, BO, CY } from "./group-fixtures.ts";
 import { answer, api, mockApi, open, violations } from "./support.ts";
-
-const ANN = { id: "0197a000-0000-7000-8000-000000000001", name: "Ann" };
-const BO = { id: "0197a000-0000-7000-8000-000000000002", name: "Bo" };
-const CY = { id: "0197a000-0000-7000-8000-000000000003", name: "Cy" };
-
-/** What the administrator is shown: every group, and everyone to add. */
-const administered: GroupList = {
-  groups: [
-    { name: "everyone", mine: true, members: [ANN, BO, CY] },
-    { name: "design", mine: true, members: [ANN, BO] },
-  ],
-  people: [ANN, BO, CY],
-  administrator: true,
-  you: ANN.id,
-};
 
 describe("Groups", () => {
   mockApi();
@@ -78,6 +59,7 @@ describe("Groups", () => {
     await user.selectOptions(design.getByLabelText("Add to design"), CY.id);
     await user.click(design.getByRole("button", { name: "Add" }));
     await user.click(design.getByRole("button", { name: "Take Bo out of design" }));
+    await user.click(await screen.findByRole("button", { name: "Take Bo out" }));
     await user.type(screen.getByLabelText("Make a group"), "ops");
     await user.click(screen.getByRole("button", { name: "Make the group" }));
     await screen.findByRole("region", { name: "design" });

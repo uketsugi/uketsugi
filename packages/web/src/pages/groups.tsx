@@ -18,8 +18,8 @@ import {
   makeGroup,
   makeJoinLink,
   nameMyself,
-  removeFromGroup,
   sessionQuery,
+  somebodyElse,
 } from "../api.ts";
 import { endsWords } from "../ends.ts";
 import { Page, useChange, useSession } from "../shell.tsx";
@@ -37,15 +37,9 @@ import {
 } from "../ui.tsx";
 import { ChangeDialog } from "../dialog.tsx";
 import { ADMINISTRATOR_CAN, Additions } from "./group-additions.tsx";
+import { refreshGroups, Remove, useSeats } from "./group-removal.tsx";
 
 type Group = GroupList["groups"][number];
-
-const refreshGroups = (client: QueryClient) =>
-  Promise.all([
-    client.invalidateQueries({ queryKey: groupsQuery.queryKey }),
-    client.invalidateQueries({ queryKey: ["projects"] }),
-    client.invalidateQueries({ queryKey: ["facts"] }),
-  ]);
 
 /** What a change of name reaches: the top bar, every list of people and the names beside what is shared. */
 const refreshNames = (client: QueryClient) =>
@@ -53,64 +47,6 @@ const refreshNames = (client: QueryClient) =>
     refreshGroups(client),
     client.invalidateQueries({ queryKey: sessionQuery.queryKey }),
   ]);
-
-/** Whether the server sells seats: where it does, leaving and removing say what becomes of one. */
-function useSeats(): boolean {
-  return useQuery(capabilitiesQuery).data?.features.billing === true;
-}
-
-/**
- * Takes one person out of a group. Out of `everyone` is out of the organization: where people
- * sign in through a provider the person goes on alone with what is private, and the question says so.
- */
-function Remove({
-  group,
-  person,
-  name,
-  signsIn,
-}: {
-  group: string;
-  person: string;
-  name: string;
-  signsIn: boolean;
-}) {
-  const removed = useChange((csrf) => removeFromGroup(group, person, csrf), refreshGroups);
-  const seats = useSeats();
-  const out = group === "everyone";
-  if (out && signsIn) {
-    return (
-      <ChangeDialog
-        mutation={removed}
-        trigger={<Button size="sm" tone="danger" aria-label={`Take ${name} out of ${group}`} />}
-        triggerText="Remove"
-        title={`Remove ${name}?`}
-        keep="Keep them"
-        text={`Remove ${name}`}
-      >
-        {name} keeps what is private and goes on alone, in an organization of their own, with the
-        same sign-in. What they shared stays here, under their name.
-        {seats ? (
-          <>
-            {" "}
-            Their seat is free at once for the next person. What you pay does not go down until you
-            lower the seats on the Plan page.
-          </>
-        ) : null}
-      </ChangeDialog>
-    );
-  }
-  return (
-    <Button
-      size="sm"
-      tone="danger"
-      disabled={removed.isPending}
-      aria-label={`Take ${name} out of ${group}`}
-      onClick={() => removed.mutate()}
-    >
-      {out ? "Remove" : "Take out"}
-    </Button>
-  );
-}
 
 /** A choice among the organization's people. */
 function PersonSelect(props: {
@@ -265,8 +201,8 @@ function Leave() {
   const seats = useSeats();
   const left = useChange(
     (csrf) => leaveTeam(csrf),
-    // The browser goes on in the organization of its own: everything it knew is asked again.
-    (client) => client.invalidateQueries(),
+    // The browser goes on in the organization of its own: nothing it knew of this one is kept.
+    somebodyElse,
   );
   const stays = (held?.groups ?? []).reduce(
     (sum, group) => ({ facts: sum.facts + group.facts, tasks: sum.tasks + group.tasks }),

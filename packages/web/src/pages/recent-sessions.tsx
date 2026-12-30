@@ -2,13 +2,12 @@
 import type { ActivitySession } from "@uketsugi/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { Ban, Search, Upload } from "lucide-react";
+import { RECENT_DAYS } from "../agent-absent.tsx";
 import { activityQuery } from "../api.ts";
 import { Ago, Card, ErrorPanel, Mark, type Look } from "../ui.tsx";
 
 /** How often the recent sessions are read again, so that a first session is seen to arrive. */
 const REFRESH_MS = 5000;
-/** How far back the recent sessions are asked for, in days. */
-const RECENT_DAYS = 7;
 
 const DID: Look = { tone: "ok", icon: Search };
 const WROTE: Look = { tone: "ok", icon: Upload };
