@@ -21,6 +21,7 @@ import {
 import {
   accountDeletedQuery,
   capabilitiesQuery,
+  messagesQuery,
   sessionQuery,
   signIn,
   somebodyElse,
@@ -198,6 +199,40 @@ function Sidebar({
   );
 }
 
+/**
+ * What the server says to this person, above every page. It is drawn here, in the shell, so that it
+ * is one element from page to page and a screen reader says it once: a warning is an alert, and a
+ * plain note a status. Where the server has none, or cannot be read, nothing is drawn. It is
+ * hidden, not removed, on the Plan page, which says all of it.
+ */
+function Messages() {
+  const messages = useQuery(messagesQuery).data ?? [];
+  // The Plan page has the whole text, and its link would lead to where the person is.
+  const onPlan = useLocation({ select: (location) => location.pathname === "/plan" });
+  if (messages.length === 0) return null;
+  return (
+    <div hidden={onPlan} className="space-y-2 px-6 pt-4 lg:px-8">
+      {messages.map(({ id, weight, line, link }) => (
+        <p
+          key={id}
+          role={weight === "act" ? "alert" : "status"}
+          className={cx(
+            "flex flex-wrap items-baseline gap-x-3 rounded-md border p-3",
+            weight === "act"
+              ? "border-warn bg-warn-soft text-warn-ink"
+              : "border-line-strong bg-sunken text-ink",
+          )}
+        >
+          <span>{line}</span>
+          <Link to={link.to} className="font-medium underline">
+            {link.says}
+          </Link>
+        </p>
+      ))}
+    </div>
+  );
+}
+
 function Shell() {
   const server = useQuery(capabilitiesQuery).data;
   const pathname = useLocation({ select: (location) => location.pathname });
@@ -224,6 +259,7 @@ function Shell() {
       <Sidebar billing={server?.features.billing === true} server={server} />
       <div className="flex min-w-0 flex-1 flex-col">
         <TopBar edition={server?.edition} />
+        <Messages />
         <main id="main" ref={main} tabIndex={-1} className="flex-1 px-6 py-6 outline-none lg:px-8">
           <Outlet />
           {server?.contact === undefined ? null : (

@@ -49,6 +49,7 @@
  * | POST   | `/api/billing/checkout`   | cookie             | `CheckoutRequest`      | `BillingLink`          |
  * | POST   | `/api/billing/portal`     | cookie             | `PortalRequest`        | `BillingLink`          |
  *   (only on an edition that sells plans: `features.billing`)
+ * | GET    | `/api/messages`           | cookie or token    | none                   | `MessageList`          |
  * | GET    | `/api/export`             | cookie or token    | `ExportParams`         | `text/markdown`        |
  * | GET    | `/api/export/mine`        | cookie or token    | `ExportMineParams`     | `MyData` or `text/markdown` |
  * | GET    | `/api/account/contents`   | cookie or token    | none                   | `AccountContents`      |

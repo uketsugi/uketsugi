@@ -217,6 +217,33 @@ export type ApiTask = Task & {
   created_at: string;
 };
 /**
+ * `GET /api/messages`: what the dashboard says to this person on every page, the weightiest first: a payment that failed, a plan that ended. Empty where the server has none to give. The Plan page says more of the same, in `BillingPage.notice`.
+ */
+export type MessageList = {
+  /**
+   * Which message it is, as `payment-late`; the same while it stands.
+   */
+  id: string;
+  /**
+   * `act`: the person can do something about it, and it is shown as a warning. `know`: it is told, as a plain note.
+   */
+  weight: "act" | "know";
+  /**
+   * What happened, in one sentence.
+   */
+  line: string;
+  link: {
+    /**
+     * What the link reads, as `See your plan`.
+     */
+    says: string;
+    /**
+     * A path of the dashboard, as `/plan`.
+     */
+    to: string;
+  };
+}[];
+/**
  * Why a fact is its author's alone on a server with several people. `project`: its project is private. In a project its person shares: `model_unchecked`, a model wrote it and nobody has checked it; `no_source`, none of its citations is checkable; `cites_private`, it cites a fact of its author's that others cannot see; `merged_word`, a duplicate merged into it has no checkable citation and would be shown with it.
  *
  * This interface was referenced by `ContractTypes`'s JSON-Schema
@@ -284,6 +311,7 @@ export interface ContractTypes {
   GroupChanged?: GroupChanged;
   BillingLink?: BillingLink;
   Usage?: Usage;
+  MessageList?: MessageList;
   BillingPage?: BillingPage;
   JoinLink?: JoinLink;
   JoinResult?: JoinResult;

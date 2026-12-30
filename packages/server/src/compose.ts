@@ -15,7 +15,7 @@ import type { AddressInfo } from "node:net";
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { localhostAllowedHostnames } from "@modelcontextprotocol/server";
-import { CONTRACT_VERSION, SIGN_IN_PATH, type Usage } from "@uketsugi/contracts";
+import { CONTRACT_VERSION, SIGN_IN_PATH, type MessageList, type Usage } from "@uketsugi/contracts";
 import {
   createApp,
   createWorker,
@@ -150,6 +150,12 @@ export interface Edition {
    * edition that has limits, whether or not it sells plans. Left out, the dashboard shows none.
    */
   readonly usage?: (caller: Caller) => Promise<Usage>;
+  /**
+   * What the edition has to say to a person on every page of the dashboard (`GET /api/messages`).
+   * One that cannot be read is logged and left out: it never fails a page. Left out, the route
+   * answers an empty list.
+   */
+  readonly messages?: { shown(caller: Caller): Promise<MessageList> };
 }
 
 /** The open edition. */

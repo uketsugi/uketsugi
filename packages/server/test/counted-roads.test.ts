@@ -50,6 +50,7 @@ const ONE_REQUEST: Record<string, true> = {
   "GET /api/facts": true,
   "GET /api/facts/:id": true,
   "GET /api/groups": true,
+  "GET /api/messages": true,
   "GET /api/host-proof": true,
   "GET /api/people": true,
   "GET /api/projects": true,

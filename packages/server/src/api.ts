@@ -314,7 +314,16 @@ function personRoutes(api: Hono<AuthEnv>, deps: ApiDeps): void {
   );
   api.get("/projects", async (c) => c.json(await listProjects(ports, c.get("caller"))));
   api.get("/groups", async (c) => c.json(await listGroups(ports, c.get("caller"))));
-  const { usage } = deps.edition;
+  const { usage, messages } = deps.edition;
+  api.get("/messages", async (c) => {
+    try {
+      return c.json((await messages?.shown(c.get("caller"))) ?? []);
+    } catch (error) {
+      // A page is never failed by a message that cannot be read.
+      deps.onError(error);
+      return c.json([]);
+    }
+  });
   if (usage !== undefined) api.get("/usage", async (c) => c.json(await usage(c.get("caller"))));
   api.get(
     "/projects/contents",

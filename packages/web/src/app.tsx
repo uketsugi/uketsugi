@@ -1,7 +1,7 @@
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider, type RouterHistory } from "@tanstack/react-router";
 import { useState } from "react";
-import { sessionQuery, somebodyElse } from "./api.ts";
+import { messagesQuery, sessionQuery, somebodyElse } from "./api.ts";
 import { isSignedOut } from "./request.ts";
 import { createAppRouter } from "./router.tsx";
 
@@ -19,7 +19,12 @@ function createQueryClient(): QueryClient {
         if (query.queryKey[0] !== sessionQuery.queryKey[0]) askSession(error);
       },
     }),
-    mutationCache: new MutationCache({ onError: askSession }),
+    mutationCache: new MutationCache({
+      onError: askSession,
+      // What the server tells the person stands on who they are to the plan (a hand-over, a
+      // purchase, a departure), which any change they make may have moved: it is asked again.
+      onSuccess: () => void client.invalidateQueries({ queryKey: messagesQuery.queryKey }),
+    }),
     defaultOptions: { queries: { retry: false } },
   });
   return client;

@@ -9,6 +9,7 @@ import {
   type AdministratorHandover,
   type BillingLink,
   type BillingPage,
+  type MessageList,
   type Usage,
   type PortalRequest,
   type ApiProject,
@@ -372,6 +373,15 @@ export function exportHref(project: string | undefined): string {
 export const usageQuery = queryOptions({
   queryKey: ["usage"],
   queryFn: () => request<Usage>("/api/usage"),
+});
+
+/**
+ * What the server says to the person on every page: the shell asks once, when the dashboard opens
+ * and when the window is looked at again, and not at each page.
+ */
+export const messagesQuery = queryOptions({
+  queryKey: ["messages"],
+  queryFn: () => request<MessageList>("/api/messages"),
 });
 
 /** What the person is on, used and may buy: asked again at every visit, as a payment may have come in since. */

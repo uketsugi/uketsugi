@@ -36,6 +36,7 @@ export const api = setupServer(
   answer(`/api/tasks/${fixtures.handedOff.id}`, fixtures.handedOffDetail),
   answer("/api/activity", activity),
   answer("/api/rulings", fixtures.rulings),
+  answer("/api/messages", []),
 );
 
 /** Runs the mocked server for a test file. A request no handler answers fails the test. */

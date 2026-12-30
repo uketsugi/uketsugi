@@ -1589,6 +1589,38 @@
         },
         "required": ["held_by", "limits", "used", "day_resets_at"]
       },
+      "MessageList": {
+        "type": "array",
+        "description": "`GET /api/messages`: what the dashboard says to this person on every page, the weightiest first: a payment that failed, a plan that ended. Empty where the server has none to give. The Plan page says more of the same, in `BillingPage.notice`.",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "description": "Which message it is, as `payment-late`; the same while it stands."
+            },
+            "weight": {
+              "enum": ["act", "know"],
+              "description": "`act`: the person can do something about it, and it is shown as a warning. `know`: it is told, as a plain note."
+            },
+            "line": { "type": "string", "description": "What happened, in one sentence." },
+            "link": {
+              "type": "object",
+              "properties": {
+                "says": {
+                  "type": "string",
+                  "description": "What the link reads, as `See your plan`."
+                },
+                "to": { "type": "string", "description": "A path of the dashboard, as `/plan`." }
+              },
+              "required": ["says", "to"],
+              "additionalProperties": false
+            }
+          },
+          "required": ["id", "weight", "line", "link"],
+          "additionalProperties": false
+        }
+      },
       "BillingPage": {
         "type": "object",
         "description": "`GET /api/billing`, on an edition that sells plans: what the person is on, what they have used of it today, what it costs and when it renews, what they may buy, and in plain words anything about a payment that went wrong.",
