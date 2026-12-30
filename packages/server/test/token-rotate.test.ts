@@ -1,14 +1,11 @@
 /** The host's own token, replaced through the running server: the host's route alone, and the old token refused at once. */
-import { afterEach, describe, expect, test } from "vitest";
+import { closedAfterEach, cookieOf } from "@uketsugi/testkit";
+import { describe, expect, test } from "vitest";
 import { composeServer, openLocalPorts, startLocalServer, type LocalServer } from "../src/index.ts";
 import { HARNESS_REFUSALS } from "../src/errors.ts";
 
 const HOST_KEY = `ukh_${"a".repeat(64)}`;
-const closing: (() => Promise<void>)[] = [];
-
-afterEach(async () => {
-  for (const close of closing.splice(0).reverse()) await close();
-});
+const closing = closedAfterEach();
 
 async function started(hostKey: string | undefined = HOST_KEY): Promise<LocalServer> {
   const server = await startLocalServer({ port: 0, hostKey });
@@ -68,7 +65,7 @@ describe("POST /api/token/rotate", () => {
     });
     const { url } = (await minted.json()) as { url: string };
     const opened = await fetch(url, { redirect: "manual" });
-    const cookie = opened.headers.getSetCookie()[0]?.split(";")[0] ?? "";
+    const cookie = cookieOf(opened);
     expect(cookie).toMatch(/^ukt_session_/);
 
     expect((await rotate(server, { cookie })).status).toBe(403);

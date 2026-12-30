@@ -24,7 +24,7 @@ import {
   type CorePorts,
   type Fact,
 } from "@uketsugi/core";
-import { everyoneOf, toolCaller, type ToolCaller } from "@uketsugi/testkit";
+import { everyoneOf, lcg, toolCaller, type ToolCaller } from "@uketsugi/testkit";
 import { expect, test } from "vitest";
 import { sharedWorld, type Shared } from "./sharing-world.ts";
 import { CLIENT, describeUseCases, type World } from "./use-case-world.ts";
@@ -35,11 +35,8 @@ const ROUNDS = Number(process.env.UKT_STRESS_ROUNDS ?? 12);
 const SEED = Number(process.env.UKT_STRESS_SEED ?? 0);
 
 function prng(seed: number): () => number {
-  let state = (seed + SEED * 7919) >>> 0;
-  return () => {
-    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
-    return state / 2 ** 32;
-  };
+  const next = lcg(seed + SEED * 7919);
+  return () => next() / 2 ** 32;
 }
 
 /** A fault in one line: what it said, its database code if it had one, and where in the product it rose. */

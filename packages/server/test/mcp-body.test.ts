@@ -1,18 +1,14 @@
 /** What `/mcp` is sent is counted for what it is: a body above the most a road reads is refused, and a list of calls is not one request. */
 import { TOOLS, type ToolDefinition } from "@uketsugi/contracts";
 import { request as httpRequest } from "node:http";
-import { connectMcp } from "@uketsugi/testkit";
+import { closedAfterEach, connectMcp } from "@uketsugi/testkit";
 import { acceptToken } from "@uketsugi/core";
-import { afterEach, expect, test } from "vitest";
+import { expect, test } from "vitest";
 import { composeServer, openLocalPorts, type MeteredRequest, type Metering } from "../src/index.ts";
 import { MAX_BODY_BYTES } from "../src/body-read.ts";
 
 const TOKEN = "ukt_test_token_for_the_body";
-const closing: (() => Promise<void>)[] = [];
-
-afterEach(async () => {
-  for (const close of closing.splice(0).reverse()) await close();
-});
+const closing = closedAfterEach();
 
 async function served() {
   const requests: MeteredRequest[] = [];

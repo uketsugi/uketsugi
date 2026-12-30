@@ -1,8 +1,8 @@
 /** What an edition that counts requests is asked, on every road, and what a person is answered when it refuses. */
 import { acceptToken, ToolFailure } from "@uketsugi/core";
-import { connectMcp } from "@uketsugi/testkit";
+import { closedAfterEach, connectMcp } from "@uketsugi/testkit";
 import { BLOCK_TEXT } from "@uketsugi/contracts";
-import { afterEach, expect, test } from "vitest";
+import { expect, test } from "vitest";
 import {
   composeServer,
   openLocalPorts,
@@ -12,11 +12,7 @@ import {
 } from "../src/index.ts";
 
 const TOKEN = "ukt_test_token_for_counting";
-const closing: (() => Promise<void>)[] = [];
-
-afterEach(async () => {
-  for (const close of closing.splice(0).reverse()) await close();
-});
+const closing = closedAfterEach();
 
 const NO_CALLS: Pick<Metering, "before" | "after"> = {
   before: () => Promise.resolve(null),

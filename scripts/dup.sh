@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# `pnpm dup`: the three duplication runs (by the letters, by the shape of whole functions, by the shape of whole stretches with their names changed), each against its
+# `pnpm dup`: the duplication runs (by the letters, by the shape of whole functions, by the shape of whole stretches with their names changed, and over the tests), each against its
 # baseline of today's copies. When one stops, what it says first is the copies that are new, not the whole report.
 #
 # The third run is for a whole function copied with only its names changed, and so many of them
@@ -30,4 +30,8 @@ run() { # <what> <jscpd arguments>
 run "by the letters" -c .jscpd.json
 run "by the shape of whole functions" -c .jscpd-shape.json --similarity=0.9 --kind ast --min-nodes 40
 run "by whole stretches with their names changed" -c .jscpd-shape.json --baseline .jscpd-renamed-baseline.json --kind renamed --ignore-identifiers --min-tokens 60
+# The tests and their helpers, at 70 tokens and 5 lines: at the product's own 25 tokens two tests that rightly begin alike
+# are most of what it finds. What this finds is a helper written again in a new test file. `.jscpd-tests.json` lists the
+# test folders; a package that gets one is added there.
+run "over the tests" -c .jscpd-tests.json
 exit $status

@@ -1,7 +1,5 @@
 /** What `ukt doctor` says of the jobs a server holds: those waiting, those it gave up, and a model that did not load. */
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -11,12 +9,13 @@ import {
   EmbedError,
   type CorePorts,
 } from "@uketsugi/core";
-import { connectInfo, hostProof, openLocalPorts } from "@uketsugi/server";
+import { openLocalPorts } from "@uketsugi/server";
 import { toolCaller } from "@uketsugi/testkit";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { doctor, type Finding } from "../src/doctor.ts";
 import { serverModelFindings } from "../src/doctor-jobs.ts";
 import { serve, type Serving } from "../src/serve.ts";
+import { standInUkt } from "./stand-in.ts";
 import { fakeIo } from "./support.ts";
 
 describe("ukt doctor on a server that holds jobs", () => {
@@ -149,45 +148,17 @@ describe("ukt doctor on a server whose embedding model did not load", () => {
     // A real server makes the host secret and the token; a stand-in then answers at its address.
     const first = await serve(fakeIo(), { dataDir, host: "127.0.0.1", port: "0" }, {});
     await first.close();
-    const key = (await readFile(join(dataDir, "host.key"), "utf8")).trim();
-    const stand = createServer((request, response) => {
-      const asked = new URL(request.url ?? "/", "http://stand-in");
-      const url = `http://127.0.0.1:${(stand.address() as AddressInfo).port}`;
-      const answer =
-        asked.pathname === "/api/host-proof"
-          ? { proof: hostProof(key, asked.searchParams.get("challenge") ?? "") }
-          : asked.pathname === "/api/capabilities"
-            ? {
-                edition: "community",
-                contract_version: "0",
-                tools: [],
-                features: { vector: true },
-                model_runners: [],
-                degraded: ["embedder_unavailable"],
-              }
-            : asked.pathname === "/api/projects"
-              ? { projects: [] }
-              : asked.pathname === "/healthz"
-                ? {
-                    jobs: {
-                      waiting: 0,
-                      dead: 0,
-                      deadRecent: 0,
-                      deadEmbeds: 0,
-                      readingsFailed: 0,
-                      lastReadingFailure: null,
-                    },
-                  }
-                : connectInfo(url, null, false);
-      response.setHeader("content-type", "application/json").end(JSON.stringify(answer));
+    const stand = await standInUkt(dataDir, {
+      capabilities: {
+        edition: "community",
+        contract_version: "0",
+        tools: [],
+        features: { vector: true },
+        model_runners: [],
+        degraded: ["embedder_unavailable"],
+      },
     });
-    await new Promise<void>((listening) => stand.listen(0, "127.0.0.1", listening));
     try {
-      const { port } = stand.address() as AddressInfo;
-      await writeFile(
-        join(dataDir, "server.json"),
-        JSON.stringify({ url: `http://127.0.0.1:${port}` }),
-      );
       const report = await doctor(fakeIo(), { dataDir, llm: false }, {});
       const findings = report.data["findings"] as Finding[];
       expect(findings).toContainEqual(
@@ -199,8 +170,7 @@ describe("ukt doctor on a server whose embedding model did not load", () => {
       );
       expect(report.lines.join("\n")).toContain("the server's model did not load");
     } finally {
-      stand.closeAllConnections();
-      await new Promise((closed) => stand.close(closed));
+      await stand.close();
       await rm(root, { recursive: true, force: true });
     }
   });

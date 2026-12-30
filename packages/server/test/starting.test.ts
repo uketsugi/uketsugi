@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, test } from "vitest";
+import { closedAfterEach } from "@uketsugi/testkit";
+import { describe, expect, test } from "vitest";
 import {
   composeServer,
   hostProof,
@@ -11,10 +12,7 @@ import {
  * The server listens before its store is open and answers what it is doing, and the same
  * listener serves once it is. The state is the test's to set, so no case waits on a clock.
  */
-const closing: (() => Promise<void>)[] = [];
-afterEach(async () => {
-  for (const close of closing.splice(0).reverse()) await close();
-});
+const closing = closedAfterEach();
 
 const KEY = "host-key";
 

@@ -1,11 +1,12 @@
 /** What the plugin's script sends a server: the machine and the directory a session started in, where the origin names no project. */
 import { execFileSync, spawn } from "node:child_process";
 import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
-import { createServer, type IncomingHttpHeaders } from "node:http";
+import type { IncomingHttpHeaders } from "node:http";
 import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { hookProject } from "@uketsugi/core";
+import { startFakeServer } from "@uketsugi/testkit";
 import { afterAll, beforeAll, expect, test } from "vitest";
 
 const SCRIPT = fileURLToPath(new URL("../plugins/claude-code/hooks/to-server.sh", import.meta.url));
@@ -30,20 +31,16 @@ async function headersSentFor(
   path = process.env.PATH ?? "",
 ): Promise<IncomingHttpHeaders> {
   const received = Promise.withResolvers<IncomingHttpHeaders>();
-  const listener = createServer((request, response) => {
-    received.resolve(request.headers);
-    request.resume();
-    response.end("{}");
+  const stand = await startFakeServer((heard) => {
+    received.resolve(heard.headers);
+    return {};
   });
-  await new Promise<void>((done) => listener.listen(0, "127.0.0.1", done));
-  const address = listener.address();
-  const port = typeof address === "object" && address !== null ? address.port : 0;
   const child = spawn("sh", [SCRIPT, "Stop"], {
     cwd: root,
     env: {
       PATH: path,
       HOME: root,
-      CLAUDE_PLUGIN_OPTION_URL: `http://127.0.0.1:${port}`,
+      CLAUDE_PLUGIN_OPTION_URL: stand.url,
       CLAUDE_PROJECT_DIR: directory,
     },
     stdio: ["pipe", "ignore", "ignore"],
@@ -53,7 +50,7 @@ async function headersSentFor(
     return await received.promise;
   } finally {
     child.kill();
-    listener.close();
+    await stand.close();
   }
 }
 

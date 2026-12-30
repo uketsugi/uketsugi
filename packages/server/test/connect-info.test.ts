@@ -1,8 +1,8 @@
 /**
  * What the Connect page is given, held by what it must be and not by a recording of it: for plugins
  * from a folder, from a server reached over HTTPS and from one reached over plain HTTP, each where
- * the harness is added with a token and where it is not. The sentences that were measured are held
- * by the rows' own tests below and by `tree.ts`.
+ * the harness is added with a token and where it is not. The sentences that say what was seen of a
+ * harness are held by their bytes in `connect-sentences.test.ts`.
  */
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";

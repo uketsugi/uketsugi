@@ -46,18 +46,27 @@ export function fakeUuid(seed: number, n: number): string {
   return `${time.slice(0, 8)}-${time.slice(8)}-7000-8000-${tail}`;
 }
 
+/** A source of numbers that repeat from `seed` on: each call is the next 32-bit step of a linear congruential generator. */
+export function lcg(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    return state;
+  };
+}
+
 /**
  * Ids and bytes that repeat from run to run. Ids have the UUIDv7 layout and increase; `seed` keeps
  * two generators in one test from colliding.
  */
 export class FakeIdGen implements IdGen {
   private count = 0;
-  private state: number;
+  private readonly next: () => number;
   private readonly seed: number;
 
   constructor(seed = 1) {
     this.seed = seed;
-    this.state = seed * 2654435761;
+    this.next = lcg(seed * 2654435761);
   }
 
   uuid(): string {
@@ -66,10 +75,7 @@ export class FakeIdGen implements IdGen {
   }
 
   bytes(length: number): Uint8Array {
-    return Uint8Array.from({ length }, () => {
-      this.state = (Math.imul(this.state, 1664525) + 1013904223) >>> 0;
-      return this.state >>> 24;
-    });
+    return Uint8Array.from({ length }, () => this.next() >>> 24);
   }
 }
 

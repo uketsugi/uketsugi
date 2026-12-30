@@ -1,16 +1,12 @@
 /** What an edition's metering is asked at a tool call, and that a server given none serves as always. */
 import { acceptToken, ToolFailure } from "@uketsugi/core";
-import { connectMcp } from "@uketsugi/testkit";
-import { afterEach, expect, test } from "vitest";
+import { closedAfterEach, connectMcp } from "@uketsugi/testkit";
+import { expect, test } from "vitest";
 import { composeServer, openLocalPorts, type Metering, type UketsugiServer } from "../src/index.ts";
 
 const TOKEN = "ukt_test_token_for_metering";
 const PROJECT = "github.com/acme/api";
-const closing: (() => Promise<void>)[] = [];
-
-afterEach(async () => {
-  for (const close of closing.splice(0).reverse()) await close();
-});
+const closing = closedAfterEach();
 
 async function served(metering?: Metering) {
   const local = await openLocalPorts({});

@@ -6,7 +6,6 @@
 import { execFile, spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { createServer, type IncomingMessage } from "node:http";
 import { createServer as createNetServer, type AddressInfo, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -14,6 +13,7 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { BLOCK_TEXT, SERVER_NAME } from "@uketsugi/contracts";
 import { acceptToken } from "@uketsugi/core";
+import { startFakeServer, type FakeServer, type Heard } from "@uketsugi/testkit";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { generatedRule } from "../scripts/generate-plugins.ts";
 import { PLUGIN_NAME } from "../src/connect.ts";
@@ -97,26 +97,13 @@ describe("the plugins' files", () => {
 });
 
 describe("the script a hook runs", () => {
-  interface Received {
-    readonly path: string;
-    readonly headers: IncomingMessage["headers"];
-    readonly body: string;
-  }
-  const received: Received[] = [];
   let answer = { status: 200, body: "{}" };
+  const current = () => answer;
+  let stand: FakeServer;
+  let received: Heard[] = [];
   let url = "";
   let work = "";
   let home = "";
-  const listener = createServer((request, response) => {
-    const chunks: Buffer[] = [];
-    request.on("data", (chunk: Buffer) => chunks.push(chunk));
-    request.on("end", () => {
-      const body = Buffer.concat(chunks).toString("utf8");
-      received.push({ path: request.url ?? "", headers: request.headers, body });
-      response.writeHead(answer.status, { "content-type": "application/json" });
-      response.end(answer.body);
-    });
-  });
 
   /**
    * Runs the script as Claude Code runs a hook: its input on standard input, the plugin's options
@@ -175,12 +162,12 @@ describe("the script a hook runs", () => {
     home = join(work, "home");
     await mkdir(home);
     await writeFile(join(home, ".curlrc"), '--include\n-w "status %{http_code}"\n');
-    await new Promise<void>((resolve) => listener.listen(0, "127.0.0.1", resolve));
-    url = `http://127.0.0.1:${(listener.address() as AddressInfo).port}`;
+    stand = await startFakeServer(current);
+    ({ url, received } = stand);
   });
 
   afterAll(async () => {
-    await new Promise((resolve) => listener.close(resolve));
+    await stand.close();
     await rm(work, { recursive: true, force: true });
   });
 
@@ -303,12 +290,11 @@ describe("the script a hook runs", () => {
     const before = received.length;
     // The server's answer changes under the script: three 503s, then the context.
     answer = { status: 503, body: '{"error":{"code":"unavailable"}}' };
-    const opening = (): void => {
-      if (received.length - before >= 3) answer = { status: 200, body: context("The block.") };
-    };
-    listener.on("request", opening);
+    stand.answerWith(() =>
+      received.length - before > 3 ? { body: context("The block.") } : answer,
+    );
     const out = (await hook("{}", start)).out;
-    listener.off("request", opening);
+    stand.answerWith(current);
     // The block and the brief arrive as the server gave them, beside one line that says the
     // harness may have given up on the server's tools while this waited.
     const printed = JSON.parse(out) as { systemMessage: string; hookSpecificOutput: object };

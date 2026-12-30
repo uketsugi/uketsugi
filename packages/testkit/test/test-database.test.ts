@@ -5,14 +5,13 @@
  */
 import pg from "pg";
 import { expect, test } from "vitest";
-import { createTestDatabase, eventually, onTestServer, TEST_POSTGRES_URL } from "../src/index.ts";
-
-const sessionsOn = async (name: string): Promise<number> => {
-  const [row] = (await onTestServer(
-    `SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = '${name}'`,
-  )) as { n: number }[];
-  return row?.n ?? 0;
-};
+import {
+  createTestDatabase,
+  eventually,
+  onTestServer,
+  sessionsOn,
+  TEST_POSTGRES_URL,
+} from "../src/index.ts";
 
 test.runIf(TEST_POSTGRES_URL !== "")(
   "a drop asked for while the server still holds a session whose client has gone waits for it, then drops",

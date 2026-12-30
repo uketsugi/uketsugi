@@ -4,15 +4,13 @@
  */
 import { type MessageList } from "@uketsugi/contracts";
 import { acceptToken } from "@uketsugi/core";
-import { afterEach, expect, test } from "vitest";
+import { closedAfterEach } from "@uketsugi/testkit";
+import { expect, test } from "vitest";
 import { composeServer, openLocalPorts, type Edition } from "../src/index.ts";
 import { HARNESS_REFUSALS } from "../src/errors.ts";
 
 const TOKEN = "ukt_test_token_for_messages";
-const closing: (() => Promise<void>)[] = [];
-afterEach(async () => {
-  for (const close of closing.splice(0).reverse()) await close();
-});
+const closing = closedAfterEach();
 
 const NOTE: MessageList = [
   { id: "payment-late", weight: "act", line: "A line.", link: { says: "See", to: "/plan" } },

@@ -1,7 +1,7 @@
 /** What an edition has to say to a person: under the answer by the plugin's hook, else on the session's first answer, and to nobody who is not there. */
 import { acceptToken, ToolFailure } from "@uketsugi/core";
-import { connectMcp } from "@uketsugi/testkit";
-import { afterEach, expect, test } from "vitest";
+import { closedAfterEach, connectMcp } from "@uketsugi/testkit";
+import { expect, test } from "vitest";
 import { composeServer, openLocalPorts, type Edition, type Listener } from "../src/index.ts";
 import { CLAUDE_CODE_TELLING } from "../src/telling.ts";
 
@@ -10,10 +10,7 @@ const PROJECT = "github.com/acme/billing-service";
 // As Claude Code 2.1.358 sent them (handoff: customer-messages/evidence/hook-user-agent.txt).
 const TERMINAL = "claude-code/2.1.358 (cli)";
 const PRINT = "claude-code/2.1.358 (sdk-cli)";
-const closing: (() => Promise<void>)[] = [];
-afterEach(async () => {
-  for (const close of closing.splice(0).reverse()) await close();
-});
+const closing = closedAfterEach();
 
 /** A server whose edition always has something to say to an attended session, after `takes` ms. */
 async function served(takes = 0, edition: Partial<Edition> = {}) {

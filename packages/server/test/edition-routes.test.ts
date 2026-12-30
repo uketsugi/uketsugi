@@ -4,9 +4,9 @@
  */
 import type { CapabilityDescriptor, ConnectInfo } from "@uketsugi/contracts";
 import { acceptToken, ToolFailure } from "@uketsugi/core";
-import { eventually } from "@uketsugi/testkit";
+import { closedAfterEach, cookieOf, eventually } from "@uketsugi/testkit";
 import { Hono } from "hono";
-import { afterEach, describe, expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 import {
   composeServer,
   navigates,
@@ -19,11 +19,7 @@ import { connectInfo, withoutToken } from "../src/connect.ts";
 import { HARNESS_REFUSALS } from "../src/errors.ts";
 
 const TOKEN = "ukt_test_token_for_the_edition";
-const closing: (() => Promise<void>)[] = [];
-
-afterEach(async () => {
-  for (const close of closing.splice(0).reverse()) await close();
-});
+const closing = closedAfterEach();
 
 async function composed(edition: Omit<Edition, "name" | "refusals">, requireToken = true) {
   const local = await openLocalPorts({ requireToken });
@@ -76,8 +72,12 @@ describe("a session for a person the edition verified", () => {
         }),
     });
     const opened = await get(server, "/auth/in");
-    const cookie = opened.headers.getSetCookie()[0]?.split(";")[0] ?? "";
+    const cookie = cookieOf(opened);
     expect(cookie).toMatch(/^ukt_session_/);
+    // A page's script cannot read it, and another site's request does not carry it.
+    const set = opened.headers.getSetCookie()[0] ?? "";
+    expect(set).toMatch(/; HttpOnly/i);
+    expect(set).toMatch(/; SameSite=Strict/i);
     const session = await server.fetch(
       new Request("http://127.0.0.1/api/session", { headers: { host: "127.0.0.1", cookie } }),
     );
@@ -101,7 +101,7 @@ describe("a session for a person the edition verified", () => {
           return c.text("in");
         }),
     });
-    const cookie = (await get(server, "/auth/in")).headers.getSetCookie()[0]?.split(";")[0] ?? "";
+    const cookie = cookieOf(await get(server, "/auth/in"));
     const session = await server.fetch(
       new Request("http://127.0.0.1/api/session", { headers: { host: "127.0.0.1", cookie } }),
     );

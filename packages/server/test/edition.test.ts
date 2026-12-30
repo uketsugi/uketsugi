@@ -5,7 +5,8 @@
 import { randomUUID } from "node:crypto";
 import type { CapabilityDescriptor } from "@uketsugi/contracts";
 import { ToolFailure } from "@uketsugi/core";
-import { afterEach, describe, expect, test } from "vitest";
+import { closedAfterEach } from "@uketsugi/testkit";
+import { describe, expect, test } from "vitest";
 import {
   composeServer,
   openLocalPorts,
@@ -14,11 +15,7 @@ import {
   type UketsugiServer,
 } from "../src/index.ts";
 
-const closing: (() => Promise<void>)[] = [];
-
-afterEach(async () => {
-  for (const close of closing.splice(0).reverse()) await close();
-});
+const closing = closedAfterEach();
 
 /** The person the store has under the local owner's subject, made now from this seed if none was there. */
 async function ownerFound(ports: Awaited<ReturnType<typeof openPorts>>["ports"]) {

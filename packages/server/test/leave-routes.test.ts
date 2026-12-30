@@ -5,16 +5,12 @@
  */
 import { API_CSRF_HEADER, type DashboardSession } from "@uketsugi/contracts";
 import { makeInvitation, type Caller } from "@uketsugi/core";
-import { joinedBy } from "@uketsugi/testkit";
-import { Hono } from "hono";
-import { afterEach, describe, expect, test } from "vitest";
-import { composeServer, openLocalPorts, type Edition } from "../src/index.ts";
-import { HARNESS_REFUSALS } from "../src/errors.ts";
+import { closedAfterEach, cookieOf, joinedBy } from "@uketsugi/testkit";
+import { describe, expect, test } from "vitest";
+import { openLocalPorts } from "../src/index.ts";
+import { signedInServer } from "./support/signed-in.ts";
 
-const closing: (() => Promise<void>)[] = [];
-afterEach(async () => {
-  for (const close of closing.splice(0).reverse()) await close();
-});
+const closing = closedAfterEach();
 
 async function opened(hosted: boolean) {
   const local = await openLocalPorts({ requireToken: true });
@@ -28,33 +24,12 @@ async function opened(hosted: boolean) {
     ["ann", local.owner],
     ["bob", bob],
   ]);
-  const edition: Edition = {
-    name: "hosted",
-    refusals: HARNESS_REFUSALS,
-    ...(hosted ? { joinLink: (code: string) => `https://example.test/join/${code}` } : {}),
-    routes: (host) =>
-      new Hono().get("/auth/in/:who", (c) => {
-        host.openSession(c, people.get(c.req.param("who")) as Caller);
-        return c.text("in");
-      }),
-  };
-  const server = composeServer({ ports: local.ports, edition });
-  closing.push(() => server.close());
-  const ask = (path: string, init: RequestInit = {}) =>
-    server.fetch(
-      new Request(`http://127.0.0.1${path}`, {
-        ...init,
-        headers: { host: "127.0.0.1", origin: "http://127.0.0.1", ...init.headers },
-      }),
-    );
-  /** A browser that signed in as `who`: its cookie and the value its changing requests send. */
-  const browser = async (who: string) => {
-    const cookie = (await ask(`/auth/in/${who}`)).headers.getSetCookie()[0]?.split(";")[0] ?? "";
-    const { csrf } = (await (
-      await ask("/api/session", { headers: { cookie } })
-    ).json()) as DashboardSession;
-    return { cookie, csrf };
-  };
+  const { ask, browser } = signedInServer(
+    local.ports,
+    people,
+    closing,
+    hosted ? { joinLink: (code: string) => `https://example.test/join/${code}` } : {},
+  );
   const leave = (b: { cookie: string; csrf: string }) =>
     ask("/api/team/leave", {
       method: "POST",
@@ -77,7 +52,7 @@ describe("POST /api/team/leave", () => {
     const response = await s.leave(pressed);
     expect(response.status).toBe(204);
     // The old value is cleared and the new one set, in that order: a browser keeps the last.
-    const fresh = response.headers.getSetCookie().at(-1)?.split(";")[0] ?? "";
+    const fresh = cookieOf(response, -1);
     expect(fresh).toMatch(/^ukt_session_/);
     expect(fresh).not.toBe(pressed.cookie);
 
@@ -96,6 +71,18 @@ describe("POST /api/team/leave", () => {
     // And a browser that did not press it has to sign in again.
     const elsewhere = await s.ask("/api/groups", { headers: { cookie: other.cookie } });
     expect(elsewhere.status).toBe(401);
+  });
+
+  test("a change that carries the session's value but names no page it was made from is refused", async () => {
+    const s = await opened(true);
+    const b = await s.browser("bob");
+    const out = (origin: string) =>
+      s.ask("/api/session", {
+        method: "DELETE",
+        headers: { cookie: b.cookie, [API_CSRF_HEADER]: b.csrf, origin },
+      });
+    expect((await out("")).status).toBe(403);
+    expect((await out("http://127.0.0.1")).status).toBe(204);
   });
 
   test("is refused to the administrator, who must hand the team over first, and changes nothing", async () => {

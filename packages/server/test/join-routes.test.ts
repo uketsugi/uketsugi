@@ -14,19 +14,15 @@ import {
   type JoinResult,
 } from "@uketsugi/contracts";
 import { createApp, listFacts, makeInvitation, principalSeed, type Caller } from "@uketsugi/core";
-import { joinedBy } from "@uketsugi/testkit";
-import { Hono } from "hono";
-import { afterEach, describe, expect, test } from "vitest";
+import { closedAfterEach, cookieOf, joinedBy } from "@uketsugi/testkit";
+import { describe, expect, test } from "vitest";
 import { apiRoutes } from "../src/api.ts";
 import { createSignIn } from "../src/auth.ts";
-import { HARNESS_REFUSALS } from "../src/errors.ts";
-import { composeServer, openLocalPorts, type Edition } from "../src/index.ts";
+import { openLocalPorts } from "../src/index.ts";
+import { signedInServer } from "./support/signed-in.ts";
 import { createToolUses } from "../src/tool-uses.ts";
 
-const closing: (() => Promise<void>)[] = [];
-afterEach(async () => {
-  for (const close of closing.splice(0).reverse()) await close();
-});
+const closing = closedAfterEach();
 
 const MARKER = "DANSECRETMARKER";
 const REPO = "github.com/dan/private-repo";
@@ -74,32 +70,12 @@ async function opened(hosted: boolean) {
     ["dan", dan],
     ["eve", eve],
   ]);
-  const edition: Edition = {
-    name: "hosted",
-    refusals: HARNESS_REFUSALS,
-    ...(hosted ? { joinLink: (code: string) => `https://example.test/join/${code}` } : {}),
-    routes: (host) =>
-      new Hono().get("/auth/in/:who", (c) => {
-        host.openSession(c, people.get(c.req.param("who")) as Caller);
-        return c.text("in");
-      }),
-  };
-  const server = composeServer({ ports, edition });
-  closing.push(() => server.close());
-  const ask = (path: string, init: RequestInit = {}) =>
-    server.fetch(
-      new Request(`http://127.0.0.1${path}`, {
-        ...init,
-        headers: { host: "127.0.0.1", origin: "http://127.0.0.1", ...init.headers },
-      }),
-    );
-  const browser = async (who: string) => {
-    const cookie = (await ask(`/auth/in/${who}`)).headers.getSetCookie()[0]?.split(";")[0] ?? "";
-    const { csrf } = (await (
-      await ask("/api/session", { headers: { cookie } })
-    ).json()) as DashboardSession;
-    return { cookie, csrf };
-  };
+  const { ask, browser, edition } = signedInServer(
+    ports,
+    people,
+    closing,
+    hosted ? { joinLink: (code: string) => `https://example.test/join/${code}` } : {},
+  );
   const post = (
     path: string,
     b: { cookie: string; csrf: string },
@@ -170,7 +146,7 @@ describe("POST /api/team/join", () => {
     const response = await s.press(pressed, s.secret, "dan");
     expect(response.status).toBe(200);
     expect((await response.json()) as JoinResult).toEqual({ already: false });
-    const fresh = response.headers.getSetCookie().at(-1)?.split(";")[0] ?? "";
+    const fresh = cookieOf(response, -1);
     expect(fresh).toMatch(/^ukt_session_/);
     expect(fresh).not.toBe(pressed.cookie);
     expect(await s.inTeam("dan")).toBe(true);

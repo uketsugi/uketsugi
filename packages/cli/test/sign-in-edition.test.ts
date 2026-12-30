@@ -3,14 +3,12 @@
  * and `doctor` say what is true of it, and its refusal of `/mcp` to a caller with no sign-in is
  * its ordinary answer, not a fault.
  */
-import { readFile, writeFile } from "node:fs/promises";
-import { createServer } from "node:http";
-import { join } from "node:path";
-import { connectInfo, hostProof, withoutToken } from "@uketsugi/server";
+import { connectInfo, withoutToken } from "@uketsugi/server";
 import { afterEach, expect, test } from "vitest";
 import { doctor } from "../src/doctor.ts";
 import { setup } from "../src/setup.ts";
 import { account } from "./machine.ts";
+import { standInUkt } from "./stand-in.ts";
 import { fakeIo } from "./support.ts";
 
 const NO_TOKEN = "hosted: your harness signs in by itself, so there is no token to paste";
@@ -20,58 +18,31 @@ afterEach(async () => {
   await Promise.all(closing.splice(0).map((close) => close()));
 });
 
-/** The answers of a sign-in edition's server at the data directory's address; `/mcp` wants a sign-in. */
-async function signInServer(dataDir: string, origin: string, port: number): Promise<void> {
-  const refusal = {
-    error: { what: "Sign in.", meaning: "Your harness signs in.", next: "Sign in." },
-  };
-  const listener = createServer((request, response) => {
-    const asked = new URL(request.url ?? "/", origin);
-    void readFile(join(dataDir, "host.key"), "utf8").then((key) => {
-      const answers: Record<string, unknown> = {
-        "/api/host-proof": {
-          proof: hostProof(key.trim(), asked.searchParams.get("challenge") ?? ""),
-        },
-        "/api/capabilities": {
-          edition: "hosted",
-          contract_version: "0",
-          tools: [],
-          features: {},
-          degraded: [],
-          dashboard: { sign_in: ["Sign in."], key_form: false, no_token: NO_TOKEN },
-        },
-        "/api/connect": withoutToken(connectInfo(origin, null, false)),
-        "/api/projects": { projects: [] },
-        "/healthz": {
-          jobs: {
-            waiting: 0,
-            dead: 0,
-            deadRecent: 0,
-            deadEmbeds: 0,
-            readingsFailed: 0,
-            lastReadingFailure: null,
-          },
-        },
-      };
-      const known = asked.pathname in answers;
-      response
-        .writeHead(known ? 200 : 401, { "content-type": "application/json" })
-        .end(JSON.stringify(known ? answers[asked.pathname] : refusal));
-    });
+/** The server of a sign-in edition: it wants a sign-in at `/mcp`, and says so in a refusal. */
+const signInServer = (dataDir: string, origin: string) =>
+  standInUkt(dataDir, {
+    port: Number(new URL(origin).port),
+    capabilities: {
+      edition: "hosted",
+      contract_version: "0",
+      tools: [],
+      features: {},
+      degraded: [],
+      dashboard: { sign_in: ["Sign in."], key_form: false, no_token: NO_TOKEN },
+    },
+    connect: (url) => withoutToken(connectInfo(url, null, false)),
+    otherwise: {
+      status: 401,
+      body: { error: { what: "Sign in.", meaning: "Your harness signs in.", next: "Sign in." } },
+    },
   });
-  await new Promise<void>((listening) => listener.listen(port, "127.0.0.1", listening));
-  await writeFile(join(dataDir, "server.json"), JSON.stringify({ url: origin }));
-  closing.push(async () => {
-    listener.closeAllConnections();
-    await new Promise((closed) => listener.close(closed));
-  });
-}
 
 async function theirAccount() {
   const made = await account();
   await setup(made.io(), { ...made.options, service: false }, made.env);
   await made.free();
-  await signInServer(made.dataDir, made.origin, Number(new URL(made.origin).port));
+  const stand = await signInServer(made.dataDir, made.origin);
+  closing.push(() => stand.close());
   return made;
 }
 

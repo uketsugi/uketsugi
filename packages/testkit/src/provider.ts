@@ -3,8 +3,7 @@
  * answers what a test tells it to. The model runner is tested against it, in each provider's own
  * API shape, so no key is used and no request leaves the machine.
  */
-import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
+import { startFakeServer } from "./fake-server.ts";
 
 /** A request as the stand-in received it. */
 export interface ProviderRequest {
@@ -27,30 +26,25 @@ export interface FakeProvider {
 export async function startFakeProvider(): Promise<FakeProvider> {
   const received: ProviderRequest[] = [];
   let answer: Parameters<FakeProvider["answerWith"]>[0] = () => ({ status: 500, body: {} });
-  const server = createServer((request, response) => {
-    const chunks: Buffer[] = [];
-    request.on("data", (chunk: Buffer) => chunks.push(chunk));
-    request.on("end", () => {
-      const body = JSON.parse(Buffer.concat(chunks).toString("utf8")) as Record<string, unknown>;
-      const asked = { path: request.url ?? "", headers: request.headers, body };
-      received.push(asked);
-      const { status = 200, body: said } = answer(asked);
-      response.writeHead(status, { "content-type": "application/json" });
-      response.end(JSON.stringify(said));
-    });
+  const server = await startFakeServer((heard) => {
+    let body: Record<string, unknown>;
+    try {
+      body = JSON.parse(heard.body) as Record<string, unknown>;
+    } catch {
+      // A body that is not JSON is the caller's fault: say so at once, as a provider does.
+      return { status: 400, body: { error: { message: "the body is not JSON" } } };
+    }
+    const asked = { path: heard.path, headers: heard.headers, body };
+    received.push(asked);
+    return answer(asked);
   });
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   return {
-    url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
+    url: server.url,
     received,
     answerWith(next) {
       answer = next;
     },
-    close: () =>
-      new Promise((resolve) => {
-        server.closeAllConnections();
-        server.close(() => resolve());
-      }),
+    close: () => server.close(),
   };
 }
 

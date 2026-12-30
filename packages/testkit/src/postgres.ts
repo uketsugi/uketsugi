@@ -28,6 +28,14 @@ export async function onTestServer(statement: string, database?: string): Promis
   }
 }
 
+/** How many sessions are on the database `name` of the test server. */
+export async function sessionsOn(name: string): Promise<number> {
+  const [row] = (await onTestServer(
+    `SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = '${name}'`,
+  )) as { n: number }[];
+  return row?.n ?? 0;
+}
+
 /** A database on the test server that a test has to itself. */
 export interface TestDatabase {
   readonly name: string;
@@ -49,10 +57,8 @@ export async function createTestDatabase(): Promise<TestDatabase> {
     // no session left, and drop only then. A session that never ends is a store that was not
     // closed: the wait names it, where a forced drop would hide it.
     await eventually(async () => {
-      const rows = (await onTestServer(
-        `SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = '${name}'`,
-      )) as { n: number }[];
-      if ((rows[0]?.n ?? 0) > 0) throw new Error(`${rows[0]?.n} sessions are still on ${name}`);
+      const sessions = await sessionsOn(name);
+      if (sessions > 0) throw new Error(`${sessions} sessions are still on ${name}`);
     });
     await onTestServer(`DROP DATABASE ${name}`);
   };

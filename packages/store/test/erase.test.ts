@@ -1,15 +1,15 @@
 /** What an erased account's row holds: a hash of its subject and a name that names nobody. */
 import { newSession } from "@uketsugi/core";
-import { createTestDatabase, fakeUuid, onTestServer, TEST_POSTGRES_URL } from "@uketsugi/testkit";
-import { describe, expect, test } from "vitest";
-import { openServerStore } from "../src/server-postgres.ts";
+import { fakeUuid } from "@uketsugi/testkit";
+import { expect, test } from "vitest";
+import { onEachHost } from "./support/leave-world.ts";
 
 const SUBJECT = "https://issuer.example#a-provider-subject-4417";
 
-describe.runIf(TEST_POSTGRES_URL !== "")("an erased account on a PostgreSQL server", () => {
+/** On both engines: what erasing does is plain SQL, and a machine with no PostgreSQL server holds it too. */
+onEachHost("an erased account", (open) => {
   test("keeps only a hash of the subject, which is still found and refused", async () => {
-    const database = await createTestDatabase();
-    const store = await openServerStore({ connectionString: database.url });
+    const { store, rows } = open();
     const seed = {
       subject: SUBJECT,
       displayName: "a-provider-subject-4417",
@@ -25,27 +25,22 @@ describe.runIf(TEST_POSTGRES_URL !== "")("an erased account on a PostgreSQL serv
       removed: true,
       deleted: true,
     });
-    await store.close();
-    const rows = (await onTestServer("select t::text as r from principals t", database.name)) as {
-      r: string;
-    }[];
-    const text = JSON.stringify(rows);
+    const text = JSON.stringify(await rows("select t::text as r from principals t"));
     expect(text).toContain("erased:");
     expect(text).toContain("deleted account");
     expect(text).not.toContain("4417");
-    await database.drop();
   });
 
   test("takes the account's name off what its sessions cost and leaves the cost in the organization's total", async () => {
-    const database = await createTestDatabase();
-    const store = await openServerStore({ connectionString: database.url });
-    const org = fakeUuid(0, 1);
+    const { store } = open();
+    // Another organization than the first test's: both run on the one host.
+    const org = fakeUuid(0, 101);
     const person = (n: number) => ({
       subject: `https://issuer.example#spender-${n}`,
       displayName: `spender-${n}`,
       orgId: org,
-      principalId: fakeUuid(0, 10 + n),
-      audienceId: fakeUuid(0, 20 + n),
+      principalId: fakeUuid(0, 110 + n),
+      audienceId: fakeUuid(0, 120 + n),
     });
     // The first person of an organization runs it, and an account that runs a team is not erased.
     const [staying, leaving] = [person(1), person(2)];
@@ -76,7 +71,5 @@ describe.runIf(TEST_POSTGRES_URL !== "")("an erased account on a PostgreSQL serv
       organization: 350,
       person: 0,
     });
-    await store.close();
-    await database.drop();
   });
 });

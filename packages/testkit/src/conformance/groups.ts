@@ -18,11 +18,11 @@ export function describeGroupConformance(name: string, harness: StoreHarness): v
     let alice: Caller;
     let carol: Caller;
 
-    /** Adds a person to the organization of `of`. */
-    async function addedTo(of: Caller, subject: string): Promise<Caller> {
+    /** Adds a person to the organization of `of`, named as their subject unless told another. */
+    async function addedTo(of: Caller, subject: string, displayName = subject): Promise<Caller> {
       const seed = {
         subject,
-        displayName: subject,
+        displayName,
         orgId: of.orgId,
         principalId: ids.uuid(),
         audienceId: ids.uuid(),
@@ -40,17 +40,7 @@ export function describeGroupConformance(name: string, harness: StoreHarness): v
       store = opened;
       database = opened.database ?? null;
       alice = await person(store, ids, "test:alice");
-      const seed = {
-        subject: "test:carol",
-        displayName: "carol",
-        orgId: alice.orgId,
-        principalId: ids.uuid(),
-        audienceId: ids.uuid(),
-      };
-      await store.directory.addPerson(seed, ids.uuid(), []);
-      const added = await store.directory.callerOf(alice.orgId, seed.principalId);
-      if (added === null) throw new Error("carol was added");
-      carol = added;
+      carol = await addedTo(alice, "test:carol", "carol");
     });
 
     afterAll(() => store.close());

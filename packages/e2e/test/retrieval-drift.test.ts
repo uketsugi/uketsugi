@@ -4,6 +4,7 @@
  * lands at held-out hit@5 65 to 67, so whether a Mac passes is for its run to say.) No model is
  * needed, the vectors being the recorded ones with noise on them.
  */
+import { lcg } from "@uketsugi/testkit";
 import { describe, expect, test } from "vitest";
 import { judge, withVectors } from "../src/benchmark/drift.ts";
 import { runBenchmark } from "../src/benchmark/run.ts";
@@ -11,11 +12,8 @@ import { loadTeamMemory } from "../src/benchmark/team-memory.ts";
 
 /** Noise of a standard deviation `sigma` on each component, then unit length; the same every run. */
 function noisyVectors(source: (text: string) => Float32Array | undefined, sigma: number) {
-  let state = 12345;
-  const uniform = (): number => {
-    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
-    return (state + 1) / 2 ** 32;
-  };
+  const next = lcg(12345);
+  const uniform = (): number => (next() + 1) / 2 ** 32;
   const made = new Map<string, Float32Array>();
   return (text: string): Float32Array | undefined => {
     const known = made.get(text);

@@ -1,5 +1,16 @@
 /** Test support: fakes for the ports that read the world, an MCP client, a tool caller, a test database, and the conformance suites a port's adapter must pass. */
-export { everyoneOf, FakeClock, FakeEmbedder, FakeIdGen, FakeRunner, fakeUuid } from "./fakes.ts";
+export {
+  everyoneOf,
+  FakeClock,
+  FakeEmbedder,
+  FakeIdGen,
+  FakeRunner,
+  fakeUuid,
+  lcg,
+} from "./fakes.ts";
+export { browserOn, cookieOf, type Ask } from "./browser.ts";
+export { startFakeServer, type Answer, type FakeServer, type Heard } from "./fake-server.ts";
+export { closedAfterEach } from "./closing.ts";
 export { eventually } from "./eventually.ts";
 export { waitingOnHeldUnit } from "./held-unit.ts";
 export { joinedBy } from "./joining.ts";
@@ -17,6 +28,7 @@ export {
 export {
   createTestDatabase,
   onTestServer,
+  sessionsOn,
   TEST_POSTGRES_URL,
   type TestDatabase,
 } from "./postgres.ts";

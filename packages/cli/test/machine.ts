@@ -4,31 +4,19 @@
  * what it was told, and records every command line, so a test can say what ran. Nothing of the
  * real machine is reached.
  */
-import { readFile, rm, writeFile } from "node:fs/promises";
-import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
 import { createServer as createNetServer, type AddressInfo } from "node:net";
 import { join } from "node:path";
-import { connectInfo, hostProof } from "@uketsugi/server";
 import { afterEach } from "vitest";
 import { describe, type Io, type Ran } from "../src/report.ts";
 import { serve } from "../src/serve.ts";
 import type { SetupOptions } from "../src/setup-parts.ts";
 import { LaunchdMachine } from "./launchd-machine.ts";
+import { standInUkt } from "./stand-in.ts";
 import { fakeIo, tempDir, type FakeIoOptions } from "./support.ts";
 
 /** How long `ukt` waits for a program that it was not told to wait longer for. */
 const RUN_WITHIN_MS = 120_000;
-
-/** The job counts a server with nothing to do reports. */
-const NO_JOBS = {
-  waiting: 0,
-  dead: 0,
-  deadRecent: 0,
-  deadEmbeds: 0,
-  readingsWaiting: 0,
-  readingsGivenUp: 0,
-  lastReadingFailure: null,
-};
 
 const ok = (stdout = ""): Ran => ({ code: 0, stdout, stderr: "" });
 const failed = (stderr: string): Ran => ({ code: 1, stdout: "", stderr });
@@ -199,50 +187,6 @@ afterEach(async () => {
 });
 
 /**
- * What set-up needs of a running server, without the store behind it: something at the data
- * directory's address that proves it holds the host's secret, describes what a harness sends,
- * and lists its tools. It leaves the record a server leaves. A test of what the real server
- * does starts the real one (`real`).
- */
-async function standIn(dataDir: string, port: number): Promise<{ close(): Promise<void> }> {
-  const url = `http://127.0.0.1:${port}`;
-  const listener = createServer((request, response) => {
-    const asked = new URL(request.url ?? "/", url);
-    void readFile(join(dataDir, "host.key"), "utf8").then((key) => {
-      const challenge = asked.searchParams.get("challenge") ?? "";
-      const answer =
-        asked.pathname === "/api/host-proof"
-          ? { proof: hostProof(key.trim(), challenge) }
-          : asked.pathname === "/api/capabilities"
-            ? {
-                edition: "personal",
-                contract_version: "1",
-                tools: [{ name: "search_facts" }],
-                features: { vector: false },
-                degraded: [],
-              }
-            : asked.pathname === "/api/projects"
-              ? { projects: [] }
-              : asked.pathname === "/healthz"
-                ? { jobs: NO_JOBS }
-                : asked.pathname === "/api/connect"
-                  ? connectInfo(url, null, false)
-                  : { jsonrpc: "2.0", id: 1, result: { tools: [{ name: "search_facts" }] } };
-      response.setHeader("content-type", "application/json").end(JSON.stringify(answer));
-    });
-  });
-  await new Promise<void>((resolve) => listener.listen(port, "127.0.0.1", resolve));
-  await writeFile(join(dataDir, "server.json"), JSON.stringify({ url }));
-  return {
-    async close() {
-      await rm(join(dataDir, "server.json"), { force: true });
-      listener.closeAllConnections();
-      await new Promise((resolve) => listener.close(resolve));
-    },
-  };
-}
-
-/**
  * A person's account on a machine of the test's own: a home, a data directory in it, a free port,
  * and what the machine has. What its manager starts, or the person "by hand" (`byHand`), is a
  * server that proves it is that data directory's: a stand-in for it, or with `real` the server
@@ -271,7 +215,7 @@ async function accountOn<M extends Machine | LaunchdMachine>(
   const start = async (): Promise<void> => {
     serving = real
       ? await serve(fakeIo(), { dataDir, host: "127.0.0.1", port: String(port) }, {})
-      : await standIn(dataDir, port);
+      : await standInUkt(dataDir, { port });
     servers.push(serving);
   };
   machine.beforeStart = release;

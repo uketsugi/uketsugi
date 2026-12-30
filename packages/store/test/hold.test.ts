@@ -4,18 +4,15 @@
  * here is for an event, never for a time.
  */
 import net from "node:net";
-import { createTestDatabase, eventually, onTestServer, TEST_POSTGRES_URL } from "@uketsugi/testkit";
+import {
+  createTestDatabase,
+  eventually,
+  onTestServer,
+  sessionsOn,
+  TEST_POSTGRES_URL,
+} from "@uketsugi/testkit";
 import { describe, expect, test } from "vitest";
 import { openServerStore } from "../src/index.ts";
-
-const connectionsOn = async (database: string): Promise<number> =>
-  Number(
-    (
-      (await onTestServer(
-        `select count(*)::int as n from pg_stat_activity where datname = '${database}'`,
-      )) as { n: number }[]
-    )[0]?.n,
-  );
 
 /** Lets the event loop turn `times` times: a window of the hold's taking again, with no clock. */
 async function turns(times: number): Promise<void> {
@@ -32,7 +29,7 @@ describe.runIf(TEST_POSTGRES_URL !== "")("a store closed after its connections w
       );
       await turns(waited);
       await store.close();
-      await eventually(async () => expect(await connectionsOn(database.name)).toBe(0));
+      await eventually(async () => expect(await sessionsOn(database.name)).toBe(0));
       await database.drop();
     }
   });

@@ -5,8 +5,8 @@
  */
 import { type ClaudeCodeHookOutput } from "@uketsugi/contracts";
 import { acceptToken, ToolFailure } from "@uketsugi/core";
-import { connectMcp, type McpTestClient } from "@uketsugi/testkit";
-import { afterEach, describe, expect, test } from "vitest";
+import { closedAfterEach, connectMcp, type McpTestClient } from "@uketsugi/testkit";
+import { describe, expect, test } from "vitest";
 import {
   composeServer,
   openLocalPorts,
@@ -18,11 +18,7 @@ import {
 const TOKEN = "ukt_test_token_for_the_hook_tool";
 const PROJECT = "github.com/acme/billing-service";
 const TOOL_USE = "claudecode/toolUseId";
-const closing: (() => Promise<void>)[] = [];
-
-afterEach(async () => {
-  for (const close of closing.splice(0).reverse()) await close();
-});
+const closing = closedAfterEach();
 
 const turnedAway = () =>
   new ToolFailure("unavailable", { what: "Too many.", meaning: "Slow down.", next: "Wait." });

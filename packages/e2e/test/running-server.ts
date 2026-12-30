@@ -8,9 +8,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { acceptToken, ensureOwner } from "@uketsugi/core";
 import { composeServer, openLocalPorts } from "@uketsugi/server";
-import type { SignInCode } from "@uketsugi/contracts";
 import { connectMcp, FakeClock, type McpTestClient } from "@uketsugi/testkit";
-import { asHost, HOST_KEY, signInOnHost } from "./local-hosts.ts";
+import { asHost, HOST_KEY, signInLinkOn, signInOnHost } from "./local-hosts.ts";
 
 export const TOKEN = "ukt_test_token_for_the_server";
 export const PROJECT = "github.com/acme/billing-service";
@@ -108,10 +107,7 @@ export async function startServer(): Promise<RunningServer> {
         headers: { "content-type": "application/json" },
       }),
     host: asHost(url),
-    async signInLink() {
-      const minted = await asHost(url)("/api/sign-in-codes", { method: "POST" });
-      return ((await minted.json()) as SignInCode).url;
-    },
+    signInLink: () => signInLinkOn(url),
     browser: () => signInOnHost(url),
     async close() {
       await Promise.all(clients.map((client) => client.close()));

@@ -2,9 +2,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createMemoryHistory } from "@tanstack/react-router";
-import { cleanup, configure, render } from "@testing-library/react";
+import { cleanup, render } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
-import { HANG_GUARD_MS } from "@uketsugi/testkit";
 import axe from "axe-core";
 import { http, HttpResponse, type JsonBodyType } from "msw";
 import { setupServer } from "msw/node";
@@ -13,6 +12,7 @@ import { afterAll, afterEach, beforeAll } from "vitest";
 import { App } from "../src/app.tsx";
 import { activity } from "./activity-fixtures.ts";
 import * as fixtures from "./fixtures.ts";
+import { waitWhileBusy } from "./patience.ts";
 
 /** The language the real page declares; a test's document has none of its own. */
 const page = readFileSync(join(import.meta.dirname, "../index.html"), "utf8");
@@ -42,10 +42,8 @@ export const api = setupServer(
 /** Runs the mocked server for a test file. A request no handler answers fails the test. */
 export function mockApi(): void {
   beforeAll(() => {
-    // A query that waits for the page finds it when it is there; a busy machine only makes that
-    // later, so it gives up only at the hang guard.
-    configure({ asyncUtilTimeout: HANG_GUARD_MS });
     api.listen({ onUnhandledFrame: "error" });
+    waitWhileBusy(api);
     document.documentElement.lang = LANGUAGE;
     // jsdom lays nothing out and draws nothing: it cannot scroll, which the router asks of it on
     // every navigation, and it has no canvas, which axe asks for when it measures text.

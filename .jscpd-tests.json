@@ -1,0 +1,24 @@
+{
+  "path": [
+    "packages/cli/test",
+    "packages/contracts/test",
+    "packages/core/test",
+    "packages/e2e/test",
+    "packages/embed/test",
+    "packages/server/test",
+    "packages/store/test",
+    "packages/testkit/test",
+    "packages/web/test",
+    "packages/testkit/src"
+  ],
+  "format": ["typescript", "tsx"],
+  "ignore": ["**/node_modules/**", "**/dist/**", "**/*.d.ts"],
+  "minTokens": 70,
+  "minLines": 5,
+  "mode": "mild",
+  "reporters": ["console"],
+  "noTips": true,
+  "crossFormats": "typescript,tsx",
+  "baseline": ".jscpd-tests-baseline.json",
+  "failOnNewClones": 0
+}

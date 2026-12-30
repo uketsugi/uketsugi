@@ -3,56 +3,18 @@
  * account takes, and the deletion itself, which only an edition that offers it has and only a
  * signed-in person, not an agent's token, may do.
  */
-import {
-  API_CSRF_HEADER,
-  DELETE_ACCOUNT_WORDS,
-  LOCAL_BACKUPS,
-  type DashboardSession,
-} from "@uketsugi/contracts";
+import { API_CSRF_HEADER, DELETE_ACCOUNT_WORDS, LOCAL_BACKUPS } from "@uketsugi/contracts";
 import type { CapabilityDescriptor, MyData } from "@uketsugi/contracts";
-import { acceptToken } from "@uketsugi/core";
-import { Hono } from "hono";
-import { afterEach, describe, expect, test } from "vitest";
-import { composeServer, openLocalPorts, type Edition } from "../src/index.ts";
-import { HARNESS_REFUSALS } from "../src/errors.ts";
+import { closedAfterEach } from "@uketsugi/testkit";
+import { describe, expect, test } from "vitest";
+import { ownerServer } from "./support/signed-in.ts";
 
 const TOKEN = "ukt_test_token_for_personal_data";
 const BACKUPS = "Backups are kept thirty days.";
-const closing: (() => Promise<void>)[] = [];
+const closing = closedAfterEach();
 
-afterEach(async () => {
-  for (const close of closing.splice(0).reverse()) await close();
-});
-
-async function opened(offered: boolean) {
-  const local = await openLocalPorts({ requireToken: true });
-  closing.push(() => local.close());
-  await acceptToken(local.ports, local.owner, TOKEN, "test");
-  const edition: Edition = {
-    name: "hosted",
-    refusals: HARNESS_REFUSALS,
-    routes: (host) =>
-      new Hono().get("/auth/in", (c) => {
-        host.openSession(c, local.owner);
-        return c.text("in");
-      }),
-    ...(offered ? { personalData: { backups: BACKUPS } } : {}),
-  };
-  const server = composeServer({ ports: local.ports, edition });
-  closing.push(() => server.close());
-  const ask = (path: string, init: RequestInit = {}) =>
-    server.fetch(
-      new Request(`http://127.0.0.1${path}`, {
-        ...init,
-        headers: { host: "127.0.0.1", origin: "http://127.0.0.1", ...init.headers },
-      }),
-    );
-  const cookie = (await ask("/auth/in")).headers.getSetCookie()[0]?.split(";")[0] ?? "";
-  const { csrf } = (await (
-    await ask("/api/session", { headers: { cookie } })
-  ).json()) as DashboardSession;
-  return { ask, cookie, csrf, local };
-}
+const opened = (offered: boolean) =>
+  ownerServer(closing, TOKEN, offered ? { personalData: { backups: BACKUPS } } : {});
 
 const asPerson = (cookie: string, csrf: string, body?: unknown): RequestInit => ({
   method: "DELETE",

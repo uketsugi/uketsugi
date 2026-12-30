@@ -5,7 +5,14 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
-import { BLOCK_TEXT, FENCED_BLOCK, promptText, SERVER_NAME } from "../src/index.ts";
+import {
+  BLOCK_TEXT,
+  FENCED_BLOCK,
+  pathPrintedBy,
+  PROJECT_REFUSAL,
+  promptText,
+  SERVER_NAME,
+} from "../src/index.ts";
 
 const BLOCK = `This session uses uketsugi, the shared memory for this project (MCP server \`uketsugi\`).
 Every uketsugi call takes \`project\`: this repository's origin remote as host/owner/name (run \`git remote get-url origin\` once), or, where there is no origin, file:// followed by this machine's name (run \`uname -n\` once) and the absolute path of the directory this session started in.
@@ -43,6 +50,18 @@ describe("the measured texts", () => {
       `${SETUP_HEAD} (~/.gemini/GEMINI.md)${SETUP_TAIL}${FENCED}${FOLLOW}`,
     );
     expect(promptText("setup", null)).toBe(`${SETUP_HEAD}${SETUP_TAIL}${FENCED}${FOLLOW}`);
+  });
+
+  test("a file that is not in one place on every machine is named by the command that prints its path: only the words in the brackets differ", () => {
+    expect(promptText("setup", pathPrintedBy('echo "$HOME/x.md"'))).toBe(
+      `${SETUP_HEAD} (run this command and use the path it prints: echo "$HOME/x.md")${SETUP_TAIL}${FENCED}${FOLLOW}`,
+    );
+  });
+
+  test("a call with no project is refused in these words", () => {
+    expect(PROJECT_REFUSAL).toBe(
+      "project is required. Pass this repository's origin remote as host/owner/name (run: git remote get-url origin). If this directory is not a repository, pass the project named in your instructions.",
+    );
   });
 });
 

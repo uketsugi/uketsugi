@@ -5,9 +5,9 @@
  */
 import { blockWith, BLOCK_TEXT, fenced, type ConnectInfo } from "@uketsugi/contracts";
 import { acceptToken, ToolFailure } from "@uketsugi/core";
-import { connectMcp } from "@uketsugi/testkit";
+import { closedAfterEach, connectMcp } from "@uketsugi/testkit";
 import { strFromU8, unzipSync } from "fflate";
-import { afterEach, expect, test } from "vitest";
+import { expect, test } from "vitest";
 import { composeServer, openLocalPorts, type Edition } from "../src/index.ts";
 
 const TOKEN = "ukt_test_token_for_the_edition_block";
@@ -18,10 +18,7 @@ const WORDS = {
   key_form: false as const,
   no_token: "hosted: no token to paste",
 };
-const closing: (() => Promise<void>)[] = [];
-afterEach(async () => {
-  for (const close of closing.splice(0).reverse()) await close();
-});
+const closing = closedAfterEach();
 
 async function served(edition: Partial<Edition>) {
   const local = await openLocalPorts({});

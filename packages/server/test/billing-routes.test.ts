@@ -3,59 +3,20 @@
  * person's browser session and never to an agent's token, and the capability descriptor saying
  * whether it has them. The open edition has none, and the path is not found there.
  */
-import {
-  API_CSRF_HEADER,
-  type CapabilityDescriptor,
-  type DashboardSession,
-} from "@uketsugi/contracts";
-import { acceptToken } from "@uketsugi/core";
+import { API_CSRF_HEADER, type CapabilityDescriptor } from "@uketsugi/contracts";
 import { Hono } from "hono";
-import { afterEach, describe, expect, test } from "vitest";
-import { composeServer, openLocalPorts, type AuthEnv, type Edition } from "../src/index.ts";
-import { HARNESS_REFUSALS } from "../src/errors.ts";
+import { closedAfterEach } from "@uketsugi/testkit";
+import { describe, expect, test } from "vitest";
+import { type AuthEnv, type Edition } from "../src/index.ts";
+import { ownerServer } from "./support/signed-in.ts";
 
 const TOKEN = "ukt_test_token_for_billing";
-const closing: (() => Promise<void>)[] = [];
+const closing = closedAfterEach();
 
-afterEach(async () => {
-  for (const close of closing.splice(0).reverse()) await close();
-});
-
-async function opened(selling: boolean) {
-  const local = await openLocalPorts({ requireToken: true });
-  closing.push(() => local.close());
-  await acceptToken(local.ports, local.owner, TOKEN, "test");
-  const edition: Edition = {
-    name: "hosted",
-    refusals: HARNESS_REFUSALS,
-    routes: (host) =>
-      new Hono().get("/auth/in", (c) => {
-        host.openSession(c, local.owner);
-        return c.text("in");
-      }),
-    ...(selling
-      ? {
-          billing: ({ inPerson }) =>
-            new Hono<AuthEnv>().get("/", inPerson, (c) =>
-              c.json({ person: c.get("caller").principalId }),
-            ),
-        }
-      : {}),
-  };
-  const server = composeServer({ ports: local.ports, edition });
-  closing.push(() => server.close());
-  const ask = (path: string, init: RequestInit = {}) =>
-    server.fetch(
-      new Request(`http://127.0.0.1${path}`, {
-        ...init,
-        headers: { host: "127.0.0.1", origin: "http://127.0.0.1", ...init.headers },
-      }),
-    );
-  const cookie = (await ask("/auth/in")).headers.getSetCookie()[0]?.split(";")[0] ?? "";
-  const { csrf } = (await (
-    await ask("/api/session", { headers: { cookie } })
-  ).json()) as DashboardSession;
-  return { ask, cookie, csrf, owner: local.owner };
+function opened(selling: boolean) {
+  const billing: Edition["billing"] = ({ inPerson }) =>
+    new Hono<AuthEnv>().get("/", inPerson, (c) => c.json({ person: c.get("caller").principalId }));
+  return ownerServer(closing, TOKEN, selling ? { billing } : {});
 }
 
 describe("an edition's billing routes", () => {

@@ -146,39 +146,20 @@ describe("a remote as git prints it", () => {
   });
 });
 
-/** What `parseProject` was before path projects: every input it accepted is held to its key. */
-function parsedBefore(input: string): ProjectRef | null {
-  const named = /^[a-z0-9][a-z0-9-]*\/[a-z0-9][a-z0-9-]*$/;
-  const repository = /^[a-z0-9._-]+\.[a-z0-9._-]+(\/[a-z0-9._-]+){2}$/;
-  const trimmed = input
-    .trim()
-    .replace(/^[`'"]+|[`'"]+$/g, "")
-    .trim();
-  if (named.test(trimmed)) return { kind: "named", key: trimmed };
-  const key = trimmed
-    .replace(/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//, "")
-    .replace(/^[^@/]+@/, "")
-    .replace(/^([^/:]+):(?!\d+\/)/, "$1/")
-    .replace(/^([^/:]+):\d+\//, "$1/")
-    .replace(/\/+$/, "")
-    .replace(/\.git$/i, "")
-    .toLowerCase();
-  return repository.test(key) ? { kind: "repository", key } : null;
-}
-
-const KEPT = [
-  "github.com/acme/api",
-  "https://github.com/Acme/API.git",
-  "git@github.com:acme/api.git",
-  "ssh://git@github.com:22/acme/api/",
-  "  `gitlab.example.org/team/svc`  ",
-  "http://host.example:8080/a/b",
-  "git://github.com/acme/api",
-  "me/q4-expenses",
-  "scratch/x",
-  "https://user@github.com/acme/api",
-  "github.com/acme/api.GIT",
-  "ssh://git@host.example/a/b.git/",
+/** What `parseProject` accepted before path projects, each with the key it gave then and gives still. */
+const KEPT: [input: string, ref: ProjectRef][] = [
+  ["github.com/acme/api", { kind: "repository", key: "github.com/acme/api" }],
+  ["https://github.com/Acme/API.git", { kind: "repository", key: "github.com/acme/api" }],
+  ["git@github.com:acme/api.git", { kind: "repository", key: "github.com/acme/api" }],
+  ["ssh://git@github.com:22/acme/api/", { kind: "repository", key: "github.com/acme/api" }],
+  ["  `gitlab.example.org/team/svc`  ", { kind: "repository", key: "gitlab.example.org/team/svc" }],
+  ["http://host.example:8080/a/b", { kind: "repository", key: "host.example/a/b" }],
+  ["git://github.com/acme/api", { kind: "repository", key: "github.com/acme/api" }],
+  ["me/q4-expenses", { kind: "named", key: "me/q4-expenses" }],
+  ["scratch/x", { kind: "named", key: "scratch/x" }],
+  ["https://user@github.com/acme/api", { kind: "repository", key: "github.com/acme/api" }],
+  ["github.com/acme/api.GIT", { kind: "repository", key: "github.com/acme/api" }],
+  ["ssh://git@host.example/a/b.git/", { kind: "repository", key: "host.example/a/b" }],
 ];
 const REFUSED = [
   "",
@@ -190,9 +171,8 @@ const REFUSED = [
 ];
 
 describe("what parseProject accepted before path projects", () => {
-  test.each(KEPT)("%s has the key it had", (input) => {
-    expect(parsedBefore(input)).not.toBeNull();
-    expect(parseProject(input)).toEqual(parsedBefore(input));
+  test.each(KEPT)("%s has the key it had", (input, ref) => {
+    expect(parseProject(input)).toEqual(ref);
   });
 
   test.each(REFUSED)("%s is still refused", (input) => {
@@ -200,10 +180,7 @@ describe("what parseProject accepted before path projects", () => {
   });
 
   test("the one input that changes is a file URL whose host has a dot and whose path has two parts", () => {
-    expect(parsedBefore("file://box.local/work/api")).toEqual({
-      kind: "repository",
-      key: "box.local/work/api",
-    });
+    // It was the repository `box.local/work/api`.
     expect(parseProject("file://box.local/work/api")).toEqual({
       kind: "path",
       key: "file://box.local/work/api",
