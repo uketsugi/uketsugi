@@ -10,59 +10,159 @@
  *
  * The order of locks, which no other statement of the store takes in another order: the head of
  * the person's own audience (what every write of theirs takes, and what a write of a session takes
- * shared), then their row, then the heads of groups. Under them it is read that they are still
- * live here, so a second departure by either way out finds that they have left, and a handing
- * over cannot make the one who leaves the administrator. A join (`join-team.ts`) takes the same
- * locks, with the team's live administrator's row beside the person's in one statement ordered by
- * `(org_id, id)`, and the sessions last; it shares `relocate` with the departure.
+ * shared), then their row, then their sessions, then the heads of groups in `inLockOrder` (core).
+ * Under them it is read that they are still live here, so a second departure by either way out
+ * finds that they have left, and a handing over cannot make the one who leaves the administrator.
+ * A join (`join-team.ts`) takes the same locks, with the team's live administrator's row beside the
+ * person's in one statement ordered by `(org_id, id)`, and the heads of both organizations in one
+ * list by id; it shares `relocate` with the departure. An account's deletion takes its heads the
+ * same way (`erase.ts`).
  *
  * Foreign keys are deferred for the transaction: for a moment their rows are in an organization
  * that has not their parent row yet. A table this file forgot fails the commit, never goes
  * unnoticed.
  */
-import type { Leaving } from "@uketsugi/core";
+import { inLockOrder, type Leaving } from "@uketsugi/core";
 import { sql } from "kysely";
 import { groupIdsOf, lockHeads } from "./audiences.ts";
-import type { Db } from "./codec.ts";
+import { live, type Db } from "./codec.ts";
 import { removeIn } from "./erase.ts";
+import { dropIfUnheld, HOLDERS } from "./forget.ts";
 
-/** What a departure does to each table that has an `org_id`. */
+/** What becomes of a person's row in a table: it goes with them, it stays, or it is deleted. */
+export type Effect = "moves" | "stays" | "gone" | "none";
+
+/** The operations of `DEPARTURE`. */
+export type Operation = "leave" | "join" | "project" | "account";
+
+/** What is said of a column for some operations only: for the rest it is left as it was. */
+type ByOperation<T> = Partial<Record<Operation, T>>;
+
+/** One table's line of `DEPARTURE`. */
+export interface Rule {
+  readonly found?: string;
+  readonly emptied?: ByOperation<string>;
+  readonly changes?: ByOperation<readonly string[]>;
+  readonly leave: Effect;
+  readonly join: Effect;
+  readonly project: Effect;
+  readonly account: Effect;
+}
+
+/**
+ * What each operation does to the rows of a person in each table that has an `org_id`: `leave` and
+ * `join` (the person's own rows go to the new organization), deleting a project (`project`) and
+ * deleting an account (`account`). `none` is a row the operation cannot have: a person alone in
+ * their organization is in no group. A test plants a row for a person in every table and runs the
+ * four, so that a table added later is a decision for each and not a row left behind.
+ *
+ * `emptied` is a column an operation sets to null on the row that goes or stays (a choice's group,
+ * a spend's person), and `changes` the columns it rewrites otherwise (a removed person's row, an
+ * ended credential), each for the operations named: the test asks that they are null or changed
+ * there, and that every other column, and these in every other operation, are as they were.
+ *
+ * `found` is how a moving row is found: by its audience (`audiences.id`, or `audience_id`), by
+ * its fact, by the person, by its session, or through the project it names (`projects`, and a
+ * choice for a project, which is about the people of that team).
+ */
 export const DEPARTURE = {
-  // Their private audience and what hangs off it moves, found by `audience_id` (`audiences.id`).
-  audiences: "audience",
-  audience_head: "audience",
-  events: "audience",
-  facts: "audience",
-  tasks: "audience",
-  rulings: "audience",
-  flags: "audience",
-  confirmations: "audience",
-  task_notes: "audience",
-  outbox: "audience",
-  // What hangs off a fact of theirs, found by `fact_id`.
-  fact_idents: "fact",
-  cited_facts: "fact",
-  // Theirs by `principal_id`.
-  sessions: "person",
-  project_names: "person",
-  // The turns of a session of theirs.
-  session_turns: "session",
-  // A repository's choice was about the people of that team and is dropped; a named project's or a
-  // folder's row also holds its name and goes on with no group.
-  project_choices: "choices",
+  audiences: {
+    found: "audience",
+    leave: "moves",
+    join: "moves",
+    project: "stays",
+    account: "stays",
+  },
+  audience_head: {
+    found: "audience",
+    changes: { project: ["last_seq"] },
+    leave: "moves",
+    join: "moves",
+    project: "stays",
+    account: "stays",
+  },
+  events: { found: "audience", leave: "moves", join: "moves", project: "gone", account: "gone" },
+  facts: { found: "audience", leave: "moves", join: "moves", project: "gone", account: "gone" },
+  tasks: { found: "audience", leave: "moves", join: "moves", project: "gone", account: "gone" },
+  rulings: { found: "audience", leave: "moves", join: "moves", project: "gone", account: "gone" },
+  flags: { found: "audience", leave: "moves", join: "moves", project: "gone", account: "gone" },
+  confirmations: {
+    found: "audience",
+    leave: "moves",
+    join: "moves",
+    project: "gone",
+    account: "gone",
+  },
+  task_notes: {
+    found: "audience",
+    leave: "moves",
+    join: "moves",
+    project: "gone",
+    account: "gone",
+  },
+  outbox: { found: "audience", leave: "moves", join: "moves", project: "gone", account: "gone" },
+  fact_idents: { found: "fact", leave: "moves", join: "moves", project: "gone", account: "gone" },
+  cited_facts: { found: "fact", leave: "moves", join: "moves", project: "gone", account: "gone" },
+  sessions: { found: "person", leave: "moves", join: "moves", project: "gone", account: "gone" },
+  project_names: {
+    found: "person",
+    leave: "moves",
+    join: "moves",
+    project: "gone",
+    account: "gone",
+  },
+  session_turns: {
+    found: "session",
+    leave: "moves",
+    join: "moves",
+    project: "gone",
+    account: "gone",
+  },
+  project_choices: {
+    found: "choices",
+    emptied: { leave: "audience_id" },
+    leave: "moves",
+    join: "moves",
+    project: "gone",
+    account: "gone",
+  },
   // Copied where a moved row names the key; the old row goes unless something there still does.
-  projects: "projects",
-  // Stays, with what it holds of them: nothing that is theirs alone.
-  principals: "the old row stays as a removed person's, with a name and no subject",
-  credentials:
-    "ended, as a removal ends them; none are made where people sign in through a provider",
-  audience_members: "their memberships are deleted",
-  invitations: "a team's link, made by someone who is still of the team",
-  model_spend: "what a session cost stays in the organization's total, with no person",
-} as const;
+  projects: { found: "projects", leave: "moves", join: "moves", project: "gone", account: "gone" },
+  // The old row stays as a removed person's, with a name and no subject.
+  principals: {
+    changes: {
+      leave: ["removed_at", "subject"],
+      join: ["removed_at", "subject"],
+      account: ["removed_at", "subject", "display_name"],
+    },
+    leave: "stays",
+    join: "stays",
+    project: "stays",
+    account: "stays",
+  },
+  // Ended, as a removal ends them; none are made where people sign in through a provider.
+  credentials: {
+    changes: { leave: ["revoked_at"], join: ["revoked_at"] },
+    leave: "stays",
+    join: "stays",
+    project: "stays",
+    account: "gone",
+  },
+  audience_members: { leave: "gone", join: "none", project: "stays", account: "gone" },
+  // A team's link, made by someone who is still of the team.
+  invitations: { leave: "stays", join: "stays", project: "stays", account: "stays" },
+  // What a session cost stays in the organization's total, with no person.
+  model_spend: {
+    emptied: { leave: "principal_id", join: "principal_id", account: "principal_id" },
+    leave: "stays",
+    join: "stays",
+    project: "stays",
+    account: "stays",
+  },
+} as const satisfies Record<string, Rule>;
 
 const OF_THE_AUDIENCE = Object.entries(DEPARTURE)
-  .filter(([, rule]) => rule === "audience")
+  .filter(([, rule]) => "found" in rule && rule.found === "audience")
   .map(([table]) => table);
 
 /** The column an audience's rows are found by. */
@@ -109,10 +209,6 @@ interface Held {
   readonly subject: string;
 }
 
-/**
- * Takes the locks, in their order, and reads under them that the person is live here and does not
- * run the organization: the answer when they are not, and otherwise what is theirs to carry.
- */
 /** Locks the head of the person's own audience, and gives its id; undefined when they have none here. */
 export async function holdOwn(db: Db, orgId: string, person: string): Promise<string | undefined> {
   const own = await sql<{ id: string }>`select id from audiences
@@ -164,7 +260,7 @@ async function cutCitations(db: Db, orgId: string, audience: string): Promise<Cu
     join facts f on f.org_id = c.org_id and f.id = c.fact_id
     join facts g on g.org_id = c.org_id and g.id = c.cited_fact
     where c.org_id = ${orgId} and (f.audience_id = ${audience}) <> (g.audience_id = ${audience})
-      and f.status <> 'superseded' and f.claim is not null`.execute(db);
+      and ${live("f")}`.execute(db);
   await sql`delete from cited_facts c using facts f, facts g
     where c.org_id = ${orgId} and f.org_id = ${orgId} and g.org_id = ${orgId}
       and f.id = c.fact_id and g.id = c.cited_fact
@@ -187,13 +283,14 @@ export interface Carried {
  * teammate deleting it as the person comes in waits, and cannot take it from under the moved rows.
  */
 async function carryProjects(db: Db, { from, to, person }: Carried): Promise<string[]> {
-  const named = await sql<{ project: string }>`
-    select project from facts where org_id = ${from} and audience_id = ${person.audience}
-    union select project from tasks where org_id = ${from} and audience_id = ${person.audience}
-    union select project from sessions where org_id = ${from} and principal_id = ${person.id} and project is not null
-    union select project from project_choices where org_id = ${from} and principal_id = ${person.id}
-    union select project from project_names where org_id = ${from} and principal_id = ${person.id}
-    union select name from project_names where org_id = ${from} and principal_id = ${person.id}`.execute(
+  const mine = HOLDERS.map(([table, ownedBy]) =>
+    ownedBy === "audience"
+      ? sql`select project from ${sql.table(table)} where org_id = ${from} and audience_id = ${person.audience}`
+      : sql`select project from ${sql.table(table)} where org_id = ${from} and principal_id = ${person.id}`,
+  );
+  // A name the person's calls still carry is a key the new organization needs as well.
+  const names = sql`select name from project_names where org_id = ${from} and principal_id = ${person.id}`;
+  const named = await sql<{ project: string }>`${sql.join([...mine, names], sql` union `)}`.execute(
     db,
   );
   const keys = named.rows.map((row) => row.project);
@@ -241,18 +338,6 @@ async function carryRows(db: Db, { from, to, person }: Carried): Promise<void> {
     where org_id = ${from} and principal_id = ${person.id}`.execute(db);
 }
 
-/** Drops from the old organization the projects of `keys` that no row there names any more. */
-async function dropUnnamed(db: Db, orgId: string, keys: readonly string[]): Promise<void> {
-  await sql`delete from projects p where p.org_id = ${orgId} and p.key = any(${keys}::text[])
-    and not exists (select 1 from facts where org_id = p.org_id and project = p.key)
-    and not exists (select 1 from tasks where org_id = p.org_id and project = p.key)
-    and not exists (select 1 from sessions where org_id = p.org_id and project = p.key)
-    and not exists (select 1 from project_choices where org_id = p.org_id and project = p.key)
-    and not exists (select 1 from project_names where org_id = p.org_id and project = p.key)`.execute(
-    db,
-  );
-}
-
 /** What `relocate` moves and what it writes of its own. */
 export interface Relocation extends Carried {
   readonly at: Date;
@@ -275,12 +360,9 @@ export async function relocate(
   const { from, to, person, at, id } = move;
   const cuts = await cutCitations(trx, from, person.audience);
   const staying = cuts.filter((cut) => cut.audience !== person.audience);
-  const groups = [
-    ...new Set([
-      ...(await groupIdsOf(trx, from, person.id)),
-      ...staying.map((cut) => cut.audience),
-    ]),
-  ].sort();
+  const groups = inLockOrder(
+    new Set([...(await groupIdsOf(trx, from, person.id)), ...staying.map((cut) => cut.audience)]),
+  );
   await lock(groups);
   await removeIn(trx, from, person.id, at);
   await sql`update principals set subject = ${`left:${from}:${person.id}`}
@@ -288,7 +370,7 @@ export async function relocate(
   await arrive();
   const keys = await carryProjects(trx, move);
   await carryRows(trx, move);
-  await dropUnnamed(trx, from, keys);
+  await dropIfUnheld(trx, from, keys);
   for (const cut of cuts)
     await flagCut(trx, cut.audience === person.audience ? to : from, cut, at, id);
 }

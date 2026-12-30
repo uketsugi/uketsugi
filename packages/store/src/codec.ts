@@ -95,6 +95,14 @@ export function uuidsOf(values: readonly string[]): string[] {
   return values.filter(isUuid);
 }
 
+/**
+ * `any($1::uuid[])`: a list of ids bound as one parameter, so that a person's whole output is not
+ * a parameter for each id, which a statement cannot take past 65,535 of.
+ */
+export function anyUuid(ids: readonly string[]): RawBuilder<string> {
+  return sql<string>`any(${[...ids]}::uuid[])`;
+}
+
 export function toBytes(hex: string): Uint8Array {
   return Buffer.from(hex, "hex");
 }

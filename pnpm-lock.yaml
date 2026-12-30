@@ -242,6 +242,9 @@ importers:
       '@uketsugi/contracts':
         specifier: workspace:*
         version: link:../contracts
+      '@uketsugi/embed':
+        specifier: workspace:*
+        version: link:../embed
       '@uketsugi/testkit':
         specifier: workspace:*
         version: link:../testkit

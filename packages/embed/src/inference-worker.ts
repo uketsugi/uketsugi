@@ -16,8 +16,6 @@ export interface WorkerData {
   readonly modelId: string;
   readonly dtype: string;
   readonly pooling: "cls" | "mean";
-  /** Threads one run may use inside the runtime. */
-  readonly threads: number;
 }
 
 /** What a worker posts: once whether it loaded, then one answer per text. */
@@ -54,7 +52,8 @@ async function load(): Promise<Extractor | null> {
     const extractor = await transformers.pipeline("feature-extraction", data.modelId, {
       dtype: data.dtype,
       device: "cpu",
-      session_options: { intraOpNumThreads: data.threads },
+      // One thread: the recorded vectors were made with one.
+      session_options: { intraOpNumThreads: 1 },
     });
     post({ kind: "ready" });
     return extractor;

@@ -5,7 +5,8 @@ import type { FakeIdGen } from "../fakes.ts";
 
 /** A Store under test: `open` gives a new, empty, migrated store each time. */
 export interface StoreHarness {
-  open(): Promise<Store>;
+  /** `database` is the name of the test server's database the store is on, where it is on one. */
+  open(): Promise<Store & { readonly database?: string }>;
 }
 
 /** The project every sample record is published in. */

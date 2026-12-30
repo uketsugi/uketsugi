@@ -27,6 +27,7 @@
     "@types/proper-lockfile": "4.1.4",
     "@types/write-file-atomic": "4.0.3",
     "@uketsugi/contracts": "workspace:*",
+    "@uketsugi/embed": "workspace:*",
     "@uketsugi/testkit": "workspace:*"
   }
 }

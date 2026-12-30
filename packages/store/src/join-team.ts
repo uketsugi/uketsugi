@@ -6,7 +6,7 @@
  * The locks, in the one order every statement of the store takes them: the head of the person's
  * own audience, then the rows of the two people the join turns on (the person's own and the team's
  * administrator's, in the order of their keys, so that two joins that cross wait for each other
- * and cannot wait for each other's row), then the heads of groups in the order of their ids. Under
+ * and cannot wait for each other's row), then the heads of groups in `inLockOrder`. Under
  * them it is read that the person is live where the caller says, alone, and that the team has an
  * administrator: a link is good only while its team is there. The administrator's row is what an
  * administrator's own joining elsewhere, deletion and handing over change, so a join cannot
@@ -14,8 +14,8 @@
  */
 import type { Joined, Joining } from "@uketsugi/core";
 import { sql } from "kysely";
-import { joinEveryone, lockHeads } from "./audiences.ts";
-import { toBytes, type Db } from "./codec.ts";
+import { joinEveryone, lockHeadsAcross } from "./audiences.ts";
+import { live, toBytes, type Db } from "./codec.ts";
 import { holdOwn, holdSessions, inMove, relocate } from "./move.ts";
 
 interface Row {
@@ -204,8 +204,6 @@ export async function joinIn(db: Db, joining: Joining): Promise<Joined> {
   });
 }
 
-const byId = (a: { id: string }, b: { id: string }) => (a.id < b.id ? -1 : 1);
-
 /** The heads of the person's own groups and of the team's `everyone`, in the order of their ids. */
 async function lockGroupsOf(
   db: Db,
@@ -217,9 +215,7 @@ async function lockGroupsOf(
     where org_id = ${to} and kind = 'group' and name = 'everyone'`.execute(db);
   const ours = groups.map((id) => ({ org: from, id }));
   const theirs = target.rows.map((row) => ({ org: to, id: row.id }));
-  for (const head of [...ours, ...theirs].sort(byId)) {
-    await lockHeads(db, head.org, [head.id]);
-  }
+  await lockHeadsAcross(db, [...ours, ...theirs]);
 }
 
 /** The facts in the organization's groups that a person who has left wrote and that the person can read now. */
@@ -228,7 +224,7 @@ export async function unreadableIn(db: Db, orgId: string, person: string): Promi
     join audiences a on a.org_id = f.org_id and a.id = f.audience_id and a.kind = 'group'
     join audience_members m on m.org_id = a.org_id and m.audience_id = a.id and m.principal_id = ${person}
     join principals p on p.org_id = f.org_id and p.id = f.author
-    where f.org_id = ${orgId} and f.claim is not null and p.removed_at is not null
+    where f.org_id = ${orgId} and ${live("f")} and p.removed_at is not null
       and p.id <> ${person}`.execute(db);
   return counted.rows[0]?.n ?? 0;
 }

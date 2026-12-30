@@ -6,7 +6,7 @@
 import { createHash } from "node:crypto";
 import { MemoryMoved, type ErasedAccount, type LeftTeam } from "@uketsugi/core";
 import { sql, type Kysely } from "kysely";
-import { groupIdsOf, groupRows, lockHeads } from "./audiences.ts";
+import { groupIdsOf, groupRows, lockHeads, lockHeadsAcross } from "./audiences.ts";
 import { endCredentials } from "./credentials.ts";
 import type { Db } from "./codec.ts";
 import type { StoreExtension } from "./extension.ts";
@@ -98,7 +98,11 @@ export async function eraseResidue(
     await db.deleteFrom(table).where("orgId", "=", orgId).where("principalId", "=", id).execute();
   }
   // A project nobody else holds is not left behind to say that it was there.
-  for (const { project } of held) await dropIfUnheld(db, orgId, project);
+  await dropIfUnheld(
+    db,
+    orgId,
+    held.map((row) => row.project),
+  );
   const credentials = await db
     .deleteFrom("credentials")
     .where("orgId", "=", orgId)
@@ -166,17 +170,21 @@ export async function eraseAccountIn(
   // A request that names where the person was, once they have left it, deletes nothing there: it is refused.
   if (await movedOn(trx, orgId, id)) throw new MemoryMoved();
   if (await runsATeam(trx, orgId, id)) return null;
+  // What they wrote in a team they left is deleted under the groups' heads, as any write there is
+  // made, so that a member's write at the same moment waits for it or finds it done. Every head
+  // is taken here, in one list by id as a join takes them: a second deletion of someone who left
+  // the same teams in the other order cannot hold one a first is waiting for.
+  const teams = await leftTeamsIn(trx, id, orgId);
+  const heads = (await groupIdsOf(trx, orgId, id)).map((group) => ({ org: orgId, id: group }));
+  for (const team of teams) {
+    for (const group of await groupRows(trx, team.orgId).execute())
+      heads.push({ org: team.orgId, id: group.id });
+  }
+  await lockHeadsAcross(trx, heads);
   await removeIn(trx, orgId, id, at);
   let erased = await eraseResidue(trx, orgId, id, true);
   await extension?.erasing?.(trx as Kysely<unknown>, orgId, id, subject);
-  for (const left of await leftTeamsIn(trx, id, orgId)) {
-    // What they wrote there is deleted under the groups' heads, as any write there is made, so that
-    // a member's write at the same moment waits for it or finds it done.
-    await lockHeads(
-      trx,
-      left.orgId,
-      (await groupRows(trx, left.orgId).orderBy("id").execute()).map((group) => group.id),
-    );
+  for (const left of teams) {
     const there = await eraseResidue(trx, left.orgId, id, false);
     await extension?.erasing?.(trx as Kysely<unknown>, left.orgId, id, subject);
     erased = {

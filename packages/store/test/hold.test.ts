@@ -23,23 +23,19 @@ async function turns(times: number): Promise<void> {
 }
 
 describe.runIf(TEST_POSTGRES_URL !== "")("a store closed after its connections were cut", () => {
-  test(
-    "leaves no connection, whichever step of taking its hold again the close came at",
-    { timeout: 60_000 },
-    async () => {
-      for (const waited of [0, 1, 2, 3, 5, 8, 13, 21, 34, 55, 89, 144]) {
-        const database = await createTestDatabase();
-        const store = await openServerStore({ connectionString: database.url });
-        await onTestServer(
-          `select pg_terminate_backend(pid) from pg_stat_activity where datname = '${database.name}'`,
-        );
-        await turns(waited);
-        await store.close();
-        await eventually(async () => expect(await connectionsOn(database.name)).toBe(0));
-        await database.drop();
-      }
-    },
-  );
+  test("leaves no connection, whichever step of taking its hold again the close came at", async () => {
+    for (const waited of [0, 1, 2, 3, 5, 8, 13, 21, 34, 55, 89, 144]) {
+      const database = await createTestDatabase();
+      const store = await openServerStore({ connectionString: database.url });
+      await onTestServer(
+        `select pg_terminate_backend(pid) from pg_stat_activity where datname = '${database.name}'`,
+      );
+      await turns(waited);
+      await store.close();
+      await eventually(async () => expect(await connectionsOn(database.name)).toBe(0));
+      await database.drop();
+    }
+  });
 
   test("closes, and leaves nothing connecting, when the database no longer answers", async () => {
     const database = await createTestDatabase();

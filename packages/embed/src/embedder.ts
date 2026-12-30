@@ -14,8 +14,6 @@ import { verifyModel, type ModelCheck } from "./verify.ts";
 
 export interface LocalEmbedderOptions {
   readonly catalog?: Catalog;
-  /** Threads one run may use inside the runtime. The recorded vectors were made with one. */
-  readonly threads?: number;
 }
 
 /** The Embedder of a model directory, with its lifecycle. */
@@ -122,12 +120,10 @@ class WorkerEmbedder implements LocalEmbedder {
   private closed = false;
   private readonly root: string;
   private readonly catalog: Catalog;
-  private readonly threads: number;
 
   constructor(root: string, options: LocalEmbedderOptions) {
     this.root = root;
     this.catalog = options.catalog ?? CATALOG;
-    this.threads = options.threads ?? 1;
     this.model = this.catalog.embedModel;
     this.dims = this.catalog.dims;
   }
@@ -205,7 +201,7 @@ class WorkerEmbedder implements LocalEmbedder {
     const { modelId, dtype, pooling } = this.catalog;
     const data = { entry: at.entry, modelsDir: at.models + sep, modelId, dtype, pooling };
     try {
-      return await startSession({ ...data, threads: this.threads }, onExit);
+      return await startSession(data, onExit);
     } catch (error) {
       throw new EmbedError(`the model did not load: ${describe(error)}`, false, { cause: error });
     }

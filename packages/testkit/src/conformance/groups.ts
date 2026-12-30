@@ -1,6 +1,7 @@
-import type { Caller, Store } from "@uketsugi/core";
+import type { Caller, Store, UnitTarget } from "@uketsugi/core";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { FakeClock, FakeIdGen } from "../fakes.ts";
+import { waitingOnHeldUnit } from "../held-unit.ts";
 import { person, targetOf, type StoreHarness } from "./support.ts";
 
 /**
@@ -13,6 +14,7 @@ export function describeGroupConformance(name: string, harness: StoreHarness): v
     const clock = new FakeClock();
     const ids = new FakeIdGen(12);
     let store: Store;
+    let database: string | null = null;
     let alice: Caller;
     let carol: Caller;
 
@@ -34,7 +36,9 @@ export function describeGroupConformance(name: string, harness: StoreHarness): v
     const asAlice = () => targetOf(alice, clock.now());
 
     beforeAll(async () => {
-      store = await harness.open();
+      const opened = await harness.open();
+      store = opened;
+      database = opened.database ?? null;
       alice = await person(store, ids, "test:alice");
       const seed = {
         subject: "test:carol",
@@ -65,29 +69,64 @@ export function describeGroupConformance(name: string, harness: StoreHarness): v
       await expect(store.unit(asAlice(), (unit) => unit.on(others.id))).resolves.toBeDefined();
     });
 
-    test("a removal waits for a unit that holds the group's head, and a unit after it is refused", async () => {
-      const group = { id: ids.uuid(), name: "removal-race" };
-      await store.directory.createGroup(alice.orgId, group);
-      await store.directory.addMember(alice.orgId, group.id, alice.principalId);
+    /**
+     * A unit of `holder` holds the head of `group` while `queue` starts what must wait for it and
+     * waits until the database says they do (`waiting(2)`: two are). The unit is let go after, and
+     * what was queued is done: its results come back. `queue` returns the promises of what it queued.
+     */
+    async function holdingHead(
+      holder: UnitTarget,
+      group: string,
+      queue: (watching: {
+        store: Store;
+        waiting: (count: number) => Promise<void>;
+      }) => Promise<Promise<unknown>[]>,
+    ): Promise<unknown[]> {
+      const watching = waitingOnHeldUnit(store, database);
       let release: () => void = () => undefined;
       const held = new Promise<void>((resolve) => (release = resolve));
       let inside: () => void = () => undefined;
       const entered = new Promise<void>((resolve) => (inside = resolve));
-      const writing = store.unit(asAlice(), async (unit) => {
-        await unit.on(group.id);
+      const writing = store.unit(holder, async (unit) => {
+        await unit.on(group);
         inside();
         await held;
       });
       await entered;
+      try {
+        const queued = await queue(watching);
+        release();
+        await writing;
+        return await Promise.all(queued);
+      } finally {
+        release();
+      }
+    }
+
+    /** Runs `removal` while a unit holds `group`'s head, and says whether it had gone through by the time the database showed it waiting. */
+    async function removedWhileHeld(
+      holder: UnitTarget,
+      group: string,
+      removal: (store: Store) => Promise<unknown>,
+    ): Promise<boolean> {
       let removed = false;
-      const removal = store.directory
-        .removeMember(alice.orgId, group.id, alice.principalId)
-        .then(() => (removed = true));
-      await new Promise((resolve) => setTimeout(resolve, 300));
-      const early = removed;
-      release();
-      await writing;
-      await removal;
+      let early = false;
+      await holdingHead(holder, group, async (watching) => {
+        const done = removal(watching.store).then(() => (removed = true));
+        await watching.waiting(1);
+        early = removed;
+        return [done];
+      });
+      return early;
+    }
+
+    test("a removal waits for a unit that holds the group's head, and a unit after it is refused", async () => {
+      const group = { id: ids.uuid(), name: "removal-race" };
+      await store.directory.createGroup(alice.orgId, group);
+      await store.directory.addMember(alice.orgId, group.id, alice.principalId);
+      const early = await removedWhileHeld(asAlice(), group.id, (on) =>
+        on.directory.removeMember(alice.orgId, group.id, alice.principalId),
+      );
       expect(early, "the removal went through while a unit held the group's head").toBe(false);
       await expect(store.unit(asAlice(), (unit) => unit.on(group.id))).rejects.toThrow(
         "a unit reaches only the groups its person is a member of",
@@ -100,27 +139,42 @@ export function describeGroupConformance(name: string, harness: StoreHarness): v
       const group = { id: ids.uuid(), name: "person-removal-race" };
       await store.directory.createGroup(leaver.orgId, group);
       await store.directory.addMember(leaver.orgId, group.id, leaver.principalId);
-      let release: () => void = () => undefined;
-      const held = new Promise<void>((resolve) => (release = resolve));
-      let inside: () => void = () => undefined;
-      const entered = new Promise<void>((resolve) => (inside = resolve));
-      const writing = store.unit(targetOf(leaver, clock.now()), async (unit) => {
-        await unit.on(group.id);
-        inside();
-        await held;
-      });
-      await entered;
-      let removed = false;
-      const removal = store.directory
-        .removePerson(leaver.orgId, leaver.principalId, clock.now())
-        .then(() => (removed = true));
-      await new Promise((resolve) => setTimeout(resolve, 300));
-      const early = removed;
-      release();
-      await writing;
-      await removal;
+      const early = await removedWhileHeld(targetOf(leaver, clock.now()), group.id, (on) =>
+        on.directory.removePerson(leaver.orgId, leaver.principalId, clock.now()),
+      );
       expect(early, "the removal went through while a unit held the group's head").toBe(false);
       expect(await store.directory.callerOf(leaver.orgId, leaver.principalId)).toBeNull();
+    });
+
+    test("a unit that waited behind a removal of its person is refused once let through", async () => {
+      const group = { id: ids.uuid(), name: "removal-order" };
+      await store.directory.createGroup(alice.orgId, group);
+      for (const one of [alice, carol])
+        await store.directory.addMember(alice.orgId, group.id, one.principalId);
+      // Carol's unit holds the head; the removal of alice queues behind it, and alice's own unit
+      // behind that. Whether membership is read before the head is held or after it decides which.
+      const [, late] = await holdingHead(
+        targetOf(carol, clock.now()),
+        group.id,
+        async (watching) => {
+          const removal = watching.store.directory.removeMember(
+            alice.orgId,
+            group.id,
+            alice.principalId,
+          );
+          await watching.waiting(1);
+          const writing = store
+            .unit(asAlice(), (unit) => unit.on(group.id))
+            .then(
+              () => "let in",
+              (error: Error) => error.message,
+            );
+          // The embedded store has one connection and no order of locks: nothing more to wait for.
+          if (database !== null) await watching.waiting(2);
+          return [removal, writing];
+        },
+      );
+      expect(late).toBe("a unit reaches only the groups its person is a member of");
     });
 
     test("a hand-over makes one administrator at a time, and is refused, with nothing changed, for a person who is not there or not the administrator", async () => {

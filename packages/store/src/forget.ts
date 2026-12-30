@@ -3,6 +3,10 @@
  * of theirs in it. The rows are deleted, not emptied, so nothing is left to say what was there.
  * What the engine's own files still hold of a deleted row, and what a backup holds, is beyond a
  * statement's reach.
+ *
+ * What a person wrote is deleted without asking what replaced it: a chain of corrections is one
+ * author's (`superseded_by` has no `ON DELETE`, and core makes no chain of two authors), so the
+ * facts that name a deleted one go with it.
  */
 import type {
   AccountHoldings,
@@ -12,7 +16,7 @@ import type {
   UnitTarget,
 } from "@uketsugi/core";
 import { sql } from "kysely";
-import { live, scoped, type Db } from "./codec.ts";
+import { anyUuid, live, scoped, type Db } from "./codec.ts";
 
 /**
  * Deletes what a person holds in a project in the unit's own audience: its facts and tasks with
@@ -49,7 +53,7 @@ export async function forgetProject(
   // Their other names for it go too: a name needs the project it means.
   await sql`delete from project_names
     where org_id = ${orgId} and principal_id = ${person} and project = ${project}`.execute(db);
-  await dropIfUnheld(db, orgId, project);
+  await dropIfUnheld(db, orgId, [project]);
   return {
     facts: facts.length,
     tasks: tasks.length,
@@ -73,22 +77,27 @@ export async function deleteSessions(
   return Number(gone.numDeletedRows);
 }
 
-/** The project's own record, unless a session, a choice or a name of somebody's still names it. */
-export async function dropIfUnheld(db: Db, orgId: string, project: string): Promise<void> {
-  await db
-    .deleteFrom("projects")
-    .where("orgId", "=", orgId)
-    .where("key", "=", project)
-    .where(
-      sql<boolean>`not exists (select 1 from sessions s where s.org_id = ${orgId} and s.project = ${project})`,
-    )
-    .where(
-      sql<boolean>`not exists (select 1 from project_choices c where c.org_id = ${orgId} and c.project = ${project})`,
-    )
-    .where(
-      sql<boolean>`not exists (select 1 from project_names n where n.org_id = ${orgId} and n.project = ${project})`,
-    )
-    .execute();
+/**
+ * What holds a project's record, and how a person's rows of it are found: the tables whose `project`
+ * column names a project, and whether a row is the person's by its audience or by the person.
+ */
+export const HOLDERS = [
+  ["facts", "audience"],
+  ["tasks", "audience"],
+  ["sessions", "person"],
+  ["project_choices", "person"],
+  ["project_names", "person"],
+] as const;
+
+/** The projects of `keys` that nothing names any more lose their record: no row of `HOLDERS` holds it. */
+export async function dropIfUnheld(db: Db, orgId: string, keys: readonly string[]): Promise<void> {
+  if (keys.length === 0) return;
+  const held = HOLDERS.map(
+    ([table]) =>
+      sql<boolean>`not exists (select 1 from ${sql.table(table)} h where h.org_id = p.org_id and h.project = p.key)`,
+  );
+  await sql`delete from projects p where p.org_id = ${orgId} and p.key = any(${keys}::text[])
+    and ${sql.join(held, sql` and `)}`.execute(db);
 }
 
 /**
@@ -109,19 +118,27 @@ async function deleteRecords(
     await db
       .deleteFrom("events")
       .where("orgId", "=", orgId)
-      .where("subject", "in", subjects)
+      .where("subject", "=", anyUuid(subjects))
       .execute();
   }
   if (factIds.length > 0) {
     await db
       .deleteFrom("rulings")
       .where("orgId", "=", orgId)
-      .where("factId", "in", factIds)
+      .where("factId", "=", anyUuid(factIds))
       .execute();
-    await db.deleteFrom("facts").where("orgId", "=", orgId).where("id", "in", factIds).execute();
+    await db
+      .deleteFrom("facts")
+      .where("orgId", "=", orgId)
+      .where("id", "=", anyUuid(factIds))
+      .execute();
   }
   if (taskIds.length > 0) {
-    await db.deleteFrom("tasks").where("orgId", "=", orgId).where("id", "in", taskIds).execute();
+    await db
+      .deleteFrom("tasks")
+      .where("orgId", "=", orgId)
+      .where("id", "=", anyUuid(taskIds))
+      .execute();
   }
 }
 

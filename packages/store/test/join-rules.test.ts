@@ -377,4 +377,28 @@ onEachHost("who may join", (open) => {
     );
     expect(choice).toEqual([]);
   });
+  test("the page counts only the facts that are live: a fact that was corrected is counted once", async () => {
+    const { s, dan } = await world(host);
+    const eve = await joinedBy(s.ports, (await makeInvitation(s.ports, dan, {})).secret, {
+      displayName: "eve-corrects",
+      subject: "https://idp.example#eve-corrects",
+    });
+    const first = await s.calls(eve, SIDE)("publish_fact", {
+      claim: "Eve shared this with Dan's team",
+      citations: "e.ts:1",
+    });
+    const second = await s.calls(eve, SIDE)("publish_fact", {
+      claim: "Eve corrected what she shared",
+      citations: "e.ts:2",
+    });
+    await host.rows(
+      `update facts set status = 'superseded', superseded_by = '${second.id}' where id = '${first.id}'`,
+    );
+    await chooseTreatment(s.ports, eve, { project: SIDE, treatment: "shared" }, "");
+    const asDan = (await host.store.directory.callerOf(dan.orgId, dan.principalId)) ?? dan;
+    await removeFromGroup(s.ports, asDan, "everyone", eve.principalId, true);
+    const mine = (await host.store.directory.callerOf(dan.orgId, dan.principalId)) ?? dan;
+    const look = await lookAtInvitation(s.ports, mine, { invitation: await s.invite() });
+    expect(look.unreadable_facts).toBe(1);
+  });
 });

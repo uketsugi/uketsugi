@@ -1,27 +1,32 @@
 import type { Store } from "@uketsugi/core";
-import { eventually, onTestServer } from "@uketsugi/testkit";
+import { eventually } from "./eventually.ts";
+import { onTestServer } from "./postgres.ts";
 
 /**
  * What shows that an operation is waiting on a unit that is held, so that a test releases the unit
  * once the wait is there and not after a time. The operation runs on `store`.
  *
  * On a server the wait is the database's own account of it: a session of the test's database is
- * waiting for a lock, which only the held unit's row can be, since nothing else is running.
+ * waiting for a lock, which only the held unit's row can be, since nothing else is running. Where
+ * several operations queue, `waiting(2)` is that two sessions are.
  *
  * On the embedded store one connection is held by the unit, so a call to the store that has not
  * been answered is waiting for it. Such a call is counted from the turn it is made, and the
- * test's poll comes in a later one.
+ * test's poll comes in a later one. A unit is not a call that is counted: it waits for the
+ * connection too, and the embedded store, which does one thing at a time, has no order of locks
+ * to show.
  */
 export function waitingOnHeldUnit(inner: Store, database: string | null) {
   if (database !== null) {
     return {
       store: inner,
-      waiting: () =>
+      waiting: (count = 1) =>
         eventually(async () => {
           const rows = await onTestServer(
             `SELECT 1 FROM pg_stat_activity WHERE datname = '${database}' AND wait_event_type = 'Lock'`,
           );
-          if (rows.length === 0) throw new Error("no session is waiting for a lock");
+          if (rows.length < count)
+            throw new Error(`${rows.length} of ${count} sessions are waiting for a lock`);
         }),
     };
   }
@@ -49,9 +54,10 @@ export function waitingOnHeldUnit(inner: Store, database: string | null) {
   ) as unknown as Store;
   return {
     store,
-    waiting: () =>
+    waiting: (count = 1) =>
       eventually(() => {
-        if (unanswered === 0) throw new Error("no call to the store is waiting");
+        if (unanswered < count)
+          throw new Error(`${unanswered} of ${count} calls to the store are waiting`);
       }),
   };
 }

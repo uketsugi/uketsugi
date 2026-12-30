@@ -34,9 +34,8 @@ export interface InstallProgress {
 export interface InstallOptions {
   readonly catalog?: Catalog;
   /** How bytes are fetched. Defaults to the platform's `fetch`. */
-  readonly fetch?: (url: string, init: { signal?: AbortSignal }) => Promise<Response>;
+  readonly fetch?: (url: string) => Promise<Response>;
   readonly onProgress?: (progress: InstallProgress) => void;
-  readonly signal?: AbortSignal;
 }
 
 class InstallFailure extends Error {
@@ -64,10 +63,9 @@ interface Download {
 
 /** Fetches one file to disk, then checks what was written: nothing unchecked is ever unpacked or kept. */
 async function download(item: Download, options: InstallOptions): Promise<void> {
-  const { signal, onProgress } = options;
-  const init = signal === undefined ? {} : { signal };
+  const { onProgress } = options;
   try {
-    const response = await (options.fetch ?? fetch)(item.url, init);
+    const response = await (options.fetch ?? fetch)(item.url);
     if (!response.ok || response.body === null)
       throw new Error(`the server answered ${response.status}`);
     const length = Number(response.headers.get("content-length") ?? Number.NaN);
@@ -81,7 +79,7 @@ async function download(item: Download, options: InstallOptions): Promise<void> 
       }
     };
     await mkdir(dirname(item.to), { recursive: true });
-    await pipeline(Readable.fromWeb(response.body), counted, createWriteStream(item.to), init);
+    await pipeline(Readable.fromWeb(response.body), counted, createWriteStream(item.to));
   } catch (error) {
     throw new InstallFailure("fetch_failed", `${item.url}: ${describe(error)}`);
   }

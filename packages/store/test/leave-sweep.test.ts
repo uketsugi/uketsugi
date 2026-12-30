@@ -186,6 +186,7 @@ const SWEEP: Record<string, { outcome: Outcome; call?: (c: Ctx) => Promise<unkno
   ...Object.fromEntries(
     [
       "writesOf",
+      "inLockOrder",
       "AnswerError",
       "AuthError",
       "EmbedError",

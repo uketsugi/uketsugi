@@ -1,6 +1,7 @@
 /** Test support: fakes for the ports that read the world, an MCP client, a tool caller, a test database, and the conformance suites a port's adapter must pass. */
 export { everyoneOf, FakeClock, FakeEmbedder, FakeIdGen, FakeRunner, fakeUuid } from "./fakes.ts";
 export { eventually } from "./eventually.ts";
+export { waitingOnHeldUnit } from "./held-unit.ts";
 export { joinedBy } from "./joining.ts";
 export { HANG_GUARD_MS } from "./guard.ts";
 export { connectMcp } from "./mcp-client.ts";

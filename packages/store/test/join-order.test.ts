@@ -71,5 +71,4 @@ test.runIf(TEST_POSTGRES_URL !== "")(
       await host.close();
     }
   },
-  120_000,
 );

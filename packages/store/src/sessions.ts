@@ -356,19 +356,19 @@ export class SqlSessions extends ExtendedRepo implements SessionsRepo {
   async spentSince(since: Date): Promise<number> {
     const { total } = await this.db
       .selectFrom("modelSpend")
-      .select(sql<number>`coalesce(sum(tokens), 0)::int`.as("total"))
+      .select(sql<number>`coalesce(sum(tokens), 0)::bigint`.as("total"))
       .where("at", ">", since)
       .executeTakeFirstOrThrow();
     return Number(total);
   }
 
   async spentBy(orgId: string, principalId: string, since: Date): Promise<Spent> {
-    const total = sql<number>`coalesce(sum(tokens), 0)::int`;
+    const total = sql<number>`coalesce(sum(tokens), 0)::bigint`;
     const { organization, person } = await this.db
       .selectFrom("modelSpend")
       .select([
         total.as("organization"),
-        sql<number>`coalesce(sum(tokens) filter (where principal_id = ${principalId}), 0)::int`.as(
+        sql<number>`coalesce(sum(tokens) filter (where principal_id = ${principalId}), 0)::bigint`.as(
           "person",
         ),
       ])

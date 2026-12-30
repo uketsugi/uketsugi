@@ -1,4 +1,4 @@
-import { EVERYONE, type Addition, type Group } from "@uketsugi/core";
+import { EVERYONE, inLockOrder, type Addition, type Group } from "@uketsugi/core";
 import { sql, type Selectable } from "kysely";
 import type { Db } from "./codec.ts";
 import type { Database } from "./schema.ts";
@@ -47,7 +47,7 @@ export async function joinEveryone(
 }
 
 /**
- * Takes the heads of groups, in the order given (the order of their ids): a unit that writes into a
+ * Takes the heads of groups, in the order given (`inLockOrder`, the order of their ids): a unit that writes into a
  * group holds its head, so what removes a person from it waits for the unit, and a unit that comes
  * after sees the removal.
  */
@@ -61,6 +61,19 @@ export async function lockHeads(db: Db, orgId: string, groupIds: readonly string
       .forUpdate()
       .execute();
   }
+}
+
+/**
+ * Takes the heads of groups of several organizations in the one order every statement that crosses
+ * organizations takes them, `inLockOrder` (core, the one place it is written): two that meet in two
+ * organizations cannot each hold the one the other waits for. Group ids are unique across them.
+ */
+export async function lockHeadsAcross(
+  db: Db,
+  heads: readonly { readonly org: string; readonly id: string }[],
+): Promise<void> {
+  const orgOf = new Map(heads.map((head) => [head.id, head.org]));
+  for (const id of inLockOrder(orgOf.keys())) await lockHeads(db, orgOf.get(id) ?? "", [id]);
 }
 
 /** The ids of the groups a person is a member of, in order. */

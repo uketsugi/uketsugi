@@ -17,11 +17,10 @@ import {
   type Store,
   type Unit,
 } from "@uketsugi/core";
-import { everyoneOf } from "@uketsugi/testkit";
+import { everyoneOf, waitingOnHeldUnit } from "@uketsugi/testkit";
 import { expect, test } from "vitest";
 import { ADD_PERSON as ADD, CHECKABLE, sharedWorld } from "./sharing-world.ts";
 import { describeUseCases } from "./use-case-world.ts";
-import { waitingOnHeldUnit } from "./held-unit.ts";
 
 const P = (name: string): string => `github.com/acme/chains-${name}`;
 const SECRET = "REDACT-ME";

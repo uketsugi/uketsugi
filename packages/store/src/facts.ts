@@ -16,6 +16,7 @@ import {
 import { sql, type InferResult, type RawBuilder } from "kysely";
 import { behindOf, headsIn } from "./chain.ts";
 import {
+  anyUuid,
   live,
   NOT_SHOWN,
   Repo,
@@ -225,7 +226,7 @@ export class SqlUnitFacts extends UnitRepo implements UnitFacts {
       .updateTable("facts")
       .set({ shownHash: sql<Uint8Array>`content_hash`, shownTo: to, shownAt: at })
       .where(scoped(this.scope))
-      .where("id", "in", found)
+      .where("id", "=", anyUuid(found))
       .execute();
   }
 

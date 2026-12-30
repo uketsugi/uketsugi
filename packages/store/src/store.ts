@@ -9,7 +9,7 @@ import {
   type UnitWrites,
 } from "@uketsugi/core";
 import { behindOf } from "./chain.ts";
-import { actorColumns, scoped, uuidsOf, type Db } from "./codec.ts";
+import { actorColumns, anyUuid, scoped, uuidsOf, type Db } from "./codec.ts";
 import { groupIdsOf } from "./audiences.ts";
 import { SqlDirectory } from "./directory.ts";
 import { audienceMoved, inWords } from "./moved.ts";
@@ -100,24 +100,17 @@ async function moveRecords(
   move: Move,
 ): Promise<{ facts: string[]; tasks: string[] }> {
   const from = { orgId, audienceIds: [move.from] };
-  const facts = (await behindOf(trx, from, move.facts)).map((fact) => fact.id);
-  if (facts.length > 0) {
-    await trx
-      .updateTable("facts")
+  const into = (table: "facts" | "tasks", ids: readonly string[]) =>
+    trx
+      .updateTable(table)
       .set({ audienceId: move.to })
       .where(scoped(from))
-      .where("id", "in", facts)
-      .execute();
-  }
+      .where("id", "=", anyUuid(ids));
+  const facts = (await behindOf(trx, from, move.facts)).map((fact) => fact.id);
+  if (facts.length > 0) await into("facts", facts).execute();
   const wanted = uuidsOf(move.tasks);
   if (wanted.length === 0) return { facts, tasks: [] };
-  const tasks = await trx
-    .updateTable("tasks")
-    .set({ audienceId: move.to })
-    .where(scoped(from))
-    .where("id", "in", wanted)
-    .returning("id")
-    .execute();
+  const tasks = await into("tasks", wanted).returning("id").execute();
   return { facts, tasks: tasks.map((task) => task.id) };
 }
 

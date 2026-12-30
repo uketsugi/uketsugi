@@ -6,6 +6,9 @@
  * A fact that moved has entries in two logs, so the two statements on the log find a fact's
  * entries by their subject in whichever log holds them, and only for facts the scope was first
  * seen to hold.
+ *
+ * The ids here are one fact's chain, of one author's corrections, and are bound one to a parameter:
+ * this does not take a list of a person's whole output (`forget.ts` and the moves do, as one array).
  */
 import { EVENT_HASH_KEYS, type ReadScope, type UnitTarget } from "@uketsugi/core";
 import { sql } from "kysely";

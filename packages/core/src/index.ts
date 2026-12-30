@@ -82,6 +82,7 @@ export { listTasks, taskDetail } from "./usecases/tasks/list.ts";
 export { closeTask } from "./usecases/tasks/update.ts";
 export type { Conversation, TurnSide } from "./usecases/session-note.ts";
 export { chooseTreatment } from "./usecases/sharing.ts";
+export { inLockOrder } from "./sharing.ts";
 export { showFact, takeBackFact } from "./usecases/facts/show.ts";
 export { toHex } from "./hash.ts";
 export { normalizeText } from "./text/analyze.ts";
