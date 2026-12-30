@@ -19,7 +19,7 @@ import type { Caller, Fact } from "../domain.ts";
 import type { CorePorts } from "../ports.ts";
 import { footer } from "../render.ts";
 import { audienceOf, canShare, groupOf, namedGroup, sharedWith } from "../sharing.ts";
-import { isAuthor, mayConfirm, mayCorrect } from "./may.ts";
+import { cannotConfirm, isAuthor, mayConfirm, mayCorrect } from "./may.ts";
 import { citationView, mayHearQuote } from "./citations.ts";
 
 type ReadPorts = Pick<CorePorts, "store">;
@@ -122,6 +122,7 @@ export async function apiFacts(
   return facts.map((fact) => {
     const view = views.find((entry) => entry.id === fact.id);
     const where = { superseded: heads.has(fact.id), group: groups.get(fact.project) ?? null };
+    const blocked = cannotConfirm(caller, fact, where);
     return {
       id: fact.id,
       project: fact.project,
@@ -137,6 +138,7 @@ export async function apiFacts(
       from_session: view?.from_session ?? null,
       own: isAuthor(caller, fact),
       can_confirm: mayConfirm(caller, fact, where),
+      ...(blocked === null ? {} : { cannot_confirm: blocked }),
       can_correct: mayCorrect(caller, fact, where),
       redacted: fact.redactedAt !== null,
       created_at: fact.createdAt.toISOString(),

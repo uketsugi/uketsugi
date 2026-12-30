@@ -140,16 +140,24 @@ describe("ukt serve on a killed store", () => {
       },
       body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} }),
     });
-    const report = await doctor(fakeIo(), { dataDir: server.dataDir }, {});
-    const finding = (report.data["findings"] as { check: string; detail: string }[]).find(
-      (found) => found.check === "server",
-    );
+    // `ukt doctor` waits for a recovery for as long as the server says it is recovering, and says how far it has got.
+    const io = fakeIo();
+    const asked = doctor(io, { dataDir: server.dataDir, llm: false }, {});
+    await eventually(() => {
+      if (!io.errLines.some((line) => line.includes("syncing the store's files: 2 of about")))
+        throw new Error("doctor has not said how far the recovery has got");
+    });
     run.release(everything);
     const serves = await eventually(async () => {
       const answer = await ask(server.url, "/healthz");
       if (answer === "refused" || answer.status !== 200) throw new Error("not serving yet");
       return answer;
     });
+    // Once the store was open, doctor reported the server as it is.
+    const report = await asked;
+    const finding = (report.data["findings"] as { check: string; state: string }[]).find(
+      (found) => found.check === "server",
+    );
     await bannerOf(run);
     run.child.kill("SIGTERM");
     await run.ended;
@@ -165,8 +173,9 @@ describe("ukt serve on a killed store", () => {
     });
     expect(mcp).toMatchObject({ status: 503, body: { jsonrpc: "2.0", id: 1 } });
     expect(JSON.stringify(mcp)).toContain("recovering its store after an unclean stop: syncing");
-    expect(finding?.detail).toContain(
-      "recovering its store after an unclean stop: syncing the store's files: 2 of about",
+    expect(finding).toMatchObject({ state: "ok" });
+    expect(io.errLines.join("\n")).toContain(
+      "The server is recovering its store after an unclean stop: syncing the store's files: 2 of about",
     );
     expect(serves.status).toBe(200);
     // The recovering line came before any sync was let go, the banner after the recovery.

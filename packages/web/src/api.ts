@@ -53,14 +53,19 @@ import {
 import { infiniteQueryOptions, queryOptions, type QueryClient } from "@tanstack/react-query";
 import { request } from "./request.ts";
 
+/** A fact of this browser's own that no request answers: it starts false and is set by what happens in the page. Nobody else's sign-in changes it. */
+export function flagQuery(name: string) {
+  return queryOptions({
+    queryKey: [name],
+    queryFn: () => Promise.resolve(false),
+    initialData: false,
+    staleTime: Infinity,
+    enabled: false,
+  });
+}
+
 /** Whether this browser has just deleted its person's account, which the sign-in page says instead of only that the session ended. */
-export const accountDeletedQuery = queryOptions({
-  queryKey: ["account-deleted"],
-  queryFn: () => Promise.resolve(false),
-  initialData: false,
-  staleTime: Infinity,
-  enabled: false,
-});
+export const accountDeletedQuery = flagQuery("account-deleted");
 
 export const sessionQuery = queryOptions({
   queryKey: ["session"],
@@ -70,11 +75,11 @@ export const sessionQuery = queryOptions({
 });
 
 /** What nobody else's sign-in changes: who is signed in is asked again, and the rest is the server's, not a person's. */
-const SAME_FOR_ALL = ["session", "capabilities", "account-deleted"];
+const SAME_FOR_ALL = ["session", "capabilities", "account-deleted", "server-lost"];
 
 /**
  * Somebody else is signed in now, or the same person in another organization: nothing that was
- * read for the one is kept for the other. Every query but the three that are not a person's goes,
+ * read for the one is kept for the other. Every query but the four that are not a person's goes,
  * and the session is asked again, which shows a page that is mounted nothing until it is answered.
  * Not `client.clear()`, which leaves a mounted page what it had, and not a reset of everything,
  * which has each query ask again and be refused again.

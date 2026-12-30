@@ -1494,6 +1494,10 @@ export interface ApiFact {
    */
   can_confirm: boolean;
   /**
+   * Why a fact that waits for a check is not the reader's to confirm, from the rule that decided it: `own` where their own agent published it, `private_project` where they keep its project private. Absent where `can_confirm` is true or the fact does not wait for a check.
+   */
+  cannot_confirm?: "own" | "private_project";
+  /**
    * Whether the reader may correct its words: the server's own rule.
    */
   can_correct: boolean;

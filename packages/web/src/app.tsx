@@ -2,16 +2,19 @@ import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from "@ta
 import { RouterProvider, type RouterHistory } from "@tanstack/react-router";
 import { useState } from "react";
 import { messagesQuery, sessionQuery, somebodyElse } from "./api.ts";
-import { isGone, isSignedOut } from "./request.ts";
+import { isGone, isSignedOut, NoAnswer } from "./request.ts";
 import { createAppRouter } from "./router.tsx";
+import { watchServer } from "./server-watch.ts";
 
 /**
- * The data cache. A failure is shown with its own "Try again", so nothing retries by itself; a
- * request refused because the cookie ended asks the session again, which shows the sign-in page.
+ * The data cache. A failure is shown with its own "Try again", and a server that did not answer is
+ * asked for until it does, which asks again what failed (`server-watch.ts`); a request refused
+ * because the cookie ended asks the session again, which shows the sign-in page.
  */
 function createQueryClient(): QueryClient {
   const askSession = (error: unknown) => {
     if (isSignedOut(error)) void somebodyElse(client);
+    if (error instanceof NoAnswer) watchServer(client);
   };
   const client = new QueryClient({
     queryCache: new QueryCache({

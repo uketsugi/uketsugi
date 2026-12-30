@@ -30,6 +30,7 @@ import {
   servingNow,
   signInWords,
   startingAt,
+  waitWhileStarting,
 } from "./server-client.ts";
 import { atLogout, commandFor, serves, serviceState, startFix } from "./service.ts";
 
@@ -370,6 +371,10 @@ export async function doctor(
     failed("store", error),
   );
   const service = await serviceState(io, env);
+  // A server that is opening its store is waited for, as long as it says so: the checks below are of what is up.
+  await waitWhileStarting(home, (await readRecord(home))?.url ?? (await listensAt(home)), (line) =>
+    io.err(line),
+  );
   // A server that started without what it has now is started again the way it is started.
   const restart = commandFor(service, home, "restart");
   // A service the manager keeps starting, and that keeps failing.
@@ -407,7 +412,7 @@ export async function doctor(
   const [failures, warnings] = [count("fail"), count("warn")];
   const summary =
     failures + warnings === 0
-      ? "Everything is in order."
+      ? "The server is in order. An agent that has not called since this server last started may be set to an old address or token: if one should have, add the server to it again with the line printed above for it."
       : `${failures} failed, ${warnings} to look at, ${count("ok")} in order.`;
   // An agent's way to its memory runs through the token, the server and the store. A failure
   // elsewhere (a data directory others can read, a model that does not run) leaves that way open.

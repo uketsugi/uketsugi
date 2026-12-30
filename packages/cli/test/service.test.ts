@@ -102,7 +102,9 @@ describe("a server that runs as the service", () => {
     expect(harnesses?.notes).toContain(
       `  claude mcp add --transport http --scope user ${SERVER_NAME} ${origin}/mcp`,
     );
-    expect(harnesses?.notes).toContain(`  then type /${SERVER_NAME}:activate in a session`);
+    expect(harnesses?.notes).toContain(
+      `  then type /${SERVER_NAME}:activate in a session (for that session only; type /${SERVER_NAME}:setup once instead, and every session uses the memory)`,
+    );
     expect(findingsOf(stopped, "service")[0]).toMatchObject({
       state: "fail",
       detail: "uketsugi.service is installed and not running: inactive (dead)",

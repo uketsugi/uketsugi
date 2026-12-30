@@ -92,7 +92,14 @@ describeUseCases("a button is offered exactly when pressing it works", (w) => {
     );
     expect(detail?.can_confirm).toBe(offer?.can_confirm);
     expect(detail?.can_correct).toBe(offer?.can_correct);
-    return { confirm: offer?.can_confirm ?? false, correct: offer?.can_correct ?? false };
+    // What is said where the button is not: the same in the list and in the detail.
+    expect(detail?.cannot_confirm).toBe(offer?.cannot_confirm);
+    return {
+      confirm: offer?.can_confirm ?? false,
+      correct: offer?.can_correct ?? false,
+      said: offer?.cannot_confirm,
+      shown: offer !== undefined && offer.status === "unconfirmed" && !offer.redacted,
+    };
   }
 
   /** Whether the reader's check went through and confirmed the fact its writer sees. */
@@ -108,6 +115,7 @@ describeUseCases("a button is offered exactly when pressing it works", (w) => {
 
   test("what a fact's answer offers, its server accepts", async () => {
     const seen = new Set<string>();
+    const reasons = new Set<string>();
     const wrong: string[] = [];
     for (const bobShares of [true, false]) {
       for (const writer of [g.ann, g.bob]) {
@@ -120,6 +128,10 @@ describeUseCases("a button is offered exactly when pressing it works", (w) => {
             const offer = await offeredFact(as, key, checked);
             const confirmed = await confirms(as, writer, checked);
             if (offer.confirm !== confirmed) wrong.push(`confirm: ${about}`);
+            // A fact that waits for a check says why the reader may not give it: from the rule, and never beside the button.
+            if (offer.shown && offer.confirm === (offer.said !== undefined))
+              wrong.push(`why not: ${about}`);
+            reasons.add(`${offer.said}`);
             // Each press has a fact of its own: one may change what the next is offered.
             const worded = await newFact(writer, key, redacted);
             const offered = await offeredFact(as, key, worded);
@@ -131,6 +143,7 @@ describeUseCases("a button is offered exactly when pressing it works", (w) => {
       }
     }
     expect(wrong).toEqual([]);
+    expect([...reasons].sort()).toEqual(["own", "private_project", "undefined"]);
     // The proof is not empty: both answers were given for both buttons.
     expect([...seen].sort()).toEqual([
       "confirm false",

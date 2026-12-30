@@ -72,6 +72,10 @@ or make the edit, say yes.
 /uketsugi:setup
 ```
 
+(`ukt doctor` and `ukt setup` print `/uketsugi:activate` for the same step: it uses the memory in
+the session you type it in and writes nothing. Type `/uketsugi:setup` once and every session uses
+it.)
+
 For **Antigravity**, add the server and the rule that tells every session to use it:
 
 ```sh

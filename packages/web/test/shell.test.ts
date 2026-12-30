@@ -223,6 +223,28 @@ describe("the shell and sign-in", () => {
     expect(sent).toEqual([{ key: "ukt_a_harness_token" }, { key: "ukp_dana" }]);
   });
 
+  it("says on the sign-in page that a restart of the server is why a reload asks to sign in, and what to type", async () => {
+    api.use(answer("/api/session", unauthorized, 401));
+    open("/facts");
+    await screen.findByRole("heading", { name: SIGN_IN });
+    const page = within(screen.getByRole("main"));
+    expect(
+      page.getByText(
+        "A restart of the server ends every browser’s sign-in. Nothing stored is lost.",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("does not say it where people sign in at a provider, which has no `ukt ui`", async () => {
+    api.use(
+      answer("/api/session", unauthorized, 401),
+      answer("/api/capabilities", { ...hostedCapabilities, login_path: "/auth/login" }),
+    );
+    open("/facts");
+    await screen.findByRole("heading", { name: SIGN_IN });
+    expect(screen.queryByText(/A restart of the server/)).toBeNull();
+  });
+
   it("says the session has ended when it ends while a page is open, and how to sign in again", async () => {
     api.use(
       http.get("*/api/facts", () => {

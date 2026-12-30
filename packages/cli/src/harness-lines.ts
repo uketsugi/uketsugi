@@ -12,6 +12,18 @@ const INDENT = "  ";
 export const knownHarnesses = (): ConnectHarness[] =>
   connectInfo("", { folder: "" }, false).harnesses;
 
+/**
+ * The command that uses the memory in the session it is typed in, and when to type the other one
+ * instead: the Connect page says the same of the same two commands.
+ */
+function typeIt(activate: string, setup: string | undefined): string {
+  const once =
+    setup === undefined
+      ? ""
+      : ` (for that session only; type ${setup} once instead, and every session uses the memory)`;
+  return `then type ${activate} in a session${once}`;
+}
+
 /** What the person does with one harness: the line that adds the server, then what they type or do. */
 function harnessLines(harness: ConnectHarness): string[] {
   const indented = (text: string): string[] => text.split("\n").map((line) => `${INDENT}${line}`);
@@ -25,7 +37,7 @@ function harnessLines(harness: ConnectHarness): string[] {
   // A plugin that is the block puts it in place, where the harness lists no command to type.
   const then =
     harness.activate !== undefined
-      ? [`then type ${harness.activate} in a session`]
+      ? [typeIt(harness.activate, harness.setup)]
       : harness.plugin !== undefined && !harness.plugin.adds_server
         ? [
             "then install its plugin, which puts the block in place:",

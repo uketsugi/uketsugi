@@ -118,6 +118,9 @@ export function sharedWithWords(group: string | undefined): string {
 /** What a person types to delete their account: the same words for everyone, since not everyone has a name. */
 export const DELETE_ACCOUNT_WORDS = "delete my account";
 
+/** The name `ukt` calls the server by when it asks for itself, so that the server does not count its own caller's request as an agent's. */
+export const UKT_USER_AGENT = "ukt";
+
 /** The environment variable a harness reads the bearer token from. */
 export const TOKEN_ENV = "UKT_TOKEN";
 

@@ -38,6 +38,7 @@ import {
   projects,
   signInWords,
   toolsListed,
+  waitWhileStarting,
   whoAnswers,
 } from "./server-client.ts";
 import {
@@ -190,6 +191,7 @@ async function carryOut(
  * that runs and does not work.
  */
 async function lastCheck(
+  io: Io,
   home: Home,
   origin: string,
 ): Promise<{
@@ -198,6 +200,8 @@ async function lastCheck(
   degraded: readonly string[];
   signsInThemselves?: string;
 }> {
+  // A server that has just been started may still be opening its store, which can take long.
+  await waitWhileStarting(home, origin, (line) => io.err(line));
   if ((await whoAnswers(home, origin)) !== "own")
     return { done: { lines: ["not running"], state: SKIPPED }, info: null, degraded: [] };
   try {
@@ -395,7 +399,7 @@ export async function setup(
   await ensureHostKey(home);
   const done = await carryOut(io, options, parts, chosen);
   const ended = (id: string): Done => done.get(id) ?? { lines: [], state: SKIPPED };
-  const { done: checked, info, degraded, signsInThemselves } = await lastCheck(home, origin);
+  const { done: checked, info, degraded, signsInThemselves } = await lastCheck(io, home, origin);
   const modelUnused = await modelUnusedLines(io, env, home, ended("model").state, degraded);
   const unused = await settingsUnused(io, env, home, info !== null);
   const onFile = (await readTrimmed(home.tokenFile)) !== null;

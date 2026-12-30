@@ -38,4 +38,16 @@ describe("a fact's buttons", () => {
     expect(mayCorrect(reader, fact({ author: "bob" }), live)).toBe(false);
     expect(mayCorrect(reader, fact({}), live)).toBe(true);
   });
+
+  test("says why a check is not the reader's only where it is true", async () => {
+    const { cannotConfirm } = await import("../src/facts/may.ts");
+    const theirs = fact({ author: "bob", audienceId: "design" });
+    expect(cannotConfirm(reader, theirs, live)).toBe("private_project");
+    // The reader shares the project with another group than the one the fact is shared with: not private, and not said.
+    const other = { superseded: false, group: { id: "ops" } as never };
+    expect(mayConfirm(reader, theirs, other)).toBe(false);
+    expect(cannotConfirm(reader, theirs, other)).toBeNull();
+    expect(cannotConfirm(reader, fact({}), live)).toBe("own");
+    expect(cannotConfirm(reader, fact({ status: "confirmed" }), live)).toBeNull();
+  });
 });

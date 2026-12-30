@@ -38,7 +38,9 @@ test("Antigravity's lines name its plugin, the way the README does, where the se
     "  agy plugin install /opt/uketsugi/plugins/antigravity",
   ]);
   expect(lines.join("\n")).not.toContain("GEMINI.md");
-  expect(lines.join("\n")).toContain("then type /uketsugi:activate in a session");
+  expect(lines.join("\n")).toContain(
+    "then type /uketsugi:activate in a session (for that session only; type /uketsugi:setup once instead, and every session uses the memory)",
+  );
 });
 
 test("a server with no plugins to give leaves the block to be put in by hand", () => {

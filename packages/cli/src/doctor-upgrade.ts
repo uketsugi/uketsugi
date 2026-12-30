@@ -5,7 +5,13 @@ import { postgresNameOf } from "./host-store.ts";
 import { readStartFailure, readUpgrade, type Home } from "./home.ts";
 import { minute, plural, size } from "./report.ts";
 import { snapshotOf } from "./upgrade.ts";
-import { activity, connect } from "./server-client.ts";
+import {
+  activity,
+  connect,
+  connectAsHost,
+  healthAsHost,
+  type HostHealth,
+} from "./server-client.ts";
 
 /** How far back "lately" is, in days. */
 const LATELY_DAYS = 7;
@@ -77,13 +83,72 @@ export async function checkUpgrade(home: Home): Promise<Finding[]> {
   return [{ check, state: "ok", detail: `${about}; ${store}${back}` }];
 }
 
-/** Whether a harness has called this server lately: "installed" is not "in use". */
+const AGAIN =
+  "if that is one of your agents, add the server to it again with the line `ukt doctor` prints for it (the Connect page, `ukt ui`, shows the same), with the token or address this server has now";
+
+/** The most refused callers a line names, and how long a refusal is still told of. */
+const MOST_NAMED = 3;
+const TOLD_FOR_MS = 24 * 60 * 60_000;
+
+type Refusal = HostHealth["refused"][number];
+
+/** A caller set up by somebody (it sent a token) before one that sent none, then the newest first. */
+function byConcern(refused: readonly Refusal[]): Refusal[] {
+  const weight = (each: Refusal): number => (each.sent === "no token" ? 1 : 0);
+  return [...refused].sort(
+    (a, b) => weight(a) - weight(b) || Date.parse(b.last_at) - Date.parse(a.last_at),
+  );
+}
+
+/** At most three named, newest and most concerning first, and how many more. */
+function named(refused: readonly Refusal[], line: (each: Refusal) => string): string {
+  const shown = byConcern(refused).slice(0, MOST_NAMED).map(line);
+  const more = refused.length - shown.length;
+  return `${shown.join("; ")}${more > 0 ? `; and ${more} more` : ""}`;
+}
+
+/** The refusals that stand: no request of the name was accepted after the last one (a tie is a refusal). */
+export function standing(refused: readonly Refusal[]): Refusal[] {
+  return refused.filter((each) => each.through_at === null || each.through_at <= each.last_at);
+}
+
+/** When the memory was last used and by which agent: the activity record's own words. */
+function usedLine(last: ReadonlyMap<string, string>, now: Date): string {
+  if (last.size === 0) return `the memory has not been used in the last ${LATELY_DAYS} days`;
+  const by = [...last].map(([client, at]) => `${client} ${ago(at, now)}`);
+  return `the memory was last used by ${by.join(", ")}`;
+}
+
+/** The step for an agent at an old address, said only while the server has accepted nothing at all since it started. */
+function silentStep(health: HostHealth, agents: readonly string[], now: Date): string | undefined {
+  if (health.accepted_at !== null || agents.length === 0) return undefined;
+  return `this server has accepted nothing at /mcp since it started ${ago(health.started_at, now)}: if you have used ${agents.join(", ")} since, it is not getting through, most often because it is still at the address the server had before. Add the server to it again with the line \`ukt doctor\` prints for it`;
+}
+
+/**
+ * What doctor says of the agents. Getting through is a request the server accepted at `/mcp`, a
+ * connection included, and the server's record since it started is the one source of it: a refusal
+ * of the last day is a warning while no request of that name was accepted after it, and plain fact
+ * once one was (mended, or another person's agent of the same kind). The step for an agent at an
+ * old address stands only while the server has accepted nothing at all since it started, because
+ * which name is which agent cannot be known here. When the memory was last used, and by which
+ * agent, is the activity record's, and is said in its own words.
+ */
 export async function checkCalls(home: Home, now = new Date()): Promise<Finding[]> {
   const check = "calls";
   try {
     const report = await activity(await connect(home), LATELY_DAYS);
-    const last = report.recent[0];
-    if (last === undefined)
+    const health = await healthAsHost(await connectAsHost(home));
+    const told = health.refused.filter(
+      (each) => now.getTime() - Date.parse(each.last_at) < TOLD_FOR_MS,
+    );
+    const stands = standing(told);
+    const mended = told.filter((each) => !stands.includes(each));
+    // The newest use of each agent: `recent` is newest first.
+    const last = new Map<string, string>();
+    for (const { client, last_call_at: at } of report.recent)
+      if (!last.has(client)) last.set(client, at);
+    if (last.size === 0 && told.length === 0)
       return [
         {
           check,
@@ -93,15 +158,29 @@ export async function checkCalls(home: Home, now = new Date()): Promise<Finding[
           fix: "start a session in a connected harness; for one that is not connected, `ukt setup` or the Connect page shows how",
         },
       ];
-    const sessions = report.clients.reduce((sum, client) => sum + client.sessions, 0);
-    const named = report.clients.map(({ client, version }) =>
-      version === null ? client : `${client} ${version}`,
-    );
+    const used = usedLine(last, now);
+    const refusal = (each: Refusal): string =>
+      `${each.agent} sent ${each.sent}, ${plural(each.count, "time")}, the last ${ago(each.last_at, now)}`;
+    const notes = [
+      ...(stands.length > 0 ? [used] : []),
+      ...(mended.length > 0
+        ? [
+            `refused earlier, and a request of that name was accepted since (mended, or another person's or machine's agent of the same kind): ${named(mended, refusal)}`,
+          ]
+        : []),
+    ];
+    const silent = silentStep(health, [...last.keys()], now);
+    const fix = stands.length > 0 ? AGAIN : silent;
     return [
       {
         check,
-        state: "ok",
-        detail: `${[...new Set(named)].join(", ")}: last call ${ago(last.last_call_at, now)}, ${plural(sessions, "session")} in ${LATELY_DAYS} days`,
+        state: stands.length > 0 ? "warn" : "ok",
+        detail:
+          stands.length > 0
+            ? `calls to /mcp were refused and no request of that name was accepted since: ${named(stands, refusal)}`
+            : used,
+        ...(fix === undefined ? {} : { fix }),
+        ...(notes.length > 0 ? { notes } : {}),
       },
     ];
   } catch {

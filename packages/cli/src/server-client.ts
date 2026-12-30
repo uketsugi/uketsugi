@@ -11,6 +11,7 @@ import {
   type DashboardWords,
   harnessesSignIn,
   MCP_REVISIONS,
+  UKT_USER_AGENT,
   type HostProof,
   type Invitation,
   type InviteRequest,
@@ -23,7 +24,7 @@ import {
   type TokenRevoked,
 } from "@uketsugi/contracts";
 import type { JobCounts } from "@uketsugi/core";
-import { lockOwner, processRuns } from "@uketsugi/store";
+import { describeRecovery, lockOwner, processRuns } from "@uketsugi/store";
 import { hostProof, type Starting } from "@uketsugi/server";
 import { readRecord, readTrimmed, readToken, type Home, type ServerRecord } from "./home.ts";
 import { CliFailure, describe } from "./report.ts";
@@ -187,6 +188,45 @@ export async function startingAt(home: Home, url: string): Promise<Starting | nu
   return body?.status === "starting" || body?.status === "recovering" ? body : null;
 }
 
+/** How often a record is looked for that a server that has just opened its store is about to write, and how many times. */
+const RECORD_POLL_MS = 100;
+const RECORD_TRIES = 50;
+
+/** How often a server that is starting is asked how far it has got. */
+const START_POLL_MS = 500;
+
+/**
+ * Waits for as long as this data directory's own server at `url` says it is starting or
+ * recovering its store, which on a slow disk takes longer than any limit that would suit a fast
+ * one; `waiting` is told what it says each time that changes. Returns at once for a server that is
+ * up, one that is not there and anything that is not this server: those are for the caller to report.
+ */
+export async function waitWhileStarting(
+  home: Home,
+  url: string,
+  waiting: (line: string) => void,
+): Promise<void> {
+  let told = "";
+  for (
+    let state = await startingAt(home, url);
+    state !== null;
+    state = await startingAt(home, url)
+  ) {
+    const now =
+      state.status === "starting"
+        ? "opening its store"
+        : `recovering its store after an unclean stop: ${describeRecovery(state)}`;
+    if (now !== told) waiting(`The server is ${now}; waiting for it. Stop with Ctrl-C.`);
+    told = now;
+    await new Promise((resolve) => setTimeout(resolve, START_POLL_MS));
+  }
+  // The server writes its record just after its store opens: where it answers and has none yet, that is waited for too.
+  for (let tries = 0; tries < RECORD_TRIES && (await readRecord(home)) === null; tries += 1) {
+    if ((await whoAnswers(home, url)) !== "own") return;
+    await new Promise((resolve) => setTimeout(resolve, RECORD_POLL_MS));
+  }
+}
+
 /** Makes whatever answers at a recorded address prove it is this host's own server, before anything secret is sent there. */
 async function requireOwnServer(home: Home, record: ServerRecord): Promise<void> {
   const who = await whoAnswers(home, record.url, ANSWER_WITHIN_MS);
@@ -278,6 +318,7 @@ export async function toolsListed(server: Running, info: ConnectInfo): Promise<v
     "content-type": "application/json",
     accept: "application/json, text/event-stream",
     "mcp-protocol-version": MCP_REVISIONS[0],
+    "user-agent": UKT_USER_AGENT,
     ...(info.needs_token ? { authorization: `Bearer ${server.token}` } : {}),
   };
   const body = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" });
@@ -330,12 +371,30 @@ export async function modelCheck(server: Running): Promise<ModelCheck> {
   return post(server, "/api/model-check", MODEL_ANSWERS_WITHIN_MS);
 }
 
+/** What the server tells whoever runs it of itself (`/healthz`), and no one else. */
+export interface HostHealth {
+  readonly started_at: string;
+  /** When it last served a request at `/mcp` to a client of the protocol (a connection included, `ukt`'s own question not); null if none since it started. */
+  readonly accepted_at: string | null;
+  /** The names refused at `/mcp`, newest first, with when a call of the name last got through since. */
+  readonly refused: {
+    agent: string;
+    sent: "no token" | "a token this server does not know";
+    count: number;
+    last_at: string;
+    through_at: string | null;
+  }[];
+  readonly jobs: JobCounts;
+}
+
+export async function healthAsHost(server: Running): Promise<HostHealth> {
+  const response = await request(server, "/healthz", signed(server));
+  return (await response.json()) as HostHealth;
+}
+
 /** The jobs the server holds, as it tells whoever runs it and no one else. */
 export async function jobCounts(server: Running): Promise<JobCounts> {
-  const answered = (await (await request(server, "/healthz", signed(server))).json()) as {
-    jobs: JobCounts;
-  };
-  return answered.jobs;
+  return (await healthAsHost(server)).jobs;
 }
 
 /** Everyone on the server with their tokens: for whoever runs it. */

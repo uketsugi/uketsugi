@@ -194,8 +194,8 @@ describe("a server that is busy for longer than the probe waits", () => {
 
   test("`ukt doctor` says the server is running and silent, not that nothing answered", async () => {
     const dataDir = await dataDirOfAServer();
-    // Silent to the probe, and still to the request that asks what it is.
-    await busyServer(dataDir, { silent: 2 });
+    // Silent to the probe that asks whether it is starting, to the one that asks who it is, and still to the request that asks what it is.
+    await busyServer(dataDir, { silent: 3 });
 
     const report = await doctor(fakeIo(), { dataDir, llm: false }, {});
 

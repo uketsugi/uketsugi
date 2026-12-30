@@ -135,7 +135,9 @@ describe("ukt setup on a machine with a service manager", () => {
     expect(first.lines).toContain(
       `    claude mcp add --transport http --scope user ${SERVER_NAME} ${origin}/mcp`,
     );
-    expect(first.lines).toContain(`    then type /${SERVER_NAME}:activate in a session`);
+    expect(first.lines).toContain(
+      `    then type /${SERVER_NAME}:activate in a session (for that session only; type /${SERVER_NAME}:setup once instead, and every session uses the memory)`,
+    );
     expect(first.lines).toContain(`    agy mcp add ${SERVER_NAME} ${origin}/mcp`);
     expect(first.data).toMatchObject({ needs_token: false });
     // Run again: every part is in place, and nothing but questions is put to the machine.

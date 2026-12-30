@@ -33,12 +33,13 @@ import {
   type DigestReport,
   type ToolFailure,
 } from "@uketsugi/core";
-import { Hono, type Context, type MiddlewareHandler } from "hono";
+import { Hono, type Context, type Handler as RouteHandler, type MiddlewareHandler } from "hono";
 import { getPath } from "hono/utils/url";
 import { bodyLimit } from "hono/body-limit";
 import { checkEmbedder } from "./embedding.ts";
 import { apiRoutes } from "./api.ts";
 import { body } from "./request.ts";
+import { refusedCalls, type RefusedCalls } from "./refused.ts";
 import { createSignIn, sentByHost, tokenAuth, type AuthEnv, type Operator } from "./auth.ts";
 import { errorHandler, failed, HARNESS_REFUSALS, type HarnessRefusals } from "./errors.ts";
 import {
@@ -388,6 +389,26 @@ function printed(error: unknown): unknown {
 /** The largest body the sign-in page may send: one key. */
 const SIGN_IN_BODY_BYTES = 4096;
 
+/**
+ * Anyone may ask whether the server is up. How much work waits, when it started and which agents
+ * it turned away are every person's taken together, so only whoever runs the server is told.
+ */
+function healthz(
+  ports: Pick<ComposeOptions["ports"], "store" | "clock">,
+  operator: Operator | undefined,
+  refused: RefusedCalls,
+): RouteHandler<AuthEnv> {
+  return async (c) => {
+    const up = { status: "ok", name: "uketsugi", contractVersion: CONTRACT_VERSION };
+    if (!sentByHost(c, operator)) return c.json(up);
+    return c.json({
+      ...up,
+      ...refused.told(),
+      jobs: await ports.store.jobs.counts(ports.clock.now()),
+    });
+  };
+}
+
 /** Builds the server from its ports. */
 export function composeServer(options: ComposeOptions): UketsugiServer {
   const { webDir, snapshot, operator, edition = COMMUNITY } = options;
@@ -411,19 +432,14 @@ export function composeServer(options: ComposeOptions): UketsugiServer {
     getPath: (request) => getPath(request).replace(/\/{2,}/g, "/"),
   });
   const listeners: Listening[] = [];
+  const refused = refusedCalls(() => ports.clock.now());
 
   http.onError(errorHandler(onError));
   const hostnames = new Set([...localhostAllowedHostnames(), ...(options.allowedHosts ?? [])]);
   http.use("*", requestGuard(hostnames));
   http.use("*", responseHeaders());
 
-  // Anyone may ask whether the server is up. How much work waits is every person's taken
-  // together, so only whoever runs the server is told.
-  http.get("/healthz", async (c) => {
-    const up = { status: "ok", name: "uketsugi", contractVersion: CONTRACT_VERSION };
-    if (!sentByHost(c, operator)) return c.json(up);
-    return c.json({ ...up, jobs: await ports.store.jobs.counts(ports.clock.now()) });
-  });
+  http.get("/healthz", healthz(ports, operator, refused));
 
   if (edition.routes !== undefined) {
     const nowMs = (): number => ports.clock.now().getTime();
@@ -442,7 +458,13 @@ export function composeServer(options: ComposeOptions): UketsugiServer {
   let reachable = (options.allowedHosts ?? []).length > 0;
   const alone = (c: Context): boolean => !reachable && fromThisMachine(c);
 
-  http.use("/mcp", tokenAuth(app, alone, edition.refusals), mcpBody(), counted(edition.metering));
+  http.use(
+    "/mcp",
+    refused.watch,
+    tokenAuth(app, alone, edition.refusals),
+    mcpBody(),
+    counted(edition.metering),
+  );
   http.all("/mcp", (c) => mcp.fetch(c.req.raw, c.get("caller"), c.get("refused")));
   // A harness with no token asks here to sign in with OAuth: it is told what the server takes.
   http.all("/register", (c) => failed(c, edition.refusals.register()));

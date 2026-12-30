@@ -252,6 +252,13 @@ const PRIVATE_BECAUSE: Record<NonNullable<FactDetail["private_because"]>, string
     "Only you see this fact, though you share its project: a duplicate merged into it has no citation that can be looked up, and would be shown with it. Redact that duplicate, or undo the merge on Activity, and this fact is shared.",
 };
 
+/** Why a fact that waits for a check is not the reader's to confirm, said where the button would be (the server's `cannot_confirm`). */
+const CANNOT_CONFIRM: Record<NonNullable<FactDetail["fact"]["cannot_confirm"]>, string> = {
+  own: "You cannot confirm this fact: your own agent published it, and only another person’s check confirms it.",
+  private_project:
+    "You cannot confirm this fact: you keep its project private, and a check is shared with whoever the project is shared with. Share the project with the people this fact is shared with, on the Projects page, and the button appears.",
+};
+
 /**
  * What a person is told of a fact no agent published: where it came from, and that its source was
  * named by the session and looked up by nobody.
@@ -302,6 +309,9 @@ function FactShown({ detail, refusal }: { detail: FactDetail; refusal: Refusal }
       <Checks confirmations={confirmations} />
       <Connections fact={fact} />
       <History entries={history} />
+      {fact.cannot_confirm === undefined ? null : (
+        <p className="text-ink-muted">{CANNOT_CONFIRM[fact.cannot_confirm]}</p>
+      )}
       {fact.redacted ? null : (
         <div className="flex flex-wrap gap-2">
           {fact.can_confirm ? <Confirm fact={fact} refusal={refusal} /> : null}
