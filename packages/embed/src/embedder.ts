@@ -29,6 +29,9 @@ export interface LocalEmbedder extends Embedder {
   close(): Promise<void>;
 }
 
+/** How long a close waits for the text the worker is running, in ms. */
+const CLOSE_WAIT_MS = 3000;
+
 /** One `embed` call: its vectors so far and how it ends. */
 interface Call {
   readonly vectors: Float32Array[];
@@ -117,6 +120,8 @@ class WorkerEmbedder implements LocalEmbedder {
   private session: Promise<Session> | null = null;
   private checked: Promise<ModelCheck> | null = null;
   private pumping = false;
+  /** The text the worker is running now, until it answers or fails. */
+  private running: Promise<unknown> = Promise.resolve();
   private closed = false;
   private readonly root: string;
   private readonly catalog: Catalog;
@@ -174,6 +179,14 @@ class WorkerEmbedder implements LocalEmbedder {
       job.call.settle(closed);
     const session = this.session;
     this.session = null;
+    // The native runtime aborts the whole process when its worker is ended in the middle of a run:
+    // the text it is running is let finish, within a bound.
+    let bound: NodeJS.Timeout | undefined;
+    await Promise.race([
+      this.running,
+      new Promise((done) => (bound = setTimeout(done, CLOSE_WAIT_MS))),
+    ]);
+    clearTimeout(bound);
     await session?.then(
       (live) => live.close(),
       () => undefined,
@@ -229,7 +242,9 @@ class WorkerEmbedder implements LocalEmbedder {
   private async run({ call, index, text }: Job): Promise<void> {
     try {
       const session = await this.started();
-      const output = await session.run(text).catch((error: unknown) => {
+      const ran = session.run(text);
+      this.running = ran.catch(() => undefined);
+      const output = await ran.catch((error: unknown) => {
         throw new EmbedError(`the model failed on a text: ${describe(error)}`, true, {
           cause: error,
         });

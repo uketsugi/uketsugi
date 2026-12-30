@@ -194,6 +194,12 @@ function refusedByMiddleware(c: Context, error: HTTPException): Response {
   );
 }
 
+/** Whether the caller's request was aborted or its connection is gone. */
+function callerLeft(c: Context): boolean {
+  const incoming = (c.env as { incoming?: { destroyed?: boolean } } | undefined)?.incoming;
+  return c.req.raw.signal.aborted || incoming?.destroyed === true;
+}
+
 /** The error handler of every route. `report` is told of what no caller could act on. */
 export function errorHandler(report: (error: unknown) => void): ErrorHandler {
   return (error, c) => {
@@ -203,6 +209,11 @@ export function errorHandler(report: (error: unknown) => void): ErrorHandler {
       return failed(c, error);
     }
     if (error instanceof HTTPException) return refusedByMiddleware(c, error);
+    // The caller left in the middle of its request (told by its own request and connection, not by
+    // the error's code alone: a reset of the server's own database or provider is a fault): nobody
+    // is told, and nothing of the server failed.
+    if (callerLeft(c) && (error as { code?: unknown } | null)?.code === "ECONNRESET")
+      return c.body(null, 499 as never);
     report(error);
     const what = "The server failed while handling the request.";
     // Whether the same request would pass a second time is not known, and the answer says so

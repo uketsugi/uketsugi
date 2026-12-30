@@ -28,6 +28,8 @@ export async function pipeline(task, model) {
   appendFileSync(env.localModelPath + "loads", "x");
   appendFileSync(env.localModelPath + "switch", String(process.report.getReport().environmentVariables.ORT_DISABLE_TELEMETRY));
   return async ([text]) => {
+    if (text === "slow") await new Promise((done) => setTimeout(done, 300));
+    if (text === "stuck") return new Promise(() => {});
     if (text === "explode") throw new Error("the fixture model refuses this text");
     if (text === "crash") return new Promise(() => setTimeout(() => { throw new Error("the fixture worker crashes"); }));
     const data = new Float32Array(config.dims);

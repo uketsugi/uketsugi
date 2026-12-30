@@ -220,6 +220,33 @@ describe("the local embedder", () => {
     });
   });
 
+  test("lets the text it is running finish when it is closed, and ends the ones waiting", async () => {
+    const embedder = await installed();
+    await embedder.embed(["warm"], "query");
+
+    const running = embedder.embed(["slow"], "document");
+    const waiting = embedder.embed(["later"], "document").catch((error: unknown) => error);
+    await new Promise((done) => setTimeout(done, 100));
+    await embedder.close();
+
+    expect(await running).toHaveLength(1);
+    expect(await waiting).toMatchObject({ message: "the embedder is closed" });
+  });
+
+  test("does not wait for a text that never finishes for longer than its bound", async () => {
+    const embedder = await installed();
+    await embedder.embed(["warm"], "query");
+
+    const stuck = embedder.embed(["stuck"], "document").catch((error: unknown) => error);
+    await new Promise((done) => setTimeout(done, 100));
+    const began = Date.now();
+    await embedder.close();
+
+    expect(Date.now() - began).toBeGreaterThanOrEqual(2900);
+    expect(Date.now() - began).toBeLessThan(6000);
+    expect(await stuck).toBeInstanceOf(EmbedError);
+  });
+
   test("refuses to load a directory that does not verify, and says what differs", async () => {
     const embedder = await installed();
     await writeFile(join(root, "models/fixture-model/config.json"), JSON.stringify({ dims: 9 }));

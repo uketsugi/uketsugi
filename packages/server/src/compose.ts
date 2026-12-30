@@ -36,6 +36,7 @@ import {
 import { Hono, type Context, type Handler as RouteHandler, type MiddlewareHandler } from "hono";
 import { getPath } from "hono/utils/url";
 import { bodyLimit } from "hono/body-limit";
+import { watchConnections } from "./draining.ts";
 import { checkEmbedder } from "./embedding.ts";
 import { apiRoutes } from "./api.ts";
 import { body } from "./request.ts";
@@ -281,26 +282,34 @@ function nameAddress(names: Set<string>, address: string): void {
 /** Listens on `host` and serves `first`. */
 function listen(first: Handler, host: string, port: number): Promise<Bound> {
   let handler = first;
+  let closing = false;
   return new Promise((resolve, reject) => {
-    const fetch: Handler = (request, env) => handler(request, env);
+    // Once a stop has begun, each answer ends its connection, so that the client's next call
+    // opens a new one (which is refused) and the stop is not kept waiting by a busy keep-alive.
+    const fetch: Handler = async (request, env) => {
+      const response = await handler(request, env);
+      if (!closing) return response;
+      const ending = new Response(response.body, response);
+      ending.headers.set("connection", "close");
+      return ending;
+    };
     const server = serve({ fetch, port, hostname: host }, (info: AddressInfo) => {
       resolve({
         port: info.port,
         url: localUrl(host, info.port),
         host,
         address: info.address,
-        close: () =>
-          new Promise<void>((done, fail) => {
-            const node = server as NodeServer;
-            node.closeAllConnections();
-            node.close((error) => (error === undefined ? done() : fail(error)));
-          }),
+        close: () => {
+          closing = true;
+          return watching.close();
+        },
         serveWith: (next) => {
           handler = next;
         },
       });
     });
     server.once("error", reject);
+    const watching = watchConnections(server as NodeServer);
   });
 }
 
