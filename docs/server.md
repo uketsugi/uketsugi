@@ -12,6 +12,10 @@ Run `ukt setup` again with what you want changed, such as `--port 7500`. It keep
 starts the service again and leaves the rest alone. `ukt setup --plan` shows what it would do and
 changes nothing, and `ukt setup --help` lists the options.
 
+After a new `--port`, an agent you added before still points at the old address. Take it out
+(`claude mcp remove uketsugi -s user`, `agy mcp remove uketsugi`) and add it again with the line that
+`ukt doctor` prints for it once the server runs.
+
 Where there is no service manager, such as systemd in most containers, set-up installs no service.
 Give the server a terminal of its own with `ukt serve`. [On a Mac](macos.md#the-service) the service
 is a launchd agent.
@@ -55,7 +59,10 @@ open a database a newer one has changed. So the database has to hold the copy be
 is started on it.
 
 1. Stop the service. `ukt doctor` prints the line for your machine.
-2. Put the copy into an empty database with `pg_restore`.
+2. Put the copy into an empty database with `pg_restore`. The data directory remembers one database
+   address, so the empty database has the name of the one it replaces: drop it and create it again
+   (`dropdb <name>` and `createdb <name>`, as a role that may), then `pg_restore --dbname=<name> <copy>`.
+   The copy creates the extensions `vector` and `pg_trgm`, so that role must be allowed to.
 3. Install the release you want. The install line installs the newest release, so name the release
    by the address of its own files. For 0.4.0, which has no Mac archive:
 
@@ -69,6 +76,8 @@ is started on it.
    script knows nothing of PostgreSQL and asks nothing.
 
 4. The script does not start a service that is stopped. Start it, with the other line `ukt doctor` printed.
+   0.4.0's `ukt doctor` then offers `ukt rollback` to go further back. For PostgreSQL that is no way
+   back, as 0.4.0's own refusal says: leave it.
 
 ## Keeping the memory in PostgreSQL
 
@@ -84,12 +93,20 @@ the database up with `pg_dump`: `ukt backup` does not apply to it.
 
 ## Removing it
 
-Take the server out of each agent. `ukt uninstall` prints the lines for that, stops and removes the
-service, and leaves your data. Then this deletes the program **and everything it remembers**:
+Take the server out of each agent: its entry holds the address and, where one is sent, the token
+(`claude mcp remove uketsugi -s user`, `agy mcp remove uketsugi`; `ukt uninstall` prints the lines for
+the agents it knows). `ukt uninstall` also stops and removes the service and leaves your data. Then this
+deletes the program, the release before it, the `ukt` command and **everything the server remembers**,
+with its backups:
 
 ```sh
 rm -rf ~/.local/share/uketsugi ~/.local/lib/uketsugi ~/.local/lib/uketsugi.previous ~/.local/bin/ukt
 ```
+
+A copy you made elsewhere, such as the file `ukt backup` wrote to another folder, is yours to delete.
+**If your memory is in PostgreSQL**, that folder holds only its address: the memory stays in the
+database until you drop it (`dropdb <name>`, or the equivalent where it is hosted), and so does what
+`pg_dump` copied.
 
 What you added to an agent stays until you remove it: the block in its instruction file, between
 `<!-- uketsugi:start -->` and `<!-- uketsugi:end -->`, and a plugin

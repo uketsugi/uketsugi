@@ -26,3 +26,17 @@ test("Codex's lines say which file the block goes in, since it offers no command
     "  then put the block in ~/.codex/AGENTS.md: `ukt ui` shows it",
   ]);
 });
+
+test("Antigravity's lines name its plugin, the way the README does, where the server has one, and Claude Code's still name its command", () => {
+  const info = connectInfo("http://127.0.0.1:7410", { folder: "/opt/uketsugi/plugins" }, false);
+  const lines = connectLines(info, "export UKT_TOKEN=x");
+  const at = lines.indexOf("Antigravity");
+  expect(lines.slice(at, at + 4)).toEqual([
+    "Antigravity",
+    `  agy mcp add ${SERVER_NAME} http://127.0.0.1:7410/mcp`,
+    "  then install its plugin, which puts the block in place:",
+    "  agy plugin install /opt/uketsugi/plugins/antigravity",
+  ]);
+  expect(lines.join("\n")).not.toContain("GEMINI.md");
+  expect(lines.join("\n")).toContain("then type /uketsugi:activate in a session");
+});

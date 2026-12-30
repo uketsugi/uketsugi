@@ -311,6 +311,21 @@ function modeLines(loose: readonly LooseMode[], done: boolean): string[] {
   );
 }
 
+/** The address the data directory's server had before this run's settings. */
+async function addressKept(home: Home): Promise<string> {
+  const before = await servingOf(home, {});
+  return localUrl(before.host, numberOf(before.port, "--port", 0, 65535));
+}
+
+/** What a server moved to another address leaves behind: a harness added before still has the old one, and `add` refuses a name that is there. */
+function movedFrom(wasAt: string, origin: string, firstTime: boolean): string[] {
+  if (firstTime || wasAt === origin) return [];
+  return [
+    `moved from ${wasAt}/mcp to ${origin}/mcp: an agent added before still points at the old address.`,
+    "  Take it out (`claude mcp remove uketsugi -s user`, `agy mcp remove uketsugi`) and add it again with the line `ukt doctor` prints for it once the server runs.",
+  ];
+}
+
 /** `ukt setup`. */
 export async function setup(
   io: Io,
@@ -322,6 +337,7 @@ export async function setup(
   const origin = localUrl(runs.host, numberOf(runs.port, "--port", 0, 65535));
   // A lease that `ukt serve` would refuse is refused here, before it is kept.
   leaseMs(runs.taskLeaseMinutes);
+  const wasAt = await addressKept(home);
   const parts = await survey(io, env, home, options, origin);
   const heading = [`data directory  ${home.dataDir}`, `server URL      ${origin}/mcp`];
   const loose = await looseModes(home);
@@ -381,6 +397,7 @@ export async function setup(
       ...column("server", [
         ...checked.lines,
         ...modelUnused,
+        ...movedFrom(wasAt, origin, madeToken),
         ...(await settingsUnused(io, env, home, changed, info !== null)),
       ]),
       ...nextLines(options, serviceStanding(ended("service")), info, signsInThemselves),

@@ -75,6 +75,10 @@ export type PublishFactResult = Envelope & {
    * False when the caller's same claim was already stored and is returned.
    */
   created: boolean;
+  /**
+   * What this publish did, in a sentence: a new fact stored, your fact corrected in place, or your same claim found and its new citations joined. In each the fact is stored.
+   */
+  stored?: string;
   citations: Citation[];
   /**
    * Near-identical facts already stored: confirm one of them in place of this.
@@ -2131,6 +2135,10 @@ export interface ApiPerson {
    * The name others see beside what the person shares.
    */
   name: string;
+  /**
+   * True for whoever runs the server, who cannot be removed.
+   */
+  operator?: boolean;
   tokens: ApiToken[];
 }
 /**

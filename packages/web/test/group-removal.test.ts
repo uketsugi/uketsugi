@@ -39,7 +39,7 @@ describe("Groups, taking a person out", () => {
       const sent = removals(ok);
       const user = open("/groups");
       const everyone = within(await screen.findByRole("region", { name: "everyone" }));
-      await user.click(everyone.getByRole("button", { name: "Take Bo out of everyone" }));
+      await user.click(everyone.getByRole("button", { name: "Remove Bo" }));
       const dialog = within(await screen.findByRole("alertdialog"));
       expect(dialog.getByText("Remove Bo?")).toBeTruthy();
       expect(
@@ -49,7 +49,7 @@ describe("Groups, taking a person out", () => {
       ).toBeTruthy();
       await user.click(dialog.getByRole("button", { name: "Keep them" }));
       expect(sent).toEqual([]);
-      await user.click(everyone.getByRole("button", { name: "Take Bo out of everyone" }));
+      await user.click(everyone.getByRole("button", { name: "Remove Bo" }));
       await user.click(await screen.findByRole("button", { name: "Remove Bo" }));
       await waitFor(() => expect(sent).toEqual([`everyone/${BO.id}`]));
     });
@@ -58,7 +58,7 @@ describe("Groups, taking a person out", () => {
       removals(() => HttpResponse.json(refusal, { status: 403 }));
       const user = open("/groups");
       const everyone = within(await screen.findByRole("region", { name: "everyone" }));
-      await user.click(everyone.getByRole("button", { name: "Take Bo out of everyone" }));
+      await user.click(everyone.getByRole("button", { name: "Remove Bo" }));
       await user.click(await screen.findByRole("button", { name: "Remove Bo" }));
       const dialog = within(await screen.findByRole("alertdialog"));
       expect(await dialog.findByText(refusal.error.what)).toBeTruthy();

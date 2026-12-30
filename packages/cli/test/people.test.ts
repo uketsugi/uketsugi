@@ -175,6 +175,12 @@ describe("the verbs of whoever runs a server several people use", () => {
     await expect(removeOne(fakeIo(), "ann", { dataDir, yes: true }, {})).rejects.toThrow(
       "Whoever runs this server cannot be removed from it.",
     );
+    // Refused before a plan is read out, which would speak of ann as a person who can go.
+    const operatorAsked = fakeIo();
+    await expect(removeOne(operatorAsked, "ann", { dataDir }, {})).rejects.toThrow(
+      "Whoever runs this server cannot be removed from it.",
+    );
+    expect(operatorAsked.errLines.join("\n")).not.toContain("This removes");
     await expect(removeOne(fakeIo(), "nobody", { dataDir, yes: true }, {})).rejects.toThrow(
       "Nobody called nobody is on this server.",
     );

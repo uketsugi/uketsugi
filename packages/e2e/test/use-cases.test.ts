@@ -14,7 +14,9 @@ describeUseCases("the write use cases", (w) => {
   const { publish, factOf, eventsOf, flagsOf, takeJobs } = w;
 
   test("a publish commits the fact, its event and its follow-up job in one unit; with no model it leaves no embed job", async () => {
-    const { id, created } = await publish("Invoice webhooks retry five times with backoff");
+    const first = await publish("Invoice webhooks retry five times with backoff");
+    const { id, created } = first;
+    expect(first.stored).toBe("A new fact, stored.");
     expect(created).toBe(true);
     expect(await factOf(id)).toMatchObject({ status: "unconfirmed", embedded: false });
     const [event, ...others] = await eventsOf(id);
@@ -28,6 +30,7 @@ describeUseCases("the write use cases", (w) => {
     const first = await publish("Handlers are idempotent on the event id");
     const again = await publish("handlers are  idempotent on the EVENT id", "src/retry.ts:10-20");
     expect(again).toMatchObject({ id: first.id, created: false });
+    expect(again.stored).toMatch(/same claim was already stored/);
     expect(await eventsOf(first.id)).toHaveLength(1);
     expect((await factOf(first.id)).citations).toHaveLength(1);
   });
@@ -211,6 +214,7 @@ describeUseCases("the write use cases", (w) => {
       supersedes: old.id,
     });
     expect(corrected).toMatchObject({ id: old.id, created: false, supersedes: old.id });
+    expect(corrected.stored).toMatch(/corrected in place: it is stored/);
     expect(await factOf(old.id)).toMatchObject({ claim, status: "unconfirmed" });
     expect((await factOf(old.id)).citations).toHaveLength(1);
   });

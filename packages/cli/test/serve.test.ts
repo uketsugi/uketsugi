@@ -296,7 +296,7 @@ describe("with the server stopped", () => {
     // Its one person's own programs reach it by its address alone, and it says what ends that.
     expect(unsigned.status).toBe(200);
     expect(alone.report.lines.join("\n")).toContain(
-      "harnesses: on this machine they need no token while you are this server's only person.",
+      "harnesses: on this machine they need no token while this server has one person; with a second, every harness sends one.",
     );
 
     // Told to, it takes nobody without a token.

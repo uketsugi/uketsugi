@@ -86,6 +86,7 @@ async function correctOwn(
     id: old.id,
     status: changed ? "unconfirmed" : old.status,
     created: false,
+    stored: "Your fact was corrected in place: it is stored, under the same id.",
     citations: citations.map((entry) => citationView(entry, ctx.project.key, true)),
     supersedes: old.id,
     ...(await resultTail(ports, ctx, draft, old.id)),
@@ -296,6 +297,9 @@ export async function publishFact(
     id: fact.id,
     status: held.status,
     created: stored.created,
+    stored: stored.created
+      ? "A new fact, stored."
+      : "Your same claim was already stored: this is that fact, with any new citation joined to it.",
     citations: held.citations.map((entry) => citationView(entry, ctx.project.key, true)),
     ...(held.lostConfirmation ? { lost_confirmation: true as const } : {}),
     ...(similar.length === 0

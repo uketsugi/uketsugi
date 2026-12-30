@@ -4,7 +4,13 @@ import { createServer } from "node:http";
 import { once } from "node:events";
 import { describe, expect, test, vi } from "vitest";
 import { doctor, type Finding } from "../src/doctor.ts";
-import { keepSettings, keepStartFailure, readUpgrade, resolveHome } from "../src/home.ts";
+import {
+  keepSettings,
+  keepStartFailure,
+  readUpgrade,
+  resolveHome,
+  writeUpgrade,
+} from "../src/home.ts";
 import { storeFailure } from "../src/host-store.ts";
 import type { Report } from "../src/report.ts";
 import { servingNow } from "../src/server-client.ts";
@@ -72,6 +78,50 @@ describe("settling an upgrade that has swapped the release", () => {
       state: "ok",
       detail: expect.stringContaining("0.2.0 to 0.3.0+abc1234") as string,
     });
+  });
+
+  /** What the install script leaves when it puts 0.3.0 over 0.3.0: `.previous` is not touched, and the replaced copy is told of. */
+  async function overItself() {
+    const made = await installed();
+    const home = resolveHome(made.dataDir, made.env);
+    const copy = join(home.backupsDir, "before-0003_digest_failure.tgz");
+    const first = { from: "0.2.0", to: "0.3.0+abc1234", at: "2026-12-01T00:00:00.000Z" };
+    await writeUpgrade(home, { ...first, previous: `${made.lib}.previous`, snapshot: copy });
+    const replaced = `${made.lib}.installing.1/previous`;
+    await release(replaced, "0.3.0+abc1234");
+    return { ...made, home, copy, env: { ...made.env, UKT_REPLACED: replaced } };
+  }
+
+  test("the same release put over itself keeps the way back to the release before: its record and its copy of the store", async () => {
+    const { lib, dataDir, env, io, home, copy } = await overItself();
+
+    const report = await upgrade(io(), { settle: lib, dataDir }, env);
+
+    expect(await readUpgrade(home)).toMatchObject({
+      from: "0.2.0",
+      to: "0.3.0+abc1234",
+      previous: `${lib}.previous`,
+      snapshot: copy,
+    });
+    expect(report.lines.join("\n")).toContain(`the copy of it from before is ${copy}`);
+    expect(report.lines.join("\n")).toContain("`ukt rollback` returns to 0.2.0");
+  });
+
+  test("the same release over itself, its new server not starting: the one replaced is put back and named, and the way back stays the earlier release", async () => {
+    const { lib, dataDir, machine, env, io, home, copy } = await overItself();
+    const works = machine.onStart;
+    let starts = 0;
+    machine.onStart = (unit) =>
+      ++starts === 1 ? Promise.reject(new Error("exits")) : (works?.(unit) ?? Promise.resolve());
+
+    const failure = (await upgrade(io(), { settle: lib, dataDir }, env).catch(
+      (error: unknown) => error,
+    )) as { failure: { meaning: string } };
+
+    expect(failure.failure.meaning).toContain("The release you had (0.3.0+abc1234) is back");
+    expect(await readFile(join(lib, "VERSION"), "utf8")).toContain("uketsugi 0.3.0+abc1234");
+    expect(await readFile(join(`${lib}.previous`, "VERSION"), "utf8")).toContain("uketsugi 0.2.0");
+    expect(await readUpgrade(home)).toMatchObject({ from: "0.2.0", snapshot: copy });
   });
 
   test("puts the release before back, starts it and says why, when the new server does not start", async () => {

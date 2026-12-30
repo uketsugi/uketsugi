@@ -274,7 +274,7 @@ function tokenNeedLine(told: Chosen, beyond: boolean): string {
   if (told.requireToken === true) return "harnesses: each sends a token (--require-token).";
   return beyond
     ? "harnesses: each sends a token, because this server listens beyond this machine."
-    : "harnesses: on this machine they need no token while you are this server's only person. Behind a proxy or a tunnel, start it with --require-token.";
+    : "harnesses: on this machine they need no token while this server has one person; with a second, every harness sends one. Behind a proxy or a tunnel, start it with --require-token.";
 }
 
 function tokenLine(home: Home, onFile: boolean): string {

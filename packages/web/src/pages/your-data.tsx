@@ -106,6 +106,22 @@ function Retention({ data }: { data: CapabilityDescriptor["data"] }) {
   );
 }
 
+/** On a server that has no account to delete: what a person can do instead, and where it is written down. */
+function NoDeletion() {
+  return (
+    <Card label="Having it deleted">
+      <div className="space-y-3 p-4">
+        <h2 className="font-semibold">Having it deleted</h2>
+        <p>
+          This server has no account to delete. Delete a project on the Projects page to delete your
+          facts, tasks and sessions in it. The page “Your data” in the docs says how to have
+          everything of yours gone, whether you are alone on the server or one of several.
+        </p>
+      </div>
+    </Card>
+  );
+}
+
 /** What deleting the account takes, group by group, and what stays. */
 function Taken({ held }: { held: AccountContents }) {
   return (
@@ -222,19 +238,26 @@ function Delete({ pays }: { pays: boolean }) {
 export function YourDataPage() {
   const capabilities = useQuery(capabilitiesQuery).data;
   const data = capabilities?.data;
+  const deletes = data?.delete_account === true;
   const signsIn = capabilities !== undefined && !capabilities.dashboard.key_form;
   return (
     <Page
       title="Your data"
-      lead="What you can take with you, how long each kind of record is kept, and how to have it all deleted."
+      lead={
+        deletes
+          ? "What you can take with you, how long each kind of record is kept, and how to have it all deleted."
+          : "What you can take with you, how long each kind of record is kept, and what you can delete here."
+      }
     >
       <div className="space-y-4">
         <Download />
         {signsIn ? <LeftTeams /> : null}
         {data === undefined ? null : <Retention data={data} />}
-        {data?.delete_account === true ? (
+        {data === undefined ? null : deletes ? (
           <Delete pays={capabilities?.features.billing === true} />
-        ) : null}
+        ) : (
+          <NoDeletion />
+        )}
       </div>
     </Page>
   );

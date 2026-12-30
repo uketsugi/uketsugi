@@ -129,7 +129,8 @@ settle() {
     printf 'Neither release can restart or check your service. If it is running, restart it: %s\n' "$restart"
     return 0
   fi
-  "$settler" upgrade --settle "$lib"
+  # Where the release to put back is, when it is not `<lib>.previous`: a release put over itself leaves that one alone.
+  UKT_REPLACED=${2:-} "$settler" upgrade --settle "$lib"
 }
 
 # Everything below runs from one function, called on the script's last line: a download of this
@@ -141,7 +142,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --tarball) tarball=${2:?--tarball needs a file or a URL}; shift 2 ;;
     --sha256) expected=${2:?--sha256 needs a value}; shift 2 ;;
-    -h | --help) sed -n '2,13s/^# \{0,1\}//p' "$0"; exit 0 ;;
+    -h | --help) sed -n '2,/^[^#]/{/^#/s/^# \{0,1\}//p;}' "$0"; exit 0 ;;
     *) fail "unknown argument: $1" "Run it as: sh install.sh [--tarball <file or URL>] [--sha256 <hex>]" ;;
   esac
 done
@@ -236,11 +237,21 @@ version=$("$release/bin/ukt" --version 2>&1) || fail "the runtime in the release
   "$needs"
 
 upgrade=no
+keep=no
 if [ -e "$lib" ]; then
   upgrade=yes
   was=$(sed -n '1s/^uketsugi //p' "$lib/VERSION" 2>/dev/null || true)
+  # The same release put over itself leaves `<lib>.previous` alone where it holds another release: that
+  # is the way back, and the release replaced is no other. The one replaced stays in the work folder,
+  # which the script clears, and is what a new server that does not answer is replaced by.
+  held=$(sed -n '1s/^uketsugi //p' "$lib.previous/VERSION" 2>/dev/null || true)
+  if [ -n "$was" ] && [ "$was" = "$(printf '%s' "$version" | sed 's/^uketsugi //')" ] && [ -n "$held" ] && [ "$held" != "$was" ]; then keep=yes; fi
   printf 'Upgrading uketsugi %s to %s in %s.\n' "${was:-(unknown version)}" "$version" "$lib"
-  printf 'The release you have is kept at %s.previous. If your service (%s) is this install'"'"'s and running, it is restarted on the new release, and\n' "$lib" "$service"
+  if [ "$keep" = yes ]; then
+    printf 'This release is the one you have, so %s, the release before it, stays at %s.previous, which is where `ukt rollback` goes. If your service (%s) is this install'"'"'s and running, it is restarted on the new release, and\n' "$held" "$lib" "$service"
+  else
+    printf 'The release you have is kept at %s.previous. If your service (%s) is this install'"'"'s and running, it is restarted on the new release, and\n' "$lib" "$service"
+  fi
   printf 'if its server does not answer, the release you have is put back and started again.\n'
   mv -- "$lib" "$work/previous"
 fi
@@ -249,7 +260,7 @@ if ! mv -- "$release" "$lib"; then
   fail "the release could not be moved to $lib." "Check that the directory can be written."
 fi
 # The release it replaced is kept one deep, for `ukt rollback` and for a start that fails.
-if [ "$upgrade" = yes ]; then
+if [ "$upgrade" = yes ] && [ "$keep" = no ]; then
   rm -rf -- "$lib.previous"
   mv -- "$work/previous" "$lib.previous"
 fi
@@ -261,7 +272,9 @@ mv -f -- "$bin/ukt.$$" "$bin/ukt"
 
 if [ "$upgrade" = yes ]; then
   # A new release whose server does not start is put back by this, and the script ends there.
-  settle "$lib" || { printf 'Nothing was installed: the release you had is the one that runs.\n' >&2; exit 1; }
+  replaced=""
+  if [ "$keep" = yes ]; then replaced=$work/previous; fi
+  settle "$lib" "$replaced" || { printf 'Nothing was installed: the release you had is the one that runs.\n' >&2; exit 1; }
 fi
 printf 'Installed uketsugi %s in %s\n' "$version" "$lib"
 printf 'The command is %s\n' "$bin/ukt"

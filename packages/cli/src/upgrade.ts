@@ -150,13 +150,27 @@ export async function settle(
 ): Promise<Report> {
   const lib = await realpath(given);
   const previous = `${lib}.previous`;
-  const [to, from] = [await versionIn(lib), await versionIn(previous)];
-  const kept = (await isDir(previous)) ? previous : null;
+  // The same release put over itself leaves `.previous` alone, as the way back, and says where the
+  // release it replaced is: that is the one to put back where the new server does not answer.
+  const away = await replacedAside(env);
+  const to = await versionIn(lib);
+  const from = await versionIn(previous);
+  const recorded = (await isDir(previous)) ? previous : null;
+  const kept = away ?? recorded;
+  const had = away === null ? from : await versionIn(away);
   const launcher = join(lib, "bin", "ukt");
   const state = await serviceState(io, env);
   const home = resolveHome(servedDataDir(state) ?? options.dataDir, env);
   const at = new Date();
-  const record: UpgradeRecord = { from, to, at: at.toISOString(), previous: kept, snapshot: null };
+  const before = away === null ? null : await readUpgrade(home);
+  const carried = copyKnown(before, from, to);
+  const record: UpgradeRecord = {
+    from,
+    to,
+    at: at.toISOString(),
+    previous: recorded,
+    snapshot: carried,
+  };
   const left = notRestarted(state, home, launcher);
   const postgres = await postgresNameOf(home);
   if (left !== null) {
@@ -169,7 +183,8 @@ export async function settle(
   const failed = await start(io, env, home, "restart");
   if (failed === null) {
     // A PostgreSQL database is migrated with no copy, so no copy found is no proof that nothing was migrated.
-    const snapshot = postgres === null ? await snapshotMadeSince(home, at) : null;
+    const made = postgres === null ? await snapshotMadeSince(home, at) : null;
+    const snapshot = made ?? carried;
     await writeUpgrade(home, { ...record, snapshot });
     return {
       data: { from, to, restarted: true, snapshot },
@@ -186,7 +201,21 @@ export async function settle(
       ],
     };
   }
-  throw await putBack({ io, env, home, lib, kept, from, to, why: failed, at });
+  const failure = await putBack({ io, env, home, lib, kept, from: had, to, why: failed, at });
+  // The release put back is the one that was replaced; the way back to the earlier one is as it was.
+  if (before !== null) await writeUpgrade(home, before);
+  throw failure;
+}
+
+/** Where the install script says the release it replaced is, when it left `.previous` alone: null otherwise. */
+async function replacedAside(env: NodeJS.ProcessEnv): Promise<string | null> {
+  const named = env["UKT_REPLACED"] ?? "";
+  return named !== "" && (await isDir(named)) ? named : null;
+}
+
+/** What the record of the upgrade from `from` to `to` knew of its copy of the store, which a release put over itself does not change. */
+function copyKnown(record: UpgradeRecord | null, from: string, to: string): string | null {
+  return record?.from === from && record.to === to ? record.snapshot : null;
 }
 
 /** The release before is put back and started after a new one did not start: the failure to give the person. */

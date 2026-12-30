@@ -158,6 +158,8 @@ export async function removeOne(
       meaning: "Nothing was changed.",
       next: "Run `ukt people` and pass a name as it is listed there.",
     });
+  // Whoever runs the server is refused with the server's own words, before any plan is shown.
+  if (person.operator) await removePerson(server, person.id);
   const live = person.tokens.filter((token) => token.revoked_at === null).length;
   await confirmPlan(
     io,

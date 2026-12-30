@@ -16,11 +16,18 @@ function harnessLines(harness: ConnectHarness): string[] {
     harness.add_kind === "file"
       ? [harness.add_where ?? "Put this in its configuration file:", harness.add]
       : [harness.add];
+  const block = `then put the block in ${harness.instruction_file ?? "its instruction file"}: \`ukt ui\` shows it`;
+  // A plugin that is the block puts it in place, where the harness lists no command to type.
   const then =
     harness.activate !== undefined
-      ? `then type ${harness.activate} in a session`
-      : `then put the block in ${harness.instruction_file ?? "its instruction file"}: \`ukt ui\` shows it`;
-  return [harness.name, ...how.flatMap(indented), ...indented(then)];
+      ? [`then type ${harness.activate} in a session`]
+      : harness.plugin !== undefined && !harness.plugin.adds_server
+        ? [
+            "then install its plugin, which puts the block in place:",
+            ...harness.plugin.install.split("\n"),
+          ]
+        : [block];
+  return [harness.name, ...how.flatMap(indented), ...then.flatMap(indented)];
 }
 
 /**

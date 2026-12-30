@@ -14,6 +14,11 @@ const INSTALLER = fileURLToPath(new URL("../../../deploy/install.sh", import.met
 const here = process.platform === "linux" && process.arch === "x64";
 
 describe.runIf(here)("deploy/install.sh, as a person's first command", () => {
+  test("--help prints the whole of the script's opening comment, to its last sentence", async () => {
+    const { stdout } = await run("sh", [INSTALLER, "--help"]);
+    expect(stdout.trimEnd().endsWith("after an upgrade that went well.")).toBe(true);
+  });
+
   test("says how to put the command on the PATH, for this shell and for new ones", async () => {
     const dir = await tempDir();
     const { file, sha256 } = await fakeRelease(dir);
@@ -168,6 +173,63 @@ echo ${label}
       expect(upgraded.stdout).not.toContain("Restarted");
       expect(calls.trim()).toBe(`0.2.0 settle ${lib}`);
       expect(await readFile(join(`${lib}.previous`, "VERSION"), "utf8")).toBe("uketsugi 0.1.0\n");
+    });
+
+    /** Installs the release 0.1.0, then 0.2.0, then 0.2.0 again, the second time as `again` says. */
+    async function installedTwice(settle: string, again: "same" | "from-nothing") {
+      const dir = await tempDir();
+      const calls = join(dir, "calls");
+      const home = join(dir, "home");
+      await mkdir(home);
+      const lib = join(home, ".local", "lib", "uketsugi");
+      const make = async (version: string) => {
+        const where = join(dir, `r-${version}-${Math.random().toString(36).slice(2)}`);
+        await mkdir(where);
+        return fakeRelease(where, scripted(version, calls, true), version);
+      };
+      const install = async (release: { file: string; sha256: string }, state: string) =>
+        run("sh", [INSTALLER, "--tarball", release.file, "--sha256", release.sha256], {
+          env: { HOME: home, PATH: "/usr/bin:/bin", UKT_TEST_SETTLE: state },
+        }).then(
+          (ran) => ({ code: 0, ...ran }),
+          (error: { code: number; stdout: string; stderr: string }) => error,
+        );
+      if (again === "same") await install(await make("0.1.0"), "0");
+      await install(await make("0.2.0"), "0");
+      const second = await install(await make("0.2.0"), settle);
+      const versionOf = (folder: string) =>
+        readFile(join(folder, "VERSION"), "utf8").catch(() => "none");
+      return {
+        second,
+        current: await versionOf(lib),
+        previous: await versionOf(`${lib}.previous`),
+      };
+    }
+
+    test("the same release put over itself keeps the release before it as the way back", async () => {
+      const { second, current, previous } = await installedTwice("0", "same");
+
+      expect(second.code).toBe(0);
+      expect(current).toBe("uketsugi 0.2.0\n");
+      expect(previous).toBe("uketsugi 0.1.0\n");
+      const line = second.stdout.split("\n")[1] ?? "";
+      expect(line).toContain("so 0.1.0, the release before it, stays at ");
+      expect(line).toContain(".previous, which is where `ukt rollback` goes.");
+    });
+
+    test("a server of the same release that does not answer: the release it replaced runs, and the way back is still the earlier one", async () => {
+      const { second, current, previous } = await installedTwice("1", "same");
+
+      expect(second.code).toBe(1);
+      expect(current).toBe("uketsugi 0.2.0\n");
+      expect(previous).toBe("uketsugi 0.1.0\n");
+    });
+
+    test("with no other release before it, the same release put over itself is as it always was: the replaced copy is the one before", async () => {
+      const { current, previous } = await installedTwice("0", "from-nothing");
+
+      expect(current).toBe("uketsugi 0.2.0\n");
+      expect(previous).toBe("uketsugi 0.2.0\n");
     });
 
     test("ends without claiming an install when the settling says the new server did not start", async () => {

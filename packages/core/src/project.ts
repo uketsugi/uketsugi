@@ -221,22 +221,36 @@ async function holdsSomething(ports: ProjectPorts, caller: Caller, key: string):
   return (await facts.count(scope, key)) > 0 || (await tasks.count(scope, { project: key })) > 0;
 }
 
+/** The last part of a key's path: a repository's name, or the name of a folder. */
+const lastPart = (path: string): string | undefined =>
+  path
+    .split("/")
+    .filter((part) => part !== "")
+    .at(-1)
+    ?.toLowerCase();
+
 /**
- * Where a person's facts may be when they hold none in `project`: for a folder, the same path
- * under another machine's name; for any other project, their folders with no origin. Candidates
- * only: the caller's own projects, and nothing is joined by guess.
+ * Where a person's facts may be when they hold none in `project`, among projects that can be the
+ * same folder: for a folder, the same path under another machine's name; for a repository, their
+ * folders whose last part is the repository's name. For any other project, nowhere: a search that
+ * finds nothing there is answered as it always was. Candidates only: the caller's own projects,
+ * and nothing is joined by guess.
  */
 export async function foldersToTry(
   ports: ProjectPorts,
   caller: Caller,
   project: Pick<Project, "key" | "kind">,
 ): Promise<string[]> {
+  if (project.kind === "named") return [];
   const others = (await ports.store.projects.listOf(caller.orgId, caller.principalId))
     .filter((other) => other.kind === "path" && other.key !== project.key)
     .map((other) => other.key);
-  if (project.kind !== "path") return others;
-  const { path } = folderOf(project.key);
-  return others.filter((key) => folderOf(key).path === path);
+  if (project.kind === "path") {
+    const { path } = folderOf(project.key);
+    return others.filter((key) => folderOf(key).path === path);
+  }
+  const name = lastPart(project.key);
+  return others.filter((key) => lastPart(folderOf(key).path) === name);
 }
 
 /**

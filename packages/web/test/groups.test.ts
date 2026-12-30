@@ -118,8 +118,8 @@ describe("Groups", () => {
     );
     const user = open("/groups");
     const everyone = within(await screen.findByRole("region", { name: "everyone" }));
-    expect(everyone.queryByRole("button", { name: "Take Ann out of everyone" })).toBeNull();
-    await user.click(everyone.getByRole("button", { name: "Take Bo out of everyone" }));
+    expect(everyone.queryByRole("button", { name: "Remove Ann" })).toBeNull();
+    await user.click(everyone.getByRole("button", { name: "Remove Bo" }));
     expect(
       await screen.findByText(
         /Bo keeps what is private and goes on alone, in an organization of their own, with the same sign-in\. What they shared stays here, under their name\./,
@@ -140,7 +140,7 @@ describe("Groups", () => {
       api.use(answer("/api/capabilities", selling), answer("/api/groups", administered));
       const user = open("/groups");
       const everyone = within(await screen.findByRole("region", { name: "everyone" }));
-      await user.click(everyone.getByRole("button", { name: "Take Bo out of everyone" }));
+      await user.click(everyone.getByRole("button", { name: "Remove Bo" }));
       expect(
         await screen.findByText(
           /Their seat is free at once for the next person\. What you pay does not go down until you lower the seats on the Plan page\./,
@@ -174,7 +174,7 @@ describe("Groups", () => {
       api.use(answer("/api/capabilities", hostedCapabilities), answer("/api/groups", administered));
       const user = open("/groups");
       const everyone = within(await screen.findByRole("region", { name: "everyone" }));
-      await user.click(everyone.getByRole("button", { name: "Take Bo out of everyone" }));
+      await user.click(everyone.getByRole("button", { name: "Remove Bo" }));
       await screen.findByText(/keeps what is private/);
       expect(screen.queryByText(/seat/)).toBeNull();
     });

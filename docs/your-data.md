@@ -29,6 +29,18 @@ Markdown.
 **How long it is kept.** Facts and tasks stay until you delete them, or their project on the Projects
 page. The Your data page says how long each other kind of record is kept.
 
+**Having everything of yours deleted.** This server has no "delete my account"; only the hosted
+edition has one.
+
+- _Alone on your server:_ follow [Removing it](server.md#removing-it), which lists everything there is
+  to delete, the memory, its backups and each agent's entry included. To keep the server and delete only
+  some of it, use Delete on the Projects page.
+- _One of several:_ on the Projects page, press Delete beside each project. That deletes your facts,
+  tasks and sessions in it, shared or private; what other people wrote stays. Do this first. Then ask
+  whoever runs the server to run `ukt remove <your name>`, which ends your credentials. What you shared
+  and had not deleted stays under your name, and what was private to you stays where nobody reaches it.
+  Backups the person who runs the server made still hold what you deleted.
+
 **Merged notes.** Notes of yours that say the same thing in the same words become one: one of them
 stays and takes the others' sources. Two that differ in a symbol, such as `<` and `>`, stay two. The
 dashboard's Activity page lists every merge under "Recent rulings", each with a Revert button that

@@ -67,7 +67,13 @@ export function Remove({
   return (
     <ChangeDialog
       mutation={removed}
-      trigger={<Button size="sm" tone="danger" aria-label={`Take ${name} out of ${group}`} />}
+      trigger={
+        <Button
+          size="sm"
+          tone="danger"
+          aria-label={out ? `Remove ${name}` : `Take ${name} out of ${group}`}
+        />
+      }
       triggerText={out ? "Remove" : "Take out"}
       title={out ? `Remove ${name}?` : `Take ${name} out of ${group}?`}
       keep={out ? "Keep them" : "Keep them in"}

@@ -20,6 +20,8 @@ describeUseCases("one folder, named by two harnesses", (w) => {
   const store = (project: string, claim: string) =>
     calls(project)("publish_fact", { claim, citations: TESTIMONY });
   const folder = () => `/home/ann/shop-${(made += 1)}`;
+  /** A folder named for the repository `api`, one of several of that name. */
+  const apiFolder = () => `/home/ann/${(made += 1)}/api`;
 
   test("what the sandbox stored, the machine's own harness finds", async () => {
     const path = folder();
@@ -114,19 +116,23 @@ describeUseCases("one folder, named by two harnesses", (w) => {
   });
 
   test("a folder given an origin does not look empty: the search under the origin names the caller's folders that hold facts, the latest first, in `message`, and joins nothing", async () => {
-    const [old, newer, other] = [folder(), folder(), folder()];
+    const [old, newer, other] = [apiFolder(), apiFolder(), apiFolder()];
+    const unrelatedFolder = folder();
+    await store(`file://mini${unrelatedFolder}`, "The queue retries seventeen times");
     await store(`file://mini${old}`, "The queue retries eighteen times");
     w.clock.advance(1000);
     await store(`file://mini${newer}`, "The queue retries nineteen times");
     w.clock.advance(1000);
     await store(`file://mini${other}`, "The queue retries twenty times");
-    const origin = `github.com/acme/api-${made}`;
+    const origin = "github.com/acme/api";
     const found = await calls(origin)("search_facts", { query: "queue retries" });
     expect(found.facts).toEqual([]);
     // Not "nothing found": the matching folders, with how many, the latest first.
     const message = found.message ?? "";
     expect(message).not.toContain("nothing found");
     expect(message).toContain(`1 under file://mini${other}, 1 under file://mini${newer}`);
+    // A folder that cannot be this one, by its name, is not named, though its facts match.
+    expect(message).not.toContain(unrelatedFolder);
     const said = await w.app.callTool(
       w.owner,
       "search_facts",
@@ -142,6 +148,11 @@ describeUseCases("one folder, named by two harnesses", (w) => {
     // Folders whose facts do not match the question are not named: the measured line alone.
     const unrelated = await calls(origin)("search_facts", { query: "zebra xylophone quartz" });
     expect(unrelated.message).toBe(NOTHING_FOUND);
+    // Where only unrelated folders match, the reply is the measured line alone.
+    const stranger = await calls("github.com/acme/billing")("search_facts", {
+      query: "queue retries",
+    });
+    expect(stranger.message).toBe(NOTHING_FOUND);
     await store(origin, "The queue retries twenty-one times");
     const held = await calls(origin)("search_facts", { query: "queue retries" });
     expect(held.message ?? "").not.toContain("others of yours");

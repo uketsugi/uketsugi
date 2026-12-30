@@ -396,6 +396,7 @@ export async function listPeople(
   const rows = people.map(async (person) => ({
     id: person.id,
     name: person.displayName,
+    operator: person.id === operator.principalId,
     tokens: (await directory.credentials(operator.orgId, person.id)).map((token) => ({
       id: token.id,
       kind: token.kind,

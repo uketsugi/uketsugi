@@ -40,6 +40,10 @@ describe("Your data", () => {
       "/api/export/mine?format=markdown",
     );
     expect(screen.queryByRole("heading", { name: "Delete your account" })).toBeNull();
+    // It does not promise a deletion it has not got, and says what it can do.
+    expect(screen.queryByText(/how to have it all deleted/)).toBeNull();
+    const none = within(screen.getByRole("region", { name: "Having it deleted" }));
+    expect(none.getByText(/This server has no account to delete\./)).toBeTruthy();
     expect(await violations()).toEqual([]);
   });
 

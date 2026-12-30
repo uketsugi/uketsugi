@@ -388,6 +388,10 @@
               "type": "boolean",
               "description": "False when the caller's same claim was already stored and is returned."
             },
+            "stored": {
+              "type": "string",
+              "description": "What this publish did, in a sentence: a new fact stored, your fact corrected in place, or your same claim found and its new citations joined. In each the fact is stored."
+            },
             "citations": {
               "type": "array",
               "items": {
@@ -3463,6 +3467,10 @@
         "name": {
           "type": "string",
           "description": "The name others see beside what the person shares."
+        },
+        "operator": {
+          "type": "boolean",
+          "description": "True for whoever runs the server, who cannot be removed."
         },
         "tokens": {
           "type": "array",
