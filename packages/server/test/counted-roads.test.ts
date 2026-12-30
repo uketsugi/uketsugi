@@ -2,6 +2,7 @@
  * What each request costs is a statement made once, here, for every route the server has: a route
  * added without a line fails this, so that no road is priced as nothing for want of anyone saying.
  */
+import { readFileSync } from "node:fs";
 import type * as HonoModule from "hono";
 import { expect, test, vi } from "vitest";
 import { roadOf } from "../src/counted.ts";
@@ -66,8 +67,8 @@ const ONE_REQUEST: Record<string, true> = {
   "POST /api/facts/:id/show": true,
   "POST /api/facts/:id/take-back": true,
   "POST /api/groups": true,
-  "POST /api/groups/:id/members": true,
-  "POST /api/groups/:id/members/:person/remove": true,
+  "POST /api/groups/:name/members": true,
+  "POST /api/groups/:name/members/:person/remove": true,
   "POST /api/join-links": true,
   "POST /api/model-check": true,
   "POST /api/name": true,
@@ -113,4 +114,18 @@ test("every route of the server has its road stated", async () => {
     await server.close();
     await local.close();
   }
+});
+
+test("the routes stated here are the contract's table, one for one", () => {
+  const table = readFileSync(new URL("../../contracts/src/api.ts", import.meta.url), "utf8");
+  // The editions' own routes (`features.usage`, `features.billing`) are not the open server's.
+  const editions = (path: string) => path === "/api/usage" || path.startsWith("/api/billing");
+  const rows = [...table.matchAll(/^ \* \| (GET|POST|DELETE)\s+\| `([^`?]+)/gm)]
+    .filter((row) => !editions(row[2] ?? ""))
+    .map((row) => `${row[1]} ${row[2]}`)
+    .sort();
+  const stated = [...Object.keys(PRICED), ...Object.keys(ONE_REQUEST)]
+    .filter((key) => !key.startsWith("ALL ") && key !== "GET /healthz")
+    .sort();
+  expect(stated).toEqual(rows);
 });

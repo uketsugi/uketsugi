@@ -14,15 +14,7 @@
 import { getConnInfo } from "@hono/node-server/conninfo";
 import {
   SIGN_IN_PATH,
-  type AccountDeletion,
   type HostProof,
-  type NewProjectRequest,
-  type AdministratorHandover,
-  type GroupMember,
-  type GroupNamed,
-  type ProjectChoiceRequest,
-  type ProjectJoin,
-  type ProjectNamed,
   type SignInCode,
   type TokenReplaced,
 } from "@uketsugi/contracts";
@@ -77,16 +69,17 @@ import {
   type SignIn,
 } from "./auth.ts";
 import type { Edition } from "./compose.ts";
-import { onRecord, onRequest, query, body } from "./request.ts";
+import { onBody, onQuery, onRecord, query, body } from "./request.ts";
 import { teamRoutes } from "./team-routes.ts";
 import { blockOf, connectInfo, withoutToken } from "./connect.ts";
 import { signInRoutes } from "./session-routes.ts";
 import { signsIn, wordsOf } from "./dashboard-words.ts";
-import { errorHandler, failed, noSnapshot, notFound, personOnly } from "./errors.ts";
+import { errorHandler, failed, noSnapshot, notFound, personOnly, tooLarge } from "./errors.ts";
 import { LOOPBACK_ADDRESSES } from "./guard.ts";
 import { answerHookRequest } from "./hooks.ts";
 import { originOf, pluginsFrom } from "./plugins.ts";
-import { counted, MAX_BODY_BYTES } from "./counted.ts";
+import { MAX_BODY_BYTES } from "./body-read.ts";
+import { counted } from "./counted.ts";
 import type { ToolUses } from "./tool-uses.ts";
 
 export interface ApiDeps {
@@ -126,28 +119,25 @@ function groupRoutes(...[api, { ports, edition, signIn }, inPerson]: PersonRoute
   api.post(
     "/groups",
     inPerson,
-    body("GroupNamed"),
-    onRequest("json", (caller, _id, said: GroupNamed) => makeGroup(ports, caller, said), 201),
+    ...onBody("GroupNamed", (caller, _id, said) => makeGroup(ports, caller, said), 201),
   );
   api.post(
-    "/groups/:id/members",
+    "/groups/:name/members",
     inPerson,
-    body("GroupMember"),
-    onRequest("json", (caller, id, said: GroupMember) => addToGroup(ports, caller, id, said)),
+    ...onBody("GroupMember", (caller, id, said) => addToGroup(ports, caller, id, said)),
   );
   api.post(
     "/administrator",
     inPerson,
-    body("AdministratorHandover"),
-    onRequest("json", (caller, _id, said: AdministratorHandover) => handOver(ports, caller, said)),
+    ...onBody("AdministratorHandover", (caller, _id, said) => handOver(ports, caller, said)),
   );
   const moves = joinLink !== undefined;
-  api.post("/groups/:id/members/:person/remove", inPerson, async (c) =>
+  api.post("/groups/:name/members/:person/remove", inPerson, async (c) =>
     c.json(
       await removeFromGroup(
         ports,
         c.get("caller"),
-        c.req.param("id"),
+        c.req.param("name"),
         c.req.param("person"),
         moves,
       ),
@@ -162,8 +152,7 @@ function editionPersonRoutes(...[api, { ports, edition }, inPerson]: PersonRoute
     api.delete(
       "/account",
       inPerson,
-      body("AccountDeletion"),
-      onRequest("json", (caller, _id, said: AccountDeletion) => deleteAccount(ports, caller, said)),
+      ...onBody("AccountDeletion", (caller, _id, said) => deleteAccount(ports, caller, said)),
     );
   }
 }
@@ -180,8 +169,7 @@ function inPersonRoutes(api: Hono<AuthEnv>, { ports, signIn, edition }: ApiDeps)
   api.post(
     "/projects/choice",
     inPerson,
-    body("ProjectChoiceRequest"),
-    onRequest("json", (caller, _id, said: ProjectChoiceRequest) =>
+    ...onBody("ProjectChoiceRequest", (caller, _id, said) =>
       chooseTreatment(ports, caller, said, wordsOf(edition).add_person),
     ),
   );
@@ -192,16 +180,14 @@ function inPersonRoutes(api: Hono<AuthEnv>, { ports, signIn, edition }: ApiDeps)
   api.post(
     "/projects/join",
     inPerson,
-    body("ProjectJoin"),
-    onRequest("json", (caller, _id, said: ProjectJoin) => joinProjects(ports, caller, said)),
+    ...onBody("ProjectJoin", (caller, _id, said) => joinProjects(ports, caller, said)),
   );
   api.post(
     "/projects",
     inPerson,
-    body("NewProjectRequest"),
-    onRequest(
-      "json",
-      (caller, _id, said: NewProjectRequest) => createNamedProject(ports, caller, said),
+    ...onBody(
+      "NewProjectRequest",
+      (caller, _id, said) => createNamedProject(ports, caller, said),
       201,
     ),
   );
@@ -219,8 +205,7 @@ function inPersonRoutes(api: Hono<AuthEnv>, { ports, signIn, edition }: ApiDeps)
   api.delete(
     "/projects",
     inPerson,
-    body("ProjectNamed"),
-    onRequest("json", (caller, _id, said: ProjectNamed) => deleteProject(ports, caller, said)),
+    ...onBody("ProjectNamed", (caller, _id, said) => deleteProject(ports, caller, said)),
   );
   editionPersonRoutes(api, { ports, edition, signIn }, inPerson);
   api.post(
@@ -306,21 +291,26 @@ function personRoutes(api: Hono<AuthEnv>, deps: ApiDeps): void {
     if (signsIn(words)) return c.json(withoutToken(info));
     return c.json({ ...info, token_command: words.token_command });
   });
-  api.get("/facts", query("FactListParams"), async (c) =>
-    c.json(await listFacts(ports, c.get("caller"), c.req.valid("query"))),
+  api.get(
+    "/facts",
+    ...onQuery("FactListParams", (caller, _id, said) => listFacts(ports, caller, said)),
   );
-  api.get("/facts/:id", async (c) =>
-    c.json(await factDetail(ports, c.get("caller"), c.req.param("id"))),
+  api.get(
+    "/facts/:id",
+    onRecord((caller, id) => factDetail(ports, caller, id)),
   );
-  api.get("/tasks", query("TaskListParams"), async (c) =>
-    c.json(await listTasks(ports, c.get("caller"), c.req.valid("query"))),
+  api.get(
+    "/tasks",
+    ...onQuery("TaskListParams", (caller, _id, said) => listTasks(ports, caller, said)),
   );
-  api.get("/tasks/:id", async (c) =>
-    c.json(await taskDetail(ports, c.get("caller"), c.req.param("id"))),
+  api.get(
+    "/tasks/:id",
+    onRecord((caller, id) => taskDetail(ports, caller, id)),
   );
   api.get("/rulings", async (c) => c.json(await listRulings(ports, c.get("caller"))));
-  api.get("/activity", query("ActivityParams"), async (c) =>
-    c.json(await activityReport(ports, c.get("caller"), c.req.valid("query"))),
+  api.get(
+    "/activity",
+    ...onQuery("ActivityParams", (caller, _id, said) => activityReport(ports, caller, said)),
   );
   api.get("/projects", async (c) => c.json(await listProjects(ports, c.get("caller"))));
   api.get("/groups", async (c) => c.json(await listGroups(ports, c.get("caller"))));
@@ -328,12 +318,11 @@ function personRoutes(api: Hono<AuthEnv>, deps: ApiDeps): void {
   if (usage !== undefined) api.get("/usage", async (c) => c.json(await usage(c.get("caller"))));
   api.get(
     "/projects/contents",
-    query("ProjectNamed"),
-    onRequest("query", (caller, _id, said: ProjectNamed) => projectContents(ports, caller, said)),
+    ...onQuery("ProjectNamed", (caller, _id, said) => projectContents(ports, caller, said)),
   );
   api.get(
     "/account/contents",
-    onRequest(null, (caller) => accountContents(ports, caller)),
+    onRecord((caller) => accountContents(ports, caller)),
   );
   api.get("/export/mine", query("ExportMineParams"), async (c) => {
     const mine = await exportMine(ports, c.get("caller"));
@@ -363,7 +352,13 @@ function personRoutes(api: Hono<AuthEnv>, deps: ApiDeps): void {
 export function apiRoutes(deps: ApiDeps): Hono<AuthEnv> {
   const api = new Hono<AuthEnv>();
   api.onError(errorHandler(deps.onError));
-  api.use("*", bodyLimit({ maxSize: MAX_BODY_BYTES }));
+  api.use(
+    "*",
+    bodyLimit({
+      maxSize: MAX_BODY_BYTES,
+      onError: (c) => failed(c, tooLarge(MAX_BODY_BYTES), 413),
+    }),
+  );
   api.use("*", async (c, next) => {
     await next();
     c.header("Cache-Control", "no-store");

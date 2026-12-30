@@ -9,23 +9,15 @@ import type { Context, MiddlewareHandler } from "hono";
 import type { AuthEnv } from "./auth.ts";
 import { HOOK_TOOL } from "./connect.ts";
 import { failed } from "./errors.ts";
+import { MAX_BODY_BYTES, readBody } from "./body-read.ts";
+import type { McpSaid } from "./mcp-body.ts";
 import type { Metering, MeteredRequest, RequestRefused } from "./metering.ts";
-
-/** The largest body any road reads: more than this is not read to be counted, and costs as this. */
-export const MAX_BODY_BYTES = 256 * 1024;
 
 declare module "hono" {
   interface ContextVariableMap {
     /** What the count said of a hook: the hook's answer is a harness's to go on with, not an error. */
     refused: ToolFailure;
   }
-}
-
-/** What an `/mcp` request says, as far as a count reads it: one JSON-RPC message, by its method and the tool it names. */
-interface McpSaid {
-  readonly id?: unknown;
-  readonly method?: unknown;
-  readonly params?: { readonly name?: unknown };
 }
 
 /** The roads that cost more than a read of a few rows are named by their paths here; every other `/api` path is one request. A hook sent as a call of `HOOK_TOOL` over `/mcp` is on the hook road, which is how it is told of a limit. */
@@ -37,33 +29,14 @@ export function roadOf(path: string, said?: McpSaid | null): MeteredRequest["roa
 }
 
 /**
- * What the request sends. None where it has no body; what `Content-Length` says where it does;
- * and where a body comes with no length, what is read of a copy of it, up to the most a road reads.
+ * What the request sends: `/mcp`'s was read by `mcpBody`; none where there is no body; what
+ * `Content-Length` says; else what is read of a copy, up to the most a road reads.
  */
 async function bytesOf(c: Context): Promise<number> {
+  if (c.req.path === "/mcp") return c.get("bytes");
   const sent = c.req.header("content-length");
   if (sent !== undefined && /^\d+$/.test(sent)) return Math.min(Number(sent), MAX_BODY_BYTES);
-  const body = c.req.raw.body;
-  if (body === null) return 0;
-  const reader = c.req.raw.clone().body?.getReader() as
-    ReadableStreamDefaultReader<Uint8Array> | undefined;
-  let read = 0;
-  while (reader !== undefined && read < MAX_BODY_BYTES) {
-    const part = await reader.read();
-    if (part.done) break;
-    read += part.value.byteLength;
-  }
-  await reader?.cancel();
-  return Math.min(read, MAX_BODY_BYTES);
-}
-
-/** What an `/mcp` request says, null where it is not one JSON-RPC message that can be read. */
-async function mcpSaid(c: Context): Promise<McpSaid | null> {
-  const said: unknown = await c.req.raw
-    .clone()
-    .json()
-    .catch(() => null);
-  return typeof said === "object" && said !== null && !Array.isArray(said) ? said : null;
+  return Math.min((await readBody(c.req.raw, 0, MAX_BODY_BYTES)).bytes, MAX_BODY_BYTES);
 }
 
 /**
@@ -95,7 +68,7 @@ export function counted(metering: Metering | undefined): MiddlewareHandler<AuthE
   if (metering?.request === undefined) return (_c, next) => next();
   const ask = metering.request.bind(metering);
   return async (c, next) => {
-    const said = c.req.path === "/mcp" ? await mcpSaid(c) : null;
+    const said = c.req.path === "/mcp" ? c.get("said") : null;
     const road = roadOf(c.req.path, said);
     const refused = await ask(c.get("caller"), { road, bytes: await bytesOf(c) });
     if (refused === null) return next();

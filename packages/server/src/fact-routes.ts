@@ -1,4 +1,3 @@
-import type { FactConfirmation, FactCorrection, FactShowing } from "@uketsugi/contracts";
 import {
   confirmFact,
   correctFact,
@@ -8,7 +7,7 @@ import {
   type CorePorts,
 } from "@uketsugi/core";
 import type { Hono, MiddlewareHandler } from "hono";
-import { body, onRecord, onRequest } from "./request.ts";
+import { onBody, onRecord } from "./request.ts";
 import type { AuthEnv } from "./auth.ts";
 
 /** What only a person does to a fact of theirs: redact it, correct it, check it, show it and take it back. */
@@ -25,20 +24,17 @@ export function factRoutes(
   api.post(
     "/facts/:id/correct",
     inPerson,
-    body("FactCorrection"),
-    onRequest("json", (caller, id, said: FactCorrection) => correctFact(ports, caller, id, said)),
+    ...onBody("FactCorrection", (caller, id, said) => correctFact(ports, caller, id, said)),
   );
   api.post(
     "/facts/:id/confirm",
     inPerson,
-    body("FactConfirmation"),
-    onRequest("json", (caller, id, said: FactConfirmation) => confirmFact(ports, caller, id, said)),
+    ...onBody("FactConfirmation", (caller, id, said) => confirmFact(ports, caller, id, said)),
   );
   api.post(
     "/facts/:id/show",
     inPerson,
-    body("FactShowing"),
-    onRequest("json", (caller, id, said: FactShowing) => showFact(ports, caller, id, said)),
+    ...onBody("FactShowing", (caller, id, said) => showFact(ports, caller, id, said)),
   );
   api.post(
     "/facts/:id/take-back",

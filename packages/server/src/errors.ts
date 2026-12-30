@@ -152,6 +152,15 @@ export function failed(c: Context, failure: ToolFailure, status?: number): Respo
   return c.json(failure.toToolError(), code as ContentfulStatusCode);
 }
 
+/** A body above the most a road reads: it is refused unread, and says how much is read. */
+export function tooLarge(limit: number): ToolFailure {
+  return new ToolFailure("invalid_input", {
+    what: `The request is larger than the ${limit} bytes a request may send.`,
+    meaning: NOT_DONE,
+    next: `Send less in one request: the most is ${limit} bytes.`,
+  });
+}
+
 /** Answers a request for a route that does not exist. */
 export function notFound(c: Context): Response {
   const { method, path } = c.req;

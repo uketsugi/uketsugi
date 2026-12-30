@@ -80,3 +80,10 @@ Streamable HTTP. Where your server asks for a token, it goes in the header
 `Authorization: Bearer <token>`, and `ukt token` prints it. Then put the Connect page's block at the
 top of the instruction file the agent reads: without it, an agent has the tools and is not told to use
 them.
+
+**Codex** and **VS Code** are added with one line each (the Connect page prints them with your token):
+
+```sh
+codex mcp add uketsugi --url http://127.0.0.1:7410/mcp
+code --add-mcp '{"name":"uketsugi","type":"http","url":"http://127.0.0.1:7410/mcp"}'
+```

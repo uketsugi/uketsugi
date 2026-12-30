@@ -17,7 +17,7 @@ import type { Hono, MiddlewareHandler } from "hono";
 import type { AuthEnv, SignIn } from "./auth.ts";
 import { holding } from "./counted.ts";
 import type { Metering } from "./metering.ts";
-import { body, onRequest } from "./request.ts";
+import { body, onBody } from "./request.ts";
 
 export function teamRoutes(
   api: Hono<AuthEnv>,
@@ -58,10 +58,7 @@ export function teamRoutes(
   api.post(
     "/team/join/look",
     inPerson,
-    body("JoinRequest"),
-    onRequest("json", (caller, _id, said: JoinRequest) =>
-      lookAtInvitation(ports, caller, said, joining),
-    ),
+    ...onBody("JoinRequest", (caller, _id, said) => lookAtInvitation(ports, caller, said, joining)),
   );
   api.post("/team/join", inPerson, body("JoinRequest"), async (c) => {
     const { caller, already } = await joinTeam(

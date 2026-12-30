@@ -45,6 +45,7 @@ import {
 } from "./guard.ts";
 import { createMcpEndpoint } from "./mcp.ts";
 import { counted } from "./counted.ts";
+import { mcpBody } from "./mcp-body.ts";
 import type { Metering } from "./metering.ts";
 import { signsIn, wordsOf, type DashboardWords } from "./dashboard-words.ts";
 import { createPending, type Pending, type PendingOptions } from "./pending.ts";
@@ -409,7 +410,7 @@ export function composeServer(options: ComposeOptions): UketsugiServer {
   let reachable = (options.allowedHosts ?? []).length > 0;
   const alone = (c: Context): boolean => !reachable && fromThisMachine(c);
 
-  http.use("/mcp", tokenAuth(app, alone, edition.refusals), counted(edition.metering));
+  http.use("/mcp", tokenAuth(app, alone, edition.refusals), mcpBody(), counted(edition.metering));
   http.all("/mcp", (c) => mcp.fetch(c.req.raw, c.get("caller"), c.get("refused")));
   // A harness with no token asks here to sign in with OAuth: it is told what the server takes.
   http.all("/register", (c) => failed(c, edition.refusals.register()));
