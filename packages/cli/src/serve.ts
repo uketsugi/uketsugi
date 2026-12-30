@@ -55,8 +55,8 @@ export interface ServeOptions extends Told, OnStore, LlmOptions {
 /** What the model step did with one session, as the server's terminal shows it: counts and cost, never text. */
 export function digestLine(report: DigestReport): string {
   const { refused, day } = report;
-  const left = refused.uncited + refused.repeat + refused.invalid;
-  const why = `${refused.uncited} without a source, ${refused.repeat} already held, ${refused.invalid} not valid`;
+  const left = refused.uncited + refused.repeat + refused.invalid + refused.full;
+  const why = `${refused.uncited} without a source, ${refused.repeat} already held, ${refused.invalid} not valid${refused.full === 0 ? "" : `, ${refused.full} with no room`}`;
   const budget = `${day.used} of ${day.limit} tokens used in the last day`;
   if (report.waited && report.failure !== null)
     return `language model: session ${report.session} waits, the provider failed: ${report.failure} (${budget})`;

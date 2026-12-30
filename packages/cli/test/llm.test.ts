@@ -214,7 +214,7 @@ describe("the line ukt serve prints for a session a model read", () => {
     session: "s-41ab",
     read: 6,
     written: 2,
-    refused: { uncited: 1, repeat: 3, invalid: 0 },
+    refused: { uncited: 1, repeat: 3, invalid: 0, full: 0 },
     merged: 1,
     flagged: 2,
     chose: true,
@@ -253,7 +253,7 @@ describe("the line ukt serve prints for a session a model read", () => {
 
   test("says only what happened", () => {
     const quiet = { ...report, written: 0, merged: 0, flagged: 0, chose: false };
-    expect(digestLine({ ...quiet, refused: { uncited: 0, repeat: 0, invalid: 0 } })).toBe(
+    expect(digestLine({ ...quiet, refused: { uncited: 0, repeat: 0, invalid: 0, full: 0 } })).toBe(
       "language model: read session s-41ab · wrote 0 facts · 5210 tokens in, 640 out · 6000 of 1000000 tokens used in the last day",
     );
   });

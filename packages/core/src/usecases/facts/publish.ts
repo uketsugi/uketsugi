@@ -10,7 +10,7 @@ import type {
 } from "../../domain.ts";
 import { citationView, parseCitations } from "../../facts/citations.ts";
 import { isLive, nearFacts, takeCitations } from "../../facts/duplicates.ts";
-import { invalidInput } from "../../failure.ts";
+import { invalidInput, type ToolFailure } from "../../failure.ts";
 import { armDigest } from "../../digest/arm.ts";
 import type { CorePorts, ModelVector } from "../../ports.ts";
 import { scanFields } from "../../scan/scanner.ts";
@@ -125,6 +125,36 @@ export interface Writer {
   readonly session: string;
   /** Set when a model wrote the fact from that session. */
   readonly digested?: boolean;
+  /** The edition's refusal to add one more fact for this person, asked before the unit (`CorePorts.room`); null where there is room. The write is refused with it only if it would add. */
+  readonly full: ToolFailure | null;
+}
+
+/**
+ * Tells the edition, once the unit is over (inside it a store with one connection would wait for
+ * itself), that a write was refused with what `room` said, and whether it was a call the edition
+ * counted; any other outcome is left as it is. What the edition does with it is a note, and
+ * whatever happens to the note, the person is refused in the words `room` gave.
+ */
+export async function ifTurnedAway<T>(
+  ports: CorePorts,
+  caller: Caller,
+  full: ToolFailure | null,
+  write: Promise<T>,
+  byCall: boolean,
+): Promise<T> {
+  try {
+    return await write;
+  } catch (error) {
+    if (full !== null && error === full) {
+      await Promise.resolve(ports.turnedAway?.(caller, byCall)).catch(() => undefined);
+    }
+    throw error;
+  }
+}
+
+/** Whether the edition has room for one more fact or task of this person: its refusal, or null. */
+export async function fullFor(ports: CorePorts, caller: Caller): Promise<ToolFailure | null> {
+  return (await ports.room?.(caller)) ?? null;
 }
 
 /**
@@ -147,6 +177,7 @@ async function store(
     (await shared?.facts.findByClaimHash(author, project, content.claimHash)) ??
     null;
   if (existing !== null) return { fact: existing, created: false };
+  if (writer.full !== null) throw writer.full;
   const from = writer.digested === true ? { digestSession: session } : {};
   const writes = await landingOf(place, project, { ...content, ...from, status: "unconfirmed" });
   await writes.facts.insert({ id, project, author, content, vector, ...from });
@@ -174,7 +205,13 @@ export function writeFact(
     at: ports.clock.now(),
     by: writer.actor,
   };
-  return asPerson(ports, who, (place) => store(ports, writer, place, draft));
+  return ifTurnedAway(
+    ports,
+    writer.caller,
+    writer.full,
+    asPerson(ports, who, (place) => store(ports, writer, place, draft)),
+    writer.digested !== true,
+  );
 }
 
 /**
@@ -234,6 +271,7 @@ export async function publishFact(
     project: ctx.project.key,
     actor: personActor(ctx.caller),
     session: ctx.session.id,
+    full: await fullFor(ports, ctx.caller),
   };
   const stored = await writeFact(ports, writer, { id: ports.ids.uuid(), content, vector });
   // What a session published is judged, with a model, against what was held, once it is over.

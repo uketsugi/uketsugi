@@ -55,7 +55,7 @@ import { AnswerError, ModelError, type Chore, type CorePorts, type ModelRunner }
 import { sessionState } from "../sessions.ts";
 import type { JobHandler } from "./registry.ts";
 import { headOf } from "../render.ts";
-import { writeFact } from "../usecases/facts/publish.ts";
+import { fullFor, writeFact } from "../usecases/facts/publish.ts";
 import { embedInline } from "../usecases/facts/write.ts";
 
 /** The ports of a server that has a model. */
@@ -272,7 +272,19 @@ async function judgeAndWrite(
   };
   for (const [index, content] of drafts.entries()) {
     const draft = { id: ports.ids.uuid(), content, vector: await embedInline(ports, content) };
-    const stored = near(index, "same").length > 0 ? null : await writeFact(ports, writer, draft);
+    // Asked for each draft: a draft that adds takes room from the next, so a reading stops where the room ends.
+    const full = await fullFor(ports, reading.caller);
+    const stored =
+      near(index, "same").length > 0
+        ? null
+        : await writeFact(ports, { ...writer, full }, draft).catch((error: unknown) => {
+            if (error === full) return "full" as const;
+            throw error;
+          });
+    if (stored === "full") {
+      refused.full += 1;
+      continue;
+    }
     if (stored?.created !== true) {
       refused.repeat += 1;
       continue;
@@ -471,7 +483,7 @@ async function read(run: Run): Promise<DigestReport> {
   const day = await dayLimit(ports, session, new Date(startedAt.getTime() - BUDGET_WINDOW_MS));
   const { used, limit } = day;
   const nothing = { written: 0, merged: 0, flagged: 0 };
-  const refused: Refused = { invalid: 0, uncited: 0, repeat: 0 };
+  const refused: Refused = { invalid: 0, uncited: 0, repeat: 0, full: 0 };
   const report = reporting(run, refused, { used, limit });
   const waited = async (): Promise<DigestReport> => {
     await waitWhole(run, startedAt, day);

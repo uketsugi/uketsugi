@@ -51,6 +51,8 @@ function mcpRefusal(c: Context, said: McpSaid | null, refused: RequestRefused): 
     jsonrpc: "2.0",
     id: said.id ?? null,
     result: {
+      // `resultType` is what a client of the newest revision requires of a result.
+      resultType: "complete",
       isError: true,
       content: [{ type: "text", text: failure.toText() }],
       structuredContent: failure.toToolError(),

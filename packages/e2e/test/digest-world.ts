@@ -66,10 +66,18 @@ let projects = 0;
  * A project of a case's own on the world's host, the owner's calls in it on a server with this
  * model (or with none), and that server's worker.
  */
-export function serverWith(w: World, runner: ModelRunner | undefined) {
+export function serverWith(
+  w: World,
+  runner: ModelRunner | undefined,
+  edition?: Pick<CorePorts, "room" | "turnedAway">,
+) {
   projects += 1;
   const project = `github.com/acme/digest-${projects}`;
-  const ports: CorePorts = { ...w.portsWith(w.embedder), ...(runner ? { runner } : {}) };
+  const ports: CorePorts = {
+    ...w.portsWith(w.embedder),
+    ...(runner ? { runner } : {}),
+    ...edition,
+  };
   const reports: DigestReport[] = [];
   const failures: unknown[] = [];
   const worker = createWorker(ports, {

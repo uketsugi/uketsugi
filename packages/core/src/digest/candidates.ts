@@ -20,10 +20,10 @@ import { bornOut, bornOutTold, requestsOf, textOf, type Said } from "./record.ts
 
 /**
  * Why a candidate is not stored: it is not a fact a publish would take (`invalid`), the session's
- * record names no source others can open for it (`uncited`), or its person's memory holds it
- * already (`repeat`).
+ * record names no source others can open for it (`uncited`), its person's memory holds it
+ * already (`repeat`), or their plan has no room for another (`full`).
  */
-export type Refusal = "invalid" | "uncited" | "repeat";
+export type Refusal = "invalid" | "uncited" | "repeat" | "full";
 
 /** Whose session was read, and where: the person a model's facts are written for. */
 export type Reading = Pick<CallContext, "caller" | "project" | "session">;

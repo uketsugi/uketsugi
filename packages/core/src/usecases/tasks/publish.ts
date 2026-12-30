@@ -6,6 +6,7 @@ import { decideClaim } from "../../tasks/lease.ts";
 import type { CallContext, Outcome } from "../../context.ts";
 import type { CorePorts } from "../../ports.ts";
 import { asPerson, sharedIfSharing } from "../../sharing.ts";
+import { fullFor, ifTurnedAway } from "../facts/publish.ts";
 import { grantLease, personOf, storable, taskEvent, wholeView } from "./shared.ts";
 
 /** A title as it is stored and as two publishes of it are compared: scanned, on one line, with single spaces. */
@@ -54,23 +55,31 @@ export async function publishTask(
   if (title === "") throw invalidInput("title is empty.", "Pass the work in one line as title.");
   const at = ports.clock.now();
   const person = ctx.caller.principalId;
+  const full = await fullFor(ports, ctx.caller);
 
-  const stored = await asPerson(ports, personOf(ctx, at), async (place) => {
-    // Where it lands follows the person's choice as it stands inside the unit. A repeat is looked
-    // for in both audiences, the person's own first (the order of the locks), as a fact's is.
-    const shared = await sharedIfSharing(place);
-    const unit = (input.tracked === true ? null : shared) ?? place.own;
-    const existing =
-      (await place.own.tasks.findOpenByTitle(person, ctx.project.key, title)) ??
-      (await shared?.tasks.findOpenByTitle(person, ctx.project.key, title)) ??
-      null;
-    const task = existing ?? (await insert(ports, ctx, unit, input, title));
-    const created = existing === null;
-    if (input.claim !== true) return { task, created, token: null };
-    const decision = decideClaim(task, { person, tokenHash: null, takeOver: false }, at);
-    if (decision.kind !== "grant") return { task, created, token: null };
-    return { ...(await grantLease(ports, ctx, unit, task, decision.from, at)), created };
-  });
+  const stored = await ifTurnedAway(
+    ports,
+    ctx.caller,
+    full,
+    asPerson(ports, personOf(ctx, at), async (place) => {
+      // Where it lands follows the person's choice as it stands inside the unit. A repeat is looked
+      // for in both audiences, the person's own first (the order of the locks), as a fact's is.
+      const shared = await sharedIfSharing(place);
+      const unit = (input.tracked === true ? null : shared) ?? place.own;
+      const existing =
+        (await place.own.tasks.findOpenByTitle(person, ctx.project.key, title)) ??
+        (await shared?.tasks.findOpenByTitle(person, ctx.project.key, title)) ??
+        null;
+      if (existing === null && full !== null) throw full;
+      const task = existing ?? (await insert(ports, ctx, unit, input, title));
+      const created = existing === null;
+      if (input.claim !== true) return { task, created, token: null };
+      const decision = decideClaim(task, { person, tokenHash: null, takeOver: false }, at);
+      if (decision.kind !== "grant") return { task, created, token: null };
+      return { ...(await grantLease(ports, ctx, unit, task, decision.from, at)), created };
+    }),
+    true,
+  );
 
   return {
     task: await wholeView(ports, ctx, stored.task, at),

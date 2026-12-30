@@ -3,6 +3,7 @@
  * Every method that may reach a network or a disk is asynchronous.
  */
 import type { Caller, RunnerKind } from "./domain.ts";
+import type { ToolFailure } from "./failure.ts";
 import type { SearchProfile } from "./search/fusion.ts";
 import type { Store } from "./store-port.ts";
 
@@ -182,6 +183,20 @@ export interface CorePorts {
   readonly embedder: Embedder | null;
   /** Who runs a job's model step. Absent, every job runs on rules and nothing is sent to a model. */
   readonly runner?: ModelRunner;
+  /**
+   * Asked before a write that may add a fact or a task to what a person holds: the edition's
+   * refusal where it has no room for one more of theirs, or null. Absent, there is always room.
+   * It is asked before the write's unit opens, and the write refuses only if it would add: a
+   * correction, a repeat and a hand-off pass. It is soft by design: two writes at one moment may
+   * both pass.
+   */
+  readonly room?: (caller: Caller) => Promise<ToolFailure | null>;
+  /**
+   * Told when a write was refused with what `room` said, and only then: the edition may note that
+   * the person was stopped, and where the write was a tool call it counted (`byCall`, and not the
+   * model step's), give that count back. Its failure never changes the refusal the person gets.
+   */
+  readonly turnedAway?: (caller: Caller, byCall: boolean) => Promise<void>;
   /** How long a task's lease lasts, in milliseconds. Absent means fifteen minutes. */
   readonly taskLeaseMs?: number;
   /** The values every search runs with. Absent means the fitted ones; a benchmark passes others to measure them. */

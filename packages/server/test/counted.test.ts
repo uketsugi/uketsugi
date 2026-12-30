@@ -1,5 +1,6 @@
 /** What an edition that counts requests is asked, on every road, and what a person is answered when it refuses. */
 import { acceptToken, ToolFailure } from "@uketsugi/core";
+import { connectMcp } from "@uketsugi/testkit";
 import { BLOCK_TEXT } from "@uketsugi/contracts";
 import { afterEach, expect, test } from "vitest";
 import {
@@ -186,6 +187,23 @@ test("a refused tool call is the call's own error result, anything else of /mcp 
   expect(handshake.status).toBe(429);
   expect(handshake.headers.get("retry-after")).toBe("7");
 });
+
+test.each(["2026-07-28", "2025-11-25"] as const)(
+  "a refused tool call is an answer the MCP SDK's own client reads, on the %s revision",
+  async (protocol) => {
+    let refusing = false;
+    const { url } = await served({
+      ...NO_CALLS,
+      request: () => Promise.resolve(refusing ? { failure: SLOW_DOWN, seconds: 7 } : null),
+    });
+    const agent = await connectMcp({ url: `${url}/mcp`, token: TOKEN, protocol });
+    closing.push(() => agent.close());
+    refusing = true;
+    const refused = await agent.callTool("search_facts", {});
+    expect(refused.isError).toBe(true);
+    expect(refused.text).toContain("Too many requests.");
+  },
+);
 
 /** What a test sends as a conversation's last word, and the notes that were kept. */
 async function closingNotes(extra: Partial<Metering>): Promise<string[]> {
