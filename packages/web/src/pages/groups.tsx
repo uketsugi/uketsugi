@@ -16,6 +16,7 @@ import { useState } from "react";
 import {
   accountContentsQuery,
   addToGroup,
+  billingQuery,
   capabilitiesQuery,
   groupsQuery,
   handOver,
@@ -172,7 +173,18 @@ function Make() {
 function HandOver({ people }: { people: GroupList["people"] }) {
   const [person, setPerson] = useState("");
   const chosen = people.find((one) => one.id === person);
-  const handed = useChange((csrf) => handOver(person, csrf), refreshGroups);
+  const handed = useChange(
+    (csrf) => handOver(person, csrf),
+    // Who administers changes what the Plan page says of whose card pays.
+    (client) =>
+      Promise.all([
+        refreshGroups(client),
+        client.invalidateQueries({ queryKey: billingQuery.queryKey }),
+      ]),
+  );
+  // What the edition says of what is theirs at its payment provider, where it sells plans: the open edition knows no plan.
+  const seats = useSeats();
+  const billing = useQuery({ ...billingQuery, enabled: seats }).data;
   return (
     <Card label="Hand the organization over">
       <div className="flex flex-wrap items-center gap-2 p-4">
@@ -188,9 +200,16 @@ function HandOver({ people }: { people: GroupList["people"] }) {
           keep="Keep it"
           text={`Yes, hand it to ${chosen?.name ?? ""}`}
         >
-          {chosen?.name ?? "They"} will be the administrator: they make groups, say who is in them
-          and invite people. You will be one of the people and cannot take it back unless they hand
-          it to you. Until you have handed it on you cannot delete your account.
+          <p>
+            {chosen?.name ?? "They"} will be the administrator: they make groups, say who is in them
+            and invite people. You will be one of the people and cannot take it back unless they
+            hand it to you. Until you have handed it on you cannot delete your account.
+          </p>
+          {(billing?.hand_over?.split("\n") ?? []).map((words) => (
+            <p key={words} className="mt-2">
+              {words}
+            </p>
+          ))}
         </ChangeDialog>
       </div>
     </Card>

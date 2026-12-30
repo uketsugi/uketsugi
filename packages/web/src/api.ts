@@ -12,6 +12,7 @@ import {
   type MessageList,
   type Usage,
   type PortalRequest,
+  type StopPayingRequest,
   type ApiProject,
   type CapabilityDescriptor,
   type CheckoutRequest,
@@ -402,6 +403,12 @@ export function startCheckout(purchase: CheckoutRequest, csrf: string): Promise<
     {},
     { method: "POST", csrf, body: purchase },
   );
+}
+
+/** Stops the person's card from paying for one team's plan, which they no longer administer. */
+export function stopPaying(team: string, csrf: string): Promise<void> {
+  const body: StopPayingRequest = { team };
+  return request<void>("/api/billing/stop-paying", {}, { method: "POST", csrf, body });
 }
 
 /** The payment provider's page where the person changes their card or seats, or cancels. */

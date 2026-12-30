@@ -285,6 +285,7 @@ export interface ContractTypes {
   PersonName?: PersonName;
   CheckoutRequest?: CheckoutRequest;
   PortalRequest?: PortalRequest;
+  StopPayingRequest?: StopPayingRequest;
   JoinLinkRequest?: JoinLinkRequest;
   GroupMember?: GroupMember;
   AdministratorHandover?: AdministratorHandover;
@@ -1001,6 +1002,12 @@ export interface CheckoutRequest {
  */
 export interface PortalRequest {
   held_by?: "person" | "organization";
+}
+/**
+ * `POST /api/billing/stop-paying`: which team's plan the person's card stops paying for.
+ */
+export interface StopPayingRequest {
+  team: string;
 }
 /**
  * `POST /api/join-links`: the name the person is to give first if they have none yet. Without one, a person who has none is asked for it.
@@ -2047,10 +2054,6 @@ export interface BillingPage {
      */
     resume?: string | null;
     /**
-     * Whose card pays for it, where that is not the person who now manages it or the one who bought it is not the one who manages it any more, and what to do; null where it is the manager's own.
-     */
-    card?: string | null;
-    /**
      * What became of a plan this service has ended and the payment provider has not yet confirmed as cancelled, so that it may still charge: that it has ended here, what is done with a payment taken meanwhile, and what to do if it stays so; null otherwise.
      */
     ended?: string | null;
@@ -2089,14 +2092,44 @@ export interface BillingPage {
      */
     resume?: string | null;
     /**
-     * Whose card pays for it, where that is not the person who now manages it or the one who bought it is not the one who manages it any more, and what to do; null where it is the manager's own.
-     */
-    card?: string | null;
-    /**
      * What became of a plan this service has ended and the payment provider has not yet confirmed as cancelled, so that it may still charge: that it has ended here, what is done with a payment taken meanwhile, and what to do if it stays so; null otherwise.
      */
     ended?: string | null;
   };
+  /**
+   * What the administrator reads of whose card pays for the team's plan that was handed to them, and what they can do; null where the buyer is the administrator, the card was changed, or nothing of the kind stands.
+   */
+  card: string | null;
+  /**
+   * Whether the card that pays for the plan shown is the viewer's own; false where another person's card pays for a team plan handed to the viewer, or where that card was stopped and none has taken its place.
+   */
+  you_pay: boolean;
+  /**
+   * The teams' plans this person's card pays for and that they no longer administer, whether or not they are still in the team: one each, with what they can do about it.
+   */
+  paying: {
+    /**
+     * Which team, as the request that stops it names it.
+     */
+    team: string;
+    /**
+     * What the person calls it: the team of its administrator, named.
+     */
+    name: string;
+    /**
+     * Two short sentences, or what stands once the stop was asked for.
+     */
+    text: string;
+    /**
+     * What the person reads before they stop it, and cannot undo; null where there is nothing to stop.
+     */
+    confirm: string | null;
+    can_stop: boolean;
+  }[];
+  /**
+   * What the person reads before they hand their organization to somebody else, of what is theirs at the payment provider and what their card goes on paying, one paragraph to a line; null where nothing of theirs is there to say.
+   */
+  hand_over: string | null;
   /**
    * What went wrong with a payment, or why a plan ended, and what the person can do, in words. Null when nothing did.
    */
@@ -2665,6 +2698,7 @@ export interface ApiRequests {
   PersonName: PersonName;
   CheckoutRequest: CheckoutRequest;
   PortalRequest: PortalRequest;
+  StopPayingRequest: StopPayingRequest;
   JoinLinkRequest: JoinLinkRequest;
   GroupMember: GroupMember;
   AdministratorHandover: AdministratorHandover;

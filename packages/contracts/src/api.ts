@@ -48,6 +48,7 @@
  * | GET    | `/api/billing`            | cookie             | none                   | `BillingPage`          |
  * | POST   | `/api/billing/checkout`   | cookie             | `CheckoutRequest`      | `BillingLink`          |
  * | POST   | `/api/billing/portal`     | cookie             | `PortalRequest`        | `BillingLink`          |
+ * | POST   | `/api/billing/stop-paying`| cookie             | `StopPayingRequest`    | 204                    |
  *   (only on an edition that sells plans: `features.billing`)
  * | GET    | `/api/messages`           | cookie or token    | none                   | `MessageList`          |
  * | GET    | `/api/export`             | cookie or token    | `ExportParams`         | `text/markdown`        |

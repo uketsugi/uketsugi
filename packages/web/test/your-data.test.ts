@@ -206,6 +206,10 @@ const paid = (held_by: "person" | "organization", people: number): BillingPage =
       can_manage: true,
     },
     other_subscription: null,
+    card: null,
+    you_pay: true,
+    paying: [],
+    hand_over: null,
     offers: [],
   }) as unknown as BillingPage;
 

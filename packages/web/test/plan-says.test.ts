@@ -120,10 +120,7 @@ describe("What the Plan page says before buying and after a plan ended", () => {
 
   it("tells a team's administrator whose card pays, in the server's words", async () => {
     const card = "Bram, who bought this plan, gave the card that pays for it.";
-    api.use(
-      answer("/api/capabilities", selling),
-      answer("/api/billing", { ...TEAM, subscription: { ...TEAM.subscription!, card } }),
-    );
+    api.use(answer("/api/capabilities", selling), answer("/api/billing", { ...TEAM, card }));
     open("/plan");
     expect(await screen.findByText(card)).toBeTruthy();
   });

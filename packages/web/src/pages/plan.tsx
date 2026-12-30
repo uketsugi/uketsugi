@@ -5,10 +5,11 @@
  * paid for is what the provider tells the server, never this browser coming back.
  */
 import { dollars, type BillingPage } from "@uketsugi/contracts";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, type QueryClient } from "@tanstack/react-query";
 import { useSearch } from "@tanstack/react-router";
-import { useState } from "react";
-import { billingQuery, openPortal, startCheckout } from "../api.ts";
+import { useId, useState } from "react";
+import { billingQuery, messagesQuery, openPortal, startCheckout, stopPaying } from "../api.ts";
+import { ChangeDialog } from "../dialog.tsx";
 import { leaveFor } from "../leave.ts";
 import { Page, useChange } from "../shell.tsx";
 import { Button, Card, count, ErrorPanel, Fold, QueryState, submitOnce, TextBox } from "../ui.tsx";
@@ -19,6 +20,13 @@ type Offer = BillingPage["offers"][number];
 type Plan = BillingPage["plans"][number];
 
 const noRefresh = (): Promise<void> => Promise.resolve();
+
+/** What stopping the card's payment changes: the page, and the line every page says. */
+const refreshBilling = (client: QueryClient) =>
+  Promise.all([
+    client.invalidateQueries({ queryKey: billingQuery.queryKey }),
+    client.invalidateQueries({ queryKey: messagesQuery.queryKey }),
+  ]);
 
 /** What the plan costs, as the person pays it: what the payment provider charges them, which a replaced price leaves as it was. */
 function price({ plan, subscription }: BillingPage): string {
@@ -113,11 +121,11 @@ function Seats({ page }: { page: BillingPage }) {
       {further > 0 ? (
         <p role="note">
           {count(further, "seat")} {further === 1 ? "stands" : "stand"} empty
-          {arranged === null
-            ? ", and you are paying for "
-            : " beyond that, and you are paying for "}
-          {further === 1 ? "it" : "them"}. To pay for fewer, choose Manage billing and set the seats
-          to {lowest}.
+          {arranged === null ? ", and " : " beyond that, and "}
+          {page.you_pay
+            ? `you are paying for ${further === 1 ? "it" : "them"}`
+            : `${further === 1 ? "it is" : "they are"} paid for`}
+          . To pay for fewer, choose Manage billing and set the seats to {lowest}.
         </p>
       ) : null}
     </div>
@@ -135,6 +143,31 @@ function When({ subscription }: { subscription: BillingPage["subscription"] }) {
     return <p>It renews on {providerDayOf(subscription.renews_at)}.</p>;
   }
   return null;
+}
+
+/** One team's plan that this person's card pays for: the two short sentences, and the button that stops it, which asks first. */
+function Paying({ one }: { one: BillingPage["paying"][number] }) {
+  const stop = useChange((csrf) => stopPaying(one.team, csrf), refreshBilling);
+  const said = useId();
+  return (
+    <div className="space-y-2" role="group" aria-labelledby={said}>
+      <p id={said} role="note">
+        {one.text}
+      </p>
+      {one.can_stop ? (
+        <ChangeDialog
+          mutation={stop}
+          trigger={<Button />}
+          triggerText="Stop my card paying…"
+          title={`Stop your card paying for ${one.name}?`}
+          keep="Keep paying"
+          text="Stop my card paying"
+        >
+          {one.confirm}
+        </ChangeDialog>
+      ) : null}
+    </div>
+  );
 }
 
 function Standing({ page }: { page: BillingPage }) {
@@ -161,7 +194,10 @@ function Standing({ page }: { page: BillingPage }) {
             {page.notice}
           </p>
         )}
-        {subscription?.card == null ? null : <p role="note">{subscription.card}</p>}
+        {page.card === null ? null : <p role="note">{page.card}</p>}
+        {page.paying.map((one) => (
+          <Paying key={one.team} one={one} />
+        ))}
         {subscription?.can_manage === true ? (
           <Manage subscription={subscription} refunds={page.refunds.short} />
         ) : null}

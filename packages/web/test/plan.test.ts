@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { type BillingPage } from "@uketsugi/contracts";
+import { API_CSRF_HEADER, type BillingPage } from "@uketsugi/contracts";
+import { http, HttpResponse } from "msw";
 import { screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { session } from "./fixtures.ts";
@@ -139,6 +140,19 @@ describe("Plan", () => {
     ).toBeTruthy();
   });
 
+  it("says of an empty seat that it is paid for, and not that you are paying, to one whose card pays nothing", async () => {
+    api.use(
+      answer("/api/capabilities", selling),
+      answer("/api/billing", { ...TEAM, people: 2, you_pay: false }),
+    );
+    open("/plan");
+    expect(
+      await screen.findByText(
+        "1 seat stands empty, and it is paid for. To pay for fewer, choose Manage billing and set the seats to 2.",
+      ),
+    ).toBeTruthy();
+  });
+
   it("says that the seats go down when the month ends where the provider holds that change, and advises nothing that is arranged", async () => {
     const page: BillingPage = {
       ...TEAM,
@@ -252,5 +266,67 @@ describe("Plan", () => {
     api.use(answer("/api/capabilities", selling), answer("/api/billing", FREE));
     open("/plan?checkout=cancelled");
     expect(await screen.findByText("Nothing was bought and nothing was charged.")).toBeTruthy();
+  });
+
+  it("says whose card pays and, to the one whose card it is, offers to stop it for that team alone, after asking, with the session's CSRF value", async () => {
+    const sent: Sent[] = [];
+    const one = {
+      team: "org-bo",
+      name: "Bo’s team",
+      text: "Your card still pays for Bo’s team. You can stop it, and the plan then ends on April 1, 2026 unless Bo takes it over.",
+      confirm: "This cannot be undone: your card comes off the plan at the payment provider.",
+      can_stop: true,
+    };
+    api.use(
+      answer("/api/capabilities", selling),
+      answer("/api/billing", {
+        ...FREE,
+        paying: [one, { ...one, team: "org-cy", name: "Cy’s team", text: "Cy’s team too." }],
+      }),
+      http.post("*/api/billing/stop-paying", async ({ request }) => {
+        sent.push({
+          path: "/api/billing/stop-paying",
+          body: await request.json(),
+          csrf: request.headers.get(API_CSRF_HEADER),
+        });
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const user = open("/plan");
+    expect(await screen.findByText(one.text)).toBeTruthy();
+    expect(await violations()).toEqual([]);
+    const bo = within(screen.getByRole("group", { name: /Bo’s team/ }));
+    await user.click(bo.getByRole("button", { name: "Stop my card paying…" }));
+    expect(sent).toEqual([]);
+    expect(await screen.findByText(one.confirm)).toBeTruthy();
+    expect(screen.getByText("Stop your card paying for Bo’s team?")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Stop my card paying" }));
+    await waitFor(() =>
+      expect(sent).toEqual([
+        { path: "/api/billing/stop-paying", body: { team: "org-bo" }, csrf: session.csrf },
+      ]),
+    );
+  });
+
+  it("offers no stop where there is nothing to stop, and says what the administrator reads in its own words", async () => {
+    api.use(
+      answer("/api/capabilities", selling),
+      answer("/api/billing", {
+        ...FREE,
+        card: "Ann’s card pays.",
+        paying: [
+          {
+            team: "t",
+            text: "Your card is being taken off.",
+            confirm: null,
+            can_stop: false,
+          },
+        ],
+      }),
+    );
+    open("/plan");
+    expect(await screen.findByText("Ann’s card pays.")).toBeTruthy();
+    expect(screen.getByText("Your card is being taken off.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Stop my card paying/ })).toBeNull();
   });
 });

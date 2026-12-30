@@ -36,6 +36,10 @@ export const FREE: BillingPage = {
   day_resets_at: "2026-03-03T00:00:00.000Z",
   subscription: null,
   other_subscription: null,
+  card: null,
+  you_pay: true,
+  paying: [],
+  hand_over: null,
   notice: null,
   plans: [
     {
