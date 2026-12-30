@@ -185,9 +185,10 @@ function PaidPlans({ billing }: { billing: BillingPage | undefined }) {
     .join(" and ");
   return (
     <p>
-      {ending} ends with the account, at once, and you are not charged again. Nothing is given back
-      for the part of the month you have paid for: the payment provider deletes your customer
-      record, and our terms give no refund for a period that has begun.
+      {ending} ends with the account: the payment provider is asked to end it at once, and it is
+      ended within minutes, after which you are not charged again. Nothing is given back for the
+      part of the month you have paid for: the payment provider deletes your customer record, and
+      our terms give no refund for a period that has begun.
     </p>
   );
 }

@@ -1976,6 +1976,16 @@ export interface BillingPage {
      * Whose plan it is: the person's own or their organization's.
      */
     held_by: "person" | "organization";
+    /**
+     * The seats the plan goes to when the month ends, where a change of them is waiting for then (a cut set at the payment provider); absent or null where none is.
+     */
+    next_seats?: {
+      seats: number;
+      /**
+       * ISO 8601, UTC.
+       */
+      at: string;
+    } | null;
   };
   limits: {
     per_minute: number;
@@ -2032,6 +2042,18 @@ export interface BillingPage {
      * Whether this person opens the payment provider's page for it: the person's own plan, or their organization's if they administer it.
      */
     can_manage: boolean;
+    /**
+     * How a plan that was cancelled is taken up again before it ends, in words; null where it is not set to end or this person cannot.
+     */
+    resume?: string | null;
+    /**
+     * Whose card pays for it, where that is not the person who now manages it or the one who bought it is not the one who manages it any more, and what to do; null where it is the manager's own.
+     */
+    card?: string | null;
+    /**
+     * What became of a plan this service has ended and the payment provider has not yet confirmed as cancelled, so that it may still charge: that it has ended here, what is done with a payment taken meanwhile, and what to do if it stays so; null otherwise.
+     */
+    ended?: string | null;
   };
   other_subscription: null | {
     /**
@@ -2062,6 +2084,18 @@ export interface BillingPage {
      * Whether this person opens the payment provider's page for it: the person's own plan, or their organization's if they administer it.
      */
     can_manage: boolean;
+    /**
+     * How a plan that was cancelled is taken up again before it ends, in words; null where it is not set to end or this person cannot.
+     */
+    resume?: string | null;
+    /**
+     * Whose card pays for it, where that is not the person who now manages it or the one who bought it is not the one who manages it any more, and what to do; null where it is the manager's own.
+     */
+    card?: string | null;
+    /**
+     * What became of a plan this service has ended and the payment provider has not yet confirmed as cancelled, so that it may still charge: that it has ended here, what is done with a payment taken meanwhile, and what to do if it stays so; null otherwise.
+     */
+    ended?: string | null;
   };
   /**
    * What went wrong with a payment, or why a plan ended, and what the person can do, in words. Null when nothing did.
@@ -2071,6 +2105,41 @@ export interface BillingPage {
    * Said beside what the person has used when they hold as many facts and tasks as their plan allows: that no new one is saved until there is room, and what makes room. Absent while there is room.
    */
   full?: string;
+  /**
+   * Every plan, with what it costs and what it gives, so that a person sees them before buying and beside the one they are on.
+   */
+  plans: {
+    id: "free" | "personal" | "team";
+    name: string;
+    /**
+     * A month, for each seat where the plan is per seat.
+     */
+    price_cents: number;
+    per_seat: boolean;
+    min_seats: number;
+    /**
+     * What the plan lets a person do, one limit to a line, in the words a refusal uses.
+     */
+    limits: string[];
+  }[];
+  /**
+   * Said once under the plans: what still works when what a person holds is full.
+   */
+  limits_note: string;
+  /**
+   * The bounds that hold on every plan and that ordinary use does not meet: one sentence that they exist and that a refusal names the one it met, and the list behind it.
+   */
+  guards: {
+    says: string;
+    bounds: string[];
+  };
+  /**
+   * What is given back and what is not: a short sentence for beside a button, and the whole rule, said once.
+   */
+  refunds: {
+    short: string;
+    whole: string;
+  };
   /**
    * The plans that can be bought here.
    */

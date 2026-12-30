@@ -6,6 +6,8 @@
  *   uketsugi (a plan, a report or a design note is none), or built output: a release is built into
  *   ignored folders and never committed. A file a harness reads as part of a plugin is code, not a
  *   document.
+ * - a page for users that points at a file that is not there: a link to a page or a picture
+ *   the tree does not hold, or a path in `handoff/`, which lives beside the repository.
  * - a second statement of a fact that has one source: the version (`packages/cli/package.json`,
  *   which `ukt --version` and the release build read) and a harness's line (`HARNESSES` in the
  *   server's `connect.ts`).
@@ -114,8 +116,32 @@ function harnessFaultsIn(path: string, text: string): string[] {
   });
 }
 
+/** A link or picture of a page for users that no tracked file answers, and any mention of `handoff/`. */
+function pointingFaults(tree: Tree): string[] {
+  const held = new Set(tree.files);
+  return tree.files
+    .filter((path) => FOR_USERS.test(path))
+    .flatMap((path) => {
+      const text = tree.read(path).toString("utf8");
+      const targets = [...text.matchAll(/\]\(([^)\s#]+)(?:#[^)]*)?\)|(?:src|srcset)="([^"]+)"/g)]
+        .map((m) => m[1] ?? m[2] ?? "")
+        .filter((target) => target !== "" && !/^[a-z]+:/.test(target));
+      const dir = path.includes("/") ? path.slice(0, path.lastIndexOf("/") + 1) : "";
+      const missing = targets
+        .map((target) => new URL(target, `file:///${dir}`).pathname.slice(1))
+        .filter(
+          (target) => !held.has(target) && !tree.files.some((f) => f.startsWith(`${target}/`)),
+        )
+        .map((target) => `${path} points at ${target}, which is not in the repository`);
+      return text.includes("handoff/")
+        ? [...missing, `${path} points into handoff/, which is not in the repository`]
+        : missing;
+    });
+}
+
 export const treeFaults = (tree: Tree): string[] => [
   ...placement(tree),
+  ...pointingFaults(tree),
   ...versionFaults(tree),
   ...harnessFaults(tree),
 ];

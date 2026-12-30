@@ -11,17 +11,17 @@ import { useState } from "react";
 import { billingQuery, openPortal, startCheckout } from "../api.ts";
 import { leaveFor } from "../leave.ts";
 import { Page, useChange } from "../shell.tsx";
-import { Button, Card, count, ErrorPanel, QueryState, submitOnce, TextBox } from "../ui.tsx";
+import { Button, Card, count, ErrorPanel, Fold, QueryState, submitOnce, TextBox } from "../ui.tsx";
 import { providerDayOf } from "../time.ts";
 import { Used } from "./usage.tsx";
 
 type Offer = BillingPage["offers"][number];
+type Plan = BillingPage["plans"][number];
 
 const noRefresh = (): Promise<void> => Promise.resolve();
 
 /** What the plan costs, as the person pays it: what the payment provider charges them, which a replaced price leaves as it was. */
 function price({ plan, subscription }: BillingPage): string {
-  if (plan.price_cents === 0) return "Free";
   if (subscription === null) {
     return plan.per_seat
       ? `${dollars(plan.price_cents)} a seat a month, ${String(plan.seats)} seats`
@@ -35,7 +35,7 @@ function price({ plan, subscription }: BillingPage): string {
 type Subscription = NonNullable<BillingPage["subscription"]>;
 
 /** The button that opens the provider's page for one subscription: the person's own or their organization's. */
-function Manage({ subscription }: { subscription: Subscription }) {
+function Manage({ subscription, refunds }: { subscription: Subscription; refunds?: string }) {
   const change = useChange((csrf) => openPortal(csrf, subscription.held_by), noRefresh);
   return (
     <>
@@ -47,25 +47,36 @@ function Manage({ subscription }: { subscription: Subscription }) {
           Manage billing
         </Button>{" "}
         <span className="text-ink-muted">
-          Change the card, the seats or the plan, or cancel, at the payment provider.
+          {subscription.ended == null
+            ? "Change the card, the seats or the plan, or cancel, at the payment provider."
+            : "Cancel it at the payment provider."}
         </span>
       </p>
+      {refunds === undefined || subscription.ended != null ? null : (
+        <p className="text-ink-muted">{refunds}</p>
+      )}
+      {subscription.resume == null ? null : <p>{subscription.resume}</p>}
       {change.isError ? <ErrorPanel error={change.error} /> : null}
     </>
   );
 }
 
 /** A second subscription the person pays for or manages besides the one they stand on. */
-function Also({ other }: { other: Subscription }) {
+function Also({ other, refunds }: { other: Subscription; refunds: string }) {
   const whose = other.held_by === "organization" ? "your organization’s" : "your own";
+  const heading = other.ended == null ? "Another plan you pay for" : "A plan that has ended";
   return (
-    <Card label="Another plan you pay for">
+    <Card label={heading}>
       <div className="space-y-2 p-4">
-        <h2 className="font-semibold">Another plan you pay for</h2>
-        <p>
-          {other.name}, {whose}: {dollars(other.amount_cents)} a month.
-        </p>
-        {other.can_manage ? <Manage subscription={other} /> : null}
+        <h2 className="font-semibold">{heading}</h2>
+        {other.ended == null ? (
+          <p>
+            {other.name}, {whose}: {dollars(other.amount_cents)} a month.
+          </p>
+        ) : (
+          <p role="alert">{other.ended}</p>
+        )}
+        {other.can_manage ? <Manage subscription={other} refunds={refunds} /> : null}
       </div>
     </Card>
   );
@@ -78,7 +89,9 @@ function Also({ other }: { other: Subscription }) {
 function Seats({ page }: { page: BillingPage }) {
   const { plan, people } = page;
   const lowest = Math.max(people, plan.min_seats);
-  const empty = plan.seats - lowest;
+  const arranged = plan.next_seats ?? null;
+  // What stands empty once a cut that is waiting for the month's end has been made.
+  const further = (arranged?.seats ?? plan.seats) - lowest;
   return (
     <div className="space-y-1">
       <p>
@@ -91,15 +104,37 @@ function Seats({ page }: { page: BillingPage }) {
           Manage billing and set the seats to {people} or more.
         </p>
       ) : null}
-      {empty > 0 ? (
+      {arranged === null ? null : (
         <p role="note">
-          {count(empty, "seat")} {empty === 1 ? "stands" : "stand"} empty, and you are paying for{" "}
-          {empty === 1 ? "it" : "them"}. To pay for fewer, choose Manage billing and set the seats
+          The seats go from {plan.seats} to {arranged.seats} on {providerDayOf(arranged.at)}, when
+          the month ends. Until then all {plan.seats} are paid for.
+        </p>
+      )}
+      {further > 0 ? (
+        <p role="note">
+          {count(further, "seat")} {further === 1 ? "stands" : "stand"} empty
+          {arranged === null
+            ? ", and you are paying for "
+            : " beyond that, and you are paying for "}
+          {further === 1 ? "it" : "them"}. To pay for fewer, choose Manage billing and set the seats
           to {lowest}.
         </p>
       ) : null}
     </div>
   );
+}
+
+/** When the plan renews or ends, where it does either. */
+function When({ subscription }: { subscription: BillingPage["subscription"] }) {
+  if (subscription?.ends_at != null) {
+    return (
+      <p>This plan ends on {providerDayOf(subscription.ends_at)}. You will not be charged again.</p>
+    );
+  }
+  if (subscription?.renews_at != null && !subscription.payment_failed) {
+    return <p>It renews on {providerDayOf(subscription.renews_at)}.</p>;
+  }
+  return null;
 }
 
 function Standing({ page }: { page: BillingPage }) {
@@ -111,29 +146,38 @@ function Standing({ page }: { page: BillingPage }) {
           {plan.name}
           {plan.held_by === "organization" ? " (your organization’s)" : ""}
         </h2>
-        <p>{price(page)}</p>
+        <p>{plan.price_cents === 0 ? `You are on ${plan.name}.` : price(page)}</p>
+        {subscription?.ended == null ? null : (
+          <p role="alert" className="rounded-md border border-warn bg-warn-soft p-3 text-warn-ink">
+            {subscription.ended}
+          </p>
+        )}
         {plan.held_by === "organization" && plan.per_seat && subscription?.can_manage === true ? (
           <Seats page={page} />
         ) : null}
-        {subscription?.ends_at != null ? (
-          <p>
-            This plan ends on {providerDayOf(subscription.ends_at)}. You will not be charged again.
-          </p>
-        ) : subscription?.renews_at != null && !subscription.payment_failed ? (
-          <p>It renews on {providerDayOf(subscription.renews_at)}.</p>
-        ) : null}
+        <When subscription={subscription} />
         {page.notice === null ? null : (
           <p role="alert" className="rounded-md border border-warn bg-warn-soft p-3 text-warn-ink">
             {page.notice}
           </p>
         )}
-        {subscription?.can_manage === true ? <Manage subscription={subscription} /> : null}
+        {subscription?.card == null ? null : <p role="note">{subscription.card}</p>}
+        {subscription?.can_manage === true ? (
+          <Manage subscription={subscription} refunds={page.refunds.short} />
+        ) : null}
       </div>
     </Card>
   );
 }
 
-function Buy({ offer }: { offer: Offer }) {
+/** The plan's price, as the person pays it: nothing is said of a plan that costs nothing, whose name says it. */
+const priceOf = (one: Plan): string | null =>
+  one.price_cents === 0
+    ? null
+    : `${dollars(one.price_cents)} a ${one.per_seat ? `seat a month, at least ${String(one.min_seats)} seats` : "month"}`;
+
+/** What buying a plan asks: the seats, what it ends, the short word on refunds and the button. */
+function Buy({ offer, refunds }: { offer: Offer; refunds: string }) {
   const [seats, setSeats] = useState(String(offer.min_seats));
   const wanted = Number(seats);
   const enough = Number.isInteger(wanted) && wanted >= offer.min_seats;
@@ -143,43 +187,78 @@ function Buy({ offer }: { offer: Offer }) {
     noRefresh,
   );
   const buy = () => bought.mutate(undefined, { onSuccess: ({ url }) => leaveFor(url) });
+  if (offer.why_not !== null) return <p className="text-ink-muted">{offer.why_not}</p>;
   return (
-    <Card label={`Buy ${offer.name}`}>
-      <form onSubmit={submitOnce(bought.isPending, buy)} className="space-y-2 p-4">
-        <h2 className="font-semibold">{offer.name}</h2>
-        <p>
-          {dollars(offer.price_cents)} a {offer.per_seat ? "seat a " : ""}month
-          {offer.per_seat ? `, at least ${String(offer.min_seats)} seats` : ""}.
-        </p>
-        {offer.why_not === null ? (
-          <>
-            {offer.per_seat ? (
-              <label className="block space-y-1">
-                <span>Seats</span>
-                <TextBox
-                  width="w-24"
-                  inputMode="numeric"
-                  value={seats}
-                  onText={setSeats}
-                  aria-label={`Seats of ${offer.name}`}
-                />
-              </label>
-            ) : null}
-            {offer.ends === undefined || offer.ends === null ? null : (
-              <p role="note">{offer.ends}</p>
-            )}
-            <Button type="submit" tone="primary" disabled={bought.isPending || !enough}>
-              Buy {offer.name}
-            </Button>
-            <p className="text-ink-muted">
-              You give your card on the payment provider’s own page; this service never sees it.
-            </p>
-          </>
-        ) : (
-          <p className="text-ink-muted">{offer.why_not}</p>
-        )}
-        {bought.isError ? <ErrorPanel error={bought.error} /> : null}
-      </form>
+    <form onSubmit={submitOnce(bought.isPending, buy)} className="space-y-2">
+      {offer.per_seat ? (
+        <label className="block space-y-1">
+          <span>Seats</span>
+          <TextBox
+            width="w-24"
+            inputMode="numeric"
+            value={seats}
+            onText={setSeats}
+            aria-label={`Seats of ${offer.name}`}
+          />
+        </label>
+      ) : null}
+      {offer.ends === undefined || offer.ends === null ? null : <p role="note">{offer.ends}</p>}
+      <p className="text-ink-muted">{refunds}</p>
+      <Button type="submit" tone="primary" disabled={bought.isPending || !enough}>
+        Buy {offer.name}
+      </Button>
+      <p className="text-ink-muted">
+        You give your card on the payment provider’s own page; this service never sees it.
+      </p>
+      {bought.isError ? <ErrorPanel error={bought.error} /> : null}
+    </form>
+  );
+}
+
+/** Lines said one under another. */
+const Lines = ({ lines }: { lines: readonly string[] }) => (
+  <ul className="list-disc space-y-1 pl-5">
+    {lines.map((line) => (
+      <li key={line}>{line}</li>
+    ))}
+  </ul>
+);
+
+/** One plan, once: its price, what it gives, and the button to buy it where it can be bought. */
+function PlanCard({ page, one }: { page: BillingPage; one: Plan }) {
+  const offer = page.offers.find((candidate) => candidate.plan === one.id);
+  const cost = priceOf(one);
+  return (
+    <Card label={`${one.name} plan`}>
+      <div className="space-y-2 p-4">
+        <h2 className="font-semibold">
+          {one.name}
+          {one.id === page.plan.id ? " (yours)" : ""}
+        </h2>
+        {cost === null ? null : <p>{cost}</p>}
+        <Lines lines={one.limits} />
+        {offer === undefined ? null : <Buy offer={offer} refunds={page.refunds.short} />}
+      </div>
+    </Card>
+  );
+}
+
+/** What stands behind the plans: what still works when what a person holds is full, the bounds nobody ordinarily meets (folded), and what is given back, said once. */
+function Behind({ page }: { page: BillingPage }) {
+  const { guards } = page;
+  return (
+    <Card label="What else to know">
+      <div className="space-y-3 p-4">
+        <p>{page.limits_note}</p>
+        <p>{guards.says}</p>
+        <Fold title="The limits behind that, on every plan" panel="space-y-2 pt-3">
+          <Lines lines={guards.bounds} />
+        </Fold>
+        <section aria-label="What is given back" className="space-y-1 border-t border-line pt-3">
+          <h2 className="font-semibold">What is given back</h2>
+          <p>{page.refunds.whole}</p>
+        </section>
+      </div>
     </Card>
   );
 }
@@ -219,11 +298,14 @@ export function PlanPage() {
           <div className="space-y-4">
             {back === undefined ? null : <Returned page={page} back={back} />}
             <Standing page={page} />
-            {page.other_subscription === null ? null : <Also other={page.other_subscription} />}
+            {page.other_subscription === null ? null : (
+              <Also other={page.other_subscription} refunds={page.refunds.short} />
+            )}
             <Used usage={{ ...page, held_by: page.plan.held_by }} full={page.full} />
-            {page.offers.map((offer) => (
-              <Buy key={offer.plan} offer={offer} />
+            {page.plans.map((one) => (
+              <PlanCard key={one.id} page={page} one={one} />
             ))}
+            <Behind page={page} />
           </div>
         )}
       </QueryState>

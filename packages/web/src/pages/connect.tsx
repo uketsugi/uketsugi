@@ -20,7 +20,7 @@ import { createContext, use, useRef, type ReactNode } from "react";
 import { capabilitiesQuery, connectQuery } from "../api.ts";
 import { RecentSessions } from "./recent-sessions.tsx";
 import { Page } from "../shell.tsx";
-import { Card, CodeBlock, CopyButton, INLINE_CODE, QueryState, Said } from "../ui.tsx";
+import { Card, CodeBlock, CopyButton, Fold, INLINE_CODE, QueryState, Said } from "../ui.tsx";
 
 const route = getRouteApi("/connect");
 
@@ -221,37 +221,30 @@ function WithPlugin({ harness, info }: { harness: ConnectHarness; info: ConnectI
   if (plugin === undefined) return null;
   const label = `what installs the plugin for ${harness.name}`;
   return (
-    <Collapsible.Root className="border-t border-line pt-3">
-      <Collapsible.Trigger className="group flex cursor-pointer items-center gap-1 rounded-sm font-medium">
-        <ChevronRight aria-hidden className="size-4 group-data-panel-open:rotate-90" />
-        With the plugin as well
-      </Collapsible.Trigger>
-      <Collapsible.Panel className="space-y-3 pt-3">
-        {plugin.adds_server ? (
-          <>
-            <p>
-              The plugin adds the server itself: install it instead of adding the server above.
-              Every session then starts with its project&apos;s brief in front of the agent and uses
-              memory with nothing typed, and where a session stopped is kept as a note for the next
-              one. It tells the server the repository&apos;s origin remote and the last message of
-              each turn.
-            </p>
-            <ShellLines lines={plugin.install} label={label} info={info} />
-          </>
-        ) : (
-          <>
-            <p>
-              The plugin gives every session the block as a standing rule, so nobody places it in a
-              file. Install it after adding the server.
-            </p>
-            <CodeBlock text={plugin.install} label={label} />
-          </>
-        )}
-        <p className="text-ink-muted">
-          To take it out again: <code className={INLINE_CODE}>{plugin.remove}</code>.
-        </p>
-      </Collapsible.Panel>
-    </Collapsible.Root>
+    <Fold title="With the plugin as well" panel="space-y-3 pt-3">
+      {plugin.adds_server ? (
+        <>
+          <p>
+            The plugin adds the server itself: install it instead of adding the server above. Every
+            session then starts with its project&apos;s brief in front of the agent and uses memory
+            with nothing typed, and where a session stopped is kept as a note for the next one. It
+            tells the server the repository&apos;s origin remote and the last message of each turn.
+          </p>
+          <ShellLines lines={plugin.install} label={label} info={info} />
+        </>
+      ) : (
+        <>
+          <p>
+            The plugin gives every session the block as a standing rule, so nobody places it in a
+            file. Install it after adding the server.
+          </p>
+          <CodeBlock text={plugin.install} label={label} />
+        </>
+      )}
+      <p className="text-ink-muted">
+        To take it out again: <code className={INLINE_CODE}>{plugin.remove}</code>.
+      </p>
+    </Fold>
   );
 }
 
@@ -337,15 +330,9 @@ function Steps({ harness, info }: { harness: ConnectHarness; info: ConnectInfo }
         </p>
       )}
       {harness.more === undefined ? null : (
-        <Collapsible.Root className="border-t border-line pt-3">
-          <Collapsible.Trigger className="group flex cursor-pointer items-center gap-1 rounded-sm font-medium">
-            <ChevronRight aria-hidden className="size-4 group-data-panel-open:rotate-90" />
-            More about {harness.name}
-          </Collapsible.Trigger>
-          <Collapsible.Panel className="pt-3 text-ink-muted">
-            <Said text={harness.more} />
-          </Collapsible.Panel>
-        </Collapsible.Root>
+        <Fold title={`More about ${harness.name}`} panel="pt-3 text-ink-muted">
+          <Said text={harness.more} />
+        </Fold>
       )}
       <p className="border-t border-line pt-4 text-ink-muted">
         An agent names its project by the repository&apos;s origin remote, or, for a directory with

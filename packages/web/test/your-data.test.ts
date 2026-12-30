@@ -233,7 +233,9 @@ describe("what deleting the account does to what a person pays", () => {
 
   it("says a plan of their own ends with the account and that nothing is given back", async () => {
     const text = (await question(paid("person", 1))).textContent ?? "";
-    expect(text).toContain("Your Personal plan ends with the account, at once");
+    expect(text).toContain(
+      "Your Personal plan ends with the account: the payment provider is asked to end it at once, and it is ended within minutes",
+    );
     expect(text).toContain("Nothing is given back for the part of the month you have paid for");
   });
 

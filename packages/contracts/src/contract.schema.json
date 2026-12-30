@@ -1651,6 +1651,15 @@
               "held_by": {
                 "enum": ["person", "organization"],
                 "description": "Whose plan it is: the person's own or their organization's."
+              },
+              "next_seats": {
+                "type": ["object", "null"],
+                "description": "The seats the plan goes to when the month ends, where a change of them is waiting for then (a cut set at the payment provider); absent or null where none is.",
+                "properties": {
+                  "seats": { "type": "integer" },
+                  "at": { "type": "string", "description": "ISO 8601, UTC." }
+                },
+                "required": ["seats", "at"]
               }
             },
             "required": ["id", "name", "price_cents", "per_seat", "seats", "min_seats", "held_by"]
@@ -1737,6 +1746,18 @@
                   "can_manage": {
                     "type": "boolean",
                     "description": "Whether this person opens the payment provider's page for it: the person's own plan, or their organization's if they administer it."
+                  },
+                  "resume": {
+                    "type": ["string", "null"],
+                    "description": "How a plan that was cancelled is taken up again before it ends, in words; null where it is not set to end or this person cannot."
+                  },
+                  "card": {
+                    "type": ["string", "null"],
+                    "description": "Whose card pays for it, where that is not the person who now manages it or the one who bought it is not the one who manages it any more, and what to do; null where it is the manager's own."
+                  },
+                  "ended": {
+                    "type": ["string", "null"],
+                    "description": "What became of a plan this service has ended and the payment provider has not yet confirmed as cancelled, so that it may still charge: that it has ended here, what is done with a payment taken meanwhile, and what to do if it stays so; null otherwise."
                   }
                 },
                 "required": [
@@ -1786,6 +1807,18 @@
                   "can_manage": {
                     "type": "boolean",
                     "description": "Whether this person opens the payment provider's page for it: the person's own plan, or their organization's if they administer it."
+                  },
+                  "resume": {
+                    "type": ["string", "null"],
+                    "description": "How a plan that was cancelled is taken up again before it ends, in words; null where it is not set to end or this person cannot."
+                  },
+                  "card": {
+                    "type": ["string", "null"],
+                    "description": "Whose card pays for it, where that is not the person who now manages it or the one who bought it is not the one who manages it any more, and what to do; null where it is the manager's own."
+                  },
+                  "ended": {
+                    "type": ["string", "null"],
+                    "description": "What became of a plan this service has ended and the payment provider has not yet confirmed as cancelled, so that it may still charge: that it has ended here, what is done with a payment taken meanwhile, and what to do if it stays so; null otherwise."
                   }
                 },
                 "required": [
@@ -1806,6 +1839,51 @@
           "full": {
             "type": "string",
             "description": "Said beside what the person has used when they hold as many facts and tasks as their plan allows: that no new one is saved until there is room, and what makes room. Absent while there is room."
+          },
+          "plans": {
+            "type": "array",
+            "description": "Every plan, with what it costs and what it gives, so that a person sees them before buying and beside the one they are on.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": { "enum": ["free", "personal", "team"] },
+                "name": { "type": "string" },
+                "price_cents": {
+                  "type": "integer",
+                  "description": "A month, for each seat where the plan is per seat."
+                },
+                "per_seat": { "type": "boolean" },
+                "min_seats": { "type": "integer" },
+                "limits": {
+                  "type": "array",
+                  "items": { "type": "string" },
+                  "description": "What the plan lets a person do, one limit to a line, in the words a refusal uses."
+                }
+              },
+              "required": ["id", "name", "price_cents", "per_seat", "min_seats", "limits"]
+            }
+          },
+          "limits_note": {
+            "type": "string",
+            "description": "Said once under the plans: what still works when what a person holds is full."
+          },
+          "guards": {
+            "type": "object",
+            "description": "The bounds that hold on every plan and that ordinary use does not meet: one sentence that they exist and that a refusal names the one it met, and the list behind it.",
+            "properties": {
+              "says": { "type": "string" },
+              "bounds": { "type": "array", "items": { "type": "string" } }
+            },
+            "required": ["says", "bounds"]
+          },
+          "refunds": {
+            "type": "object",
+            "description": "What is given back and what is not: a short sentence for beside a button, and the whole rule, said once.",
+            "properties": {
+              "short": { "type": "string" },
+              "whole": { "type": "string" }
+            },
+            "required": ["short", "whole"]
           },
           "offers": {
             "type": "array",
@@ -1851,6 +1929,10 @@
           "subscription",
           "other_subscription",
           "notice",
+          "plans",
+          "limits_note",
+          "guards",
+          "refunds",
           "offers"
         ]
       },

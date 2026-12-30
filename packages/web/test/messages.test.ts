@@ -5,6 +5,7 @@ import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 import { administered, BO } from "./group-fixtures.ts";
 import { hostedCapabilities } from "./fixtures.ts";
+import { FREE } from "./plan-fixtures.ts";
 import { answer, api, mockApi, open, violations } from "./support.ts";
 
 const LATE: MessageList[number] = {
@@ -20,25 +21,7 @@ const ENDED: MessageList[number] = {
   link: { says: "See your plan", to: "/plan" },
 };
 
-const FREE_PAGE: BillingPage = {
-  plan: {
-    id: "free",
-    name: "Free",
-    price_cents: 0,
-    per_seat: false,
-    seats: 1,
-    min_seats: 1,
-    held_by: "person",
-  },
-  people: 1,
-  limits: { per_minute: 60, reads: 300, writes: 50, stored: 500 },
-  used: { this_minute: 0, reads_today: 0, writes_today: 0, stored: 0 },
-  day_resets_at: "2026-03-03T00:00:00.000Z",
-  subscription: null,
-  other_subscription: null,
-  notice: null,
-  offers: [],
-};
+const FREE_PAGE: BillingPage = { ...FREE, offers: [] };
 
 describe("what the server says on every page", () => {
   mockApi();

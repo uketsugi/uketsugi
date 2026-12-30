@@ -3,6 +3,7 @@
  * `styles.css` for looks. A status is always drawn by `Mark`: a shape, a colour and a word.
  */
 import { Button as BaseButton } from "@base-ui/react/button";
+import { Collapsible } from "@base-ui/react/collapsible";
 import { Input } from "@base-ui/react/input";
 import {
   CITATION_WORD,
@@ -16,6 +17,7 @@ import { cva, cx, type VariantProps } from "class-variance-authority";
 import { formatDistanceToNowStrict } from "date-fns";
 import {
   Check,
+  ChevronRight,
   Circle,
   CircleCheck,
   Copy,
@@ -428,5 +430,26 @@ export function ToSay({ text, label }: { text: string; label: string }) {
       </span>
       <CopyButton text={text} shown={shown} label={label} />
     </p>
+  );
+}
+
+/** What is kept behind one line the person opens: shut at first, open by keyboard. */
+export function Fold({
+  title,
+  panel,
+  children,
+}: {
+  title: string;
+  panel: string;
+  children: ReactNode;
+}) {
+  return (
+    <Collapsible.Root className="border-t border-line pt-3">
+      <Collapsible.Trigger className="group flex cursor-pointer items-center gap-1 rounded-sm font-medium">
+        <ChevronRight aria-hidden className="size-4 group-data-panel-open:rotate-90" />
+        {title}
+      </Collapsible.Trigger>
+      <Collapsible.Panel className={panel}>{children}</Collapsible.Panel>
+    </Collapsible.Root>
   );
 }

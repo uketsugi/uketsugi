@@ -44,6 +44,8 @@ describe("the tracked tree", () => {
       ["a dist folder", { "packages/web/dist/index.html": "<html>" }],
       ["an executable", { "deploy/ukt-bin": Buffer.from([0x7f, 0x45, 0x4c, 0x46, 2, 1]) }],
       ["a model", { "models/embed.onnx": "x" }],
+      ["a link to a page that is not there", edit("README.md", "docs/agents.md", "docs/gone.md")],
+      ["a path in handoff/", edit("README.md", /^/, "see handoff/reports/X.md\n")],
     ])("%s", (_what, change) => {
       expect(treeFaults(planted(change)).join("\n")).toContain(Object.keys(change)[0]);
     });
