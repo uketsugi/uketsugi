@@ -1803,6 +1803,10 @@
             "type": ["string", "null"],
             "description": "What went wrong with a payment, or why a plan ended, and what the person can do, in words. Null when nothing did."
           },
+          "full": {
+            "type": "string",
+            "description": "Said beside what the person has used when they hold as many facts and tasks as their plan allows: that no new one is saved until there is room, and what makes room. Absent while there is room."
+          },
           "offers": {
             "type": "array",
             "description": "The plans that can be bought here.",

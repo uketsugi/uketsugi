@@ -173,6 +173,20 @@ describe("Plan", () => {
     expect(screen.getByText("Facts and tasks you hold")).toBeTruthy();
   });
 
+  it("says in the server's words, beside the figures, that no more is held, and says nothing where there is room", async () => {
+    const words = "Free holds up to 500 facts and tasks and you hold 500, so no new one is saved.";
+    api.use(answer("/api/capabilities", selling), answer("/api/billing", { ...FREE, full: words }));
+    open("/plan");
+    expect(await screen.findByText(words)).toBeTruthy();
+  });
+
+  it("says nothing of a full plan where the server does not", async () => {
+    api.use(answer("/api/capabilities", selling), answer("/api/billing", FREE));
+    open("/plan");
+    expect(await screen.findByText("Facts and tasks you hold")).toBeTruthy();
+    expect(screen.queryByText(/no new one is saved/)).toBeNull();
+  });
+
   it("calls the day's reads and writes the person's own on a plan of their own", async () => {
     api.use(
       answer("/api/capabilities", selling),

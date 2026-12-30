@@ -226,7 +226,7 @@ export function PlanPage() {
             {back === undefined ? null : <Returned page={page} back={back} />}
             <Standing page={page} />
             {page.other_subscription === null ? null : <Also other={page.other_subscription} />}
-            <Used usage={{ ...page, held_by: page.plan.held_by }} />
+            <Used usage={{ ...page, held_by: page.plan.held_by }} full={page.full} />
             {page.offers.map((offer) => (
               <Buy key={offer.plan} offer={offer} />
             ))}

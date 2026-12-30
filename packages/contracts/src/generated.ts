@@ -2048,6 +2048,10 @@ export interface BillingPage {
    */
   notice: string | null;
   /**
+   * Said beside what the person has used when they hold as many facts and tasks as their plan allows: that no new one is saved until there is room, and what makes room. Absent while there is room.
+   */
+  full?: string;
+  /**
    * The plans that can be bought here.
    */
   offers: {

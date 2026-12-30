@@ -9,8 +9,8 @@ import { capabilitiesQuery, usageQuery } from "../api.ts";
 import { freesWords } from "../ends.ts";
 import { Card } from "../ui.tsx";
 
-/** The day's reads and writes and what is held, each against its limit. */
-export function Used({ usage }: { usage: Usage }) {
+/** The day's reads and writes and what is held, each against its limit; `full` is what the server says beside them when nothing more can be held. */
+export function Used({ usage, full }: { usage: Usage; full?: string | undefined }) {
   const { used, limits } = usage;
   // On a plan of the organization the day's reads and writes are the whole team's, counted together.
   const team = usage.held_by === "organization";
@@ -33,6 +33,7 @@ export function Used({ usage }: { usage: Usage }) {
             </div>
           ))}
         </dl>
+        {full === undefined ? null : <p>{full}</p>}
         {team ? (
           <p className="text-ink-muted">
             The day’s reads and writes are counted for your whole team together, and name nobody.
