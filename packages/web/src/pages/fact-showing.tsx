@@ -5,6 +5,7 @@
 import type { ApiFact, ShownWords, Showing } from "@uketsugi/contracts";
 import { useQueryClient } from "@tanstack/react-query";
 import { refreshFacts, showFact, takeBackFact } from "../api.ts";
+import type { Refusal } from "../refusal.tsx";
 import { useChange } from "../shell.tsx";
 import { Ago, Button } from "../ui.tsx";
 import { ChangeDialog } from "../dialog.tsx";
@@ -41,12 +42,19 @@ function Said({ showing }: { showing: Showing }) {
   );
 }
 
+/** What a button of the showing needs: the fact, how it is shown, and where a refusal is kept. */
+interface ShowingProps {
+  readonly fact: ApiFact;
+  readonly showing: Showing;
+  readonly refusal: Refusal;
+}
+
 /**
  * What the person may show of what they told their agent, asked on their own screen with everything
  * that would be shown. The answer names the text they read: if the fact changed meanwhile, nothing
  * is shown and the question is asked again of the new text.
  */
-export function Show({ fact, showing }: { fact: ApiFact; showing: Showing }) {
+export function Show({ fact, showing, refusal }: ShowingProps) {
   const client = useQueryClient();
   const { group, kind, token } = showing;
   const show = useChange(
@@ -56,6 +64,7 @@ export function Show({ fact, showing }: { fact: ApiFact; showing: Showing }) {
         throw error;
       }),
     refreshFacts,
+    refusal,
   );
   const whole = kind === "fact";
   return (
@@ -75,8 +84,8 @@ export function Show({ fact, showing }: { fact: ApiFact; showing: Showing }) {
 }
 
 /** Takes back what the person showed, with what keeping a project private does to one fact. */
-export function TakeBack({ fact, showing }: { fact: ApiFact; showing: Showing }) {
-  const back = useChange((csrf) => takeBackFact(fact.id, csrf), refreshFacts);
+export function TakeBack({ fact, showing, refusal }: ShowingProps) {
+  const back = useChange((csrf) => takeBackFact(fact.id, csrf), refreshFacts, refusal);
   return (
     <ChangeDialog
       mutation={back}
@@ -120,11 +129,16 @@ export function ShowNote({ showing }: { showing: Showing | undefined }) {
 }
 
 /** The button for what the person may do now: show it, or take back what they showed. */
-export function ShowButton({ fact, showing }: { fact: ApiFact; showing: Showing | undefined }) {
+export function ShowButton(props: {
+  fact: ApiFact;
+  showing: Showing | undefined;
+  refusal: Refusal;
+}) {
+  const { fact, showing, refusal } = props;
   if (showing === undefined) return null;
   return showing.state === "offer" ? (
-    <Show fact={fact} showing={showing} />
+    <Show fact={fact} showing={showing} refusal={refusal} />
   ) : (
-    <TakeBack fact={fact} showing={showing} />
+    <TakeBack fact={fact} showing={showing} refusal={refusal} />
   );
 }

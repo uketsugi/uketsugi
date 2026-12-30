@@ -215,6 +215,10 @@ export type ApiTask = Task & {
    * When it was published. ISO 8601, UTC.
    */
   created_at: string;
+  /**
+   * Whether the reader may close it from the dashboard: the server's own rule, so that a button is there exactly when pressing it works.
+   */
+  can_close: boolean;
 };
 /**
  * `GET /api/messages`: what the dashboard says to this person on every page, the weightiest first: a payment that failed, a plan that ended. Empty where the server has none to give. The Plan page says more of the same, in `BillingPage.notice`.
@@ -1481,6 +1485,14 @@ export interface ApiFact {
    * Whether the reader wrote it: only its author can redact a fact.
    */
   own: boolean;
+  /**
+   * Whether the reader's check would be accepted and would confirm the fact: the server's own rule, so that a button is there exactly when pressing it works.
+   */
+  can_confirm: boolean;
+  /**
+   * Whether the reader may correct its words: the server's own rule.
+   */
+  can_correct: boolean;
   redacted: boolean;
   /**
    * ISO 8601, UTC.

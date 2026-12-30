@@ -2,7 +2,7 @@ import type { TaskClosed, UpdateTaskInput, UpdateTaskResult } from "@uketsugi/co
 import type { Caller, Task, TaskState } from "../../domain.ts";
 import { forbidden, invalidInput, notFound } from "../../failure.ts";
 import type { UnitWrites } from "../../store-port.ts";
-import { decideUpdate, type UpdateAsk, type UpdateRefusal } from "../../tasks/lease.ts";
+import { decideUpdate, isClosedBy, type UpdateAsk, type UpdateRefusal } from "../../tasks/lease.ts";
 import { idOf, scopeOf, type CallContext, type Outcome } from "../../context.ts";
 import type { CorePorts } from "../../ports.ts";
 import { requireName } from "../../identity.ts";
@@ -141,7 +141,7 @@ export async function closeTask(
     if (held === null) throw notFound("listed task", id);
     const { writes, task } = held;
     requireSharing(place, writes, `Task ${task.id}`);
-    if (task.publisher !== caller.principalId && task.lease?.holder !== caller.principalId) {
+    if (!isClosedBy(caller, task)) {
       throw forbidden(
         `Task ${task.id} is another person's.`,
         "Only the person who published a task, or whose agent holds it, closes it from the dashboard.",

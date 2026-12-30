@@ -14,11 +14,11 @@ import type {
   UpdateTaskResult,
 } from "@uketsugi/contracts";
 import { nameOf } from "../context.ts";
-import type { Caller, Session, Task, TaskLease, TaskNote } from "../domain.ts";
+import type { Caller, Group, Session, Task, TaskLease, TaskNote } from "../domain.ts";
 import { footer, headOf } from "../render.ts";
-import { audienceOf, groupOf, namedGroup } from "../sharing.ts";
+import { audienceOf, groupOf, mayWriteIn, namedGroup } from "../sharing.ts";
 import type { TaskStep } from "../store-port.ts";
-import { leaseStanding } from "./lease.ts";
+import { isClosedBy, leaseStanding } from "./lease.ts";
 
 /** How much of a note a list shows. One task by id, and a claim, show every note whole. */
 const NOTE_EXCERPT_CHARS = 400;
@@ -98,7 +98,12 @@ export function apiTask(
   task: Task,
   note: TaskNote | null,
   viewer: Viewer,
-  shown: { readonly reader: Caller; readonly whole: boolean },
+  shown: {
+    readonly reader: Caller;
+    readonly whole: boolean;
+    /** The group the reader shares each project with: what decides whether a close is accepted. */
+    readonly sharedWith: ReadonlyMap<string, Group | null>;
+  },
 ): ApiTask {
   return {
     ...taskView(task, note, viewer, shown.whole),
@@ -106,6 +111,10 @@ export function apiTask(
     audience: audienceOf(shown.reader, task),
     ...namedGroup(groupOf(shown.reader, task)),
     created_at: task.createdAt.toISOString(),
+    can_close:
+      task.state !== "done" &&
+      isClosedBy(shown.reader, task) &&
+      mayWriteIn(shown.reader, shown.sharedWith.get(task.project) ?? null, task.audienceId),
   };
 }
 

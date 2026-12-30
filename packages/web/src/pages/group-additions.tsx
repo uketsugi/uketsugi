@@ -4,7 +4,7 @@
  * there, earlier things included, so each group says who was added, by whom and when.
  */
 import type { GroupList } from "@uketsugi/contracts";
-import { dayOf } from "../ends.ts";
+import { dayOf } from "../time.ts";
 
 type Group = GroupList["groups"][number];
 

@@ -21,6 +21,7 @@ import {
   hasSource,
   mapCitationText,
 } from "../../facts/citations.ts";
+import { isAuthor } from "../../facts/may.ts";
 import type { LiveFact } from "../../facts/duplicates.ts";
 import { forbidden, invalidInput, notFound, type ToolFailure } from "../../failure.ts";
 import { claimHashOf, contentHashOf } from "../../hash.ts";
@@ -230,7 +231,7 @@ export function requireAuthor(
   fact: Pick<Fact, "id" | "author">,
   next: string,
 ): void {
-  if (fact.author !== caller.principalId) {
+  if (!isAuthor(caller, fact)) {
     throw forbidden(`Fact ${fact.id} is another person's.`, next);
   }
 }

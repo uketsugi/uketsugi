@@ -3,7 +3,7 @@ import { API_CSRF_HEADER } from "@uketsugi/contracts";
 import { screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
-import { hostedCapabilities, session, unauthorized, unknownKey } from "./fixtures.ts";
+import { CLAIM, hostedCapabilities, session, unauthorized, unknownKey } from "./fixtures.ts";
 import { answer, api, mockApi, open, violations } from "./support.ts";
 
 /** How the sign-in page is headed for someone who has not signed in yet, and for someone who was. */
@@ -173,6 +173,29 @@ describe("the shell and sign-in", () => {
     expect(await screen.findByRole("heading", { name: SIGNED_OUT })).toBeTruthy();
     expect(screen.getByLabelText("Your dashboard key")).toBeTruthy();
     expect(sent).toEqual([session.csrf]);
+  });
+
+  it("keeps nothing of the person who signed out for whoever signs in next, which waits for its own answers", async () => {
+    api.use(
+      http.delete("*/api/session", () => {
+        api.use(
+          answer("/api/session", unauthorized, 401),
+          http.get("*/api/facts", () => new Promise<never>(() => undefined)),
+        );
+        return new HttpResponse(null, { status: 204 });
+      }),
+      http.post("*/sign-in", () => {
+        api.use(answer("/api/session", session));
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const user = open("/facts");
+    expect(await screen.findByText(CLAIM)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Sign out" }));
+    await user.type(await screen.findByLabelText("Your dashboard key"), "ukp_eli");
+    await user.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(await screen.findByRole("heading", { name: "Facts", level: 1 })).toBeTruthy();
+    expect(screen.queryByText(CLAIM)).toBeNull();
   });
 
   it("signs a person in with their own dashboard key, and says so when the server does not know it", async () => {

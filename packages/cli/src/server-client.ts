@@ -25,7 +25,7 @@ import {
 import type { JobCounts } from "@uketsugi/core";
 import { lockOwner, processRuns } from "@uketsugi/store";
 import { hostProof, type Starting } from "@uketsugi/server";
-import { readHostKey, readRecord, readToken, type Home, type ServerRecord } from "./home.ts";
+import { readRecord, readTrimmed, readToken, type Home, type ServerRecord } from "./home.ts";
 import { CliFailure, describe } from "./report.ts";
 
 /** How long a request to the local server may take before it counts as no answer. */
@@ -153,7 +153,7 @@ export async function whoAnswers(
   url: string,
   within: number = PROBE_WITHIN_MS,
 ): Promise<"own" | "other" | "silent" | "nobody"> {
-  const key = await readHostKey(home);
+  const key = await readTrimmed(home.hostKeyFile);
   const challenge = randomBytes(32).toString("hex");
   const path = `/api/host-proof?${new URLSearchParams({ challenge }).toString()}`;
   let response: Response;
@@ -217,7 +217,7 @@ async function running(home: Home): Promise<{ record: ServerRecord; key: string 
       meaning: "This command asks the running server, so it did nothing.",
       next: "Start the server in another terminal with `ukt serve`, then run this again.",
     });
-  const key = await readHostKey(home);
+  const key = await readTrimmed(home.hostKeyFile);
   if (key === null)
     throw new CliFailure({
       what: `There is no host secret in ${home.hostKeyFile}.`,

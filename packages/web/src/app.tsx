@@ -2,7 +2,7 @@ import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from "@ta
 import { RouterProvider, type RouterHistory } from "@tanstack/react-router";
 import { useState } from "react";
 import { messagesQuery, sessionQuery, somebodyElse } from "./api.ts";
-import { isSignedOut } from "./request.ts";
+import { isGone, isSignedOut } from "./request.ts";
 import { createAppRouter } from "./router.tsx";
 
 /**
@@ -20,7 +20,14 @@ function createQueryClient(): QueryClient {
       },
     }),
     mutationCache: new MutationCache({
-      onError: askSession,
+      // A change refused as not the person's, or of something gone, means what they were shown is
+      // no longer so: the facts and tasks are asked again, and a button goes with the answer.
+      onError: (error) => {
+        askSession(error);
+        if (isGone(error)) {
+          for (const key of ["facts", "tasks"]) void client.invalidateQueries({ queryKey: [key] });
+        }
+      },
       // What the server tells the person stands on who they are to the plan (a hand-over, a
       // purchase, a departure), which any change they make may have moved: it is asked again.
       onSuccess: () => void client.invalidateQueries({ queryKey: messagesQuery.queryKey }),

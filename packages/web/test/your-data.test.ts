@@ -10,6 +10,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 import { capabilities, hostedCapabilities, session, unauthorized } from "./fixtures.ts";
+import { dayOf } from "../src/time.ts";
 import { administered } from "./group-fixtures.ts";
 import { answer, api, mockApi, open, violations } from "./support.ts";
 import type { BillingPage } from "@uketsugi/contracts";
@@ -26,6 +27,9 @@ const HELD: AccountContents = {
   left_teams: [],
   blocked: null,
 };
+
+/** When the person left, as the page writes it in whatever zone the test runs in. */
+const LEFT = dayOf("2027-03-03T12:00:00.000Z");
 
 describe("Your data", () => {
   mockApi();
@@ -144,19 +148,17 @@ describe("Your data", () => {
     const card = within(await screen.findByRole("region", { name: "Teams you are no longer in" }));
     expect(
       card.getByText(
-        "You are no longer in a team, since 3 March 2027. 12 facts and 3 tasks you shared are still there, under your name. The downloads above include them, and deleting your account deletes them.",
+        `You are no longer in a team, since ${LEFT}. 12 facts and 3 tasks you shared are still there, under your name. The downloads above include them, and deleting your account deletes them.`,
       ),
     ).toBeTruthy();
     // A count of nothing is not said, two teams left at one instant are two lines, and nothing shared says so.
     expect(
       card.getByText(
-        "You are no longer in a team, since 3 March 2027. 2 tasks you shared are still there, under your name. The downloads above include them, and deleting your account deletes them.",
+        `You are no longer in a team, since ${LEFT}. 2 tasks you shared are still there, under your name. The downloads above include them, and deleting your account deletes them.`,
       ),
     ).toBeTruthy();
     expect(
-      card.getByText(
-        "You are no longer in a team, since 3 March 2027. You had shared nothing there.",
-      ),
+      card.getByText(`You are no longer in a team, since ${LEFT}. You had shared nothing there.`),
     ).toBeTruthy();
     expect(await violations()).toEqual([]);
   });

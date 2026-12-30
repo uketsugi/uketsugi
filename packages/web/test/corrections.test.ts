@@ -82,6 +82,7 @@ describe("what a person does to what is stored", () => {
       status: "unconfirmed" as const,
       trust: "unreviewed" as const,
       from_session: "s-41ab",
+      can_confirm: true,
     };
     api.use(
       answer(`/api/facts/${retries.id}`, { ...retriesDetail, fact: written }),
@@ -90,7 +91,7 @@ describe("what a person does to what is stored", () => {
         api.use(
           answer(`/api/facts/${retries.id}`, {
             ...retriesDetail,
-            fact: { ...written, status: "confirmed" },
+            fact: { ...written, status: "confirmed", can_confirm: false },
           }),
         );
         return HttpResponse.json({ id: retries.id, status: "confirmed" });
@@ -104,8 +105,39 @@ describe("what a person does to what is stored", () => {
     expect(sent).toEqual([session.csrf]);
   });
 
-  it("offers no check of a fact the person's own agent published", async () => {
-    const own = { ...retries, status: "unconfirmed" as const };
+  it("asks again when a press is refused because the fact is no longer as the page showed it, and the button goes with the answer", async () => {
+    const written = { ...retries, status: "unconfirmed" as const, can_confirm: true };
+    api.use(
+      answer(`/api/facts/${retries.id}`, { ...retriesDetail, fact: written }),
+      http.post(`*/api/facts/${retries.id}/confirm`, () => {
+        api.use(
+          answer(`/api/facts/${retries.id}`, {
+            ...retriesDetail,
+            fact: { ...written, can_confirm: false },
+          }),
+        );
+        return HttpResponse.json(
+          {
+            error: {
+              code: "forbidden",
+              what: "Not yours.",
+              meaning: "Nothing changed.",
+              next: "Reload.",
+            },
+          },
+          { status: 403 },
+        );
+      }),
+    );
+    const user = open(`/facts?fact=${retries.id}`);
+    await user.click(await screen.findByRole("button", { name: "I have checked this fact" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "I have checked this fact" })).toBeNull(),
+    );
+  });
+
+  it("offers no check of a fact the server would not take one of", async () => {
+    const own = { ...retries, status: "unconfirmed" as const, can_confirm: false };
     api.use(answer(`/api/facts/${retries.id}`, { ...retriesDetail, fact: own }));
     open(`/facts?fact=${retries.id}`);
     await screen.findByRole("button", { name: "Correct…" });
@@ -120,7 +152,7 @@ describe("what a person does to what is stored", () => {
         api.use(
           answer(`/api/tasks/${handedOff.id}`, {
             ...handedOffDetail,
-            task: { ...handedOff, state: "done" },
+            task: { ...handedOff, state: "done", can_close: false },
           }),
         );
         return HttpResponse.json({ id: handedOff.id, changed: true });
@@ -135,7 +167,7 @@ describe("what a person does to what is stored", () => {
   });
 
   it("offers no closing of another person's task, which the server refuses", async () => {
-    const theirs = { ...handedOff, publisher: "Lee" };
+    const theirs = { ...handedOff, publisher: "Lee", can_close: false };
     api.use(answer(`/api/tasks/${handedOff.id}`, { ...handedOffDetail, task: theirs }));
     open(`/tasks?task=${handedOff.id}`);
     const drawer = within(await screen.findByRole("dialog", { name: "Task" }));

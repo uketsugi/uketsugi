@@ -517,3 +517,18 @@ export async function stillHere(ports: Pick<CorePorts, "store">, caller: Caller)
     throw new MemoryMoved();
   }
 }
+
+/**
+ * A reading of everything a person has, refused when they were not here before it or have moved by
+ * its end (`leaveTeam` in the middle leaves a document with their private memory missing).
+ */
+export async function whileHere<T>(
+  ports: Pick<CorePorts, "store">,
+  caller: Caller,
+  read: () => Promise<T>,
+): Promise<T> {
+  await stillHere(ports, caller);
+  const data = await read();
+  await stillHere(ports, caller);
+  return data;
+}

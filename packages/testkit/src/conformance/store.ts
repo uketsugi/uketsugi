@@ -383,6 +383,11 @@ export function describeStoreConformance(name: string, harness: StoreHarness): v
       }
       const listed = await store.projects.listOf(bob.orgId, bob.principalId);
       expect(listed.map((project) => project.key)).toEqual([hyphen, here]);
+      // The choices for several projects come in one read, and a project with none is not in it.
+      const asked = [here, hyphen, "github.com/acme-c/none"];
+      const chosen = await store.projects.choicesAmong(bob, asked);
+      expect([...chosen.keys()].sort()).toEqual([hyphen, here]);
+      expect(await store.projects.choicesAmong(bob, [])).toEqual(new Map());
       const who = { orgId: bob.orgId, principalId: bob.principalId, conversationId: null };
       const calls = { firstCallAt: at, lastCallAt: at, lastSearchAt: null, lastPublishAt: null };
       const counts = {

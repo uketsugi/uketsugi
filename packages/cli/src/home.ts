@@ -116,6 +116,12 @@ async function writePrivate(path: string, text: string): Promise<void> {
   await writeFileAtomic(path, text, { mode: 0o600 });
 }
 
+/** The text of a file without its ends, or null where there is no such file or it holds nothing: how the token and the host's key are read. */
+export async function readTrimmed(path: string): Promise<string | null> {
+  const text = (await readOrNull(path))?.trim();
+  return text === undefined || text === "" ? null : text;
+}
+
 /** A JSON file's value, or null when the file is missing or is not JSON. */
 async function readJson(path: string): Promise<unknown> {
   const text = await readOrNull(path);
@@ -227,30 +233,18 @@ export async function ensureDataDir(home: Home): Promise<boolean> {
   return made !== undefined;
 }
 
-/** The token the data directory holds, or null when it holds none. */
-export async function readTokenFile(home: Home): Promise<string | null> {
-  const text = (await readOrNull(home.tokenFile))?.trim();
-  return text === undefined || text === "" ? null : text;
-}
-
 /** The token to call the server with: the data directory's own, else the one in `UKT_TOKEN`, else null. */
 export async function readToken(home: Home): Promise<string | null> {
-  return (await readTokenFile(home)) ?? home.givenToken ?? null;
+  return (await readTrimmed(home.tokenFile)) ?? home.givenToken ?? null;
 }
 
 export async function writeToken(home: Home, token: string): Promise<void> {
   await writePrivate(home.tokenFile, `${token}\n`);
 }
 
-/** The host's own secret, or null when the data directory holds none yet. */
-export async function readHostKey(home: Home): Promise<string | null> {
-  const text = (await readOrNull(home.hostKeyFile))?.trim();
-  return text === undefined || text === "" ? null : text;
-}
-
 /** The host's own secret, made the first time it is asked for. The server that runs here is started with it. */
 export async function ensureHostKey(home: Home): Promise<string> {
-  const held = await readHostKey(home);
+  const held = await readTrimmed(home.hostKeyFile);
   if (held !== null) return held;
   const made = `ukh_${randomBytes(32).toString("hex")}`;
   await writePrivate(home.hostKeyFile, `${made}\n`);
@@ -277,8 +271,8 @@ export async function keepStartFailure(home: Home, text: string): Promise<void> 
 
 /** Why the last start failed and when, or null where it did not, or a start has succeeded since. */
 export async function readStartFailure(home: Home): Promise<{ text: string; at: Date } | null> {
-  const text = (await readOrNull(home.startFailureFile))?.trim();
-  if (text === undefined || text === "") return null;
+  const text = await readTrimmed(home.startFailureFile);
+  if (text === null) return null;
   return { text, at: (await stat(home.startFailureFile)).mtime };
 }
 

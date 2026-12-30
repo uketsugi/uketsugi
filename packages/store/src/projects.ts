@@ -123,6 +123,19 @@ export class SqlProjects extends Repo implements ProjectsRepo {
     return row === undefined ? null : { groupId: row.audienceId };
   }
 
+  async choicesAmong(person: { orgId: string; principalId: string }, keys: readonly string[]) {
+    const { orgId, principalId } = person;
+    if (keys.length === 0) return new Map<string, Choice>();
+    const rows = await this.db
+      .selectFrom("projectChoices")
+      .select(["project", "audienceId"])
+      .where("orgId", "=", orgId)
+      .where("principalId", "=", principalId)
+      .where("project", "in", [...keys])
+      .execute();
+    return new Map(rows.map((row) => [row.project, { groupId: row.audienceId }]));
+  }
+
   async choose(
     orgId: string,
     principalId: string,

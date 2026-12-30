@@ -12,17 +12,9 @@ import { SeenByMark } from "../by-project.tsx";
 import { Detail, Details, Lead, Section, SideDrawer } from "../drawer.tsx";
 import { Citations } from "./fact-citations.tsx";
 import { ShowButton, ShowNote } from "./fact-showing.tsx";
+import { Record, type Refusal } from "../refusal.tsx";
 import { useChange } from "../shell.tsx";
-import {
-  Ago,
-  Button,
-  ErrorPanel,
-  FlagMarks,
-  QueryState,
-  sentence,
-  StatusMark,
-  TrustMark,
-} from "../ui.tsx";
+import { Ago, Button, FlagMarks, sentence, StatusMark, TrustMark } from "../ui.tsx";
 import { ChangeDialog } from "../dialog.tsx";
 
 /**
@@ -105,9 +97,14 @@ const ON_DISK =
  * Redacts the fact. `live` is the fact this one was merged into, if it was: a redaction takes this
  * fact's text and leaves that fact's, which says the same.
  */
-function Redact(props: { id: string; live: string | null; after: RefObject<HTMLElement | null> }) {
-  const { id, live, after } = props;
-  const redact = useChange((csrf) => redactFact(id, csrf), refreshFacts);
+function Redact(props: {
+  id: string;
+  live: string | null;
+  after: RefObject<HTMLElement | null>;
+  refusal: Refusal;
+}) {
+  const { id, live, after, refusal } = props;
+  const redact = useChange((csrf) => redactFact(id, csrf), refreshFacts, refusal);
   return (
     <ChangeDialog
       mutation={redact}
@@ -136,13 +133,14 @@ function Redact(props: { id: string; live: string | null; after: RefObject<HTMLE
 }
 
 /** The fact's words in a form, for the person to put right. Sending them unchanged changes nothing. */
-function Correct({ fact }: { fact: ApiFact }) {
+function Correct({ fact, refusal }: { fact: ApiFact; refusal: Refusal }) {
   const [editing, setEditing] = useState(false);
   const [claim, setClaim] = useState(fact.claim ?? "");
   const [detail, setDetail] = useState(fact.detail ?? "");
   const correct = useChange(
     (csrf) => correctFact(fact.id, { claim, detail: detail === "" ? null : detail }, csrf),
     refreshFacts,
+    refusal,
   );
   if (!editing) {
     return (
@@ -191,7 +189,6 @@ function Correct({ fact }: { fact: ApiFact }) {
         them. Uketsugi keeps no copy of the words they replace, and other people’s confirmations of
         the fact are dropped. {ON_DISK}
       </p>
-      {correct.isError ? <ErrorPanel error={correct.error} /> : null}
       <div className="flex gap-2">
         <Button tone="primary" type="submit" disabled={correct.isPending || claim.trim() === ""}>
           Save the correction
@@ -203,15 +200,12 @@ function Correct({ fact }: { fact: ApiFact }) {
 }
 
 /** Says the person has checked the fact against what it cites: the check a model's fact waits for. */
-function Confirm({ fact }: { fact: ApiFact }) {
-  const confirm = useChange((csrf) => confirmFact(fact.id, csrf), refreshFacts);
+function Confirm({ fact, refusal }: { fact: ApiFact; refusal: Refusal }) {
+  const confirm = useChange((csrf) => confirmFact(fact.id, csrf), refreshFacts, refusal);
   return (
-    <>
-      <Button disabled={confirm.isPending} onClick={() => confirm.mutate()}>
-        I have checked this fact
-      </Button>
-      {confirm.isError ? <ErrorPanel error={confirm.error} /> : null}
-    </>
+    <Button disabled={confirm.isPending} onClick={() => confirm.mutate()}>
+      I have checked this fact
+    </Button>
   );
 }
 
@@ -268,13 +262,13 @@ const BY_A_MODEL =
 function FactBody({ id }: { id: string }) {
   const detail = useQuery(factQuery(id));
   return (
-    <QueryState query={detail} what="the fact">
-      {(data) => <FactShown detail={data} />}
-    </QueryState>
+    <Record query={detail} what="the fact">
+      {(data, refusal) => <FactShown detail={data} refusal={refusal} />}
+    </Record>
   );
 }
 
-function FactShown({ detail }: { detail: FactDetail }) {
+function FactShown({ detail, refusal }: { detail: FactDetail; refusal: Refusal }) {
   const top = useRef<HTMLDivElement>(null);
   const { fact, confirmations, history, private_because: because, showing } = detail;
   return (
@@ -310,14 +304,12 @@ function FactShown({ detail }: { detail: FactDetail }) {
       <History entries={history} />
       {fact.redacted ? null : (
         <div className="flex flex-wrap gap-2">
-          {fact.superseded_by === null &&
-          fact.status === "unconfirmed" &&
-          (fact.from_session !== null || !fact.own) ? (
-            <Confirm fact={fact} />
+          {fact.can_confirm ? <Confirm fact={fact} refusal={refusal} /> : null}
+          {fact.can_correct ? <Correct fact={fact} refusal={refusal} /> : null}
+          <ShowButton fact={fact} showing={showing} refusal={refusal} />
+          {fact.own ? (
+            <Redact id={fact.id} live={fact.superseded_by} after={top} refusal={refusal} />
           ) : null}
-          {fact.superseded_by === null && fact.own ? <Correct fact={fact} /> : null}
-          <ShowButton fact={fact} showing={showing} />
-          {fact.own ? <Redact id={fact.id} live={fact.superseded_by} after={top} /> : null}
         </div>
       )}
     </>

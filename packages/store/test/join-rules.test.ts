@@ -236,7 +236,7 @@ onEachHost("who may join", (open) => {
     // Past its seventh day.
     const old = await s.invite();
     s.clock.advance(7 * DAY + 1);
-    const stopped = /This link stopped working on \d+ \w+ \d{4}\. Ask for a new one\./;
+    const stopped = /This link stopped working on \w+ \d+, \d{4}\. Ask for a new one\./;
     await expect(joinTeam(s.ports, second, { invitation: old, name: "eve" })).rejects.toThrow(
       stopped,
     );

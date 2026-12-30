@@ -18,7 +18,8 @@ import { liveHeads, nameOf, namesFor, scopeOf } from "../context.ts";
 import type { Caller, Fact } from "../domain.ts";
 import type { CorePorts } from "../ports.ts";
 import { footer } from "../render.ts";
-import { audienceOf, canShare, groupOf, namedGroup } from "../sharing.ts";
+import { audienceOf, canShare, groupOf, namedGroup, sharedWith } from "../sharing.ts";
+import { isAuthor, mayConfirm, mayCorrect } from "./may.ts";
 import { citationView, mayHearQuote } from "./citations.ts";
 
 type ReadPorts = Pick<CorePorts, "store">;
@@ -109,12 +110,18 @@ export async function apiFacts(
 ): Promise<ApiFact[]> {
   const stubAuthors = facts.filter((fact) => fact.claim === null).map((fact) => fact.author);
   const heads = await liveHeads(ports, scopeOf(caller), facts);
-  const [views, names] = await Promise.all([
+  const [views, names, groups] = await Promise.all([
     factViews(ports, caller, facts, heads),
     namesFor(ports, caller, stubAuthors),
+    sharedWith(
+      ports,
+      caller,
+      facts.map((fact) => fact.project),
+    ),
   ]);
   return facts.map((fact) => {
     const view = views.find((entry) => entry.id === fact.id);
+    const where = { superseded: heads.has(fact.id), group: groups.get(fact.project) ?? null };
     return {
       id: fact.id,
       project: fact.project,
@@ -128,7 +135,9 @@ export async function apiFacts(
       trust: view?.trust ?? "unreviewed",
       author: view?.author ?? nameOf(names, fact.author),
       from_session: view?.from_session ?? null,
-      own: fact.author === caller.principalId,
+      own: isAuthor(caller, fact),
+      can_confirm: mayConfirm(caller, fact, where),
+      can_correct: mayCorrect(caller, fact, where),
       redacted: fact.redactedAt !== null,
       created_at: fact.createdAt.toISOString(),
       updated_at: fact.updatedAt.toISOString(),

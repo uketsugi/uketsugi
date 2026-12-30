@@ -46,6 +46,7 @@ import {
   type RefObject,
 } from "react";
 import { isGone, partsOf } from "./request.ts";
+import { dayAndTimeOf } from "./time.ts";
 
 export const buttonClass = cva(
   "inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-md border font-medium whitespace-nowrap select-none disabled:cursor-default disabled:opacity-60",
@@ -147,6 +148,11 @@ export function count(n: number, noun: string): string {
   return `${n} ${noun}${n === 1 ? "" : "s"}`;
 }
 
+/** A number with its thousands marked: 1,200. */
+export function thousands(n: number): string {
+  return new Intl.NumberFormat("en-US").format(n);
+}
+
 const TASK_STATE: Record<TaskState, Look> = {
   open: { tone: "neutral", icon: Circle },
   claimed: { tone: "info", icon: Hand },
@@ -233,10 +239,9 @@ export function TextBox({
 
 /** A time as "4 minutes ago", with the exact time for whoever asks. */
 export function Ago({ at }: { at: string }) {
-  const date = new Date(at);
   return (
-    <time dateTime={at} title={date.toLocaleString()}>
-      {formatDistanceToNowStrict(date, { addSuffix: true })}
+    <time dateTime={at} title={dayAndTimeOf(at)}>
+      {formatDistanceToNowStrict(new Date(at), { addSuffix: true })}
     </time>
   );
 }

@@ -11,6 +11,7 @@ import { ConnectAnAgent } from "../agent-absent.tsx";
 import { activityQuery, removeNote } from "../api.ts";
 import { Page, useChange } from "../shell.tsx";
 import { columnsFor, DataTable, features } from "../table.tsx";
+import { dayOf } from "../time.ts";
 import { Ago, Button, Card, FILTER_LINK, QueryState } from "../ui.tsx";
 import { ChangeDialog } from "../dialog.tsx";
 import { Rulings } from "./rulings.tsx";
@@ -41,7 +42,7 @@ function Clients({ report, days }: { report: ActivityReport; days: number }) {
   if (report.clients.length === 0) {
     return <ConnectAnAgent days={days} />;
   }
-  const since = new Date(report.since).toLocaleDateString(undefined, { dateStyle: "medium" });
+  const since = dayOf(report.since);
   return <DataTable table={table} caption={`Sessions by client since ${since}`} />;
 }
 

@@ -18,7 +18,7 @@ import {
   keepSettings,
   looseModes,
   readToken,
-  readTokenFile,
+  readTrimmed,
   settingsWith,
   tightenModes,
   writeToken,
@@ -398,7 +398,7 @@ export async function setup(
   const { done: checked, info, degraded, signsInThemselves } = await lastCheck(home, origin);
   const modelUnused = await modelUnusedLines(io, env, home, ended("model").state, degraded);
   const unused = await settingsUnused(io, env, home, info !== null);
-  const onFile = (await readTokenFile(home)) !== null;
+  const onFile = (await readTrimmed(home.tokenFile)) !== null;
   const tokenText = onFile
     ? `${home.tokenFile}${madeToken ? " (created)" : ""}`
     : `taken from ${TOKEN_ENV}`;

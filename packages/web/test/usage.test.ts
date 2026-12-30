@@ -29,7 +29,7 @@ describe("What a person has used, on the Facts page", () => {
     expect(screen.getByText("12 of 300")).toBeTruthy();
     expect(screen.getByText("46 of 1,000")).toBeTruthy();
     expect(
-      screen.getByText(/start again (today|tomorrow|\w+ \d+ \w+) at \d+:\d\d [AP]M \(in /),
+      screen.getByText(/start again (today|tomorrow|\w+ \d+ \w+) at \d\d:\d\d \(in /),
     ).toBeTruthy();
   });
 

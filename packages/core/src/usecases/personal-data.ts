@@ -23,7 +23,7 @@ import {
 import { scopeOf } from "../context.ts";
 import type { Caller, Group, ReadScope } from "../domain.ts";
 import { forbidden, invalidInput } from "../failure.ts";
-import { stillHere } from "../identity.ts";
+import { stillHere, whileHere } from "../identity.ts";
 import { apiFacts } from "../facts/views.ts";
 import type { CorePorts } from "../ports.ts";
 import type { LeftTeam } from "../store-port.ts";
@@ -101,12 +101,8 @@ async function writtenIn(ports: Ports, as: Caller, scope: ReadScope, groups: rea
 }
 
 /** Everything the person wrote, as the document they download: in their organization and in every team they have left. */
-export async function exportMine(ports: Ports, caller: Caller): Promise<MyData> {
-  await stillHere(ports, caller);
-  const data = await exportHere(ports, caller);
-  // A departure in the middle of the reading leaves a document with the private memory missing: refused.
-  await stillHere(ports, caller);
-  return data;
+export function exportMine(ports: Ports, caller: Caller): Promise<MyData> {
+  return whileHere(ports, caller, () => exportHere(ports, caller));
 }
 
 async function exportHere(ports: Ports, caller: Caller): Promise<MyData> {
@@ -202,11 +198,8 @@ async function blockedBy(ports: Pick<CorePorts, "store">, caller: Caller): Promi
 }
 
 /** What deleting the account takes, what it takes from each group, and what of other people's stays. */
-export async function accountContents(ports: Ports, caller: Caller): Promise<AccountContents> {
-  await stillHere(ports, caller);
-  const contents = await contentsHere(ports, caller);
-  await stillHere(ports, caller);
-  return contents;
+export function accountContents(ports: Ports, caller: Caller): Promise<AccountContents> {
+  return whileHere(ports, caller, () => contentsHere(ports, caller));
 }
 
 async function contentsHere(ports: Ports, caller: Caller): Promise<AccountContents> {

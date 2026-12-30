@@ -7,7 +7,7 @@ import type { Usage } from "@uketsugi/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { capabilitiesQuery, usageQuery } from "../api.ts";
 import { freesWords } from "../ends.ts";
-import { Card } from "../ui.tsx";
+import { Card, thousands } from "../ui.tsx";
 
 /** The day's reads and writes and what is held, each against its limit; `full` is what the server says beside them when nothing more can be held. */
 export function Used({ usage, full }: { usage: Usage; full?: string | undefined }) {
@@ -28,7 +28,7 @@ export function Used({ usage, full }: { usage: Usage; full?: string | undefined 
             <div key={name} className="flex flex-col sm:flex-row sm:gap-2">
               <dt className="text-ink-muted sm:w-56">{name}</dt>
               <dd className="whitespace-nowrap">
-                {spent.toLocaleString("en-US")} of {of.toLocaleString("en-US")}
+                {thousands(spent)} of {thousands(of)}
               </dd>
             </div>
           ))}

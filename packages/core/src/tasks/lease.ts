@@ -13,7 +13,12 @@
  * - A live lease is taken from its holder only by the same person asking to take it over.
  * - A change that was already applied changes nothing, whichever version it names.
  */
-import type { ClaimedFrom, Task, TaskNote, TaskState } from "../domain.ts";
+import type { Caller, ClaimedFrom, Task, TaskNote, TaskState } from "../domain.ts";
+
+/** Whether the task is the caller's to close from the dashboard: they published it, or their agent holds it. */
+export function isClosedBy(caller: Pick<Caller, "principalId">, task: Task): boolean {
+  return task.publisher === caller.principalId || task.lease?.holder === caller.principalId;
+}
 
 /** How long a lease lasts when the server is not told otherwise: fifteen minutes. */
 export const DEFAULT_TASK_LEASE_MS = 15 * 60 * 1000;

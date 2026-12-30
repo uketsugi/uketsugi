@@ -60,7 +60,8 @@ function unreadable(status: number, change: boolean): ApiError["error"] {
           meaning: "This page could not be loaded.",
           next: "Check that the server is running, then reload the page.",
         }),
-    retry: true,
+    // Asking again of a change that may have been made could make it twice.
+    retry: !change,
   };
 }
 
@@ -126,16 +127,17 @@ export async function request<T>(path: string, params: Params = {}, change?: Cha
 /** The three parts of any failure: the server's own, or what a request with no answer means. */
 export function partsOf(error: unknown): ApiError["error"] {
   if (error instanceof ApiFailure) return error.parts;
+  const changed = error instanceof NoAnswer && error.change;
   return {
     code: "unavailable",
     what: "The server could not be reached.",
-    ...(error instanceof NoAnswer && error.change
+    ...(changed
       ? CHANGE_UNKNOWN
       : {
           meaning: "What this page shows may be out of date.",
           next: "Check that the server is running, then try again.",
         }),
-    retry: true,
+    retry: !changed,
   };
 }
 

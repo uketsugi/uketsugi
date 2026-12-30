@@ -115,6 +115,8 @@ describe("Groups, taking a person out", () => {
       expect(await dialog.findByText("The change may or may not have been made.")).toBeTruthy();
       expect(dialog.getByText(/Reload the page to see whether it was/)).toBeTruthy();
       expect(dialog.queryByText(/was not made/)).toBeNull();
+      // Pressing it again could make the change twice.
+      expect(dialog.queryByRole("button", { name: "Try again" })).toBeNull();
     });
   });
 });

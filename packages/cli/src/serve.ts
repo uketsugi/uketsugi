@@ -14,7 +14,7 @@ import {
   ensureDataDir,
   ensureHostKey,
   keepStartFailure,
-  readTokenFile,
+  readTrimmed,
   removeRecord,
   removeStartFailure,
   resolveHome,
@@ -351,7 +351,7 @@ async function startServing(
   const other = await servingNow(home);
   if (other !== null) throw await alreadyServed(io, env, home, other.url);
   await ensureDataDir(home);
-  const onFile = await readTokenFile(home);
+  const onFile = await readTrimmed(home.tokenFile);
   // A token in the environment is the one to accept; else the data directory's own.
   const held = home.givenToken ?? onFile;
   const model = await openModel(io, home);

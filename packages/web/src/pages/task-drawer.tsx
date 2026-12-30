@@ -8,9 +8,10 @@ import type { ApiTask, TaskDetail, TaskEvent, TaskNote } from "@uketsugi/contrac
 import { useQuery } from "@tanstack/react-query";
 import { closeTask, taskQuery } from "../api.ts";
 import { SeenByMark } from "../by-project.tsx";
+import { Record, type Refusal } from "../refusal.tsx";
 import { useChange } from "../shell.tsx";
 import { Detail, Details, Lead, Section, SideDrawer } from "../drawer.tsx";
-import { Ago, Button, inWords, QueryState, sentence, TaskStateMark } from "../ui.tsx";
+import { Ago, Button, inWords, sentence, TaskStateMark } from "../ui.tsx";
 import { ChangeDialog } from "../dialog.tsx";
 
 /** Someone and the client their agent worked from: "Lee via claude-code". */
@@ -90,10 +91,11 @@ function History({ events }: { events: TaskEvent[] }) {
 }
 
 /** Marks the task done, whoever holds it. Agents stop being offered it and the brief stops listing it. */
-function Close({ task }: { task: ApiTask }) {
+function Close({ task, refusal }: { task: ApiTask; refusal: Refusal }) {
   const close = useChange(
     (csrf) => closeTask(task.id, csrf),
     (client) => client.invalidateQueries({ queryKey: ["tasks"] }),
+    refusal,
   );
   return (
     <ChangeDialog
@@ -118,13 +120,13 @@ function Close({ task }: { task: ApiTask }) {
 function TaskBody({ id }: { id: string }) {
   const detail = useQuery(taskQuery(id));
   return (
-    <QueryState query={detail} what="the task">
-      {(data) => <TaskShown detail={data} />}
-    </QueryState>
+    <Record query={detail} what="the task">
+      {(data, refusal) => <TaskShown detail={data} refusal={refusal} />}
+    </Record>
   );
 }
 
-function TaskShown({ detail }: { detail: TaskDetail }) {
+function TaskShown({ detail, refusal }: { detail: TaskDetail; refusal: Refusal }) {
   const { task, notes, history } = detail;
   return (
     <>
@@ -160,9 +162,7 @@ function TaskShown({ detail }: { detail: TaskDetail }) {
       </Details>
       <Notes notes={notes} />
       <History events={history} />
-      {task.state === "done" || !(task.publisher === "you" || task.holder === "you") ? null : (
-        <Close task={task} />
-      )}
+      {task.can_close ? <Close task={task} refusal={refusal} /> : null}
     </>
   );
 }

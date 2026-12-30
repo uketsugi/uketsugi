@@ -332,9 +332,9 @@ describe("Groups", () => {
       expect(screen.queryByLabelText("What name should your teammates see?")).toBeNull();
       expect(sent).toEqual([{ path: "/api/join-links", body: {}, csrf: session.csrf }]);
       const ends = endsWords(LINK.expires_at, new Date(2026, 11, 26, 14, 30, 1));
-      expect(ends).toBe("2 January 2027, 14:30 (6 days left)");
+      expect(ends).toBe("January 2, 2027, 14:30 (6 days left)");
       expect(screen.getByText(/^This link works until .*\.$/).textContent).toMatch(
-        /^This link works until \d{1,2} [A-Z][a-z]+ \d{4}, \d\d:\d\d \(.+\)\.$/,
+        /^This link works until [A-Z][a-z]+ \d{1,2}, \d{4}, \d\d:\d\d \(.+\)\.$/,
       );
       expect(document.body.textContent).not.toContain("T14:30");
       // A group besides everyone exists: the link's person is in everyone only.

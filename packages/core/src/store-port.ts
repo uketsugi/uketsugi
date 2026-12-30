@@ -633,6 +633,11 @@ export interface ProjectsRepo {
   listOf(orgId: string, principalId: string): Promise<PersonProject[]>;
   /** The person's choice for a project; null while they have made none. */
   choice(orgId: string, principalId: string, project: string): Promise<Choice | null>;
+  /** The person's choices for these projects, in one read: a project they made none for is not in it. */
+  choicesAmong(
+    person: { orgId: string; principalId: string },
+    projects: readonly string[],
+  ): Promise<ReadonlyMap<string, Choice>>;
   /**
    * Records the person's choice for a project; the one before it is replaced. `displayName`,
    * when given, becomes their name for the project; left out, the name they gave stays.

@@ -79,6 +79,30 @@ export default tseslint.config(
     rules: { "no-restricted-imports": ["error", { patterns: [TEST_PACKAGES, NODE_MODULES] }] },
   },
   {
+    // Every day and time the page writes is `time.ts`'s, in one form and one zone.
+    files: ["packages/web/src/**"],
+    ignores: ["packages/web/src/time.ts"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "CallExpression[callee.property.name=/^toLocale/]",
+          message: "A day or a time is written by time.ts, whose form and zone are the page's one.",
+        },
+        {
+          selector:
+            "ImportDeclaration[source.value='date-fns'] > ImportSpecifier[imported.name='format']",
+          message: "A day or a time is written by time.ts, whose form and zone are the page's one.",
+        },
+        {
+          selector:
+            "NewExpression[callee.object.name='Intl'][callee.property.name='DateTimeFormat']",
+          message: "A day or a time is written by time.ts, whose form and zone are the page's one.",
+        },
+      ],
+    },
+  },
+  {
     // Written by `pnpm generate` from the contract's schema: its length is the schema's.
     files: ["packages/contracts/src/generated.ts"],
     rules: { "max-lines": "off" },

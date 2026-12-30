@@ -4,7 +4,7 @@
  * which changes nothing) and the person's press joins them (`joinTeam`): everything that is theirs
  * alone goes with them, as it goes when they leave (`leaveTeam`), and what they shared stays.
  */
-import type { JoinLook, JoinRequest } from "@uketsugi/contracts";
+import { dayWords, type JoinLook, type JoinRequest } from "@uketsugi/contracts";
 import type { Caller } from "./domain.ts";
 import { invalidInput, MemoryMoved, ToolFailure, type FailureText } from "./failure.ts";
 import { sha256Hex } from "./hash.ts";
@@ -32,8 +32,7 @@ interface Link {
 const SAYS = {
   gone: () => "This link does not work. Ask for a new one.",
   used: () => "This link has already been used, and each link works once. Ask for a new one.",
-  expired: (on: Date) =>
-    `This link stopped working on ${on.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })}. Ask for a new one.`,
+  expired: (on: Date) => `This link stopped working on ${dayWords(on, "UTC")}. Ask for a new one.`,
   already: (team: string) => `You are already in ${team}'s team.`,
   member: (team: string) =>
     `You are already in ${team}'s team, and you can be in only one at a time. To join this one, leave ${team}'s team on the Groups page, then open this link again.`,

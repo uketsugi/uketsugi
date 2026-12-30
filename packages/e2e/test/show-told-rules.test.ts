@@ -37,6 +37,8 @@ const NOT_WORDS = [
   "author",
   "from_session",
   "own",
+  "can_confirm",
+  "can_correct",
   "redacted",
   "created_at",
   "updated_at",

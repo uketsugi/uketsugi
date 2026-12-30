@@ -1,14 +1,13 @@
 #!/usr/bin/env bash
-# `pnpm dup`: the two duplication runs (by the letters, then by the shape of whole functions), each against its
+# `pnpm dup`: the three duplication runs (by the letters, by the shape of whole functions, by the shape of whole stretches with their names changed), each against its
 # baseline of today's copies. When one stops, what it says first is the copies that are new, not the whole report.
 #
-# What the two runs do not hold: a whole function that is copied with only its names changed, and
-# so many of them that the letters no longer match, can escape both. The shape run reports a pair
-# of functions as "similar (ast)" only when their normalised trees differ somewhat; a pair whose
-# trees are equal after the names are set aside is classed as another kind (renamed or exact), and
-# `--kind ast` leaves it out. The letters catch it while few names changed (tried: `linkOf` copied
-# with its own name changed is stopped by the letters, with every name changed it is not). A run
-# `--ignore-identifiers` with `--kind renamed` is where jscpd says it looks for them; not tried, not in the gate.
+# The third run is for a whole function copied with only its names changed, and so many of them
+# that the letters no longer match: the shape run classes a pair whose trees are equal after the
+# names are set aside as "renamed", not "ast", and leaves it out. A run `--kind renamed
+# --ignore-identifiers` finds it (tried: `linkOf` copied with every name changed is stopped by it,
+# by the letters it is not). Its baseline is the pairs that are alike by chance: lists of imports,
+# the rows of two tables, and two stores that read two tables the same way.
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 plain() { sed 's/\x1b\[[0-9;]*m//g'; }
@@ -30,4 +29,5 @@ run() { # <what> <jscpd arguments>
 }
 run "by the letters" -c .jscpd.json
 run "by the shape of whole functions" -c .jscpd-shape.json --similarity=0.9 --kind ast --min-nodes 40
+run "by whole stretches with their names changed" -c .jscpd-shape.json --baseline .jscpd-renamed-baseline.json --kind renamed --ignore-identifiers --min-tokens 60
 exit $status

@@ -31,6 +31,7 @@ import {
   somebodyElse,
   signOut,
 } from "./api.ts";
+import type { Refusal } from "./refusal.tsx";
 import { isSignedOut } from "./request.ts";
 import { Button, ErrorPanel, inWords, Loading, QueryFailed, Said } from "./ui.tsx";
 
@@ -50,12 +51,15 @@ export function useSession(): DashboardSession {
 export function useChange<V = void, R = unknown>(
   send: (csrf: string, variables: V) => Promise<R>,
   refresh: (client: QueryClient) => Promise<unknown>,
+  refusal?: Refusal,
 ) {
   const { csrf } = useSession();
   const client = useQueryClient();
   return useMutation({
     mutationFn: (variables: V) => send(csrf, variables),
+    onMutate: () => refusal?.clear(),
     onSuccess: () => refresh(client),
+    onError: (error) => refusal?.hold(error),
   });
 }
 

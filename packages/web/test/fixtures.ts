@@ -196,6 +196,8 @@ export const retries: ApiFact = {
   author: "Dana's Claude Code",
   from_session: null,
   own: true,
+  can_confirm: false,
+  can_correct: true,
   redacted: false,
   created_at: "2026-11-01T10:00:00Z",
   updated_at: "2026-11-10T10:00:00Z",
@@ -253,6 +255,7 @@ export const handedOff: ApiTask = {
   note_at: "2026-11-13T08:40:00Z",
   created_at: "2026-11-13T08:00:00Z",
   updated_at: "2026-11-13T08:40:00Z",
+  can_close: true,
 };
 
 /** Another person's claim whose lease ran out: open again, and it says who held it. */
@@ -270,6 +273,7 @@ export const lapsed: ApiTask = {
   audience: "shared",
   created_at: "2026-11-12T08:00:00Z",
   updated_at: "2026-11-13T06:45:00Z",
+  can_close: false,
 };
 
 /** A step of the reader's own agent's plan, held under a lease that has not ended. */
@@ -287,6 +291,7 @@ export const held: ApiTask = {
   audience: "private",
   created_at: "2026-11-13T09:00:00Z",
   updated_at: "2026-11-13T09:00:00Z",
+  can_close: true,
 };
 
 export const tasks: TaskPage = { tasks: [handedOff, lapsed, held], matched: 3 };

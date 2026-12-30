@@ -10,6 +10,7 @@ import type { Caller } from "../../domain.ts";
 import { notFound } from "../../failure.ts";
 import type { CorePorts } from "../../ports.ts";
 import { projectFilter } from "../../project.ts";
+import { sharedWith } from "../../sharing.ts";
 import { apiTask } from "../../tasks/views.ts";
 import { readTask, readTasks } from "./search.ts";
 
@@ -28,9 +29,14 @@ export async function listTasks(
     limit,
   };
   const { matched, listed, viewer } = await readTasks(ports, { caller }, filter);
+  const groups = await sharedWith(
+    ports,
+    caller,
+    listed.map(({ task }) => task.project),
+  );
   return {
     tasks: listed.map(({ task, note }) =>
-      apiTask(task, note, viewer, { reader: caller, whole: false }),
+      apiTask(task, note, viewer, { reader: caller, whole: false, sharedWith: groups }),
     ),
     matched,
   };
@@ -45,5 +51,7 @@ export async function taskDetail(
   const task = await ports.store.tasks.get(scopeOf(caller), idOf(id));
   if (task === null) throw notFound("listed task", id);
   const { note, notes, history, viewer } = await readTask(ports, { caller }, task);
-  return { task: apiTask(task, note, viewer, { reader: caller, whole: true }), notes, history };
+  const groups = await sharedWith(ports, caller, [task.project]);
+  const shown = { reader: caller, whole: true, sharedWith: groups };
+  return { task: apiTask(task, note, viewer, shown), notes, history };
 }

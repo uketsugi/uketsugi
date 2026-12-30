@@ -15,14 +15,7 @@ import { jobsFinding, serverModelFindings } from "./doctor-jobs.ts";
 import { checkCalls, checkUpgrade, startFailureFinding } from "./doctor-upgrade.ts";
 import { checkService, foreignAnswer, listensAt } from "./doctor-service.ts";
 import { connectLines } from "./harness-lines.ts";
-import {
-  looseModes,
-  readRecord,
-  readToken,
-  readTokenFile,
-  resolveHome,
-  type Home,
-} from "./home.ts";
+import { looseModes, readRecord, readToken, readTrimmed, resolveHome, type Home } from "./home.ts";
 import { hostStore, storePlace, type HostStore } from "./host-store.ts";
 import { dirFlag, onStore, type OnStore, type Program } from "./program.ts";
 import { CliFailure, describe, plural, type Io, type Report } from "./report.ts";
@@ -99,7 +92,8 @@ async function checkDataDir(home: Home): Promise<Finding[]> {
 
 async function checkToken(home: Home): Promise<Finding> {
   const check = "token";
-  if ((await readTokenFile(home)) !== null) return { check, state: "ok", detail: home.tokenFile };
+  if ((await readTrimmed(home.tokenFile)) !== null)
+    return { check, state: "ok", detail: home.tokenFile };
   if (home.givenToken !== undefined)
     return { check, state: "ok", detail: `taken from ${TOKEN_ENV}` };
   return { check, state: "fail", detail: `there is none in ${home.tokenFile}`, fix: "ukt setup" };

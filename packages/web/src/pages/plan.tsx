@@ -4,7 +4,7 @@
  * which the buttons here open: nothing is bought or changed on this page, and what a person has
  * paid for is what the provider tells the server, never this browser coming back.
  */
-import type { BillingPage } from "@uketsugi/contracts";
+import { dollars, type BillingPage } from "@uketsugi/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { useSearch } from "@tanstack/react-router";
 import { useState } from "react";
@@ -12,18 +12,10 @@ import { billingQuery, openPortal, startCheckout } from "../api.ts";
 import { leaveFor } from "../leave.ts";
 import { Page, useChange } from "../shell.tsx";
 import { Button, Card, count, ErrorPanel, QueryState, submitOnce, TextBox } from "../ui.tsx";
+import { providerDayOf } from "../time.ts";
 import { Used } from "./usage.tsx";
 
 type Offer = BillingPage["offers"][number];
-
-/** US cents as dollars, without cents where there are none: $12, $7.20. */
-export function dollars(cents: number): string {
-  const text = (cents / 100).toFixed(2);
-  return `$${text.endsWith(".00") ? text.slice(0, -3) : text}`;
-}
-
-const day = (at: string): string =>
-  new Date(at).toLocaleDateString(undefined, { dateStyle: "long", timeZone: "UTC" });
 
 const noRefresh = (): Promise<void> => Promise.resolve();
 
@@ -124,9 +116,11 @@ function Standing({ page }: { page: BillingPage }) {
           <Seats page={page} />
         ) : null}
         {subscription?.ends_at != null ? (
-          <p>This plan ends on {day(subscription.ends_at)}. You will not be charged again.</p>
+          <p>
+            This plan ends on {providerDayOf(subscription.ends_at)}. You will not be charged again.
+          </p>
         ) : subscription?.renews_at != null && !subscription.payment_failed ? (
-          <p>It renews on {day(subscription.renews_at)}.</p>
+          <p>It renews on {providerDayOf(subscription.renews_at)}.</p>
         ) : null}
         {page.notice === null ? null : (
           <p role="alert" className="rounded-md border border-warn bg-warn-soft p-3 text-warn-ink">

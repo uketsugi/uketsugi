@@ -184,8 +184,8 @@ describe("Join", () => {
         },
       ],
       [
-        "This link stopped working on 3 March 2027. Ask for a new one.",
-        { ...offered, refusal: "This link stopped working on 3 March 2027. Ask for a new one." },
+        "This link stopped working on March 3, 2027. Ask for a new one.",
+        { ...offered, refusal: "This link stopped working on March 3, 2027. Ask for a new one." },
       ],
       [
         "This link does not work. Ask for a new one.",

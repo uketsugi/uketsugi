@@ -380,11 +380,33 @@ export async function heldBack(
 }
 
 /**
+ * Whether a person's write may touch a record of this audience: their own, or the group they
+ * share the record's project with now. The one rule `requireSharing` refuses by and the
+ * dashboard's buttons are offered by.
+ */
+export function mayWriteIn(caller: Caller, group: Group | null, audienceId: string): boolean {
+  return audienceId === caller.privateAudienceId || audienceId === group?.id;
+}
+
+/** The group the reader shares each of these projects with, as their choice stands, read once for all: none where it is private. */
+export async function sharedWith(
+  ports: Pick<CorePorts, "store">,
+  reader: Caller,
+  projects: readonly string[],
+): Promise<ReadonlyMap<string, Group | null>> {
+  const keys = [...new Set(projects)];
+  const chosen = canShare(reader)
+    ? await ports.store.projects.choicesAmong(reader, keys)
+    : new Map<string, Choice>();
+  return new Map(keys.map((key) => [key, standing(reader, chosen.get(key) ?? null).group]));
+}
+
+/**
  * Refuses a call that would write to a shared record from a project its person keeps private. A
  * confirmation, a flag, a claim and a note are all text or a name that everyone would see.
  */
 export function requireSharing(place: Place, writes: UnitWrites, record: string): void {
-  if (writes === place.own || writes.audienceId === place.group?.id) return;
+  if (mayWriteIn(place.caller, place.group, writes.audienceId)) return;
   const holder = place.caller.groups.find((group) => group.id === writes.audienceId);
   const sharedWith = place.group === null ? null : sharedWithWords(place.group.name);
   throw forbidden(
