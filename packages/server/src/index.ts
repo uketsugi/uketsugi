@@ -12,12 +12,36 @@ export type {
   UketsugiServer,
 } from "./compose.ts";
 export type { Metering, MeteredCall, MeteredRequest, RequestRefused } from "./metering.ts";
-export { StoreReleaseError, erasedSubject, type StoreExtension } from "@uketsugi/store";
+export {
+  administers,
+  codeOf,
+  dropEmptySessions,
+  erasedSubject,
+  hasSessionIn,
+  holdPerson,
+  holdSubject,
+  inStoreNames,
+  lastLeftAt,
+  countLivePeople,
+  livePeople,
+  openInvitations,
+  organizationsEverIn,
+  projectsHeld,
+  sessionsBegunSince,
+  sessionsHeld,
+  StoreReleaseError,
+  turnsWaitingSince,
+  wasErased,
+  type Database,
+  type LivePerson,
+  type StoreExtension,
+  type Whose,
+} from "@uketsugi/store";
 export { startingFailure, type Starting } from "./starting.ts";
 export type { HarnessRefusals, TokenNeed } from "./errors.ts";
 export { OPEN_DASHBOARD_WORDS, type DashboardWords } from "./dashboard-words.ts";
 export type { Pending, PendingOptions } from "./pending.ts";
-export { hostProof, type AuthEnv } from "./auth.ts";
+export { hostProof, SESSION_COOKIE_PREFIX, type AuthEnv } from "./auth.ts";
 export { DEFAULT_HOST, loopbackOfEvery } from "./guard.ts";
 export { connectInfo, withoutToken, word } from "./connect.ts";
 export { SERVER_NAME } from "@uketsugi/contracts";

@@ -6,6 +6,7 @@
 import { createHash } from "node:crypto";
 import { MemoryMoved, type ErasedAccount, type LeftTeam } from "@uketsugi/core";
 import { sql, type Kysely } from "kysely";
+import { administersIn } from "./administrator.ts";
 import { groupIdsOf, groupRows, holdOwn, lockHeads, lockHeadsAcross } from "./audiences.ts";
 import { endCredentials } from "./credentials.ts";
 import type { Db } from "./codec.ts";
@@ -26,14 +27,7 @@ export function erasedSubject(subject: string): string {
  * their row's lock: an account is not deleted then, whatever was read before the lock.
  */
 export async function runsATeam(db: Db, orgId: string, id: string): Promise<boolean> {
-  const row = await db
-    .selectFrom("principals")
-    .select("administrator")
-    .where("orgId", "=", orgId)
-    .where("id", "=", id)
-    .forUpdate()
-    .executeTakeFirst();
-  if (row?.administrator !== true) return false;
+  if (!(await administersIn(db, orgId, id, true))) return false;
   const others = await db
     .selectFrom("principals")
     .select("id")

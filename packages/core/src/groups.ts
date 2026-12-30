@@ -261,6 +261,16 @@ export function leaveTeam(ports: Ports, caller: Caller): Promise<Caller> {
 
 /** The secret in an invitation's link begins so that a person can tell what it is. */
 const INVITATION_PREFIX = "ukv_";
+/** How many random bytes an invitation's secret is made of. */
+const INVITATION_SECRET_BYTES = 24;
+const INVITATION_SECRET = new RegExp(
+  `^${INVITATION_PREFIX}[0-9a-f]{${INVITATION_SECRET_BYTES * 2}}$`,
+);
+
+/** Whether this is the shape of the secret in an invitation's link, before anything is asked of the store. */
+export function isInvitationSecret(text: string): boolean {
+  return INVITATION_SECRET.test(text);
+}
 
 /**
  * Makes an invitation to the caller's organization, as its administrator asks. The secret is
@@ -277,7 +287,7 @@ export async function makeInvitation(
 ): Promise<{ secret: string } & Pick<JoinLink, "expires_at" | "note">> {
   await requireAdministrator(ports, caller);
   await requireName(ports, caller, input.name, "No invitation link was made.");
-  const secret = `${INVITATION_PREFIX}${toHex(ports.ids.bytes(24))}`;
+  const secret = `${INVITATION_PREFIX}${toHex(ports.ids.bytes(INVITATION_SECRET_BYTES))}`;
   const createdAt = ports.clock.now();
   const expiresAt = new Date(createdAt.getTime() + INVITATION_DAYS * DAY_MS);
   await ports.store.directory.addInvitation({

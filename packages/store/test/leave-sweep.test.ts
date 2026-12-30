@@ -208,6 +208,7 @@ const SWEEP: Record<string, { outcome: Outcome; call?: (c: Ctx) => Promise<unkno
       "newSession",
       "hookProject",
       "isUuid",
+      "isInvitationSecret",
       "checkModel",
       "renderMine",
       "toHex",

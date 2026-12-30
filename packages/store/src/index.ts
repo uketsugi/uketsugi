@@ -20,3 +20,28 @@ export {
   writeSnapshot,
 } from "./data-dir.ts";
 export type { StoreExtension } from "./extension.ts";
+export {
+  administers,
+  holdPerson,
+  holdSubject,
+  lastLeftAt,
+  countLivePeople,
+  livePeople,
+  organizationsEverIn,
+  wasErased,
+  type LivePerson,
+  type LiveWho,
+} from "./people.ts";
+export {
+  dropEmptySessions,
+  hasSessionIn,
+  openInvitations,
+  projectsHeld,
+  sessionsBegunSince,
+  sessionsHeld,
+  turnsWaitingSince,
+  type Whose,
+} from "./held.ts";
+export { inStoreNames } from "./codec.ts";
+export { codeOf } from "./moved.ts";
+export type { Database } from "./schema.ts";

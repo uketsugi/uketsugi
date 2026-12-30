@@ -53,6 +53,7 @@ export {
   addToGroup,
   handOver,
   INVITATION_DAYS,
+  isInvitationSecret,
   leaveTeam,
   listGroups,
   makeGroup,

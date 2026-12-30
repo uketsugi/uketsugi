@@ -28,8 +28,18 @@ export type Db = Kysely<Database>;
  * sent as written, in the database's names.
  */
 export function connect(dialect: Dialect, plugins: readonly KyselyPlugin[] = []): Db {
-  const names = new CamelCasePlugin({ maintainNestedObjectKeys: true });
-  return new Kysely<Database>({ dialect, plugins: [names, ...plugins] });
+  return new Kysely<Database>({ dialect, plugins: [storeNames(), ...plugins] });
+}
+
+const storeNames = () => new CamelCasePlugin({ maintainNestedObjectKeys: true });
+
+/**
+ * The same connection, or the same transaction, speaking the store's names, whether it was made
+ * with them, as the store's own is, or without, as an operator's command makes its own. Given to
+ * one that has them already it changes nothing.
+ */
+export function inStoreNames(db: Kysely<unknown>): Db {
+  return db.withPlugin(storeNames()) as unknown as Db;
 }
 
 /** Runs `work` in a transaction: the one `db` is in, or a new one. */

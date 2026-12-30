@@ -59,7 +59,7 @@ export class EmbedError extends Error {
 }
 
 /** Why a request's credential was not accepted. */
-export type AuthFailure = "missing" | "malformed" | "invalid" | "expired" | "revoked";
+export type AuthFailure = "missing" | "invalid" | "expired";
 
 /** Thrown by `Identity.authenticate`; the server answers 401 with the identity's challenge. */
 export class AuthError extends Error {

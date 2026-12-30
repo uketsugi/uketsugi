@@ -2,6 +2,21 @@
 import { sql } from "kysely";
 import type { Db } from "./codec.ts";
 
+/** Whether the person's row in the organization says they administer it, whether or not they have left since; read under the row's lock where `lock` is set. */
+export async function administersIn(
+  db: Db,
+  orgId: string,
+  id: string,
+  lock = false,
+): Promise<boolean> {
+  const row = db
+    .selectFrom("principals")
+    .select("administrator")
+    .where("orgId", "=", orgId)
+    .where("id", "=", id);
+  return (await (lock ? row.forUpdate() : row).executeTakeFirst())?.administrator === true;
+}
+
 /**
  * The flag moves from `from` to `to` in one transaction, so there is one administrator at every
  * moment. False, with nothing changed, when `from` is not the administrator or `to` is not a

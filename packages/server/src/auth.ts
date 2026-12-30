@@ -209,8 +209,11 @@ function sweep(entries: Map<string, { expiresAt: Date }>, now: number): void {
   for (const [key, entry] of entries) if (entry.expiresAt.getTime() <= now) entries.delete(key);
 }
 
+/** What the name of the dashboard's session cookie begins with, so that a request's cookie can be told to hold one. */
+export const SESSION_COOKIE_PREFIX = "ukt_session_";
+
 function cookieName(c: Context): string {
-  return `ukt_session_${new URL(c.req.url).port || "0"}`;
+  return `${SESSION_COOKIE_PREFIX}${new URL(c.req.url).port || "0"}`;
 }
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
