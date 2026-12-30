@@ -7,7 +7,7 @@
 import { dollars, type BillingPage } from "@uketsugi/contracts";
 import { useQuery, type QueryClient } from "@tanstack/react-query";
 import { useSearch } from "@tanstack/react-router";
-import { useId, useState } from "react";
+import { useState } from "react";
 import { billingQuery, messagesQuery, openPortal, startCheckout, stopPaying } from "../api.ts";
 import { ChangeDialog } from "../dialog.tsx";
 import { leaveFor } from "../leave.ts";
@@ -148,12 +148,9 @@ function When({ subscription }: { subscription: BillingPage["subscription"] }) {
 /** One team's plan that this person's card pays for: the two short sentences, and the button that stops it, which asks first. */
 function Paying({ one }: { one: BillingPage["paying"][number] }) {
   const stop = useChange((csrf) => stopPaying(one.team, csrf), refreshBilling);
-  const said = useId();
   return (
-    <div className="space-y-2" role="group" aria-labelledby={said}>
-      <p id={said} role="note">
-        {one.text}
-      </p>
+    <div className="space-y-2" role="group" aria-label={one.name}>
+      <p role="note">{one.text}</p>
       {one.can_stop ? (
         <ChangeDialog
           mutation={stop}

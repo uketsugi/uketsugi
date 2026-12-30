@@ -295,7 +295,9 @@ describe("Plan", () => {
     const user = open("/plan");
     expect(await screen.findByText(one.text)).toBeTruthy();
     expect(await violations()).toEqual([]);
-    const bo = within(screen.getByRole("group", { name: /Bo’s team/ }));
+    // The group is named by its team, so that a screen reader does not read the line twice.
+    expect(screen.getAllByText(one.text)).toHaveLength(1);
+    const bo = within(screen.getByRole("group", { name: "Bo’s team" }));
     await user.click(bo.getByRole("button", { name: "Stop my card paying…" }));
     expect(sent).toEqual([]);
     expect(await screen.findByText(one.confirm)).toBeTruthy();
