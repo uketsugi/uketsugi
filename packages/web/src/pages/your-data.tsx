@@ -19,6 +19,7 @@ import {
   billingQuery,
   capabilitiesQuery,
   deleteAccount,
+  groupsQuery,
   somebodyElse,
 } from "../api.ts";
 import { Page, useChange } from "../shell.tsx";
@@ -106,16 +107,29 @@ function Retention({ data }: { data: CapabilityDescriptor["data"] }) {
   );
 }
 
-/** On a server that has no account to delete: what a person can do instead, and where it is written down. */
+const NO_ACCOUNT = "This server has no account to delete.";
+const RUNNER = `Delete a project on the Projects page to delete your facts, tasks and sessions in it. The page “Your data” in the docs says how to have everything of yours gone, whether you are alone on the server or one of several.`;
+const INVITED = `Delete a project on the Projects page to delete your facts, tasks and sessions in it. Then ask whoever runs this server to remove you: they run \`ukt remove\` with your name, which ends your credentials. What you shared and had not deleted stays under your name, and what was private to you stays where nobody reaches it.`;
+
+/**
+ * On a server that has no account to delete: what a person can do instead. Whoever runs the server
+ * is sent to the docs; somebody invited is told whom to ask and what that person does. Where the
+ * page cannot tell which of the two it is talking to, one text says both.
+ */
 function NoDeletion() {
+  const administrator = useQuery(groupsQuery).data?.administrator;
+  const words =
+    administrator === true
+      ? RUNNER
+      : administrator === false
+        ? INVITED
+        : `${INVITED} If you run this server, the page “Your data” in the docs says how to have everything of yours gone.`;
   return (
     <Card label="Having it deleted">
       <div className="space-y-3 p-4">
         <h2 className="font-semibold">Having it deleted</h2>
         <p>
-          This server has no account to delete. Delete a project on the Projects page to delete your
-          facts, tasks and sessions in it. The page “Your data” in the docs says how to have
-          everything of yours gone, whether you are alone on the server or one of several.
+          {NO_ACCOUNT} {words}
         </p>
       </div>
     </Card>

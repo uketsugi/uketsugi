@@ -92,19 +92,55 @@ describe("settling an upgrade that has swapped the release", () => {
     return { ...made, home, copy, env: { ...made.env, UKT_REPLACED: replaced } };
   }
 
-  test("the same release put over itself keeps the way back to the release before: its record and its copy of the store", async () => {
+  test("the same release put over itself says so, and leaves the record of the update before as it was", async () => {
     const { lib, dataDir, env, io, home, copy } = await overItself();
 
     const report = await upgrade(io(), { settle: lib, dataDir }, env);
 
-    expect(await readUpgrade(home)).toMatchObject({
+    expect(report.lines).toEqual([
+      "uketsugi 0.3.0+abc1234 was put in place again. Your service (uketsugi.service) was restarted and answers on it.",
+      `\`ukt rollback\` returns to 0.2.0 and to the copy of the store from before that update, ${copy}; what is stored from now on would be lost by it.`,
+    ]);
+    expect(await readUpgrade(home)).toEqual({
       from: "0.2.0",
       to: "0.3.0+abc1234",
+      at: "2026-12-01T00:00:00.000Z",
       previous: `${lib}.previous`,
       snapshot: copy,
     });
-    expect(report.lines.join("\n")).toContain(`the copy of it from before is ${copy}`);
-    expect(report.lines.join("\n")).toContain("`ukt rollback` returns to 0.2.0");
+  });
+
+  test("the same release put over itself where the service cannot be restarted: it says so, and the record stands", async () => {
+    const { lib, dataDir, env, io, home, copy } = await overItself();
+    const su = io({ run: () => Promise.resolve({ code: 1, stdout: "", stderr: "no bus" }) });
+
+    const report = await upgrade(su, { settle: lib, dataDir }, env);
+
+    expect(report.lines[0]).toBe(
+      "uketsugi 0.3.0+abc1234 was put in place again. `ukt rollback` returns to 0.2.0.",
+    );
+    expect(await readUpgrade(home)).toMatchObject({
+      at: "2026-12-01T00:00:00.000Z",
+      snapshot: copy,
+    });
+  });
+
+  test("the same version again that migrates something says so as ever, and the way back is that copy", async () => {
+    const { lib, dataDir, machine, env, io, home } = await overItself();
+    const made = join(home.backupsDir, "before-0004_other.tgz");
+    const works = machine.onStart;
+    machine.onStart = async (unit) => {
+      await mkdir(home.backupsDir, { recursive: true });
+      await writeFile(made, "copy");
+      return works?.(unit);
+    };
+
+    const report = await upgrade(io(), { settle: lib, dataDir }, env);
+
+    expect(report.lines.join("\n")).toContain(
+      `The store was migrated, and the copy of it from before is ${made}.`,
+    );
+    expect(await readUpgrade(home)).toMatchObject({ from: "0.2.0", snapshot: made });
   });
 
   test("the same release over itself, its new server not starting: the one replaced is put back and named, and the way back stays the earlier release", async () => {

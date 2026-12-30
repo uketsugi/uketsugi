@@ -10,6 +10,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 import { capabilities, hostedCapabilities, session, unauthorized } from "./fixtures.ts";
+import { administered } from "./group-fixtures.ts";
 import { answer, api, mockApi, open, violations } from "./support.ts";
 import type { BillingPage } from "@uketsugi/contracts";
 
@@ -45,6 +46,30 @@ describe("Your data", () => {
     const none = within(screen.getByRole("region", { name: "Having it deleted" }));
     expect(none.getByText(/This server has no account to delete\./)).toBeTruthy();
     expect(await violations()).toEqual([]);
+  });
+
+  it("tells somebody invited to the server whom to ask and what that person does, and whoever runs it to read the docs", async () => {
+    const card = () => within(screen.getByRole("region", { name: "Having it deleted" }));
+    open("/your-data");
+    expect(await screen.findByText(/Then ask whoever runs this server to remove you/)).toBeTruthy();
+    expect(card().getByText(/they run `ukt remove` with your name/)).toBeTruthy();
+    await waitFor(() => expect(card().queryByText(/in the docs/)).toBeNull());
+  });
+
+  it("sends whoever runs the server to the docs, as before, and says both where it cannot tell which it is", async () => {
+    api.use(answer("/api/groups", administered));
+    open("/your-data");
+    expect(await screen.findByText(/The page “Your data” in the docs says how/)).toBeTruthy();
+    await waitFor(() => expect(screen.queryByText(/ask whoever runs this server/i)).toBeNull());
+  });
+
+  it("says both texts in one while it is not known who is asking", async () => {
+    api.use(answer("/api/groups", {}, 500));
+    open("/your-data");
+    expect(
+      await screen.findByText(/If you run this server, the page “Your data” in the docs/),
+    ).toBeTruthy();
+    expect(screen.getByText(/Then ask whoever runs this server to remove you/)).toBeTruthy();
   });
 
   it("shows what deleting the account takes and leaves, and deletes it only once the name is typed", async () => {

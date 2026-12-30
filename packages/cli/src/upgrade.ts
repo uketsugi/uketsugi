@@ -39,6 +39,8 @@ import {
   postgresBeforeUpgrade,
   postgresNameOf,
 } from "./host-store.ts";
+import { isDir, releasesAt } from "./release-folders.ts";
+import { putAgain, answeredLines } from "./upgrade-lines.ts";
 import { version } from "./version.ts";
 import type { Program } from "./program.ts";
 import { CliFailure, confirmPlan, size, type Io, type Report } from "./report.ts";
@@ -55,12 +57,6 @@ import {
 } from "./service.ts";
 import { snapshotTo, stamp } from "./store-verbs.ts";
 
-/** The first line of a release folder's `VERSION` file, as `ukt --version` says it; "unknown" where there is none. */
-async function versionIn(dir: string): Promise<string> {
-  const text = await readFile(join(dir, "VERSION"), "utf8").catch(() => "");
-  return /^uketsugi (\S+)/.exec(text)?.[1] ?? "unknown";
-}
-
 /** The install this `ukt` belongs to: the folder its launcher is in the `bin` of. */
 function installOf(env: NodeJS.ProcessEnv, verb: string): string {
   const launcher = env["UKT_LAUNCHER"];
@@ -71,10 +67,6 @@ function installOf(env: NodeJS.ProcessEnv, verb: string): string {
       next: "Run it from the command the install script put in your bin folder.",
     });
   return resolve(launcher, "..", "..");
-}
-
-async function isDir(path: string): Promise<boolean> {
-  return (await stat(path).catch(() => null))?.isDirectory() === true;
 }
 
 /** Puts `previous` where `lib` is, and drops what was there. Where the second step fails the first is undone. */
@@ -148,57 +140,29 @@ export async function settle(
   env: NodeJS.ProcessEnv,
   given: string,
 ): Promise<Report> {
-  const lib = await realpath(given);
-  const previous = `${lib}.previous`;
-  // The same release put over itself leaves `.previous` alone, as the way back, and says where the
-  // release it replaced is: that is the one to put back where the new server does not answer.
-  const away = await replacedAside(env);
-  const to = await versionIn(lib);
-  const from = await versionIn(previous);
-  const recorded = (await isDir(previous)) ? previous : null;
-  const kept = away ?? recorded;
-  const had = away === null ? from : await versionIn(away);
-  const launcher = join(lib, "bin", "ukt");
-  const state = await serviceState(io, env);
-  const home = resolveHome(servedDataDir(state) ?? options.dataDir, env);
-  const at = new Date();
-  const before = away === null ? null : await readUpgrade(home);
-  const carried = copyKnown(before, from, to);
-  const record: UpgradeRecord = {
-    from,
-    to,
-    at: at.toISOString(),
-    previous: recorded,
-    snapshot: carried,
-  };
-  const left = notRestarted(state, home, launcher);
-  const postgres = await postgresNameOf(home);
-  if (left !== null) {
-    await writeUpgrade(home, record);
+  const ctx = await settlingOf(io, options, env, given);
+  const { lib, state, home, at, to, from, had, kept, record, before, standing, postgres } = ctx;
+  if (ctx.left !== null) {
+    if (standing === null) await writeUpgrade(home, record);
     return {
       data: { from, to, restarted: false },
-      lines: [left, ...(postgres === null ? [] : [POSTGRES_AFTER_UPGRADE])],
+      lines: [
+        ...(had === to ? [putAgain(to, from, state.via.name, false)] : []),
+        ctx.left,
+        ...(postgres === null ? [] : [POSTGRES_AFTER_UPGRADE]),
+      ],
     };
   }
   const failed = await start(io, env, home, "restart");
   if (failed === null) {
     // A PostgreSQL database is migrated with no copy, so no copy found is no proof that nothing was migrated.
     const made = postgres === null ? await snapshotMadeSince(home, at) : null;
-    const snapshot = made ?? carried;
-    await writeUpgrade(home, { ...record, snapshot });
+    const snapshot = made ?? record.snapshot;
+    if (standing === null || made !== null) await writeUpgrade(home, { ...record, snapshot });
+    const said = { again: had === to, migrated: made !== null, postgres: postgres !== null };
     return {
       data: { from, to, restarted: true, snapshot },
-      lines: [
-        `uketsugi ${from} is now ${to}. Your service (${state.via.name}) was restarted and answers on it.`,
-        ...(postgres !== null
-          ? [POSTGRES_AFTER_UPGRADE]
-          : snapshot === null
-            ? [`The store needed no migration. \`ukt rollback\` brings back ${from}.`]
-            : [
-                `The store was migrated, and the copy of it from before is ${snapshot}.`,
-                `\`ukt rollback\` returns to ${from} and to that copy; what is stored from now on would be lost by it.`,
-              ]),
-      ],
+      lines: answeredLines({ ...said, from, to, service: state.via.name, snapshot }),
     };
   }
   const failure = await putBack({ io, env, home, lib, kept, from: had, to, why: failed, at });
@@ -207,15 +171,38 @@ export async function settle(
   throw failure;
 }
 
-/** Where the install script says the release it replaced is, when it left `.previous` alone: null otherwise. */
-async function replacedAside(env: NodeJS.ProcessEnv): Promise<string | null> {
-  const named = env["UKT_REPLACED"] ?? "";
-  return named !== "" && (await isDir(named)) ? named : null;
-}
-
-/** What the record of the upgrade from `from` to `to` knew of its copy of the store, which a release put over itself does not change. */
-function copyKnown(record: UpgradeRecord | null, from: string, to: string): string | null {
-  return record?.from === from && record.to === to ? record.snapshot : null;
+/** What a settling is about: the releases, the service, the data directory, and the record it would write. */
+async function settlingOf(io: Io, options: UpgradeOptions, env: NodeJS.ProcessEnv, given: string) {
+  const lib = await realpath(given);
+  const { away, to, from, recorded, had } = await releasesAt(lib, env);
+  const state = await serviceState(io, env);
+  const home = resolveHome(servedDataDir(state) ?? options.dataDir, env);
+  const at = new Date();
+  const before = away === null ? null : await readUpgrade(home);
+  // An update that left its record as it was is not rewritten: its time and its copy stay.
+  const standing = before?.from === from && before.to === to ? before : null;
+  const record: UpgradeRecord = {
+    from,
+    to,
+    at: at.toISOString(),
+    previous: recorded,
+    snapshot: standing?.snapshot ?? null,
+  };
+  return {
+    lib,
+    state,
+    home,
+    at,
+    to,
+    from,
+    had,
+    kept: away ?? recorded,
+    record,
+    before,
+    standing,
+    left: notRestarted(state, home, join(lib, "bin", "ukt")),
+    postgres: await postgresNameOf(home),
+  };
 }
 
 /** The release before is put back and started after a new one did not start: the failure to give the person. */
