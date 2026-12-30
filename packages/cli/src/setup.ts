@@ -30,7 +30,7 @@ import { dirFlag, onStore, serving, servingOf, toldOf, type Program } from "./pr
 import { CliFailure, type Io, type Report } from "./report.ts";
 import { llmOptions } from "./llm.ts";
 import { leaseMs, numberOf } from "./serve.ts";
-import { connectLines } from "./harness-lines.ts";
+import { connectLines, knownHarnesses } from "./harness-lines.ts";
 import {
   capabilities,
   connect,
@@ -291,8 +291,22 @@ async function settingsUnused(
   answers: boolean,
 ): Promise<string[]> {
   if (!(await startedBefore(home, answers))) return [];
-  const restart = commandFor(await serviceState(io, env), home, "restart");
-  return [`is running with the settings it started with, not the ones given here: ${restart}`];
+  return restartNote(
+    io,
+    env,
+    home,
+    "is running with the settings it started with, not the ones given here",
+  );
+}
+
+/** What a server that must start again to take something up is told: why, and the command that starts it. */
+async function restartNote(
+  io: Io,
+  env: NodeJS.ProcessEnv,
+  home: Home,
+  why: string,
+): Promise<string[]> {
+  return [`${why}: ${commandFor(await serviceState(io, env), home, "restart")}`];
 }
 
 /** Whether a server answers that wrote its record before the settings file was last written. */
@@ -322,10 +336,30 @@ async function addressKept(home: Home): Promise<string> {
 /** What a server moved to another address leaves behind: a harness added before still has the old one, and `add` refuses a name that is there. */
 function movedFrom(wasAt: string, origin: string, firstTime: boolean): string[] {
   if (firstTime || wasAt === origin) return [];
+  const removals = knownHarnesses()
+    .flatMap(({ remove }) => (remove === undefined ? [] : [`\`${remove}\``]))
+    .join(", ");
   return [
     `moved from ${wasAt}/mcp to ${origin}/mcp: an agent added before still points at the old address.`,
-    "  Take it out (`claude mcp remove uketsugi -s user`, `agy mcp remove uketsugi`) and add it again with the line `ukt doctor` prints for it once the server runs.",
+    `  Take it out (${removals}) and add it again with the line \`ukt doctor\` prints for it once the server runs.`,
   ];
+}
+
+/** A server that started before the model was installed has none until it starts again. */
+async function modelUnusedLines(
+  io: Io,
+  env: NodeJS.ProcessEnv,
+  home: Home,
+  modelState: string,
+  degraded: readonly string[],
+): Promise<string[]> {
+  if (!["installed", "present"].includes(modelState) || !degraded.includes("no_model")) return [];
+  return restartNote(
+    io,
+    env,
+    home,
+    "is running without the model it now has, so search matches words only",
+  );
 }
 
 /** `ukt setup`. */
@@ -362,13 +396,7 @@ export async function setup(
   const done = await carryOut(io, options, parts, chosen);
   const ended = (id: string): Done => done.get(id) ?? { lines: [], state: SKIPPED };
   const { done: checked, info, degraded, signsInThemselves } = await lastCheck(home, origin);
-  // A server that started before the model was installed has none until it starts again.
-  const modelUnused =
-    ["installed", "present"].includes(ended("model").state) && degraded.includes("no_model")
-      ? [
-          `is running without the model it now has, so search matches words only: ${commandFor(await serviceState(io, env), home, "restart")}`,
-        ]
-      : [];
+  const modelUnused = await modelUnusedLines(io, env, home, ended("model").state, degraded);
   const unused = await settingsUnused(io, env, home, info !== null);
   const onFile = (await readTokenFile(home)) !== null;
   const tokenText = onFile

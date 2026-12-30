@@ -4,8 +4,13 @@
  * Connect page's own): nothing here knows one harness from another.
  */
 import type { ConnectHarness, ConnectInfo } from "@uketsugi/contracts";
+import { connectInfo } from "@uketsugi/server";
 
 const INDENT = "  ";
+
+/** The rows of every harness the server knows, for what is said of them with no server asked: nothing that says it knows one from another. */
+export const knownHarnesses = (): ConnectHarness[] =>
+  connectInfo("", { folder: "" }, false).harnesses;
 
 /** What the person does with one harness: the line that adds the server, then what they type or do. */
 function harnessLines(harness: ConnectHarness): string[] {

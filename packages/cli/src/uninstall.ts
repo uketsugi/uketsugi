@@ -4,12 +4,17 @@
  * The data directory and the release stay; its last lines say how to delete them.
  */
 import { dirname } from "node:path";
-import { BLOCK_END, BLOCK_START } from "@uketsugi/contracts";
-import { connectInfo, word } from "@uketsugi/server";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { BLOCK_END, BLOCK_START, type ConnectHarness } from "@uketsugi/contracts";
+import { word } from "@uketsugi/server";
+import { knownHarnesses } from "./harness-lines.ts";
 import { resolveHome } from "./home.ts";
 import type { Program } from "./program.ts";
 import { confirmPlan, type Io, type Report } from "./report.ts";
 import { linesOf, removeService, serves, serviceState } from "./service.ts";
+
+const run = promisify(execFile);
 
 export interface UninstallOptions {
   readonly dataDir?: string;
@@ -35,22 +40,45 @@ function whatIsLeft(env: NodeJS.ProcessEnv, dataDir: string): string[] {
 }
 
 /**
- * What takes the server out of each harness it was added to, its plugin out where it has one, and
- * the block out of its instruction file where the agent put it there: all from the rows, and all
- * of them the person's harness's to run or their own to edit.
+ * Where the block is in a harness's instruction file: where the harness's own command prints it
+ * (its variable moves it), else the usual place the row gives. The usual place is kept as the row
+ * writes it where the command says the same.
  */
-function harnessesKeepIt(): string[] {
-  const taken = connectInfo("", { folder: "" }, false).harnesses.flatMap((harness) => [
-    ...(harness.remove === undefined ? [] : [`  ${harness.name}: ${harness.remove}`]),
-    ...(harness.plugin === undefined
-      ? []
-      : [`  ${harness.name}'s plugin, if you installed it: ${harness.plugin.remove}`]),
-    ...(harness.instruction_file === undefined
-      ? []
-      : [
-          `  ${harness.name}'s block, in ${harness.instruction_file}: delete the lines from ${BLOCK_START} to ${BLOCK_END}`,
-        ]),
-  ]);
+async function blockFile(harness: ConnectHarness, env: NodeJS.ProcessEnv): Promise<string> {
+  const usual = harness.instruction_file ?? "its instruction file";
+  if (harness.instruction_file_command === undefined) return usual;
+  const home = env["HOME"];
+  if (home === undefined || home === "") return usual;
+  // A command that does not end in a few seconds is not waited for: the usual place is said.
+  const printed = await run("sh", ["-c", harness.instruction_file_command], {
+    env,
+    timeout: 5000,
+  }).then(
+    ({ stdout }) => stdout.trim(),
+    () => usual,
+  );
+  return printed === usual.replace(/^~/, home) ? usual : printed;
+}
+
+/**
+ * What takes the server out of each harness it was added to, its plugin out where it has one, and
+ * the block out of its instruction file where it has one: all from the rows, and the same for
+ * every row, since nothing here can know by which road a person connected it (a plugin, a
+ * set-up command, or the block put in by hand). Each is the person's harness's to run or their own
+ * to edit.
+ */
+async function harnessesKeepIt(env: NodeJS.ProcessEnv): Promise<string[]> {
+  const taken: string[] = [];
+  for (const harness of knownHarnesses()) {
+    const { name, plugin, remove, instruction_file } = harness;
+    if (remove !== undefined) taken.push(`  ${name}: ${remove}`);
+    if (plugin !== undefined)
+      taken.push(`  ${name}'s plugin, if you installed it: ${plugin.remove}`);
+    if (instruction_file !== undefined)
+      taken.push(
+        `  ${name}'s block, if it is in ${await blockFile(harness, env)}: delete the lines from ${BLOCK_START} to ${BLOCK_END}`,
+      );
+  }
   return [
     "A harness you added the server to keeps it, and set-up never touched it. To take it out:",
     ...taken,
@@ -67,7 +95,7 @@ export async function uninstall(
   const service = state.manager && serves(state, home) ? state : null;
   // The service is there and this shell cannot reach the manager that runs it: said, not passed over.
   const unreached = !state.manager && serves(state, home);
-  const left = [...harnessesKeepIt(), ...whatIsLeft(env, home.dataDir)];
+  const left = [...(await harnessesKeepIt(env)), ...whatIsLeft(env, home.dataDir)];
   if (service === null)
     return {
       data: { data_dir: home.dataDir, removed: [] },
