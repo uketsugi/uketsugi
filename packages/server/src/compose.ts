@@ -161,7 +161,27 @@ export interface Edition {
    * One that cannot be read is logged and left out: it never fails a page. Left out, the route
    * answers an empty list.
    */
-  readonly messages?: { shown(caller: Caller): Promise<MessageList> };
+  readonly messages?: {
+    shown(caller: Caller): Promise<MessageList>;
+    /**
+     * What to tell the person now, by their coding agent: under the agent's answer for a harness
+     * whose plugin has a hook at the end of a turn (`you`), else with the session's first answer,
+     * said to the agent about its person (`they`). Null where there is nothing, or where it was
+     * said on its day. Asked at the end of every turn of every session, so it must cost nothing
+     * where there is nothing to say. It marks the person told only if `to.gone()` is still false
+     * when it is done, so that a reply nobody read uses nothing up.
+     */
+    readonly tell?: (
+      caller: Caller,
+      to: Listener,
+    ) => Promise<{ readonly you: string; readonly they: string } | null>;
+  };
+}
+
+/** Who would hear what a reply says: `attended` is false where no person watches the session; `gone` says whether the harness has stopped waiting for the reply. */
+export interface Listener {
+  readonly attended: boolean;
+  readonly gone: () => boolean;
 }
 
 /** The open edition. */

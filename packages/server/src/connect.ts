@@ -25,6 +25,7 @@ import { JOB_KINDS, type App, type AppPorts } from "@uketsugi/core";
 import type { Edition } from "./compose.ts";
 import { OPEN_DASHBOARD_WORDS, wordsOf } from "./dashboard-words.ts";
 import { embeddingState } from "./embedding.ts";
+import { CLAUDE_CODE_TELLING, type Telling } from "./telling.ts";
 
 /** Claude Code, as its MCP client names itself: the harness whose hooks the server answers. */
 export const CLAUDE_CODE = "claude-code";
@@ -146,6 +147,11 @@ interface Harness {
   readonly toolUseIdKey?: string;
   /** Its plugin, where it has one. */
   readonly plugin?: PluginRow;
+  /**
+   * What the server needs to know to tell its person something at the end of a turn, for a harness
+   * whose hook can (`telling.ts`).
+   */
+  readonly telling?: Telling;
 }
 
 type Slots = Readonly<Record<string, string>>;
@@ -246,6 +252,7 @@ export const HARNESSES: readonly Harness[] = [
     // names where that is set, and under the home it runs in, whichever that is.
     instructionFileCommand: 'echo "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/CLAUDE.md"',
     toolUseIdKey: "claudecode/toolUseId",
+    telling: CLAUDE_CODE_TELLING,
     // The plugin brings the server, the block and the brief at the start of every session, and
     // leaves each session's note. Claude Code fetches a plugin from a server only as a zip over
     // TLS; from a folder it reads the files where they are. The token goes in on standard input:

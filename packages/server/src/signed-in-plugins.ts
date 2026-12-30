@@ -9,6 +9,7 @@
 import { readFileSync } from "node:fs";
 import { SERVER_NAME } from "@uketsugi/contracts";
 import { CLAUDE_CODE, HOOK_TOOL, PLUGIN_NAME } from "./connect.ts";
+import { CLAUDE_CODE_TELLING } from "./telling.ts";
 
 const json = (value: unknown): string => `${JSON.stringify(value, null, 2)}\n`;
 
@@ -38,7 +39,7 @@ const tell = (event: string, fields: readonly string[]) => ({
     hook_event_name: event,
     ...Object.fromEntries(["session_id", ...fields].map((field) => [field, `\${${field}}`])),
   },
-  timeout: 5,
+  timeout: CLAUDE_CODE_TELLING.hookWaitsSeconds,
   onFailure: "continue",
 });
 

@@ -4,6 +4,7 @@ export type {
   ComposeOptions,
   Edition,
   EditionHost,
+  Listener,
   PersonApi,
   Listening,
   StartingListener,

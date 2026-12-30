@@ -27,6 +27,8 @@ const MOST = 64;
 export interface Word {
   readonly client: string;
   readonly conversation: string;
+  /** Set where the hook that said it is also one that tells its person at the turn's end: only that hook makes a call "heard". */
+  readonly tells?: true;
 }
 
 export interface ToolUses {

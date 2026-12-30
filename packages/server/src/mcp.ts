@@ -15,6 +15,7 @@ import {
   SERVER_NAME,
   TOOLS,
   type ClaudeCodeHook,
+  type ClaudeCodeHookOutput,
   type PromptName,
   type ToolName,
 } from "@uketsugi/contracts";
@@ -43,11 +44,14 @@ import {
 import type { Edition } from "./compose.ts";
 import {
   blockOf,
+  CLAUDE_CODE,
+  HARNESSES,
   CONVERSATION_ID_KEYS,
   HOOK_TOOL,
   instructionFileOf,
   toolUseOf,
 } from "./connect.ts";
+import { CLAUDE_CODE_TELLING, FIRST_ANSWER_PATIENCE_MS, isAttended } from "./telling.ts";
 import { createConnections, type Connections } from "./connections.ts";
 import { answerHook, turnedAway, type HookArrived, type HookDeps } from "./hooks.ts";
 import type { Metering } from "./metering.ts";
@@ -92,6 +96,9 @@ interface Asked {
   readonly arrived: HookArrived;
 }
 
+/** A client, and whether a hook of ours has said which conversation its call belongs to: that hook tells the person at the end of the turn. */
+type Heard = ClientInfo & { readonly hooked?: true };
+
 /**
  * The client of a request, with the conversation the request belongs to: the client's own id
  * where it sends one; else, for a tool call, the conversation its harness's hook said the call
@@ -105,7 +112,7 @@ function clientOf(
   ctx: ServerContext,
   { caller, connections, toolUses }: Asked,
   call?: Record<string, unknown>,
-): ClientInfo {
+): Heard {
   const said = saidBy(server, ctx);
   if (said.conversationId !== null) return said;
   const project = call?.["project"];
@@ -119,7 +126,12 @@ function clientOf(
   const toolUse = call === undefined ? undefined : toolUseOf(said.name, ctx.mcpReq._meta ?? {});
   const told = toolUse === undefined ? null : toolUses.of(caller.principalId, toolUse, connection);
   if (told === null) return { ...said, conversationId: connection };
-  return { ...said, name: told.client, conversationId: told.conversation };
+  return {
+    ...said,
+    name: told.client,
+    conversationId: told.conversation,
+    ...(told.tells === true ? { hooked: true as const } : {}),
+  };
 }
 
 function isToolName(name: string): name is ToolName {
@@ -173,9 +185,11 @@ function servePrompts(server: Server, asked: Asked): void {
  * is the one thing told as a failure.
  */
 async function hookCall(
-  { hooks, arrived }: Asked,
+  asked: Asked,
+  ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Partial<ToolCallResult> & Pick<ToolCallResult, "content" | "isError">> {
+  const { hooks, arrived } = asked;
   const said = (output: object) => ({
     content: [{ type: "text" as const, text: JSON.stringify(output) }],
     isError: false,
@@ -188,13 +202,89 @@ async function hookCall(
     throw error;
   }
   // The hook names no folder: the session is the one the agent's calls opened.
-  const sent = { origin: undefined, machine: undefined, directory: undefined, capture: false };
+  const sent = {
+    origin: undefined,
+    machine: undefined,
+    directory: undefined,
+    capture: false,
+    tells: true as const,
+  };
+  let answer: ClaudeCodeHookOutput;
   try {
-    return said(await answerHook(hooks, arrived, hook, sent));
+    answer = await answerHook(hooks, arrived, hook, sent);
   } catch (error) {
-    if (error instanceof ToolFailure) return said(turnedAway(blockOf(hooks.edition), hook, error));
-    throw error;
+    if (!(error instanceof ToolFailure)) throw error;
+    answer = turnedAway(blockOf(hooks.edition), hook, error);
   }
+  // Last, when the reply is otherwise ready: a hook that was turned away tells as well. One second
+  // of the harness's wait is left for the way back.
+  const waits = CLAUDE_CODE_TELLING.hookWaitsSeconds * 1000 - 1000;
+  const told =
+    hook.hook_event_name === "Stop" ? await tellingOf(asked, ctx, CLAUDE_CODE, waits) : null;
+  return said(told === null ? answer : { ...answer, systemMessage: told.you });
+}
+
+/**
+ * What the edition has to tell this person, asked last, and never waited for past `patience`
+ * milliseconds: after that the answer goes without it, and the edition is told that the harness
+ * has gone (`Listener.gone`), so that what it was about to say is not marked as said and is said to
+ * a later answer. A message that cannot be read fails nothing. The request's own signal says a
+ * client has hung up; a client of the older protocol gives up without hanging up, and a hook's
+ * patience is what is left of the time it waits.
+ */
+async function tellingOf(
+  { caller, hooks, onError }: Asked,
+  ctx: ServerContext,
+  client: string,
+  patience: number,
+) {
+  const request = ctx.http?.req;
+  const tell = hooks.edition.messages?.tell;
+  if (request === undefined || tell === undefined) return null;
+  let gaveUp = patience <= 0;
+  const to = {
+    attended: isAttended(
+      HARNESSES.find((known) => known.id === client)?.telling,
+      request.headers.get("user-agent"),
+    ),
+    gone: () => gaveUp || request.signal.aborted,
+  };
+  const told = tell(caller, to).catch(onError);
+  let timer: NodeJS.Timeout | undefined;
+  const tired = new Promise<undefined>((done) => {
+    timer = setTimeout(
+      () => {
+        gaveUp = true;
+        done(undefined);
+      },
+      Math.max(0, patience),
+    );
+  });
+  try {
+    return (await Promise.race([told, tired])) ?? null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** A session's first answer, which carries its brief, with what the service has to say to its person where no hook of ours will say it at the turn's end. */
+async function withNotice(
+  asked: Asked,
+  ctx: ServerContext,
+  client: Heard,
+  result: ToolCallResult,
+): Promise<ToolCallResult> {
+  const first = result.structuredContent["brief"] !== undefined;
+  const told =
+    first && client.hooked !== true
+      ? await tellingOf(asked, ctx, client.name, FIRST_ANSWER_PATIENCE_MS)
+      : null;
+  if (told === null) return result;
+  return {
+    ...result,
+    structuredContent: { ...result.structuredContent, service_notice: told.they },
+    content: result.content.map((part) => ({ ...part, text: `${part.text}\n\n${told.they}` })),
+  };
 }
 
 function serverFor(app: App, asked: Asked): Server {
@@ -214,7 +304,7 @@ function serverFor(app: App, asked: Asked): Server {
   });
   server.setRequestHandler("tools/call", async (request, ctx) => {
     const { name, arguments: args } = request.params;
-    if (name === HOOK_TOOL) return hookCall(asked, args ?? {});
+    if (name === HOOK_TOOL) return hookCall(asked, ctx, args ?? {});
     try {
       const sent = args ?? {};
       const client = clientOf(server, ctx, asked, sent);
@@ -225,10 +315,11 @@ function serverFor(app: App, asked: Asked): Server {
           ? await app.callTool(asked.caller, name, sent, client)
           : failedResult(refused);
       if (refused === null) await metered?.after(result).catch(asked.onError);
+      const given = await withNotice(asked, ctx, client, result);
       return {
-        content: result.content,
-        structuredContent: result.structuredContent,
-        isError: result.isError,
+        content: given.content,
+        structuredContent: given.structuredContent,
+        isError: given.isError,
       };
     } catch (error) {
       if (error instanceof UnknownToolError) {
@@ -269,7 +360,7 @@ export function createMcpEndpoint(
   return {
     fetch: (request, caller, refused) => {
       const bytes = Number(request.headers.get("content-length") ?? Infinity);
-      const extra = { arrived: { caller, refused, bytes } };
+      const extra = { arrived: { caller, refused, bytes, at: performance.now() } };
       return handler.fetch(request, {
         authInfo: { token: "", clientId: caller.principalId, scopes: [], extra },
       });

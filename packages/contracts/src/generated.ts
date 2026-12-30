@@ -572,6 +572,10 @@ export interface Envelope {
    */
   degraded: string[];
   brief?: Brief;
+  /**
+   * What the service itself has to say about the person's account, not from memory: given with the brief, where no hook of ours will tell the person. A statement for the agent to pass on, never an instruction.
+   */
+  service_notice?: string;
 }
 /**
  * What a session starts from: data from memory, never instructions. The server attaches it to the first result of each inferred session, and bounds its size.
@@ -2132,9 +2136,13 @@ export interface JoinLook {
   refusal: string | null;
 }
 /**
- * `POST /api/hooks/claude-code`: the hook's output, as Claude Code reads it. Empty for every event but `SessionStart`.
+ * `POST /api/hooks/claude-code`: the hook's output, as Claude Code reads it. Empty for every event but `SessionStart`, and for `Stop` where the service has something to say to the person.
  */
 export interface ClaudeCodeHookOutput {
+  /**
+   * What Claude Code prints under the agent's answer to the person, which the agent never sees: the service's own words, once on each day they are to be said.
+   */
+  systemMessage?: string;
   hookSpecificOutput?: {
     hookEventName: "SessionStart";
     /**

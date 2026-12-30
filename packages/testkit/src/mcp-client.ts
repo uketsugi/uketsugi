@@ -24,6 +24,8 @@ export interface McpTestClient {
     name: string,
     args: Record<string, unknown>,
     meta?: Record<string, unknown>,
+    /** How long to wait for the reply, in milliseconds. */
+    timeout?: number,
   ): Promise<McpCallResult>;
   listPrompts(): Promise<{ name: string; description?: string | undefined }[]>;
   getPrompt(name: string): Promise<string>;
@@ -31,6 +33,8 @@ export interface McpTestClient {
 }
 
 export interface McpConnectOptions {
+  /** What the client says of itself in the `User-Agent` header; left out, the SDK's own. */
+  readonly userAgent?: string;
   /** The server's `/mcp` URL. */
   readonly url: string;
   /** The bearer token; left out, the client sends none. */
@@ -51,8 +55,10 @@ export async function connectMcp(options: McpConnectOptions): Promise<McpTestCli
   const client = new Client(options.client ?? { name: "uketsugi-testkit", version: "0.0.0" }, {
     versionNegotiation: { mode: protocol === "2026-07-28" ? { pin: protocol } : "legacy" },
   });
-  const headers: Record<string, string> =
-    options.token === undefined ? {} : { authorization: `Bearer ${options.token}` };
+  const headers: Record<string, string> = {
+    ...(options.token === undefined ? {} : { authorization: `Bearer ${options.token}` }),
+    ...(options.userAgent === undefined ? {} : { "user-agent": options.userAgent }),
+  };
   await client.connect(
     new StreamableHTTPClientTransport(new URL(options.url), { requestInit: { headers } }),
   );
@@ -60,9 +66,12 @@ export async function connectMcp(options: McpConnectOptions): Promise<McpTestCli
     protocol,
     instructions: () => client.getInstructions(),
     listTools: async () => (await client.listTools()).tools,
-    async callTool(name, args, meta) {
+    async callTool(name, args, meta, timeout) {
       const said = meta === undefined ? {} : { _meta: meta };
-      const result = await client.callTool({ name, arguments: args, ...said });
+      const result = await client.callTool(
+        { name, arguments: args, ...said },
+        timeout === undefined ? {} : { timeout },
+      );
       const content = Array.isArray(result.content) ? result.content : [];
       return {
         text: textOf(content),

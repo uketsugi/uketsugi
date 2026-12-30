@@ -60,6 +60,8 @@ export interface HookHeaders {
   readonly directory: string | undefined;
   /** Whether the person turned on sending each turn's request and final answer. */
   readonly capture: boolean;
+  /** Set by the road whose `Stop` also tells the person (`hook` over `/mcp`): the route a token plugin uses does not. */
+  readonly tells?: true;
 }
 
 export interface HookDeps {
@@ -84,7 +86,7 @@ export async function answerClaudeCode(
   { app, edition, toolUses, onError }: HookDeps,
   caller: Caller,
   hook: ClaudeCodeHook,
-  { origin, machine, directory, capture }: HookHeaders,
+  { origin, machine, directory, capture, tells }: HookHeaders,
 ): Promise<ClaudeCodeHookOutput> {
   const project = hookProject(origin, decoded(machine), decoded(directory));
   const conversation = { client: CLAUDE_CODE, id: hook.session_id, project };
@@ -105,7 +107,11 @@ export async function answerClaudeCode(
     }
     case "PreToolUse":
       if (hook.tool_use_id !== undefined) {
-        const word = { client: CLAUDE_CODE, conversation: hook.session_id };
+        const word = {
+          client: CLAUDE_CODE,
+          conversation: hook.session_id,
+          ...(tells === undefined ? {} : { tells }),
+        };
         toolUses.expect(caller.principalId, hook.tool_use_id, word);
       }
       return {};
@@ -159,6 +165,8 @@ export interface HookArrived {
   readonly refused: ToolFailure | undefined;
   /** What the request sent, in bytes; infinite where nothing says. */
   readonly bytes: number;
+  /** When it arrived, by `performance.now()`. */
+  readonly at: number;
 }
 
 /**
@@ -199,7 +207,7 @@ export function answerHookRequest(
   const bytes = Number(c.req.header("content-length") ?? Infinity);
   return answerHook(
     deps,
-    { caller: c.get("caller"), refused: c.get("refused"), bytes },
+    { caller: c.get("caller"), refused: c.get("refused"), bytes, at: performance.now() },
     hook,
     sent,
   );
