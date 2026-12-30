@@ -293,10 +293,10 @@ export function closeTask(id: string, csrf: string): Promise<TaskClosed> {
   );
 }
 
-/** Removes the note a session left, by the session's display id. */
-export function removeNote(session: string, csrf: string): Promise<NoteRemoved> {
+/** Removes the note a session left, by the session's whole id. */
+export function removeNote(id: string, csrf: string): Promise<NoteRemoved> {
   return request<NoteRemoved>(
-    `/api/sessions/${encodeURIComponent(session)}/note`,
+    `/api/sessions/${encodeURIComponent(id)}/note`,
     {},
     { method: "DELETE", csrf },
   );

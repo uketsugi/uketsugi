@@ -1692,9 +1692,13 @@ export interface ActivityClient {
  */
 export interface ActivitySession {
   /**
-   * The display id results show, for example `s-7f2c`.
+   * The display id results show, for example `s-7f2c`: the last four characters of `id`, which two sessions of one person can share.
    */
   session: string;
+  /**
+   * The session's whole id: what a request about this one session names.
+   */
+  id: string;
   client: string;
   version: string | null;
   /**

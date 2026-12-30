@@ -29,6 +29,7 @@ function sessionRow(session: Session): ActivitySession {
     digestWaiting === null;
   return {
     session: session.displayId,
+    id: session.id,
     client: session.clientName,
     version: session.clientVersion,
     project: session.project,
@@ -90,20 +91,20 @@ export async function activityReport(
 }
 
 /**
- * Removes the note of one of the person's recent sessions, the ones Activity lists, by its display
- * id, with the turns kept for the model step. A session is one person's. What a model already
+ * Removes the note of one of the person's recent sessions, the ones Activity lists, by its whole
+ * id (the display id is the last four characters of it, and two can be alike), with the turns kept for the model step. A session is one person's. What a model already
  * wrote from the note stays as the facts it wrote, which the person corrects or redacts as any
  * other fact.
  */
 export async function removeNote(
   ports: Pick<CorePorts, "store">,
   caller: Caller,
-  displayId: string,
+  id: string,
 ): Promise<NoteRemoved> {
   const { sessions } = ports.store;
   const recent = await sessions.recent(caller.orgId, caller.principalId, RECENT_SESSIONS);
-  const session = recent.find((entry) => entry.displayId === displayId);
-  if (session === undefined) throw notFound("listed session", displayId);
+  const session = recent.find((entry) => entry.id === id);
+  if (session === undefined) throw notFound("listed session", id);
   await sessions.clearNote(caller.orgId, session.id);
   return { session: session.displayId };
 }

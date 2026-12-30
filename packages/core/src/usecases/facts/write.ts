@@ -18,6 +18,7 @@ import {
   citedBy,
   citedFacts,
   classify,
+  hasSource,
   mapCitationText,
 } from "../../facts/citations.ts";
 import type { LiveFact } from "../../facts/duplicates.ts";
@@ -87,8 +88,7 @@ export async function classCitations(
         "Cite an existing fact by the id search_facts returned, or cite the source itself.",
       );
     }
-    const checkable = fact.citations.some((entry) => entry.class === "checkable");
-    return classify({ kind: "fact", fact: fact.id }, () => checkable);
+    return classify({ kind: "fact", fact: fact.id }, () => hasSource(fact));
   });
 }
 
@@ -180,22 +180,37 @@ export async function factInProject(
   return fact === null || fact.project !== ctx.project.key ? null : fact;
 }
 
+/** How a tool words the two refusals of a write's fact. */
+interface Refusals {
+  absent(): ToolFailure;
+  replaced(fact: Fact, head: string): ToolFailure;
+}
+
 /**
- * The fact a write names: one with its text, in the call's project, that nothing has replaced.
- * Each tool words the two refusals its own way: `absent` for a fact the caller cannot see here,
- * `replaced` for one whose chain has a live fact at its head.
+ * A fact as a write takes it: one with its text, that nothing has replaced. Each tool words the
+ * two refusals its own way: `absent` for a fact the caller cannot see (or has no text), `replaced`
+ * for one whose chain has a live fact at its head.
  */
+export async function liveOf(
+  ports: Pick<CorePorts, "store">,
+  caller: Caller,
+  fact: Fact | null,
+  refusals: Refusals,
+): Promise<LiveFact> {
+  if (fact === null || fact.claim === null) throw refusals.absent();
+  const head = (await liveHeads(ports, scopeOf(caller), [fact])).get(fact.id);
+  if (head !== undefined) throw refusals.replaced(fact, head);
+  return { ...fact, claim: fact.claim };
+}
+
+/** The fact a write names, in the call's project, as `liveOf` takes it. */
 export async function liveFactOf(
   ports: Pick<CorePorts, "store">,
   ctx: CallContext,
   id: string,
-  refusals: { absent(): ToolFailure; replaced(fact: Fact, head: string): ToolFailure },
+  refusals: Refusals,
 ): Promise<LiveFact> {
-  const fact = await factInProject(ports, ctx, id);
-  if (fact === null || fact.claim === null) throw refusals.absent();
-  const head = (await liveHeads(ports, scopeOf(ctx.caller), [fact])).get(fact.id);
-  if (head !== undefined) throw refusals.replaced(fact, head);
-  return { ...fact, claim: fact.claim };
+  return liveOf(ports, ctx.caller, await factInProject(ports, ctx, id), refusals);
 }
 
 /** The fact a person names on the dashboard, wherever it is, as their scope shows it; they are told if it is not there. */

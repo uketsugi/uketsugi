@@ -135,10 +135,27 @@ export async function resolveProject(
   return made === null ? null : projects.find(caller.orgId, ref.key);
 }
 
-/** Moves everything of the caller's in project `from` to `into`, which exists, and makes `from` their other name for it; `{ shared }` and nothing moved where others read what is in `from`. */
-export function moveInto(ports: ProjectPorts, caller: Caller, from: string, into: string) {
+/**
+ * Moves everything of the caller's in project `from` to `into`, which exists, and makes `from` their other name for it; `{ shared }` and nothing moved where others read what is in `from`.
+ * With `ownFolder`, a folder that took the records is the person's own, private (the choice
+ * `from` had stood for it, and a folder is never shared), inside the join's own unit: a join that
+ * is refused leaves the folder out of their projects.
+ */
+export function moveInto(
+  ports: ProjectPorts,
+  caller: Caller,
+  from: string,
+  into: string,
+  ownFolder = false,
+) {
   const who = { caller, project: from, at: ports.clock.now() };
-  return asPerson(ports, who, (place) => place.own.joinProject(from, into));
+  return asPerson(ports, who, async (place) => {
+    const joined = await place.own.joinProject(from, into);
+    if (!ownFolder || "shared" in joined || parseProject(into)?.kind !== "path") return joined;
+    const choice = await place.own.choice(into);
+    if (choice === null || choice.groupId !== null) await place.own.choose(into, null);
+    return joined;
+  });
 }
 
 /** What Antigravity's command sandbox answers `uname -n` with, on every machine. */

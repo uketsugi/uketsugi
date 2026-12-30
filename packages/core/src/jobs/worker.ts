@@ -84,8 +84,8 @@ function passOver(
     try {
       await JOBS[job.kind](ports, job, run);
     } catch (error) {
-      // A job the server's stopping cut short did not fail: it is due again when the server is back.
-      if (halt.aborted) return jobs.fail(job, ports.clock.now());
+      // A job the server's stopping cut short did not fail: it is due again when the server is back, with its attempts as they were.
+      if (halt.aborted) return jobs.giveBack(job);
       // Its person moved to another organization, and the job moved with them: it runs there.
       if (error instanceof MemoryMoved) return;
       const dead = job.attempts >= MAX_ATTEMPTS || isFinal(error);
@@ -174,6 +174,7 @@ function kicking(store: Store, kick: () => void, now: () => Date): Store {
 /** The outbox worker over the given ports. */
 export function createWorker(ports: CorePorts, options: WorkerOptions = {}): Worker {
   let stopped = true;
+  let ended = false;
   let loop: Promise<void> = Promise.resolve();
   let running: Promise<number> | null = null;
   let wake: (() => void) | null = null;
@@ -224,6 +225,8 @@ export function createWorker(ports: CorePorts, options: WorkerOptions = {}): Wor
   return {
     store,
     start() {
+      // A stopped worker's halt signal is spent: it would give every job back and run none.
+      if (ended) throw new Error("this worker was stopped and cannot start again; make another");
       if (!stopped) return;
       stopped = false;
       loop = run();
@@ -231,6 +234,7 @@ export function createWorker(ports: CorePorts, options: WorkerOptions = {}): Wor
     drain,
     async stop() {
       stopped = true;
+      ended = true;
       halting.abort();
       kick();
       await loop;

@@ -3,7 +3,7 @@ import type { Caller, Task, TaskState } from "../../domain.ts";
 import { forbidden, invalidInput, notFound } from "../../failure.ts";
 import type { UnitWrites } from "../../store-port.ts";
 import { decideUpdate, type UpdateAsk, type UpdateRefusal } from "../../tasks/lease.ts";
-import { idOf, type CallContext, type Outcome } from "../../context.ts";
+import { idOf, scopeOf, type CallContext, type Outcome } from "../../context.ts";
 import type { CorePorts } from "../../ports.ts";
 import { requireName } from "../../identity.ts";
 import { asPerson, canShare, holderOfTask, requireSharing } from "../../sharing.ts";
@@ -133,8 +133,7 @@ export async function closeTask(
   caller: Caller,
   id: string,
 ): Promise<TaskClosed> {
-  const scope = { orgId: caller.orgId, audienceIds: caller.visibleAudienceIds };
-  const seen = await ports.store.tasks.get(scope, idOf(id));
+  const seen = await ports.store.tasks.get(scopeOf(caller), idOf(id));
   if (seen === null) throw notFound("listed task", id);
   const at = ports.clock.now();
   const changed = await asPerson(ports, { caller, project: seen.project, at }, async (place) => {

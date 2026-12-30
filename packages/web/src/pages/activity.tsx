@@ -101,9 +101,9 @@ function ReadByModel({ sessions }: { sessions: ActivitySession[] }) {
 }
 
 /** Removes the note one session left, asked about first. */
-function RemoveNote({ session }: { session: string }) {
+function RemoveNote({ id, session }: { id: string; session: string }) {
   const removed = useChange(
-    (csrf) => removeNote(session, csrf),
+    (csrf) => removeNote(id, csrf),
     (client) => client.invalidateQueries({ queryKey: ["activity"] }),
   );
   return (
@@ -153,7 +153,7 @@ function Notes({ sessions }: { sessions: ActivitySession[] }) {
         starts with tells of it. Only you see it.
       </p>
       <ul className="divide-y divide-line">
-        {noted.map(({ session, project, note }) => (
+        {noted.map(({ id, session, project, note }) => (
           <li key={session} className="space-y-1.5 p-4">
             <p className="text-ink-muted">
               {session} · {project ?? "no project"} · {note === null ? null : <Ago at={note.at} />}
@@ -161,7 +161,7 @@ function Notes({ sessions }: { sessions: ActivitySession[] }) {
             <p className="break-words whitespace-pre-wrap">
               <Marked text={note?.text ?? ""} />
             </p>
-            <RemoveNote session={session} />
+            <RemoveNote id={id} session={session} />
           </li>
         ))}
       </ul>

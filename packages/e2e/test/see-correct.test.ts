@@ -130,7 +130,7 @@ describeOnEachEngine("a person's own corrections", (open) => {
     expect(await corrected.json()).toEqual({ id: factId, changed: true });
     const closed = await browser.post(`/api/tasks/${taskId}/close`);
     expect(await closed.json()).toEqual({ id: taskId, changed: true });
-    const removed = await browser.del(`/api/sessions/${noted?.session}/note`);
+    const removed = await browser.del(`/api/sessions/${noted?.id}/note`);
     expect(await removed.json()).toEqual({ session: noted?.session });
 
     // Agents are given the corrected fact and neither the task nor the note.

@@ -10,7 +10,7 @@ import type {
 } from "../../domain.ts";
 import { citationView, parseCitations } from "../../facts/citations.ts";
 import { isLive, nearFacts, takeCitations } from "../../facts/duplicates.ts";
-import { forbidden, invalidInput } from "../../failure.ts";
+import { invalidInput } from "../../failure.ts";
 import { armDigest } from "../../digest/arm.ts";
 import type { CorePorts, ModelVector } from "../../ports.ts";
 import { scanFields } from "../../scan/scanner.ts";
@@ -24,6 +24,7 @@ import {
   embedInline,
   enqueueFollowUps,
   liveFactOf,
+  requireAuthor,
   scanCitations,
 } from "./write.ts";
 
@@ -72,12 +73,11 @@ async function correctOwn(
         `Pass ${head} as supersedes: it is the live fact.`,
       ),
   });
-  if (old.author !== ctx.caller.principalId) {
-    throw forbidden(
-      `Fact ${old.id} is another person's.`,
-      "Publish your fact without supersedes; a correction of another person's fact is not supported here.",
-    );
-  }
+  requireAuthor(
+    ctx.caller,
+    old,
+    "Publish your fact without supersedes; a correction of another person's fact is not supported here.",
+  );
   const citations = await classCitations(ports, ctx.caller, draft.citations, old.id);
   const correction = await correctionOf(ports, old, { ...draft.text, citations });
   const write = { before: old, correction, at: ports.clock.now() };

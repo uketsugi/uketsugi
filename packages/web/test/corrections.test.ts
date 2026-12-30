@@ -33,7 +33,7 @@ describe("what a person does to what is stored", () => {
     const sent: (string | null)[] = [];
     api.use(
       answer("/api/activity", { ...activity, recent: [...activity.recent, noted] }),
-      http.delete(`*/api/sessions/${noted.session}/note`, ({ request }) => {
+      http.delete(`*/api/sessions/${noted.id}/note`, ({ request }) => {
         sent.push(request.headers.get(API_CSRF_HEADER));
         api.use(answer("/api/activity", activity));
         return HttpResponse.json({ session: noted.session });

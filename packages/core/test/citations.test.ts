@@ -53,6 +53,28 @@ describe("citations", () => {
     });
   });
 
+  test.each<[unknown, string]>([
+    ["v1.2.3", "a version"],
+    ["1.5", "a number"],
+    ["a.ts:10-2", "a range that ends before it starts"],
+    ["a.ts:0", "line 0"],
+    ["src/a.ts:5-0", "a range that ends at line 0"],
+    [{ kind: "file", path: "a.ts", lines: "10-2" }, "an object with such a range"],
+  ])("%j (%s) is no source anyone can open", (raw) => {
+    expect(classOf(raw)).toMatchObject({ class: "testimony" });
+  });
+
+  test.each([
+    ["Makefile"],
+    ["Dockerfile"],
+    ["LICENSE"],
+    ["config.yaml:3"],
+    ["src/Makefile"],
+    ["a/b"],
+  ])("%j names a file", (raw) => {
+    expect(classOf(raw).class).toBe("checkable");
+  });
+
   test("a commit and a URL are checkable; a URL's host is its lookup key", () => {
     const commit = { kind: "commit", repo: repository.key, commit: "a41d07c9" };
     expect(parseCitation("a41d07c9", repository, 0)).toEqual(commit);

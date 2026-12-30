@@ -11,7 +11,7 @@
  * the pinned model, contradicting claims stood at 0.98. Whether two different wordings say the
  * same is a judgement for a model step, not for a cosine.
  */
-import { citedBy } from "./citations.ts";
+import { citedBy, hasSource } from "./citations.ts";
 import { leaveEmbedJob } from "../context.ts";
 import type { ClassedCitation, Fact, ReadScope } from "../domain.ts";
 import { canonicalJson, contentHashOf, sha256Hex } from "../hash.ts";
@@ -144,8 +144,7 @@ export async function nearFacts(
 
 /** The best member of a group of duplicates: confirmed, then with a source anyone can open, then newest. */
 export function pickSurvivor<F extends Fact>(group: readonly [F, ...F[]]): F {
-  const checkable = (fact: Fact): number =>
-    Number(fact.citations.some((entry) => entry.class === "checkable"));
+  const checkable = (fact: Fact): number => Number(hasSource(fact));
   const ordered = [...group].sort(
     (a, b) =>
       Number(b.status === "confirmed") - Number(a.status === "confirmed") ||

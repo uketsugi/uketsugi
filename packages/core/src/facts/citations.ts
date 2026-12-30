@@ -28,12 +28,28 @@ function text(value: unknown): string | undefined {
   return typeof value === "string" && value.trim() !== "" ? value.trim() : undefined;
 }
 
+/** Files that have no extension and are named all the same. */
+const NAMED_FILES = new Set(["makefile", "dockerfile", "license"]);
+
+/** Whether a word names a file: it holds a slash, ends in an extension that is not all digits (`v1.2.3` is a version), or is a well-known name. */
+function namesFile(path: string): boolean {
+  if (path.includes("/") || NAMED_FILES.has(path.toLowerCase())) return true;
+  const extension = path.slice(path.lastIndexOf(".") + 1);
+  return path.includes(".") && extension !== "" && !/^\d+$/.test(extension);
+}
+
+/** Whether lines are a place in a file: from line 1 on, and a range that does not end before it starts. */
+function linesExist(from: string, to?: string): boolean {
+  return Number(from) >= 1 && (to === undefined || Number(to) >= Number(from));
+}
+
 /** The file a string names, if it has the shape of a path inside a repository. */
 function fileOf(value: string, repo: string): Citation | null {
   const file = FILE.exec(value);
   const path = file?.[1] ?? "";
-  if (file === null || !/[./]/.test(path) || MACHINE_PATH.test(path)) return null;
+  if (file === null || !namesFile(path) || MACHINE_PATH.test(path)) return null;
   const [, , from, to, commit] = file;
+  if (from !== undefined && !linesExist(from, to)) return null;
   return {
     kind: "file",
     repo,
@@ -147,6 +163,11 @@ function withRef(given: Record<string, unknown>, repo: string): Record<string, u
 function fileFrom(raw: Record<string, unknown>, repo: string, path: string): Citation {
   const lines = text(raw.lines)?.replace(/^#?L/i, "").replace(/-L/i, "-");
   const commit = text(raw.commit)?.toLowerCase();
+  const [from = "", to] = lines?.split("-") ?? [];
+  // A place that is not in any file is no source: what was sent is kept as what the agent said.
+  if (lines !== undefined && /^\d+(-\d+)?$/.test(lines) && !linesExist(from, to)) {
+    return { kind: "observation", text: `${path}:${lines}` };
+  }
   return {
     kind: "file",
     repo,

@@ -60,7 +60,6 @@ import type { SearchRepo } from "./search-port.ts";
 import type { Joined, Joining } from "./joining.ts";
 export type { Joined, Joining } from "./joining.ts";
 
-/** The audience a unit writes in, and the instant it happens at. */
 /** A person's new name, and how to tell that another of the organization's people has it. */
 export interface NameChange {
   readonly orgId: string;
@@ -76,6 +75,7 @@ export interface KnownSubject {
   readonly deleted: boolean;
 }
 
+/** The audience a unit writes in, and the instant it happens at. */
 export interface UnitTarget {
   readonly orgId: string;
   readonly audienceId: string;
@@ -445,11 +445,6 @@ export interface ReviewRepo {
   publishedIn(scope: ReadScope, sessionId: string): Promise<string[]>;
 }
 
-/**
- * The outbox as a worker sees it. Claiming work crosses organizations by nature. A unit leaves the
- * jobs about its facts (`UnitWrites.enqueue`); the job about a session is armed here, since a
- * session is written outside any unit.
- */
 /** What the outbox holds: jobs that will run, jobs given up, the embeddings among those, and the readings that failed with the provider's reason. */
 export interface JobCounts {
   readonly waiting: number;
@@ -465,6 +460,11 @@ export interface JobCounts {
   readonly lastReadingFailure: string | null;
 }
 
+/**
+ * The outbox as a worker sees it. Claiming work crosses organizations by nature. A unit leaves the
+ * jobs about its facts (`UnitWrites.enqueue`); the job about a session is armed here, since a
+ * session is written outside any unit.
+ */
 export interface JobsRepo {
   /** Claims up to `limit` due jobs until `now + leaseMs`, oldest first. No other claim takes them meanwhile. */
   claim(now: Date, leaseMs: number, limit: number): Promise<ClaimedJob[]>;
@@ -475,6 +475,12 @@ export interface JobsRepo {
   complete(job: Pick<ClaimedJob, "orgId" | "id" | "runAfter">): Promise<void>;
   /** Releases a failed job to run again at `retryAt`, or marks it dead when `retryAt` is null. */
   fail(job: Pick<ClaimedJob, "orgId" | "id">, retryAt: Date | null): Promise<void>;
+  /**
+   * Gives back a claimed job that a stop cut short: free to be claimed at once, and the attempt
+   * the claim counted given back, since a stop is not a failure. A process that is killed gives
+   * nothing back, so a job that crashes the server still comes to an end.
+   */
+  giveBack(job: Pick<ClaimedJob, "orgId" | "id">): Promise<void>;
   /** How many jobs wait and how many are dead, for the health route. */
   counts(): Promise<JobCounts>;
   /**
@@ -650,13 +656,13 @@ export interface ProjectsRepo {
   ): Promise<void>;
 }
 
-/** A group and the ids of the people in it. */
 /** Who put a person in a group, and when. */
 export interface Addition {
   readonly by: string;
   readonly at: Date;
 }
 
+/** A group and the ids of the people in it. */
 export interface GroupMembers extends Group {
   readonly members: readonly string[];
   /** Who was put in the group by whom and when, after it was made: oldest first. */

@@ -41,7 +41,7 @@ describeUseCases("a person's own corrections", (w) => {
     expect(before.note?.text).toBe(FOUND.slice(0, before.note?.text.length));
     expect(await w.store.sessions.turns(w.owner.orgId, before.id)).toHaveLength(1);
 
-    const removed = await removeNote(server.ports, w.owner, before.displayId);
+    const removed = await removeNote(server.ports, w.owner, before.id);
     expect(removed).toEqual({ session: before.displayId });
     const after = await server.session();
     expect(after.note).toBeNull();

@@ -121,6 +121,14 @@ export interface Who {
 }
 
 /**
+ * The ids of groups in the order their heads are taken: by id, which the store's locks need. The
+ * one place that order is written; a deadlock follows from a second one.
+ */
+export function inLockOrder(ids: Iterable<string>): string[] {
+  return [...ids].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+}
+
+/**
  * Runs a person's write in one project as one unit on their own audience, with their choice for
  * the project read inside it. Everything that decides where a record of theirs is goes through
  * here, so a write and a change of mind are always one after the other, never interleaved.
@@ -145,7 +153,7 @@ export function asPerson<T>(
       if (held !== undefined) return held;
       // Heads are taken in the order of the groups' ids; what a call needs is therefore reached
       // together, first (`holdFacts`), and a group asked for later than a larger one is refused.
-      if ([...reached.keys()].some((taken) => taken > groupId)) {
+      if (inLockOrder([...reached.keys(), groupId]).at(-1) !== groupId) {
         return Promise.reject(
           unsupported(
             "This call would write into two of your groups at once, in an order the server cannot take.",
@@ -184,8 +192,8 @@ export async function sharedIfSharing(
  */
 export async function reachAll(place: Place): Promise<UnitWrites[]> {
   const found: UnitWrites[] = [];
-  for (const group of [...place.caller.groups].sort((a, b) => (a.id < b.id ? -1 : 1))) {
-    found.push(await place.reach(group.id));
+  for (const id of inLockOrder(place.caller.groups.map((group) => group.id))) {
+    found.push(await place.reach(id));
   }
   return found;
 }
@@ -203,7 +211,7 @@ export async function holdFacts(place: Place, ids: readonly string[]): Promise<v
     const held = await place.own.audienceOf("fact", id);
     if (held !== null && held !== place.own.audienceId) wanted.add(held);
   }
-  for (const group of [...wanted].sort()) await place.reach(group);
+  for (const group of inLockOrder(wanted)) await place.reach(group);
 }
 
 /**
@@ -369,11 +377,6 @@ export async function heldBack(
   // What a duplicate merged into it rests on is shown with it, so it needs the same agreement.
   const words = behind.filter((member) => member.claim !== null && !hasSource(member));
   return words.every(told) && (words.length === 0 || agreedTo(fact, to)) ? null : "merged_word";
-}
-
-/** Where a new task lands. A step of an agent's own plan is always the person's alone. */
-export async function taskLanding(place: Place, tracked: boolean): Promise<UnitWrites> {
-  return (tracked ? null : await sharedIfSharing(place)) ?? place.own;
 }
 
 /**

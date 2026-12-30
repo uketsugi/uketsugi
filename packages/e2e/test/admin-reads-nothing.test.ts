@@ -53,7 +53,8 @@ describeUseCases("an administrator reads nothing private", (w) => {
     const seen = await activityReport(s.ports, ann, { days: 7 });
     // Ann's own search made a session of hers; none of it is Bob's.
     expect(JSON.stringify(seen)).not.toContain("ledger migration");
-    const displayId = bobsSessions.find((row) => row.project === project)?.session ?? "";
+    const bobs = bobsSessions.find((row) => row.project === project);
+    const displayId = bobs?.session ?? "";
     expect(displayId).not.toBe("");
     expect(seen.recent.map((row) => row.session)).not.toContain(displayId);
     // The counts by client are the person's own too: Bob published, Ann did not, and what she is shown is her own count.
@@ -63,6 +64,6 @@ describeUseCases("an administrator reads nothing private", (w) => {
     expect(published(seen)).toBe(0);
     expect(seen.clients.reduce((sum, client) => sum + client.sessions, 0)).toBe(seen.recent.length);
     expect(JSON.stringify(await exportMine(s.ports, ann))).not.toContain("ledger");
-    await expect(removeNote(s.ports, ann, displayId)).rejects.toThrow();
+    await expect(removeNote(s.ports, ann, bobs?.id ?? "")).rejects.toThrow();
   });
 });

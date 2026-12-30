@@ -6,12 +6,15 @@
  * does the other's work, so a harness that holds a token cannot act as its person. A secret is
  * shown once, when it is issued; only its SHA-256 is kept.
  */
-import type {
-  Invitation,
-  InviteRequest,
-  PeopleList,
-  PersonRemoved,
-  TokenRevoked,
+import {
+  JOINERS,
+  oneLine,
+  unreadable,
+  type Invitation,
+  type InviteRequest,
+  type PeopleList,
+  type PersonRemoved,
+  type TokenRevoked,
 } from "@uketsugi/contracts";
 import type { Caller, Credential, CredentialKind, Person } from "./domain.ts";
 import type { NewCredential, PrincipalSeed } from "./store-port.ts";
@@ -203,9 +206,9 @@ export function createTokenIdentity(
   };
 }
 
-/** A name as it is compared: the width and case of its letters aside, since a fact says who wrote it by it. */
+/** A name as it is compared: the width and case of its letters and its joiners aside, since a fact says who wrote it by it. */
 function folded(name: string): string {
-  return name.trim().normalize("NFKC").toLowerCase();
+  return name.trim().normalize("NFKC").replace(JOINERS, "").toLowerCase();
 }
 
 /** The same name, however it was typed. */
@@ -218,10 +221,6 @@ export function shownTo(reader: Caller, principalId: string, name: string): stri
   return principalId !== reader.principalId && sameName(name, UNNAMED) ? NOT_NAMED_YET : name;
 }
 
-/** A name is one line of what a person can read: no control, line-break or direction characters. */
-const UNREADABLE = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u;
-const UNREADABLE_ALL = new RegExp(UNREADABLE.source, "gu");
-
 /** Whether a name reads as a person who has left, however its spaces and case are written. */
 function endsLeft(name: string): boolean {
   return /\(\s*has\s+left\s*\)\s*$/iu.test(name.normalize("NFKC"));
@@ -230,8 +229,8 @@ function endsLeft(name: string): boolean {
 /** The name as it is kept, or the refusal of what cannot be one: nothing, `you`, or more than a line. */
 export function chosenName(given: string, next: string): string {
   const name = given.trim();
-  if (name === "" || sameName(name, UNNAMED) || UNREADABLE.test(name) || endsLeft(name)) {
-    throw invalidInput(`"${given.replace(UNREADABLE_ALL, " ")}" cannot be a person's name.`, next);
+  if (name === "" || sameName(name, UNNAMED) || unreadable(name) || endsLeft(name)) {
+    throw invalidInput(`"${oneLine(given)}" cannot be a person's name.`, next);
   }
   return name;
 }

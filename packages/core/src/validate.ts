@@ -40,6 +40,30 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+/**
+ * Every string of a value at any depth, with a lone surrogate (a cut emoji) mended to U+FFFD: it
+ * is not valid text, the databases refuse it, and a call is not worth losing to it.
+ */
+function wellFormed(value: unknown): unknown {
+  if (typeof value === "string") return value.toWellFormed();
+  if (Array.isArray(value)) return value.map(wellFormed);
+  if (isRecord(value)) {
+    return Object.fromEntries(Object.entries(value).map(([key, one]) => [key, wellFormed(one)]));
+  }
+  return value;
+}
+
+/**
+ * A search's query is the one text no scan sees, and U+0000 cannot be stored or searched for; the
+ * scan removes it from what is written.
+ */
+function withoutNul(tool: ToolName, input: Record<string, unknown>): Record<string, unknown> {
+  const { query } = input;
+  return tool === "search_facts" && typeof query === "string"
+    ? { ...input, query: query.replaceAll("\u0000", "") }
+    : input;
+}
+
 /** What agents send in place of the declared shape often enough to accept: one citation, a bare confirmation. */
 function lenient(args: Record<string, unknown>): Record<string, unknown> {
   const { citations, confirm } = args;
@@ -108,7 +132,10 @@ function takes(tool: ToolName): string {
  */
 export function validateInput<N extends ToolName>(tool: N, args: unknown): ToolInputs[N] {
   const validate: ValidateFunction<ToolInputs[N]> = tools[tool];
-  const input = lenient(isRecord(args) ? args : {});
+  const input = withoutNul(
+    tool,
+    lenient(wellFormed(isRecord(args) ? args : {}) as Record<string, unknown>),
+  );
   refuseLongCitations(input.citations);
   if (validate(input)) return input;
   const what = `${tool} was called with arguments it does not accept`;
@@ -122,7 +149,7 @@ export function validateRequest<N extends keyof ApiRequests>(
   sent: unknown,
 ): ApiRequests[N] {
   const validate: ValidateFunction<ApiRequests[N]> = (part === "query" ? queries : bodies)[name];
-  const value = isRecord(sent) ? { ...sent } : {};
+  const value = wellFormed(isRecord(sent) ? sent : {}) as Record<string, unknown>;
   if (validate(value)) return value;
   const what = `The request's ${part} is not what this route takes`;
   throw refusal(value, validate.errors ?? [], {

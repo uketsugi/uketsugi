@@ -1,5 +1,5 @@
 import { isUuid, type ClaimedJob, type JobCounts, type JobsRepo } from "@uketsugi/core";
-import { sql } from "kysely";
+import { sql, type RawBuilder } from "kysely";
 import { live, Repo } from "./codec.ts";
 import { refuseIfSessionMoved } from "./moved.ts";
 
@@ -36,10 +36,14 @@ export class SqlJobs extends Repo implements JobsRepo {
     await this.release(job, retryAt === null ? { dead: true } : { runAfter: retryAt });
   }
 
+  async giveBack(job: Pick<ClaimedJob, "orgId" | "id">): Promise<void> {
+    await this.release(job, { attempts: sql<number>`greatest(attempts - 1, 0)` });
+  }
+
   /** Frees a claimed job's lock, and changes what else `change` says. */
   private async release(
     job: Pick<ClaimedJob, "orgId" | "id">,
-    change: { dead?: true; runAfter?: Date },
+    change: { dead?: true; runAfter?: Date; attempts?: RawBuilder<number> },
   ): Promise<void> {
     await this.db
       .updateTable("outbox")

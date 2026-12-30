@@ -77,7 +77,7 @@ async function inEachTeamLeft<T>(
 async function writtenIn(ports: Ports, as: Caller, scope: ReadScope, groups: readonly Group[]) {
   const { store } = ports;
   const me = as.principalId;
-  const mine = (await allFacts(ports, scope, {})).filter((fact) => fact.author === me);
+  const mine = await allFacts(ports, scope, { author: me });
   const asked = { person: me, limit: await store.tasks.count(scope, { person: me }) };
   const tasks = (await store.tasks.list(scope, asked)).filter((task) => task.publisher === me);
   return {
@@ -266,9 +266,7 @@ async function flagWhatCitedTheirGroups(ports: Ports, caller: Caller): Promise<v
   for (const orgId of teams) {
     for (const group of await ports.store.directory.groups(orgId)) {
       const scope = { orgId, audienceIds: [group.id] };
-      const written = (await allFacts(ports, scope, {})).filter(
-        (f) => f.author === caller.principalId,
-      );
+      const written = await allFacts(ports, scope, { author: caller.principalId });
       if (written.length === 0) continue;
       const target = { orgId, audienceId: group.id, at: ports.clock.now() };
       await ports.store.unit(target, async (unit) => {

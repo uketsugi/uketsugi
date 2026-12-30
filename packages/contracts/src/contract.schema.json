@@ -3228,7 +3228,11 @@
       "properties": {
         "session": {
           "type": "string",
-          "description": "The display id results show, for example `s-7f2c`."
+          "description": "The display id results show, for example `s-7f2c`: the last four characters of `id`, which two sessions of one person can share."
+        },
+        "id": {
+          "type": "string",
+          "description": "The session's whole id: what a request about this one session names."
         },
         "client": {
           "type": "string"
@@ -3315,6 +3319,7 @@
       },
       "required": [
         "session",
+        "id",
         "client",
         "version",
         "project",

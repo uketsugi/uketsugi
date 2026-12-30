@@ -15,6 +15,7 @@ import type {
   JoinLink,
   JoinLinkRequest,
 } from "@uketsugi/contracts";
+import { oneLine, unreadable } from "@uketsugi/contracts";
 import { EVERYONE, type Caller, type Group } from "./domain.ts";
 import { forbidden, invalidInput, ToolFailure } from "./failure.ts";
 import { sha256Hex, toHex } from "./hash.ts";
@@ -144,6 +145,7 @@ export async function makeGroup(
   const reserved = name.toLowerCase() === EVERYONE;
   if (
     name === "" ||
+    unreadable(name) ||
     reserved ||
     taken ||
     !(await ports.store.directory.createGroup(caller.orgId, group))
@@ -151,7 +153,7 @@ export async function makeGroup(
     throw invalidInput(
       reserved
         ? `${EVERYONE} is every organization's own group.`
-        : `"${input.name}" cannot name a new group.`,
+        : `"${oneLine(input.name)}" cannot name a new group.`,
       "Give the group a name of its own that no other group of this organization has.",
     );
   }

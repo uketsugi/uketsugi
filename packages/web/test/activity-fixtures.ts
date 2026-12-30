@@ -18,6 +18,7 @@ export const activity: ActivityReport = {
   recent: [
     {
       session: "s-7f2c",
+      id: "0192f3a1-0000-7000-8000-000000007f2c",
       client: "claude-code",
       version: "2.1.0",
       project: PROJECT,
@@ -35,6 +36,7 @@ export const activity: ActivityReport = {
 /** A session a language model read once it was over, and what the reading cost. */
 export const readByModel: ActivityReport["recent"][number] = {
   session: "s-41ab",
+  id: "0192f3a1-0000-7000-8000-0000000041ab",
   client: "claude-code",
   version: "2.1.0",
   project: PROJECT,

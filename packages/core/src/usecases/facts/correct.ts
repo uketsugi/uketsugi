@@ -11,31 +11,29 @@ import type {
   FactCorrected,
   FactCorrection,
 } from "@uketsugi/contracts";
-import { liveHeads, scopeOf } from "../../context.ts";
+import { scopeOf } from "../../context.ts";
 import type { Caller } from "../../domain.ts";
 import type { LiveFact } from "../../facts/duplicates.ts";
 import { notFound, ToolFailure } from "../../failure.ts";
 import type { CorePorts } from "../../ports.ts";
 import { scanFields } from "../../scan/scanner.ts";
 import { onFact } from "./place.ts";
-import { correctionOf, requireAuthor, reworded, visibleFact } from "./write.ts";
+import { correctionOf, liveOf, requireAuthor, reworded, visibleFact } from "./write.ts";
 import { confirm } from "./update.ts";
 
 type Ports = Pick<CorePorts, "store" | "clock" | "ids" | "embedder">;
 
 /** The fact a person names: one they can see with its text, that nothing has replaced. */
 async function liveFact(ports: Ports, caller: Caller, id: string): Promise<LiveFact> {
-  const fact = await visibleFact(ports, caller, id);
-  if (fact.claim === null) throw notFound("listed fact", id);
-  const head = (await liveHeads(ports, scopeOf(caller), [fact])).get(fact.id);
-  if (head !== undefined) {
-    throw new ToolFailure("conflict", {
-      what: `Fact ${fact.id} was merged into ${head}.`,
-      meaning: "Nothing was changed: agents receive the fact it was merged into, not this one.",
-      next: `Use ${head} instead.`,
-    });
-  }
-  return { ...fact, claim: fact.claim };
+  return liveOf(ports, caller, await visibleFact(ports, caller, id), {
+    absent: () => notFound("listed fact", id),
+    replaced: (fact, head) =>
+      new ToolFailure("conflict", {
+        what: `Fact ${fact.id} was merged into ${head}.`,
+        meaning: "Nothing was changed: agents receive the fact it was merged into, not this one.",
+        next: `Use ${head} instead.`,
+      }),
+  });
 }
 
 /**

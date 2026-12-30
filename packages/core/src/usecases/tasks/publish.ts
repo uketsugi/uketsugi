@@ -5,7 +5,7 @@ import type { UnitWrites } from "../../store-port.ts";
 import { decideClaim } from "../../tasks/lease.ts";
 import type { CallContext, Outcome } from "../../context.ts";
 import type { CorePorts } from "../../ports.ts";
-import { asPerson, taskLanding } from "../../sharing.ts";
+import { asPerson, sharedIfSharing } from "../../sharing.ts";
 import { grantLease, personOf, storable, taskEvent, wholeView } from "./shared.ts";
 
 /** A title as it is stored and as two publishes of it are compared: scanned, on one line, with single spaces. */
@@ -56,9 +56,14 @@ export async function publishTask(
   const person = ctx.caller.principalId;
 
   const stored = await asPerson(ports, personOf(ctx, at), async (place) => {
-    // Where it lands follows the person's choice as it stands inside the unit.
-    const unit = await taskLanding(place, input.tracked === true);
-    const existing = await unit.tasks.findOpenByTitle(person, ctx.project.key, title);
+    // Where it lands follows the person's choice as it stands inside the unit. A repeat is looked
+    // for in both audiences, the person's own first (the order of the locks), as a fact's is.
+    const shared = await sharedIfSharing(place);
+    const unit = (input.tracked === true ? null : shared) ?? place.own;
+    const existing =
+      (await place.own.tasks.findOpenByTitle(person, ctx.project.key, title)) ??
+      (await shared?.tasks.findOpenByTitle(person, ctx.project.key, title)) ??
+      null;
     const task = existing ?? (await insert(ports, ctx, unit, input, title));
     const created = existing === null;
     if (input.claim !== true) return { task, created, token: null };
