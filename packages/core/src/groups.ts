@@ -15,9 +15,10 @@ import type {
   JoinLink,
   JoinLinkRequest,
 } from "@uketsugi/contracts";
-import { oneLine, unreadable } from "@uketsugi/contracts";
+import { DAY_MS, oneLine, unreadable } from "@uketsugi/contracts";
 import { EVERYONE, type Caller, type Group } from "./domain.ts";
 import { forbidden, invalidInput, ToolFailure } from "./failure.ts";
+import { idOf } from "./identity.ts";
 import { sha256Hex, toHex } from "./hash.ts";
 import { leaveOrganization, removePerson, requireName, shownTo, stillHere } from "./identity.ts";
 import type { CorePorts } from "./ports.ts";
@@ -28,7 +29,6 @@ type Ports = Pick<CorePorts, "store" | "clock" | "ids">;
 
 /** How long an invitation can be used after it was made. */
 export const INVITATION_DAYS = 7;
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** The person who made the organization. */
 async function administratorOf(ports: Ports, caller: Caller): Promise<string | undefined> {
@@ -117,7 +117,7 @@ export async function listGroups(ports: Ports, caller: Caller): Promise<GroupLis
 
 /** A group of the organization by its name, as the administrator names it. */
 async function groupNamed(ports: Ports, caller: Caller, name: string): Promise<GroupMembers> {
-  const wanted = name.trim().toLowerCase();
+  const wanted = idOf(name);
   const found = (await ports.store.directory.groups(caller.orgId)).find(
     (group) => group.name.toLowerCase() === wanted,
   );
@@ -165,7 +165,7 @@ export async function makeGroup(
 /** A person of the organization, by id, as the administrator names them. */
 async function personIn(ports: Ports, caller: Caller, id: string): Promise<string> {
   const person = (await ports.store.directory.people(caller.orgId)).find(
-    (listed) => listed.id === id.trim().toLowerCase(),
+    (listed) => listed.id === idOf(id),
   );
   if (person === undefined) {
     throw new ToolFailure("not_found", {

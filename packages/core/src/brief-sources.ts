@@ -13,6 +13,7 @@ import type { BriefFact, Fact as FactView } from "@uketsugi/contracts";
 import { CITES_PERSON, composeBrief, type BriefSources, type ComposedBrief } from "./brief.ts";
 import { scopeOf, type CallContext } from "./context.ts";
 import type { Fact, ReadScope } from "./domain.ts";
+import { UNFINISHED } from "./tasks/lease.ts";
 import { citesPerson } from "./facts/citations.ts";
 import { isLive, type LiveFact } from "./facts/duplicates.ts";
 import { factViews } from "./facts/views.ts";
@@ -122,7 +123,7 @@ export async function briefSources(
   const scope = scopeOf(caller);
   const now = ports.clock.now();
   const [tasks, factCount, previous, picks] = await Promise.all([
-    store.tasks.list(scope, { project, states: ["open", "claimed", "handed_off"], limit: 50 }),
+    store.tasks.list(scope, { project, states: UNFINISHED, limit: 50 }),
     store.facts.count(scope, project),
     store.sessions.previous(caller.orgId, caller.principalId, project, session.id),
     store.sessions.picks(caller.orgId, caller.principalId, project),

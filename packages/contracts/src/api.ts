@@ -106,6 +106,14 @@ export const API_CSRF_HEADER = "x-uketsugi-csrf";
 /** Who a record shared with a group is shared with, said of `everyone`: both editions hold one organization. */
 export const EVERYONE_WORDS = "everyone in your organization";
 
+/** The group every person of an organization with several people is a member of. */
+export const EVERYONE = "everyone";
+
+/** Who a group is, as a sentence says it: `everyone`, or no group, is every person of the organization. */
+export function sharedWithWords(group: string | undefined): string {
+  return group === undefined || group === EVERYONE ? EVERYONE_WORDS : `the group ${group}`;
+}
+
 /** What a person types to delete their account: the same words for everyone, since not everyone has a name. */
 export const DELETE_ACCOUNT_WORDS = "delete my account";
 

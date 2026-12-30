@@ -36,7 +36,7 @@ const EMBED_BUDGET_MS = 1500;
  * Who raises "source changed" on the facts that cite a fact: the source check's rule, applied in
  * the unit that changed the source.
  */
-const SOURCE_CHECK: Actor = { kind: "job", job: "check_sources", runner: "rules" };
+export const SOURCE_CHECK: Actor = { kind: "job", job: "check_sources", runner: "rules" };
 
 /** Scans the texts of a call's citations. A path or a URL is a reference: only secrets leave it. */
 export function scanCitations(citations: readonly Citation[]): {

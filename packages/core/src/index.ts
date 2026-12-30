@@ -21,7 +21,8 @@ export type {
 } from "./ports.ts";
 export { createApp, failedResult, UnknownToolError } from "./app.ts";
 export type { App, AppPorts, ToolCallResult } from "./app.ts";
-export { scopeOf, servedByModel } from "./context.ts";
+export { eventBy, scopeOf, servedByModel } from "./context.ts";
+export { SOURCE_CHECK } from "./usecases/facts/write.ts";
 export { MemoryMoved, OrganizationChanged, ToolFailure } from "./failure.ts";
 export { validateRequest } from "./validate.ts";
 export { createWorker } from "./jobs/worker.ts";
@@ -58,7 +59,8 @@ export {
   makeInvitation,
   removeFromGroup,
 } from "./groups.ts";
-export { joinTeam, lookAtInvitation, type Holds, type JoinTerms } from "./join.ts";
+export { joinTeam, lookAtInvitation, type JoinTerms } from "./join.ts";
+export type { JoinHooks, Transaction } from "./joining.ts";
 export { newSession, SESSION_IDLE_MS, type ClientInfo } from "./sessions.ts";
 export { DEFAULT_TASK_LEASE_MS } from "./tasks/lease.ts";
 export { createNamedProject, hookProject, listProjects } from "./project.ts";

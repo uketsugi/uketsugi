@@ -35,8 +35,7 @@ export interface Group {
   readonly name: string;
 }
 
-/** The group every person of an organization with several people is a member of. */
-export const EVERYONE = "everyone";
+export { EVERYONE } from "@uketsugi/contracts";
 
 /** The scope of a read: the organization and the audiences the reader may see. */
 export interface ReadScope {

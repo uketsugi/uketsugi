@@ -14,7 +14,7 @@
  * choice is read inside that unit, and the group is reached from it. So where a record lands,
  * and every move of it, follows the choice as it stands at that moment, in one transaction.
  */
-import { EVERYONE_WORDS, type PrivateBecause } from "@uketsugi/contracts";
+import { sharedWithWords, type PrivateBecause } from "@uketsugi/contracts";
 import { personActor, scopeOf } from "./context.ts";
 import {
   EVERYONE,
@@ -386,19 +386,14 @@ export async function heldBack(
 export function requireSharing(place: Place, writes: UnitWrites, record: string): void {
   if (writes === place.own || writes.audienceId === place.group?.id) return;
   const holder = place.caller.groups.find((group) => group.id === writes.audienceId);
-  const sharedWith = place.group === null ? null : sharedWithWords(place.group);
+  const sharedWith = place.group === null ? null : sharedWithWords(place.group.name);
   throw forbidden(
-    `${record} is shared with ${holder === undefined ? "others" : sharedWithWords(holder)}, and this project is ${sharedWith === null ? "private for your person" : `shared with ${sharedWith}, not with them`}.`,
-    `Read it freely. To confirm, flag, claim or note what others shared here, your person first shares the project${place.group === null || holder === undefined ? "" : ` with ${sharedWithWords(holder)}`} on the dashboard's Projects page; an agent cannot make that choice.`,
+    `${record} is shared with ${holder === undefined ? "others" : sharedWithWords(holder.name)}, and this project is ${sharedWith === null ? "private for your person" : `shared with ${sharedWith}, not with them`}.`,
+    `Read it freely. To confirm, flag, claim or note what others shared here, your person first shares the project${place.group === null || holder === undefined ? "" : ` with ${sharedWithWords(holder.name)}`} on the dashboard's Projects page; an agent cannot make that choice.`,
   );
 }
 
 /** The name a result or a page gives a group: none for `everyone`, which is what a server always said. */
 export function namedGroup(group: Group | null): { group?: string } {
   return group === null || group.name === EVERYONE ? {} : { group: group.name };
-}
-
-/** Who a group is, as a sentence says it: `everyone` is what a server with one shared audience always said. */
-export function sharedWithWords(group: Group): string {
-  return group.name === EVERYONE ? EVERYONE_WORDS : `the group ${group.name}`;
 }

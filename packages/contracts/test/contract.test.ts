@@ -75,4 +75,12 @@ describe("the contract", () => {
     );
     expect(SERVER_INSTRUCTIONS.length).toBeLessThan(500);
   });
+
+  test("the name a person gives on joining is held to what a name takes elsewhere", () => {
+    const ajv = new Ajv2020({ strict: false });
+    const joins = (name: string) =>
+      ajv.validate(API_REQUEST_SCHEMAS.JoinRequest, { invitation: "secret", name });
+    expect(joins("n".repeat(80))).toBe(true);
+    expect(joins("n".repeat(81))).toBe(false);
+  });
 });

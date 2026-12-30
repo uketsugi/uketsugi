@@ -5,7 +5,7 @@ import type {
   TaskNote as NoteView,
 } from "@uketsugi/contracts";
 import type { Task, TaskNote, TaskState } from "../../domain.ts";
-import { inPickUpOrder, leaseStanding } from "../../tasks/lease.ts";
+import { isClaimable, leaseStanding, UNFINISHED } from "../../tasks/lease.ts";
 import { historyView, NO_TASKS, noteView, taskView, type Viewer } from "../../tasks/views.ts";
 import { idOf, scopeOf, type CallContext, type Outcome } from "../../context.ts";
 import { notFound } from "../../failure.ts";
@@ -22,13 +22,8 @@ const READ_LIMIT = 500;
  * shown as `open`, so both filters read the claimed tasks and the clock decides. What was handed
  * off is open too, as the brief lists it: it can be claimed as an open task can.
  */
-const STORED: Record<TaskState | "unfinished", readonly TaskState[]> = {
-  unfinished: ["open", "claimed", "handed_off"],
-  open: ["open", "claimed", "handed_off"],
-  claimed: ["claimed"],
-  handed_off: ["handed_off"],
-  done: ["done"],
-};
+const storedFor = (status: TaskState | undefined): readonly TaskState[] =>
+  status === undefined || status === "open" ? UNFINISHED : [status];
 
 /** What a listing asks for: in one project or in every project its reader sees, at most `limit` tasks. */
 interface TaskFilter {
@@ -55,22 +50,21 @@ async function matching(
 ): Promise<{ tasks: Task[]; matched: number }> {
   const query = {
     project: filter.project,
-    states: STORED[filter.status ?? "unfinished"],
+    states: storedFor(filter.status),
     person: filter.mine === true ? reader.caller.principalId : undefined,
   };
   const scope = scopeOf(reader.caller);
-  const read = await ports.store.tasks.list(scope, { ...query, limit: READ_LIMIT });
+  const read = await ports.store.tasks.list(scope, { ...query, pickUpAt: now, limit: READ_LIMIT });
   const wanted = filter.status;
   const matches = (task: Task, status: TaskState): boolean => {
     const standing = leaseStanding(task, now);
-    if (status === "open")
-      return standing === "lapsed" || standing === "open" || standing === "handed_off";
+    if (status === "open") return standing === "lapsed" || isClaimable(standing);
     return standing === status;
   };
   const tasks = wanted === undefined ? read : read.filter((task) => matches(task, wanted));
   // Past the read limit only the store can count, and it cannot tell a lapsed lease from a live one.
   const beyond = read.length === READ_LIMIT ? await ports.store.tasks.count(scope, query) : 0;
-  return { tasks: inPickUpOrder(tasks, now), matched: Math.max(tasks.length, beyond) };
+  return { tasks, matched: Math.max(tasks.length, beyond) };
 }
 
 /**

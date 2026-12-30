@@ -4,6 +4,14 @@
  * hold each line to what the code does. The hosted edition's README repeats them, held by its test.
  */
 
+/** A day in milliseconds: every window, age and expiry of a day is this. */
+export const DAY_MS = 86_400_000;
+
+/** An instant to the minute, in UTC: `2026-01-31T09:05Z`. Given as text, it is read as the ISO instant it already is. */
+export function minute(at: Date | string): string {
+  return `${(typeof at === "string" ? at : at.toISOString()).slice(0, 16)}Z`;
+}
+
 /** How long a record of what the model step cost is kept: the pruning in the store and the words below are both this. */
 export const SPEND_KEPT_DAYS = 7;
 

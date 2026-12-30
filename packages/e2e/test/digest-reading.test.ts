@@ -50,7 +50,7 @@ describeUseCases("when and what the model step reads", (w) => {
     });
     expect(server.reports).toEqual([expect.objectContaining({ read: 2, written: 1 })]);
     expect(await w.store.sessions.turns(orgId, id)).toEqual([]);
-    expect(await w.store.jobs.counts()).toMatchObject({ waiting: 0, dead: 0 });
+    expect(await w.store.jobs.counts(w.clock.now())).toMatchObject({ waiting: 0, dead: 0 });
     const read = await server.session();
     expect(read.digestedAt).not.toBeNull();
     // What a reading cost is kept with its session, and Activity shows it.
@@ -164,20 +164,20 @@ describeUseCases("when and what the model step reads", (w) => {
       digestedAt: null,
       digestFailure: { reason: down.message },
     });
-    expect(await w.store.jobs.counts()).toMatchObject({ waiting: 1, dead: 0 });
+    expect(await w.store.jobs.counts(w.clock.now())).toMatchObject({ waiting: 1, dead: 0 });
     clock.advance(WAIT_MS - 1000);
     await server.drain();
     expect(runner.asked).toHaveLength(1);
     clock.advance(1000);
     await server.drain();
     expect(runner.asked).toHaveLength(2);
-    expect(await w.store.jobs.counts()).toMatchObject({ waiting: 1, dead: 0 });
+    expect(await w.store.jobs.counts(w.clock.now())).toMatchObject({ waiting: 1, dead: 0 });
     clock.advance(WAIT_MS);
     await server.drain();
     expect(runner.asked.length).toBeGreaterThanOrEqual(3);
     expect(await server.session()).toMatchObject({ digestFailure: null });
     expect((await server.session()).digestedAt).not.toBeNull();
-    expect(await w.store.jobs.counts()).toMatchObject({ waiting: 0, dead: 0 });
+    expect(await w.store.jobs.counts(w.clock.now())).toMatchObject({ waiting: 0, dead: 0 });
   });
 
   test("a reading that fails leaves its reason where Activity reads it, until a reading finishes", async () => {
@@ -263,12 +263,12 @@ describeUseCases("when and what the model step reads", (w) => {
     // Not a failure: nothing is logged, nothing is lost, and the reading is due at once.
     expect(server.failures).toEqual([]);
     expect(await server.session()).toMatchObject({ digestedAt: null });
-    expect((await w.store.jobs.counts()).waiting).toBe(1);
+    expect((await w.store.jobs.counts(w.clock.now())).waiting).toBe(1);
 
     const back = serverWith(w, scripted({}));
     await back.drain();
     expect((await server.session()).digestedAt).not.toBeNull();
-    expect((await w.store.jobs.counts()).waiting).toBe(0);
+    expect((await w.store.jobs.counts(w.clock.now())).waiting).toBe(0);
   });
 
   test("where a project holds more than a brief shows, a model chooses what the next brief leads with", async () => {

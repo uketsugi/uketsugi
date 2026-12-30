@@ -58,7 +58,11 @@ async function nearOwn(ports: CorePorts, reading: Reading, subject: Subject): Pr
   return own.slice(0, NEAR);
 }
 
-/** The comparisons to ask for: each subject with the facts near it, a pair of stored facts once. */
+/**
+ * The comparisons to ask for: each subject with the facts near it, a pair of stored facts once. A
+ * pair across a person's private and shared audiences is asked too, though a merge never joins
+ * it (`mergeSame` leaves it): the answer "contradicts" flags each fact in its own audience.
+ */
 export async function comparisonsOf(
   ports: CorePorts,
   reading: Reading,

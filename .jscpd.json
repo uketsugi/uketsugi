@@ -18,5 +18,6 @@
   "reporters": ["console"],
   "noTips": true,
   "baseline": ".jscpd-baseline.json",
-  "failOnNewClones": 0
+  "failOnNewClones": 0,
+  "crossFormats": "typescript,tsx"
 }

@@ -1,5 +1,13 @@
 /** Deterministic stand-ins for the ports that read the world: time, randomness, the embedding model and a language model. */
-import type { Chore, Clock, Embedder, IdGen, ModelAnswer, ModelRunner } from "@uketsugi/core";
+import {
+  EVERYONE,
+  type Chore,
+  type Clock,
+  type Embedder,
+  type IdGen,
+  type ModelAnswer,
+  type ModelRunner,
+} from "@uketsugi/core";
 
 /** A clock that moves only when a test moves it. */
 export class FakeClock implements Clock {
@@ -141,5 +149,5 @@ export class FakeRunner implements ModelRunner {
 export function everyoneOf(caller: {
   readonly groups: readonly { id: string; name: string }[];
 }): string | null {
-  return caller.groups.find((group) => group.name === "everyone")?.id ?? null;
+  return caller.groups.find((group) => group.name === EVERYONE)?.id ?? null;
 }

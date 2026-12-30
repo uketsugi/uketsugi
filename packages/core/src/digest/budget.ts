@@ -12,6 +12,7 @@
  * kept and added up, and a call is asked only while that count so far plus this estimate for the
  * call stays within the bound: the estimate guards the call about to be made, never the total.
  */
+import { DAY_MS } from "@uketsugi/contracts";
 import type { Session } from "../domain.ts";
 import type { Chore, CorePorts, ModelAnswer, ModelRunner } from "../ports.ts";
 
@@ -24,7 +25,7 @@ export const MIN_DAILY_TOKENS = 20_000;
 /** What an answer may cost: a list of candidate facts is a few hundred tokens, and a model may think first. */
 const ANSWER_TOKENS = 2_000;
 /** How far back the operator's daily budget looks. */
-export const BUDGET_WINDOW_MS = 24 * 3_600_000;
+export const BUDGET_WINDOW_MS = DAY_MS;
 /** How long a reading that cannot go on now (the day's budget is spent, the provider fails) waits before it looks again. */
 export const WAIT_MS = 30 * 60_000;
 

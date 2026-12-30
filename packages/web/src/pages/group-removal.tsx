@@ -1,4 +1,5 @@
 /** Taking a person out of a group, asked about first, and what a change to a group asks the dashboard to read again. */
+import { EVERYONE } from "@uketsugi/contracts";
 import { useQuery, type QueryClient } from "@tanstack/react-query";
 import { capabilitiesQuery, groupsQuery, removeFromGroup } from "../api.ts";
 import { ChangeDialog } from "../dialog.tsx";
@@ -62,7 +63,7 @@ export function Remove({
 }) {
   const removed = useChange((csrf) => removeFromGroup(group, person, csrf), refreshGroups);
   const seats = useSeats();
-  const out = group === "everyone";
+  const out = group === EVERYONE;
   return (
     <ChangeDialog
       mutation={removed}

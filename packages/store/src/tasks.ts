@@ -181,13 +181,23 @@ export class SqlTasks extends Repo implements TasksRepo {
   }
 
   async list(scope: ReadScope, query: TaskListQuery): Promise<Task[]> {
-    const rows = await this.matching(scope, query)
-      .selectAll()
-      .orderBy("updatedAt", "desc")
-      .orderBy("id", "desc")
-      .limit(query.limit)
-      .execute();
-    return rows.map(toTask);
+    const matching = this.matching(scope, query).selectAll();
+    const at = query.pickUpAt;
+    // Core's `inPickUpOrder`, said to the database: a handover, a lapsed lease, open work oldest
+    // first, a live lease, what is done; within each but open work the latest change first.
+    const ordered =
+      at === undefined
+        ? matching.orderBy("updatedAt", "desc").orderBy("id", "desc")
+        : matching
+            .orderBy(
+              sql`case state when 'handed_off' then 0
+                when 'claimed' then (case when lease_expires_at > ${at} then 3 else 1 end)
+                when 'open' then 2 else 4 end`,
+            )
+            .orderBy(sql`case when state = 'open' then created_at end`)
+            .orderBy(sql`case when state <> 'open' then updated_at end`, "desc")
+            .orderBy("id");
+    return (await ordered.limit(query.limit).execute()).map(toTask);
   }
 
   async count(scope: ReadScope, query: Omit<TaskListQuery, "limit">): Promise<number> {

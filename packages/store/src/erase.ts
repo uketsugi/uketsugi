@@ -6,7 +6,7 @@
 import { createHash } from "node:crypto";
 import { MemoryMoved, type ErasedAccount, type LeftTeam } from "@uketsugi/core";
 import { sql, type Kysely } from "kysely";
-import { groupIdsOf, groupRows, lockHeads, lockHeadsAcross } from "./audiences.ts";
+import { groupIdsOf, groupRows, holdOwn, lockHeads, lockHeadsAcross } from "./audiences.ts";
 import { endCredentials } from "./credentials.ts";
 import type { Db } from "./codec.ts";
 import type { StoreExtension } from "./extension.ts";
@@ -19,21 +19,6 @@ export const DELETED_NAME = "deleted account";
 /** What an erased account's row holds in place of its subject: a hash, in a form no subject has. */
 export function erasedSubject(subject: string): string {
   return `erased:${createHash("sha256").update(subject).digest("hex")}`;
-}
-
-/** Takes the heads of the person's own audiences in an organization: the first lock of every write of theirs. */
-export async function lockOwnHeads(db: Db, orgId: string, id: string): Promise<void> {
-  const own = await db
-    .selectFrom("audiences")
-    .select("id")
-    .where("orgId", "=", orgId)
-    .where("ownerId", "=", id)
-    .execute();
-  await lockHeads(
-    db,
-    orgId,
-    own.map((audience) => audience.id),
-  );
 }
 
 /**
@@ -61,7 +46,7 @@ export async function runsATeam(db: Db, orgId: string, id: string): Promise<bool
 }
 
 /**
- * Under the head of the person's own audience (`lockOwnHeads`): deletes whatever they wrote that
+ * Under the head of the person's own audience (`holdOwn`): deletes whatever they wrote that
  * is still anywhere (a record in a group they have left, a write that came after their projects
  * were deleted), what they wrote on other people's records, what no project holds, and their
  * credentials, then replaces the name. The subject is replaced by its hash in the organization
@@ -165,7 +150,7 @@ export async function eraseAccountIn(
   id: string,
   at: Date,
 ): Promise<ErasedAccount | null> {
-  await lockOwnHeads(trx, orgId, id);
+  await holdOwn(trx, orgId, id);
   const subject = await subjectOf(trx, orgId, id);
   // A request that names where the person was, once they have left it, deletes nothing there: it is refused.
   if (await movedOn(trx, orgId, id)) throw new MemoryMoved();

@@ -22,6 +22,11 @@ import { invalidInput, MemoryMoved, ToolFailure } from "./failure.ts";
 import { sha256Hex, toHex } from "./hash.ts";
 import { AuthError, type CorePorts, type Identity, type IdGen } from "./ports.ts";
 
+/** An id as a caller wrote it, in the spelling the store keeps: trimmed, in lower case. */
+export function idOf(written: string): string {
+  return written.trim().toLowerCase();
+}
+
 type DirectoryPorts = Pick<CorePorts, "store" | "clock" | "ids">;
 
 /** The subject of a host's own person: whoever runs it. */
@@ -409,7 +414,7 @@ export async function revokeToken(
   operator: Caller,
   tokenId: string,
 ): Promise<TokenRevoked> {
-  const id = tokenId.trim().toLowerCase();
+  const id = idOf(tokenId);
   const { directory } = ports.store;
   const people = await directory.people(operator.orgId);
   const held = await Promise.all(
@@ -439,7 +444,7 @@ export async function removePerson(
   personId: string,
 ): Promise<PersonRemoved> {
   const { directory } = ports.store;
-  const id = personId.trim().toLowerCase();
+  const id = idOf(personId);
   const person = (await directory.people(operator.orgId)).find((listed) => listed.id === id);
   if (person === undefined) {
     throw new ToolFailure("not_found", {

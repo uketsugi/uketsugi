@@ -390,7 +390,7 @@ export function composeServer(options: ComposeOptions): UketsugiServer {
   http.get("/healthz", async (c) => {
     const up = { status: "ok", name: "uketsugi", contractVersion: CONTRACT_VERSION };
     if (!sentByHost(c, operator)) return c.json(up);
-    return c.json({ ...up, jobs: await ports.store.jobs.counts() });
+    return c.json({ ...up, jobs: await ports.store.jobs.counts(ports.clock.now()) });
   });
 
   if (edition.routes !== undefined) {

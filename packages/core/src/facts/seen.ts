@@ -5,6 +5,7 @@
  */
 import type { PrivateBecause, Showing } from "@uketsugi/contracts";
 import { scopeOf } from "../context.ts";
+import { EVERYONE, sharedWithWords } from "@uketsugi/contracts";
 import type { Caller, Fact, Group, ReadScope } from "../domain.ts";
 
 import {
@@ -13,7 +14,6 @@ import {
   groupOf,
   heldBack,
   namedGroup,
-  sharedWithWords,
   standingOf,
   type HeldBack,
   type OwnAlone,
@@ -99,7 +99,7 @@ export async function showingOf(ports: Ports, reader: Caller, fact: Fact): Promi
   return {
     state: offer.state,
     kind: offer.kind,
-    group: group.name === "everyone" ? sharedWithWords(group) : group.name,
+    group: group.name === EVERYONE ? sharedWithWords(group.name) : group.name,
     token: offer.token,
     said: offer.said,
     ...(offer.state === "shown" && fact.shownAt !== null
@@ -171,6 +171,6 @@ export function sentenceOf({ because, group, then }: Held, showable: boolean): s
   if (because === "project" || group === null) {
     return "This project is private for your person, so only your person can see this fact. They can share the project on the dashboard's Projects page.";
   }
-  const to = sharedWithWords(group);
+  const to = sharedWithWords(group.name);
   return `This project is shared with ${to}, but only your person can see this fact, because ${WORDS_OF[because](to, showable, then)}`;
 }

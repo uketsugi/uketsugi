@@ -1,4 +1,11 @@
-import { replaceTokens, scopeOf, type Caller, type Store, type UnitTarget } from "@uketsugi/core";
+import {
+  EVERYONE,
+  replaceTokens,
+  scopeOf,
+  type Caller,
+  type Store,
+  type UnitTarget,
+} from "@uketsugi/core";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { everyoneOf, FakeClock, FakeIdGen } from "../fakes.ts";
 import { content, event, person, PROJECT, targetOf, UNREAD, type StoreHarness } from "./support.ts";
@@ -92,7 +99,7 @@ export function describeMoveConformance(name: string, harness: StoreHarness): vo
       expect(alice.visibleAudienceIds).toEqual([alice.privateAudienceId, shared]);
       expect(carol).toMatchObject({
         orgId: alice.orgId,
-        groups: [{ id: shared, name: "everyone" }],
+        groups: [{ id: shared, name: EVERYONE }],
       });
       expect(carol.privateAudienceId).not.toBe(alice.privateAudienceId);
       expect((await again("test:stranger", stranger.orgId)).groups).toEqual([]);

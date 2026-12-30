@@ -4,7 +4,6 @@ import {
   DEFAULT_TASK_LEASE_MS,
   decideClaim,
   decideUpdate,
-  inPickUpOrder,
   leaseStanding,
   type UpdateAsk,
 } from "../src/tasks/lease.ts";
@@ -190,31 +189,4 @@ describe("updating", () => {
     expect(at(4)).toEqual({ kind: "refuse", reason: "stale_version" });
     expect(at(5)).toEqual({ kind: "apply", state: "claimed" });
   });
-});
-
-test("a list runs from what can be picked up to what cannot", () => {
-  const clock = new Clock();
-  const made = (id: string, state: Task["state"], minutes: number, lease: TaskLease | null) => {
-    const at = new Date(clock.now().getTime() + minutes * 60_000);
-    return { id, state, lease, createdAt: at, updatedAt: at };
-  };
-  const lapsing = { ...leaseAt(clock), expiresAt: clock.now() };
-  const tasks = [
-    made("finished", "done", 9, null),
-    made("held", "claimed", 8, leaseAt(clock)),
-    made("open-newer", "open", 7, null),
-    made("open-older", "open", 1, null),
-    made("lapsed", "claimed", 5, lapsing),
-    made("handed-older", "handed_off", 2, null),
-    made("handed-newer", "handed_off", 6, null),
-  ];
-  expect(inPickUpOrder(tasks, clock.now()).map((entry) => entry.id)).toEqual([
-    "handed-newer",
-    "handed-older",
-    "lapsed",
-    "open-older",
-    "open-newer",
-    "held",
-    "finished",
-  ]);
 });

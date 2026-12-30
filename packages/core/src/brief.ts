@@ -11,12 +11,12 @@
  * This file composes a brief from records already read, and is pure. What is read, and in what
  * order the facts come, is `brief-sources.ts`.
  */
-import type { Brief, BriefFact, Task as TaskView } from "@uketsugi/contracts";
+import { minute, type Brief, type BriefFact, type Task as TaskView } from "@uketsugi/contracts";
 import { BRIEF_LINES } from "./brief-lines.ts";
 import type { Session, Task, TaskNote } from "./domain.ts";
 import { headOf } from "./render.ts";
 import { sessionState } from "./sessions.ts";
-import { leaseStanding } from "./tasks/lease.ts";
+import { isClaimable, leaseStanding } from "./tasks/lease.ts";
 import { taskLines, taskView, type Viewer } from "./tasks/views.ts";
 
 /** The closing line's words for a fact that cites the person, in a brief's JSON and at the end of its text line. */
@@ -86,11 +86,6 @@ function clip(text: string, max: number): string {
   return headOf(text.replace(/\s+/g, " ").trim(), max - 1);
 }
 
-/** An instant to the minute, in UTC. */
-function minute(at: Date): string {
-  return `${at.toISOString().slice(0, 16)}Z`;
-}
-
 /** The leading lines that fit in `budget` characters, each counted with its line break. */
 function fitting(lines: readonly string[], budget: number): string[] {
   let left = budget;
@@ -109,7 +104,7 @@ function groupTasks(sources: BriefSources): Record<"held" | "open" | "lapsed", T
   const mine = (task: Task) => task.lease?.holder === sources.person;
   return {
     held: sources.tasks.filter((task) => standing(task) === "claimed" && mine(task)),
-    open: sources.tasks.filter((task) => ["open", "handed_off"].includes(standing(task))),
+    open: sources.tasks.filter((task) => isClaimable(standing(task))),
     lapsed: sources.tasks.filter((task) => standing(task) === "lapsed"),
   };
 }

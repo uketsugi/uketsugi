@@ -5,7 +5,7 @@
  * to another of its people; everyone else sees the groups they are in and who is in them and,
  * where people sign in through a provider, can leave the team.
  */
-import type { GroupList, JoinLinkRequest } from "@uketsugi/contracts";
+import { EVERYONE, type GroupList, type JoinLinkRequest } from "@uketsugi/contracts";
 import { useQuery, type QueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import {
@@ -303,7 +303,7 @@ function Invite({ data }: { data: GroupList }) {
               {link.data.note}
             </p>
           )}
-          {data.groups.some((group) => group.name !== "everyone") ? (
+          {data.groups.some((group) => group.name !== EVERYONE) ? (
             <p className="text-ink-muted">
               Whoever opens it joins the group <b>everyone</b> only. Add them to another group on
               its card once they have joined.

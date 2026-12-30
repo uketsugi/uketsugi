@@ -59,6 +59,8 @@ import type { ModelVector } from "./ports.ts";
 import type { SearchRepo } from "./search-port.ts";
 import type { Joined, Joining } from "./joining.ts";
 export type { Joined, Joining } from "./joining.ts";
+import type { TaskListQuery } from "./tasks/list-query.ts";
+export type { TaskListQuery } from "./tasks/list-query.ts";
 
 /** A person's new name, and how to tell that another of the organization's people has it. */
 export interface NameChange {
@@ -384,17 +386,6 @@ export interface FactsRepo {
   setVector(orgId: string, id: string, contentHash: string, vector: ModelVector): Promise<boolean>;
 }
 
-/** Which tasks a listing returns. */
-export interface TaskListQuery {
-  /** Only tasks of this project; absent means every project. */
-  readonly project?: string;
-  /** Only tasks in these states; absent means every state. */
-  readonly states?: readonly TaskState[];
-  /** Only tasks this person published or holds. */
-  readonly person?: string;
-  readonly limit: number;
-}
-
 /** One step of a task's life as the audience's log holds it: ids and codes, never text. */
 export type TaskStep = {
   [K in EventKind]: Pick<StoredEvent<K>, "seq" | "at" | "kind" | "actor" | "session" | "payload">;
@@ -403,7 +394,6 @@ export type TaskStep = {
 /** Tasks outside a unit. Whether a lease has expired is the reader's to judge against the clock. */
 export interface TasksRepo {
   get(scope: ReadScope, id: string): Promise<Task | null>;
-  /** Tasks most recently changed first. */
   list(scope: ReadScope, query: TaskListQuery): Promise<Task[]>;
   /** How many tasks a listing without a limit would return. */
   count(scope: ReadScope, query: Omit<TaskListQuery, "limit">): Promise<number>;
@@ -481,8 +471,8 @@ export interface JobsRepo {
    * nothing back, so a job that crashes the server still comes to an end.
    */
   giveBack(job: Pick<ClaimedJob, "orgId" | "id">): Promise<void>;
-  /** How many jobs wait and how many are dead, for the health route. */
-  counts(): Promise<JobCounts>;
+  /** How many jobs wait and how many are dead, for the health route; what was given up in the last day is counted back from `now`. */
+  counts(now: Date): Promise<JobCounts>;
   /**
    * Makes the store's vectors those of the embedder whose id is `model`: when the store's vectors
    * were made under another id (or under none that it records) they are all set to null and `model`

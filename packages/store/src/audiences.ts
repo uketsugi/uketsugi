@@ -117,3 +117,14 @@ export async function addMembers(
     where org_id = ${orgId} and removed_at is null ${only}
     on conflict do nothing`.execute(db);
 }
+
+/** Locks the head of the person's own audience, and gives its id; undefined when they have none here. */
+export async function holdOwn(db: Db, orgId: string, person: string): Promise<string | undefined> {
+  const own = await sql<{ id: string }>`select id from audiences
+    where org_id = ${orgId} and owner_id = ${person} and kind = 'private'`.execute(db);
+  const audience = own.rows[0]?.id;
+  if (audience === undefined) return undefined;
+  const head = await sql`select 1 from audience_head
+    where org_id = ${orgId} and audience_id = ${audience} for update`.execute(db);
+  return head.rows.length === 0 ? undefined : audience;
+}

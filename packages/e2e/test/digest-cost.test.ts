@@ -174,7 +174,7 @@ describeUseCases("what the model step may spend", (w) => {
     expect(first?.read).toBeLessThan(12);
     expect(first?.kept).toBe(12 - (first?.read ?? 0));
     expect(await w.store.sessions.turns(orgId, id)).toHaveLength(first?.kept ?? 0);
-    expect(await w.store.jobs.counts()).toMatchObject({ waiting: 1, dead: 0 });
+    expect(await w.store.jobs.counts(w.clock.now())).toMatchObject({ waiting: 1, dead: 0 });
 
     // The day that spent it has gone: the rest is read, and none of it twice.
     runner.dailyTokens = Number.MAX_SAFE_INTEGER;
@@ -281,7 +281,7 @@ describeUseCases("what the model step may spend", (w) => {
     clock.advance(SESSION_IDLE_MS);
     await server.drain();
     expect(runner.asked).toEqual([]);
-    expect(await w.store.jobs.counts()).toMatchObject({ waiting: 1, dead: 0 });
+    expect(await w.store.jobs.counts(w.clock.now())).toMatchObject({ waiting: 1, dead: 0 });
 
     // A day later what was spent has left the window, and the reading goes through.
     runner.dailyTokens = used + 100_000;
@@ -289,7 +289,7 @@ describeUseCases("what the model step may spend", (w) => {
     await server.drain();
     expect(runner.askedFor("digest.extract")).toHaveLength(1);
     expect(await w.store.sessions.turns(orgId, id)).toEqual([]);
-    expect(await w.store.jobs.counts()).toMatchObject({ waiting: 0, dead: 0 });
+    expect(await w.store.jobs.counts(w.clock.now())).toMatchObject({ waiting: 0, dead: 0 });
   });
 });
 
@@ -301,7 +301,7 @@ describeUseCases("a reading whose session is gone", (w) => {
     await server.drain();
     expect(runner.asked).toEqual([]);
     expect(server.failures).toEqual([]);
-    expect(await w.store.jobs.counts()).toMatchObject({ waiting: 0, dead: 0 });
+    expect(await w.store.jobs.counts(w.clock.now())).toMatchObject({ waiting: 0, dead: 0 });
   });
 });
 

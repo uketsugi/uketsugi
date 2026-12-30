@@ -8,6 +8,7 @@
  */
 import {
   EVERYONE_WORDS,
+  sharedWithWords,
   type ApiProject,
   type ProjectChoice,
   type ProjectChoiceRequest,
@@ -34,17 +35,13 @@ import { audienceNote, namesGroup, sameFolderOn } from "./project-audience.ts";
 
 type Treatment = ProjectChoiceRequest["treatment"];
 
-/** Who a group is, as a sentence says it: `everyone` is every person of the organization. */
-const withWhom = (group: string | undefined): string =>
-  group === undefined || group === "everyone" ? EVERYONE_WORDS : `the group ${group}`;
-
 /** What each choice does, said before it is made. */
 const ASK: Record<Treatment, { title: string; body: (group?: string) => string; confirm: string }> =
   {
     shared: {
       title: "Share this project?",
       body: (group) =>
-        `Your facts here with a citation that can be looked up, and your tasks that are not steps of a plan, become visible to ${withWhom(group)}, under your name. That includes the ones you have already published. A fact stays yours alone while it has no such citation, while a duplicate merged into it has none, or while it cites a fact of yours that others cannot see; open the fact and it says which. What you told your agents stays private, even here. To show one of those facts, open it and choose to show it. You can take it back.`,
+        `Your facts here with a citation that can be looked up, and your tasks that are not steps of a plan, become visible to ${sharedWithWords(group)}, under your name. That includes the ones you have already published. A fact stays yours alone while it has no such citation, while a duplicate merged into it has none, or while it cites a fact of yours that others cannot see; open the fact and it says which. What you told your agents stays private, even here. To show one of those facts, open it and choose to show it. You can take it back.`,
       confirm: "Share the project",
     },
     private: {
@@ -280,7 +277,7 @@ const columns = column.columns([
 function outcome({ project, treatment, group, moved }: ProjectChoice): string {
   const what = `${count(moved.facts, "fact")} and ${count(moved.tasks, "task")}`;
   return treatment === "shared"
-    ? `${project} is shared: ${what} of yours became visible to ${withWhom(group)}. A fact of yours that others cannot check stays yours alone; open it to see why.`
+    ? `${project} is shared: ${what} of yours became visible to ${sharedWithWords(group)}. A fact of yours that others cannot check stays yours alone; open it to see why.`
     : `${project} is private: ${what} of yours went back to being yours alone.`;
 }
 

@@ -12,11 +12,11 @@
  * administrator's own joining elsewhere, deletion and handing over change, so a join cannot
  * commit into a team that has lost its administrator.
  */
-import type { Joined, Joining } from "@uketsugi/core";
+import { EVERYONE, type Joined, type Joining, type Transaction } from "@uketsugi/core";
 import { sql } from "kysely";
-import { joinEveryone, lockHeadsAcross } from "./audiences.ts";
+import { holdOwn, joinEveryone, lockHeadsAcross } from "./audiences.ts";
 import { live, toBytes, type Db } from "./codec.ts";
-import { holdOwn, holdSessions, inMove, relocate } from "./move.ts";
+import { holdSessions, inMove, relocate } from "./move.ts";
 
 interface Row {
   readonly orgId: string;
@@ -112,6 +112,9 @@ async function whereTo(db: Db, person: string, to: string): Promise<Joined> {
   return { outcome: (await liveIn(db, person)) === to ? "already" : "moved" };
 }
 
+/** What an edition's hook is handed to read through, in place of a connection of its own: the join's transaction, closed to all but the edition that knows the store. */
+const handle = (db: Db): Transaction => db as unknown as Transaction;
+
 /**
  * What the link and the team say against the join, under the locks: the link is not one, was used
  * or has expired; the edition does not hold its inviter; a teammate has the name; or the team has
@@ -133,7 +136,10 @@ async function linkRefusal(
   const link = claim.rows[0];
   if (link === undefined) return { outcome: "gone" };
   // Asked with every lock of the move held: an inviter the edition has cut off since is not one.
-  if (joining.holds && !(await joining.holds({ orgId: to, principalId: link.createdBy }, db))) {
+  if (
+    joining.holds &&
+    !(await joining.holds({ orgId: to, principalId: link.createdBy }, handle(db)))
+  ) {
     return { outcome: "gone" };
   }
   if (link.usedAt !== null) return { outcome: "used" };
@@ -141,7 +147,10 @@ async function linkRefusal(
   const holder = await holderOf(db, joining, to);
   if (holder !== null) return { outcome: "named", holder };
   // The administrator's row is locked, so the people counted are the ones this join joins.
-  if (joining.seat && !(await joining.seat({ orgId: to, people: await peopleIn(db, to) }, db))) {
+  if (
+    joining.seat &&
+    !(await joining.seat({ orgId: to, people: await peopleIn(db, to) }, handle(db)))
+  ) {
     return { outcome: "full", administrator: administrator.displayName };
   }
   return null;
@@ -199,7 +208,7 @@ export async function joinIn(db: Db, joining: Joining): Promise<Joined> {
     );
     await sql`update invitations set used_at = ${at}
       where token_hash = ${toBytes(joining.tokenHash)}`.execute(trx);
-    await joining.joined?.({ from, to, principalId, at }, trx);
+    await joining.joined?.({ from, to, principalId, at }, handle(trx));
     return { outcome: "joined" };
   });
 }
@@ -212,7 +221,7 @@ async function lockGroupsOf(
   groups: readonly string[],
 ): Promise<void> {
   const target = await sql<{ id: string }>`select id from audiences
-    where org_id = ${to} and kind = 'group' and name = 'everyone'`.execute(db);
+    where org_id = ${to} and kind = 'group' and name = ${EVERYONE}`.execute(db);
   const ours = groups.map((id) => ({ org: from, id }));
   const theirs = target.rows.map((row) => ({ org: to, id: row.id }));
   await lockHeadsAcross(db, [...ours, ...theirs]);

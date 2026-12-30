@@ -1,3 +1,4 @@
+import { DAY_MS } from "@uketsugi/contracts";
 import { isUuid, type ClaimedJob, type JobCounts, type JobsRepo } from "@uketsugi/core";
 import { sql, type RawBuilder } from "kysely";
 import { live, Repo } from "./codec.ts";
@@ -53,15 +54,14 @@ export class SqlJobs extends Repo implements JobsRepo {
       .execute();
   }
 
-  async counts(): Promise<JobCounts> {
+  async counts(now: Date): Promise<JobCounts> {
+    const dayAgo = new Date(now.getTime() - DAY_MS);
     const jobs = await this.db
       .selectFrom("outbox")
       .select([
         sql<number>`count(*) filter (where not dead)`.as("waiting"),
         sql<number>`count(*) filter (where dead)`.as("dead"),
-        sql<number>`count(*) filter (where dead and run_after > now() - interval '24 hours')`.as(
-          "deadRecent",
-        ),
+        sql<number>`count(*) filter (where dead and run_after > ${dayAgo})`.as("deadRecent"),
         sql<number>`count(*) filter (where dead and kind = 'embed')`.as("deadEmbeds"),
       ])
       .executeTakeFirstOrThrow();
@@ -82,7 +82,7 @@ export class SqlJobs extends Repo implements JobsRepo {
         ),
       ])
       .where("s.digestFailure", "is not", null)
-      .where(sql<boolean>`(not o.dead or o.run_after > now() - interval '24 hours')`)
+      .where(sql<boolean>`(not o.dead or o.run_after > ${dayAgo})`)
       .executeTakeFirstOrThrow();
     return { ...jobs, ...readings };
   }

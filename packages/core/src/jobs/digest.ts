@@ -49,7 +49,7 @@ import {
   type Subject,
 } from "../digest/judge.ts";
 import { choosePicks } from "../digest/picks.ts";
-import { piecesOf, RUNNING_TURN_MS, saidIn, type Said } from "../digest/record.ts";
+import { givenUpSaid, piecesOf, RUNNING_TURN_MS, saidIn, type Said } from "../digest/record.ts";
 import { isLive, type LiveFact } from "../facts/duplicates.ts";
 import { AnswerError, ModelError, type Chore, type CorePorts, type ModelRunner } from "../ports.ts";
 import { sessionState } from "../sessions.ts";
@@ -381,10 +381,7 @@ function giveUpWhenStale(session: Session, answered: readonly Turn[], now: Date)
   if (digestFailure === null || now.getTime() - digestFailure.at.getTime() < GIVE_UP_AFTER_MS)
     return;
   if (!stillWaiting(session, answered, digestFailure.at)) return;
-  throw new ModelError(
-    `given up: the provider has failed for twelve hours, and the session's text is dropped (${digestFailure.reason})`,
-    false,
-  );
+  throw new ModelError(givenUpSaid(digestFailure.reason), false);
 }
 
 /**

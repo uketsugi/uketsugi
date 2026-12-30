@@ -15,9 +15,11 @@ import type {
   ReadScope,
   Session,
 } from "./domain.ts";
-import { shownTo } from "./identity.ts";
+import { idOf, shownTo } from "./identity.ts";
 import { EmbedError, type CorePorts, type ModelVector } from "./ports.ts";
 import type { UnitWrites } from "./store-port.ts";
+
+export { idOf };
 
 /** What a tool call acts as and in: resolved by the request pipeline before a use case runs. */
 export interface CallContext {
@@ -63,11 +65,6 @@ export async function servedByModel(
   person: Pick<Caller, "orgId" | "principalId">,
 ): Promise<boolean> {
   return (await ports.runner?.serves(person)) ?? false;
-}
-
-/** An id as a caller wrote it, in the spelling the store keeps: trimmed, in lower case. */
-export function idOf(written: string): string {
-  return written.trim().toLowerCase();
 }
 
 /**

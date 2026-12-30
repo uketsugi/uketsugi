@@ -294,9 +294,8 @@ export async function onFact(
   const { before, correction, at } = write;
   const who = { caller: ctx.caller, project: before.project, at };
   return asPerson(ports, who, async (place) => {
-    // The groups this call needs are taken together, before the fact is looked for.
+    // Every group of the person's is taken together, before the fact is looked for.
     await reachAll(place);
-    await holdFacts(place, [before.id, ...(correction?.content.citedFacts ?? [])]);
     const held = await holderOfFact(place, before.id);
     const fact = held?.fact ?? null;
     const stale = correction !== null && fact?.contentHash !== before.contentHash;

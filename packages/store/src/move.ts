@@ -24,9 +24,10 @@
  */
 import { inLockOrder, type Leaving } from "@uketsugi/core";
 import { sql } from "kysely";
-import { groupIdsOf, lockHeads } from "./audiences.ts";
+import { groupIdsOf, holdOwn, lockHeads } from "./audiences.ts";
 import { live, type Db } from "./codec.ts";
 import { removeIn } from "./erase.ts";
+import { raiseSourceChanged } from "./writes.ts";
 import { dropIfUnheld, HOLDERS } from "./forget.ts";
 
 /** What becomes of a person's row in a table: it goes with them, it stays, or it is deleted. */
@@ -178,46 +179,10 @@ interface Cut {
   readonly other: string;
 }
 
-/**
- * Raises `source_changed` on a fact, as `flagCiting` does for a source that was deleted, with the
- * event in its audience's log, whose head the caller holds.
- */
-async function flagCut(db: Db, org: string, cut: Cut, at: Date, id: NewId): Promise<void> {
-  const raised = await sql`insert into flags
-      (org_id, id, audience_id, fact_id, kind, raised_by_job, at)
-    values (${org}, ${id()}, ${cut.audience}, ${cut.fact}, 'source_changed', 'check_sources:rules', ${at})
-    on conflict do nothing returning id`.execute(db);
-  const flag = raised.rows[0] as { id: string } | undefined;
-  if (flag === undefined) return;
-  const payload = JSON.stringify({
-    id: flag.id,
-    factId: cut.fact,
-    kind: "source_changed",
-    otherFact: cut.other,
-  });
-  await sql`with next as (
-      update audience_head set last_seq = last_seq + 1
-      where org_id = ${org} and audience_id = ${cut.audience} returning last_seq)
-    insert into events (org_id, audience_id, seq, at, actor_job, kind, subject, payload)
-    select ${org}, ${cut.audience}, last_seq, ${at}, 'check_sources:rules', 'FlagRaised', ${cut.fact}, ${payload}::jsonb
-    from next`.execute(db);
-}
-
 interface Held {
   readonly audience: string;
   readonly name: string;
   readonly subject: string;
-}
-
-/** Locks the head of the person's own audience, and gives its id; undefined when they have none here. */
-export async function holdOwn(db: Db, orgId: string, person: string): Promise<string | undefined> {
-  const own = await sql<{ id: string }>`select id from audiences
-    where org_id = ${orgId} and owner_id = ${person} and kind = 'private'`.execute(db);
-  const audience = own.rows[0]?.id;
-  if (audience === undefined) return undefined;
-  const head = await sql`select 1 from audience_head
-    where org_id = ${orgId} and audience_id = ${audience} for update`.execute(db);
-  return head.rows.length === 0 ? undefined : audience;
 }
 
 /** Locks the person's sessions: see `hold`. */
@@ -372,7 +337,11 @@ export async function relocate(
   await carryRows(trx, move);
   await dropIfUnheld(trx, from, keys);
   for (const cut of cuts)
-    await flagCut(trx, cut.audience === person.audience ? to : from, cut, at, id);
+    await raiseSourceChanged(
+      trx,
+      { orgId: cut.audience === person.audience ? to : from, audienceId: cut.audience, at },
+      { id: id(), factId: cut.fact, otherFact: cut.other },
+    );
 }
 
 /**

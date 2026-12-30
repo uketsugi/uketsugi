@@ -243,6 +243,12 @@ async function withNewCitations(
   };
 }
 
+/** Whether the fact was published in the call's own session. */
+async function publishedHere(ports: CorePorts, ctx: CallContext, id: string): Promise<boolean> {
+  const ids = await ports.store.review.publishedIn(scopeOf(ctx.caller), ctx.session.id);
+  return ids.includes(id);
+}
+
 /**
  * Publishes one fact (flow F2). The scanner runs first; then the citations are classed, the text
  * analysed and the fact embedded. One unit, on the caller's own audience, then decides where it
@@ -274,8 +280,12 @@ export async function publishFact(
     full: await fullFor(ports, ctx.caller),
   };
   const stored = await writeFact(ports, writer, { id: ports.ids.uuid(), content, vector });
-  // What a session published is judged, with a model, against what was held, once it is over.
-  if (stored.created) await armDigest(ports, ctx.session, "quiet");
+  // What a session published is judged, with a model, against what was held, once it is over. A
+  // repeat in the same session arms it again: a call that failed after the fact was stored is sent
+  // again, and that arming is the step it would otherwise never take.
+  if (stored.created || (await publishedHere(ports, ctx, stored.fact.id))) {
+    await armDigest(ports, ctx.session, "quiet");
+  }
 
   const fact = stored.fact;
   const held = stored.created

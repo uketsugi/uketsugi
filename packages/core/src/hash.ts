@@ -4,13 +4,14 @@ import { normalizeText } from "./text/analyze.ts";
 
 const encoder = new TextEncoder();
 
-function hex(bytes: Uint8Array): string {
+/** Bytes as lower-case hex. */
+export function toHex(bytes: Uint8Array): string {
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
 /** SHA-256 of a text's UTF-8 bytes, in hex. */
 export async function sha256Hex(text: string): Promise<string> {
-  return hex(new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(text))));
+  return toHex(new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(text))));
 }
 
 /** The canonical JSON text of a value (RFC 8785): what is hashed, never the stored JSON. */
@@ -39,9 +40,4 @@ export function contentHashOf(content: {
       citations,
     }),
   );
-}
-
-/** Bytes as lower-case hex. */
-export function toHex(bytes: Uint8Array): string {
-  return hex(bytes);
 }

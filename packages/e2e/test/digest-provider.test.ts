@@ -64,7 +64,7 @@ describeUseCases("a model provider that fails", (w) => {
     expect(await sessionOf(orgId, id)).toMatchObject({
       digestFailure: { reason: down.message },
     });
-    expect(await w.store.jobs.counts()).toMatchObject({ waiting: 1, dead: 0 });
+    expect(await w.store.jobs.counts(w.clock.now())).toMatchObject({ waiting: 1, dead: 0 });
 
     // When the provider answers, the turns that waited are read, once.
     outage = false;
@@ -72,7 +72,7 @@ describeUseCases("a model provider that fails", (w) => {
     await server.drain();
     expect(await w.store.sessions.turns(orgId, id)).toEqual([]);
     expect(await sessionOf(orgId, id)).toMatchObject({ digestFailure: null });
-    expect(await w.store.jobs.counts()).toMatchObject({ waiting: 0, dead: 0 });
+    expect(await w.store.jobs.counts(w.clock.now())).toMatchObject({ waiting: 0, dead: 0 });
   });
 
   test("a failure that leaves nothing waiting does not make a later reading be given up", async () => {
@@ -91,7 +91,7 @@ describeUseCases("a model provider that fails", (w) => {
     await server.drain();
     expect(runner.askedFor("digest.choose")).toHaveLength(1);
     expect(await w.store.sessions.turns(orgId, id)).toEqual([]);
-    expect(await w.store.jobs.counts()).toMatchObject({ waiting: 0, dead: 0 });
+    expect(await w.store.jobs.counts(w.clock.now())).toMatchObject({ waiting: 0, dead: 0 });
     // The failure left nothing unread, so nothing of it is kept to be told of.
     expect((await sessionOf(orgId, id)).digestFailure).toBeNull();
 
@@ -108,7 +108,7 @@ describeUseCases("a model provider that fails", (w) => {
     await server.drain();
     expect(server.failures).toEqual([]);
     expect(await w.store.sessions.turns(orgId, id)).toEqual([]);
-    expect(await w.store.jobs.counts()).toMatchObject({ waiting: 0, dead: 0 });
+    expect(await w.store.jobs.counts(w.clock.now())).toMatchObject({ waiting: 0, dead: 0 });
     expect((await sessionOf(orgId, id)).digestFailure).toBeNull();
   });
 
@@ -133,12 +133,12 @@ describeUseCases("a model provider that fails", (w) => {
         expect.objectContaining({ waited: true, failure: refusal.message }),
       ]);
       expect(await w.store.sessions.turns(orgId, id)).toHaveLength(before);
-      expect(await w.store.jobs.counts()).toMatchObject({ waiting: 1, dead: 0 });
+      expect(await w.store.jobs.counts(w.clock.now())).toMatchObject({ waiting: 1, dead: 0 });
       outage = false;
       clock.advance(WAIT_MS);
       await server.drain();
       expect(await w.store.sessions.turns(orgId, id)).toEqual([]);
-      expect(await w.store.jobs.counts()).toMatchObject({ waiting: 0, dead: 0 });
+      expect(await w.store.jobs.counts(w.clock.now())).toMatchObject({ waiting: 0, dead: 0 });
     },
   );
 
@@ -152,11 +152,11 @@ describeUseCases("a model provider that fails", (w) => {
     await server.drain();
     // Eleven hours on, still waiting: its turns are held, and the first failure's time is kept.
     expect(await w.store.sessions.turns(orgId, id)).not.toEqual([]);
-    expect(await w.store.jobs.counts()).toMatchObject({ waiting: 1, dead: 0 });
+    expect(await w.store.jobs.counts(w.clock.now())).toMatchObject({ waiting: 1, dead: 0 });
     clock.advance(hour + WAIT_MS);
     await server.drain();
     expect(await w.store.sessions.turns(orgId, id)).toEqual([]);
-    expect(await w.store.jobs.counts()).toMatchObject({ waiting: 0, dead: 1 });
+    expect(await w.store.jobs.counts(w.clock.now())).toMatchObject({ waiting: 0, dead: 1 });
     expect(server.failures.map(String)).toEqual([expect.stringContaining("twelve hours")]);
   });
 });

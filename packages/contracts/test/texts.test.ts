@@ -2,6 +2,8 @@
  * The block and the two prompts, held to the text the recording runs measured, written out here
  * as literals: whatever the texts are assembled from, an agent reads these bytes.
  */
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { BLOCK_TEXT, FENCED_BLOCK, promptText, SERVER_NAME } from "../src/index.ts";
 
@@ -41,5 +43,22 @@ describe("the measured texts", () => {
       `${SETUP_HEAD} (~/.gemini/GEMINI.md)${SETUP_TAIL}${FENCED}${FOLLOW}`,
     );
     expect(promptText("setup", null)).toBe(`${SETUP_HEAD}${SETUP_TAIL}${FENCED}${FOLLOW}`);
+  });
+});
+
+describe("the group everyone", () => {
+  test("is named once, in contracts, and no source of another package quotes it", () => {
+    const sources = (dir: string): string[] =>
+      readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+        const path = join(dir, entry.name);
+        if (entry.isDirectory()) return entry.name === "migrations" ? [] : sources(path);
+        return /\.tsx?$/.test(entry.name) ? [path] : [];
+      });
+    const packages = join(import.meta.dirname, "../..");
+    const quoting = readdirSync(packages)
+      .filter((name) => name !== "contracts")
+      .flatMap((name) => sources(join(packages, name, "src")))
+      .filter((path) => /["']everyone["']/.test(readFileSync(path, "utf8")));
+    expect(quoting).toEqual([]);
   });
 });

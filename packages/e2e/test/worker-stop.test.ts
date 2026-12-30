@@ -32,7 +32,7 @@ describeUseCases("a worker that is stopped", (w) => {
       const stopping = worker.stop();
       embedding.end(new Error("cut short"));
       await Promise.all([pass, stopping]);
-      expect(await w.store.jobs.counts()).toMatchObject({ dead: 0 });
+      expect(await w.store.jobs.counts(w.clock.now())).toMatchObject({ dead: 0 });
     }
     w.clock.advance(1_000);
     const failing = held();
@@ -41,8 +41,8 @@ describeUseCases("a worker that is stopped", (w) => {
     await failing.started;
     failing.end(new Error("a real failure"));
     await pass;
-    expect(await w.store.jobs.counts()).toMatchObject({ dead: 0 });
-    expect((await w.store.jobs.counts()).waiting).toBeGreaterThan(0);
+    expect(await w.store.jobs.counts(w.clock.now())).toMatchObject({ dead: 0 });
+    expect((await w.store.jobs.counts(w.clock.now())).waiting).toBeGreaterThan(0);
 
     await worker.stop();
     expect(() => worker.start()).toThrow(/stopped/);

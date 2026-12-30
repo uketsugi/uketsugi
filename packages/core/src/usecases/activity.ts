@@ -11,11 +11,11 @@ import type {
   ActivitySession,
   NoteRemoved,
 } from "@uketsugi/contracts";
+import { DAY_MS } from "@uketsugi/contracts";
 import type { Caller, Session } from "../domain.ts";
 import { notFound } from "../failure.ts";
 import type { CorePorts } from "../ports.ts";
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 /** How many of the person's sessions "recent sessions" lists. */
 const RECENT_SESSIONS = 20;
 

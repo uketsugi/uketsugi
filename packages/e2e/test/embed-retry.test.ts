@@ -17,11 +17,11 @@ describeUseCases("a fact whose embedding failed", (w) => {
     });
     await w.runJobs(w.portsWith(broken));
     expect((await w.factOf(published.id)).embedded).toBe(false);
-    expect((await w.store.jobs.counts()).dead).toBeGreaterThan(0);
+    expect((await w.store.jobs.counts(w.clock.now())).dead).toBeGreaterThan(0);
 
     // The next start, with the model working: its first pass owes this fact a vector.
     await w.runJobs(w.portsWith(w.embedder));
     expect((await w.factOf(published.id)).embedded).toBe(true);
-    expect(await w.store.jobs.counts()).toMatchObject({ waiting: 0, dead: 0 });
+    expect(await w.store.jobs.counts(w.clock.now())).toMatchObject({ waiting: 0, dead: 0 });
   });
 });

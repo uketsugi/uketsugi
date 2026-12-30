@@ -10,7 +10,7 @@ import { invalidInput, MemoryMoved, ToolFailure, type FailureText } from "./fail
 import { sha256Hex } from "./hash.ts";
 import { chosenName, sameName, stillHere, UNNAMED } from "./identity.ts";
 import type { CorePorts } from "./ports.ts";
-import type { Joined, Joining } from "./store-port.ts";
+import type { JoinHooks, Joined } from "./joining.ts";
 import { chooseTreatment } from "./usecases/sharing.ts";
 
 type Ports = Pick<CorePorts, "store" | "clock" | "ids" | "embedder">;
@@ -44,27 +44,10 @@ const SAYS = {
 } as const;
 
 /**
- * Whether the person who made an invitation may still invite. An edition that can end that (the
- * operator cutting somebody off) says so here; a link of one who may not is a link that does not
- * work. Left out, everybody may.
+ * What an edition that charges for seats asks of a join, beside the hooks of `JoinHooks`
+ * (`Edition.joining`). Each is left out where the edition has nothing to say.
  */
-export type Holds = (
-  inviter: { orgId: string; principalId: string },
-  /** The store's own handle on the join's transaction, when it is asked inside one: read through it, and no other connection is taken. */
-  using?: unknown,
-) => Promise<boolean>;
-
-/**
- * What an edition that charges for seats asks of a join, beside who may invite (`Edition.joining`).
- * Each is left out where the edition has nothing to say.
- */
-export interface JoinTerms {
-  readonly holds?: Holds;
-  /**
-   * Whether the team has a seat for one more person, given how many are in it. Asked by the look,
-   * and by the press under the move's locks, in the join's transaction (`using`, as for `Holds`).
-   */
-  readonly seat?: (team: { orgId: string; people: number }, using?: unknown) => Promise<boolean>;
+export interface JoinTerms extends JoinHooks {
   /**
    * What an administrator who has just made a link is told at once about who can use it, where
    * nobody can yet (no seat, no plan that has any) and where to buy; null where somebody can.
@@ -72,11 +55,9 @@ export interface JoinTerms {
   readonly invited?: (team: { orgId: string; people: number }) => Promise<string | null>;
   /** What joining ends for the person, in a sentence they read before they press; null where it ends nothing. */
   readonly ends?: (person: { orgId: string; principalId: string }) => Promise<string | null>;
-  /** Writes down what joining ends, in the join's own transaction: the join stands or falls with it. */
-  readonly joined?: Joining["joined"];
 }
 
-async function linkOf(ports: Ports, tokenHash: string, holds?: Holds): Promise<Link> {
+async function linkOf(ports: Ports, tokenHash: string, holds?: JoinHooks["holds"]): Promise<Link> {
   const { directory } = ports.store;
   const gone: Link = { orgId: null, team: null, people: 0, state: "gone", expiresAt: null };
   const invitation = await directory.invitation(tokenHash);
@@ -274,9 +255,7 @@ export async function joinTeam(
       tokenHash,
       name,
       taken: (other) => sameName(other, name),
-      ...(terms.holds === undefined ? {} : { holds: terms.holds }),
-      ...(terms.seat === undefined ? {} : { seat: terms.seat }),
-      ...(terms.joined === undefined ? {} : { joined: terms.joined }),
+      ...terms,
       at: ports.clock.now(),
       everyoneId: ports.ids.uuid(),
       id: () => ports.ids.uuid(),

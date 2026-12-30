@@ -4,11 +4,11 @@
  * administrator has not put in the group does not see it either, which is easy to miss when
  * somebody has just joined by a link.
  */
-import type { GroupList } from "@uketsugi/contracts";
+import { EVERYONE, type GroupList } from "@uketsugi/contracts";
 
 /** Whether a person who is in the groups they are shown must name one to share with: any but `everyone` alone. */
 export const namesGroup = (mine: readonly string[]): boolean =>
-  mine.length > 1 || (mine.length === 1 && mine[0] !== "everyone");
+  mine.length > 1 || (mine.length === 1 && mine[0] !== EVERYONE);
 
 /** What the person should know about who sees the project shared with `group`; null when nothing is amiss. */
 export function audienceNote(
@@ -16,7 +16,7 @@ export function audienceNote(
   group: string | undefined,
 ): string | null {
   const found = list?.groups.find((one) => one.name === group);
-  if (list === undefined || found === undefined || group === "everyone") return null;
+  if (list === undefined || found === undefined || group === EVERYONE) return null;
   const inside = new Set(found.members.map((member) => member.id));
   if (inside.size === 1 && inside.has(list.you)) {
     return `You are the only person in ${group}, so nobody else sees this project. ${

@@ -14,7 +14,7 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "dup": "jscpd",
+    "dup": "scripts/dup.sh",
     "smoke": "vitest run -c deploy/vitest.config.js install",
     "advisories": "node scripts/advisories.ts",
     "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm advisories && pnpm test && pnpm dup",

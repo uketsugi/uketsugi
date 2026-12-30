@@ -2,6 +2,7 @@
  * Standing: how a relevant fact stands at the moment of the search, read from its store row, so a
  * confirmation or a flag takes effect at once. Then the final order and the result's confidence.
  */
+import { DAY_MS } from "@uketsugi/contracts";
 import type { CandidateRow } from "../search-port.ts";
 import {
   clearsKeywordFloor,
@@ -11,7 +12,6 @@ import {
   type SearchProfile,
 } from "./fusion.ts";
 
-const MS_PER_DAY = 86_400_000;
 /** Confidence reads the evidence of this many facts at the head of the order. */
 const CONFIDENCE_WINDOW = 3;
 
@@ -44,7 +44,7 @@ export function factStanding(
 ): Standing {
   const lowered = row.status === "unconfirmed" && row.author !== reader;
   const checked = Math.max(row.updatedAt.getTime(), row.confirmedAt?.getTime() ?? 0);
-  const ageDays = Math.max(0, now.getTime() - checked) / MS_PER_DAY;
+  const ageDays = Math.max(0, now.getTime() - checked) / DAY_MS;
   return {
     status: lowered ? profile.otherAuthorUnconfirmed : 1,
     flagged: row.flagged ? profile.flagged : 1,

@@ -8,8 +8,35 @@ export interface Left {
   readonly at: Date;
 }
 
+declare const open: unique symbol;
+
+/** The store's own handle on a join's transaction: only the store that gave it can read it. */
+export interface Transaction {
+  readonly [open]: true;
+}
+
+/**
+ * What an edition that charges for seats says to a join (`Edition.joining`), each left out where
+ * it has nothing to say. Asked by the look without a `using`, and by the press under the move's
+ * locks with the join's transaction: read through it, and no other connection is taken.
+ */
+export interface JoinHooks {
+  /** Whether the person who made an invitation may still invite: a link of one who may not does not work. */
+  readonly holds?: (
+    inviter: { orgId: string; principalId: string },
+    using?: Transaction,
+  ) => Promise<boolean>;
+  /** Whether the team has a seat for one more person, given how many are in it. */
+  readonly seat?: (
+    team: { orgId: string; people: number },
+    using?: Transaction,
+  ) => Promise<boolean>;
+  /** What the edition does of its own once the person is in, in the join's own transaction: the join stands or falls with it. */
+  readonly joined?: (change: Left, using: Transaction) => Promise<void>;
+}
+
 /** A person's joining the team an invitation is to (`DirectoryRepo.join`). */
-export interface Joining {
+export interface Joining extends JoinHooks {
   /** The organization the caller is in: their own, where they are alone. */
   readonly orgId: string;
   readonly principalId: string;
@@ -19,15 +46,6 @@ export interface Joining {
   readonly name: string;
   /** Whether another person of the team has the name the joiner gave. */
   readonly taken: (other: string) => boolean;
-  /** Whether the inviter counts, asked under the move's locks (`Edition.holds`). */
-  readonly holds?: (
-    inviter: { orgId: string; principalId: string },
-    using: unknown,
-  ) => Promise<boolean>;
-  /** Whether the team has a seat for one more person, given the people in it now; asked under the move's locks (`JoinTerms.seat`). */
-  readonly seat?: (team: { orgId: string; people: number }, using: unknown) => Promise<boolean>;
-  /** What the edition does of its own once the person is in, in the join's own transaction (`JoinTerms.joined`). */
-  readonly joined?: (change: Left, using: unknown) => Promise<void>;
   readonly at: Date;
   /** The id of the team's group `everyone`, if the join makes it. */
   readonly everyoneId: string;

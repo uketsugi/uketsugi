@@ -21,6 +21,25 @@ export const MOST_TURNS_KEPT = 100;
  */
 export const RUNNING_TURN_MS = 12 * 3_600_000;
 
+const HOURS_SAID = [
+  "one",
+  "two",
+  "three",
+  "four",
+  "five",
+  "six",
+  "seven",
+  "eight",
+  "nine",
+  "ten",
+  "eleven",
+  "twelve",
+];
+
+/** What is said when a reading has waited as long as `RUNNING_TURN_MS` on a provider that keeps failing. */
+export const givenUpSaid = (reason: string): string =>
+  `given up: the provider has failed for ${HOURS_SAID[RUNNING_TURN_MS / 3_600_000 - 1]} hours, and the session's text is dropped (${reason})`;
+
 /**
  * The most characters of a session's text one chore carries: about twelve thousand tokens. A
  * session that left more is read in several chores, and none of it is dropped.

@@ -129,8 +129,9 @@ async function writeNote(
   note: SessionNote,
   when: "quiet" | "now",
 ): Promise<Session> {
-  await ports.store.sessions.setNote(session.orgId, session.id, note);
+  // The folder is kept first: a failure between the two leaves no note whose folder is not kept.
   if (session.project !== null) await keepFolder(ports, caller, session.project);
+  await ports.store.sessions.setNote(session.orgId, session.id, note);
   await armDigest(ports, session, when);
   return { ...session, note };
 }

@@ -292,7 +292,7 @@ describeUseCases("the write use cases", (w) => {
     const worker = createWorker(portsWith(down), {
       onFailure: (job, _error, dead) => failures.push(job.kind === "embed" && dead),
     });
-    const before = await w.store.jobs.counts();
+    const before = await w.store.jobs.counts(w.clock.now());
     // The write could not embed the fact, so it left that to a job, beside the look for duplicates.
     await publish("The gateway times out after three seconds", "a.ts:1", callsOn(portsWith(down)));
     expect(await worker.drain()).toBe(2);
@@ -304,7 +304,7 @@ describeUseCases("the write use cases", (w) => {
       expect(await worker.drain()).toBe(1);
     }
     expect(failures).toEqual([false, false, false, false, true]);
-    expect((await w.store.jobs.counts()).dead).toBe(before.dead + 1);
+    expect((await w.store.jobs.counts(w.clock.now())).dead).toBe(before.dead + 1);
     clock.advance(3_600_000);
     expect(await worker.drain()).toBe(0);
 

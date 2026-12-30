@@ -21,6 +21,31 @@ export const DEFAULT_TASK_LEASE_MS = 15 * 60 * 1000;
 /** Where a task stands for someone who wants to work on it. `lapsed` is a claim whose lease ran out. */
 export type Standing = "open" | "handed_off" | "lapsed" | "claimed" | "done";
 
+const IS_UNFINISHED: Readonly<Record<TaskState, boolean>> = {
+  open: true,
+  claimed: true,
+  handed_off: true,
+  done: false,
+};
+
+/** The stored states of a task that is not done: a new state is placed here, or it does not compile. */
+export const UNFINISHED: readonly TaskState[] = (Object.keys(IS_UNFINISHED) as TaskState[]).filter(
+  (state) => IS_UNFINISHED[state],
+);
+
+const IS_CLAIMABLE: Readonly<Record<Standing, boolean>> = {
+  open: true,
+  handed_off: true,
+  lapsed: false,
+  claimed: false,
+  done: false,
+};
+
+/** Whether anyone may claim a task that stands so, with no lease to take: open, or handed over. A lapsed lease is claimed too, but its old holder's token still works. */
+export function isClaimable(standing: Standing): standing is "open" | "handed_off" {
+  return IS_CLAIMABLE[standing];
+}
+
 type Leased = Pick<Task, "state" | "lease">;
 
 /** A lease holds while the clock is before its end; at its end it has run out. */
@@ -55,7 +80,7 @@ export type ClaimDecision =
 export function decideClaim(task: Leased, ask: ClaimAsk, now: Date): ClaimDecision {
   const standing = leaseStanding(task, now);
   if (standing === "done") return { kind: "done" };
-  if (standing === "open" || standing === "handed_off") return { kind: "grant", from: standing };
+  if (isClaimable(standing)) return { kind: "grant", from: standing };
   if (holds(task, ask.tokenHash)) return { kind: "renew" };
   if (standing === "lapsed") return { kind: "grant", from: "lapsed" };
   const own = task.lease?.holder === ask.person;
@@ -88,7 +113,7 @@ function alreadyApplied(task: Leased, ask: UpdateAsk, last: LastNote): boolean {
   const sameNote = ask.note === null || last?.text === ask.note;
   if (ask.state === "done") return task.state === "done" && sameNote;
   if (ask.state !== "released") return false;
-  if (ask.note === null) return task.state === "open" || task.state === "handed_off";
+  if (ask.note === null) return isClaimable(task.state);
   return task.state === "handed_off" && last?.kind === "handoff" && sameNote;
 }
 
@@ -119,33 +144,4 @@ export function decideUpdate(
     return { kind: "apply", state: ask.note === null ? "open" : "handed_off" };
   }
   return { kind: "apply", state: "claimed" };
-}
-
-/** What a caller could pick up comes first: a handover, then a lapsed lease, then open work. */
-const PICK_UP_ORDER: Readonly<Record<Standing, number>> = {
-  handed_off: 0,
-  lapsed: 1,
-  open: 2,
-  claimed: 3,
-  done: 4,
-};
-
-type Ordered = Pick<Task, "id" | "state" | "lease" | "createdAt" | "updatedAt">;
-
-/**
- * Tasks in the order a caller could pick them up. Open work queues oldest first; within every
- * other standing the latest change comes first.
- */
-export function inPickUpOrder<T extends Ordered>(tasks: readonly T[], now: Date): T[] {
-  const ranked = tasks.map((task) => ({ task, standing: leaseStanding(task, now) }));
-  ranked.sort((a, b) => {
-    const byStanding = PICK_UP_ORDER[a.standing] - PICK_UP_ORDER[b.standing];
-    if (byStanding !== 0) return byStanding;
-    const byTime =
-      a.standing === "open"
-        ? a.task.createdAt.getTime() - b.task.createdAt.getTime()
-        : b.task.updatedAt.getTime() - a.task.updatedAt.getTime();
-    return byTime !== 0 ? byTime : a.task.id.localeCompare(b.task.id);
-  });
-  return ranked.map((entry) => entry.task);
 }
