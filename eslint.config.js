@@ -40,6 +40,28 @@ export default tseslint.config(
     rules: { "max-lines-per-function": "off" },
   },
   {
+    // `process.exit` ends the process with whatever a pipe has not yet taken of its output unsent (an export stopped at 64 KB): a command ends with `process.exitCode` and lets the output drain. A server that must stop at a signal says why it may.
+    files: ["packages/*/src/**"],
+    // The ones that stop on purpose, none with output to drain: a server stopped by a signal or a crash (`main.ts`, `serve.ts`, the live run's workspace) and a command that has printed one line of usage and must not go on (`set-plan.ts`).
+    ignores: [
+      "packages/cloud-server/src/main.ts",
+      "packages/cloud-server/src/set-plan.ts",
+      "packages/live-bench/src/live/workspace.ts",
+      "packages/cli/src/serve.ts",
+    ],
+    rules: {
+      "no-restricted-properties": [
+        "error",
+        {
+          object: "process",
+          property: "exit",
+          message:
+            "Set process.exitCode and let the output drain (a pipe is cut at 64 KB by exit).",
+        },
+      ],
+    },
+  },
+  {
     // Core reads the clock and random numbers only through its ports.
     files: ["packages/core/src/**"],
     rules: {
