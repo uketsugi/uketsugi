@@ -23,13 +23,28 @@ const asPerson = (cookie: string, csrf: string, body?: unknown): RequestInit => 
 });
 
 describe("the account's routes", () => {
+  test("an edition whose people can join a team says they can leave a group, and no other", async () => {
+    const hosted = await ownerServer(closing, TOKEN, {
+      joinLink: (code: string) => `https://example.test/join/${code}`,
+    });
+    const said = (await (await hosted.ask("/api/capabilities")).json()) as CapabilityDescriptor;
+    expect(said.data.leave_group).toBe(true);
+    const open = await opened(false);
+    const local = (await (await open.ask("/api/capabilities")).json()) as CapabilityDescriptor;
+    expect(local.data.leave_group).toBe(false);
+  });
+
   test("an edition that offers deletion says so, with its words on backups; the open one does not, and has no such route", async () => {
     const offered = await opened(true);
     const said = (await (await offered.ask("/api/capabilities")).json()) as CapabilityDescriptor;
-    expect(said.data).toEqual({ delete_account: true, backups: BACKUPS });
+    expect(said.data).toEqual({ delete_account: true, leave_group: false, backups: BACKUPS });
     const open = await opened(false);
     const local = (await (await open.ask("/api/capabilities")).json()) as CapabilityDescriptor;
-    expect(local.data).toEqual({ delete_account: false, backups: LOCAL_BACKUPS });
+    expect(local.data).toEqual({
+      delete_account: false,
+      leave_group: false,
+      backups: LOCAL_BACKUPS,
+    });
     const refused = await open.ask(
       "/api/account",
       asPerson(open.cookie, open.csrf, { confirm: DELETE_ACCOUNT_WORDS }),

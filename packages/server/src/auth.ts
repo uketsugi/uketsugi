@@ -295,10 +295,13 @@ export function createSignIn(
       return { code, expiresAt };
     },
     exchange(c) {
-      const key = digest(c.req.query("code") ?? "");
+      const code = c.req.query("code") ?? "";
+      c.header("Cache-Control", "no-store");
+      // No link's code: this is the address of signing in, not a link that was used. The page says how.
+      if (code === "") return c.redirect("/", 303);
+      const key = digest(code);
       const pending = codes.get(key);
       codes.delete(key);
-      c.header("Cache-Control", "no-store");
       if (pending === undefined || pending.expiresAt.getTime() <= nowMs()) {
         return c.text(staleCode, 401);
       }

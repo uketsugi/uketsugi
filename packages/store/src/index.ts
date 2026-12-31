@@ -5,7 +5,13 @@ export { openServerStore, serverStoreName, StoreUnavailableError } from "./serve
 export { StoreNewerError } from "./migrations.ts";
 export { StoreReleaseError } from "./release.ts";
 export { erasedSubject } from "./erase.ts";
-export { backupEmbeddedStore, restoreEmbeddedStore } from "./backup.ts";
+export {
+  appliedMigrations,
+  assertSnapshotReadable,
+  backupEmbeddedStore,
+  restoreEmbeddedStore,
+  SnapshotDamagedError,
+} from "./backup.ts";
 export {
   BACKUPS_DIR,
   ENGINE_DIR,

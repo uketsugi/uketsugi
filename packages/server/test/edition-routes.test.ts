@@ -251,6 +251,18 @@ describe("the words for a browser nobody signed in", () => {
     expect(session.body.error.next).toMatch(/dashboard key/);
   });
 
+  test("a sign-in address opened with no code leads to the page where one signs in, and is not told that a link was used", async () => {
+    for (const edition of [{}, { staleCode: "hosted: link used" }]) {
+      const { server } = await composed(edition, true);
+      for (const path of ["/sign-in", "/sign-in?code="]) {
+        const opened = await get(server, path);
+        expect(opened.status, path).toBe(303);
+        expect(opened.headers.get("location"), path).toBe("/");
+      }
+      expect((await get(server, "/sign-in?code=used")).status).toBe(401);
+    }
+  });
+
   test("are the edition's where it gives them, to the page and to a request nobody signed", async () => {
     const signedOut = () =>
       new ToolFailure("unauthorized", { what: "hosted: signed out", meaning: "m", next: "n" });

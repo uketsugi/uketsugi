@@ -50,7 +50,7 @@ export const capabilities: CapabilityDescriptor = {
   tools: [...TOOL_NAMES],
   prompts: ["setup", "activate"],
   degraded: ["no_model"],
-  data: { delete_account: false, backups: LOCAL_BACKUPS },
+  data: { delete_account: false, leave_group: false, backups: LOCAL_BACKUPS },
   // What the open edition's server says, as the pages show it: the words the server has.
   dashboard: OPEN_DASHBOARD_WORDS,
 };
@@ -67,7 +67,7 @@ export const hostedCapabilities: CapabilityDescriptor = {
   ...capabilities,
   edition: "hosted",
   dashboard: signInWords,
-  data: { delete_account: true, backups: "Backups are kept thirty days." },
+  data: { delete_account: true, leave_group: true, backups: "Backups are kept thirty days." },
 };
 
 /** What a server that needs no token from a harness on its own machine describes: the harness lines carry none. */

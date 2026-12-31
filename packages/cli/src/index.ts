@@ -16,7 +16,7 @@ import { progressLine, runVerb, type Io } from "./report.ts";
 import { serveVerb } from "./serve.ts";
 import { setupVerbs } from "./setup.ts";
 import { storeVerbs } from "./store-verbs.ts";
-import { upgradeVerbs } from "./upgrade.ts";
+import { upgradeVerbs } from "./rollback.ts";
 import { version } from "./version.ts";
 
 /** The terminal a person runs `ukt` in. Prompts and the spinner are drawn only when one is there. */

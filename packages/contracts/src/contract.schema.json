@@ -1267,6 +1267,10 @@
                 "type": "boolean",
                 "description": "Whether a person can delete their own account here (`DELETE /api/account`)."
               },
+              "leave_group": {
+                "type": "boolean",
+                "description": "Whether a person can leave a group here (`POST /api/team/leave`), which the groups line of what is kept says."
+              },
               "backups": {
                 "type": "string",
                 "description": "What this edition says of its backups, and what a deletion does not reach in them."
@@ -1285,7 +1289,7 @@
                 }
               }
             },
-            "required": ["delete_account", "backups"],
+            "required": ["delete_account", "leave_group", "backups"],
             "additionalProperties": false
           }
         },

@@ -9,7 +9,6 @@
  * to fetch it from. `ukt rollback` undoes an upgrade that went well: the release before, and the
  * copy of the store the migration made before it changed anything.
  */
-import { minute } from "@uketsugi/contracts";
 import { spawn } from "node:child_process";
 import {
   mkdtemp,
@@ -23,32 +22,23 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { isUpgradeSnapshot, restoreEmbeddedStore } from "@uketsugi/store";
-import { Option } from "commander";
+import { isUpgradeSnapshot } from "@uketsugi/store";
 import {
   readUpgrade,
   removeStartFailure,
-  removeUpgrade,
   resolveHome,
   writeUpgrade,
   type Home,
   type UpgradeRecord,
 } from "./home.ts";
-import {
-  embeddedHostOf,
-  POSTGRES_AFTER_UPGRADE,
-  postgresBeforeUpgrade,
-  postgresNameOf,
-} from "./host-store.ts";
-import { isDir, releasesAt } from "./release-folders.ts";
+import { POSTGRES_AFTER_UPGRADE, postgresBeforeUpgrade, postgresNameOf } from "./host-store.ts";
+import { releasesAt } from "./release-folders.ts";
 import { putAgain, answeredLines } from "./upgrade-lines.ts";
 import { version } from "./version.ts";
-import type { Program } from "./program.ts";
-import { CliFailure, confirmPlan, size, type Io, type Report } from "./report.ts";
+import { CliFailure, type Io, type Report } from "./report.ts";
 import {
   linesOf,
   managerOf,
-  pauseFor,
   runsLauncher,
   servedDataDir,
   serviceState,
@@ -56,10 +46,9 @@ import {
   start,
   commandFor,
 } from "./service.ts";
-import { snapshotTo, stamp } from "./store-verbs.ts";
 
 /** The install this `ukt` belongs to: the folder its launcher is in the `bin` of. */
-function installOf(env: NodeJS.ProcessEnv, verb: string): string {
+export function installOf(env: NodeJS.ProcessEnv, verb: string): string {
   const launcher = env["UKT_LAUNCHER"];
   if (launcher === undefined || launcher === "")
     throw new CliFailure({
@@ -85,7 +74,7 @@ export async function swap(lib: string, previous: string): Promise<void> {
 }
 
 /** The newest snapshot of a migration made since `since`: the copy of the store from before the upgrade changed it. */
-async function snapshotMadeSince(home: Home, since: Date): Promise<string | null> {
+export async function snapshotMadeSince(home: Home, since: Date): Promise<string | null> {
   const names = (await readdir(home.backupsDir).catch(() => [])).filter(isUpgradeSnapshot);
   const made = await Promise.all(
     names.map(async (name) => ({
@@ -104,6 +93,18 @@ async function snapshotMadeSince(home: Home, since: Date): Promise<string | null
  */
 export async function snapshotOf(home: Home, record: UpgradeRecord): Promise<string | null> {
   return record.snapshot ?? snapshotMadeSince(home, new Date(record.at));
+}
+
+/**
+ * The data folder an upgrade or a rollback is about, found one way for both: the one named
+ * (`--data-dir`, `UKT_DATA_DIR`), else the one the person's service serves, else the usual one.
+ */
+export function meantHome(
+  named: string | undefined,
+  state: ServiceState,
+  env: NodeJS.ProcessEnv,
+): Home {
+  return resolveHome(named ?? servedDataDir(state) ?? undefined, env);
 }
 
 export interface UpgradeOptions {
@@ -142,7 +143,8 @@ export async function settle(
   given: string,
 ): Promise<Report> {
   const ctx = await settlingOf(io, options, env, given);
-  const { lib, state, home, at, to, from, had, kept, record, before, standing, postgres } = ctx;
+  const { lib, state, home, at, to, from, had, kept, record, before, standing, postgres, served } =
+    ctx;
   if (ctx.left !== null) {
     if (standing === null) await writeUpgrade(home, record);
     return {
@@ -154,22 +156,56 @@ export async function settle(
       ],
     };
   }
-  const failed = await start(io, env, home, "restart");
+  const failed = await start(io, env, served ?? home, "restart");
   if (failed === null) {
     // A PostgreSQL database is migrated with no copy, so no copy found is no proof that nothing was migrated.
     const made = postgres === null ? await snapshotMadeSince(home, at) : null;
     const snapshot = made ?? record.snapshot;
-    if (standing === null || made !== null) await writeUpgrade(home, { ...record, snapshot });
+    const written = { ...record, snapshot };
+    if (standing === null || made !== null) await writeUpgrade(home, written);
+    // The restart moved the folder the service serves to the new release: its way back is as well written there.
+    if (served !== null) await writeUpgrade(served, written);
     const said = { again: had === to, migrated: made !== null, postgres: postgres !== null };
     return {
       data: { from, to, restarted: true, snapshot },
-      lines: answeredLines({ ...said, from, to, service: state.via.name, snapshot }),
+      lines: [
+        ...answeredLines({ ...said, from, to, service: state.via.name, snapshot }),
+        ...(served === null ? [] : [servesAnother(state.via.name, served, home)]),
+      ],
     };
   }
-  const failure = await putBack({ io, env, home, lib, kept, from: had, to, why: failed, at });
+  const failure = await putBack({
+    io,
+    env,
+    home: served ?? home,
+    lib,
+    kept,
+    from: had,
+    to,
+    why: failed,
+    at,
+  });
   // The release put back is the one that was replaced; the way back to the earlier one is as it was.
   if (before !== null) await writeUpgrade(home, before);
   throw failure;
+}
+
+/** The folder this install's service serves where it is not the one the upgrade is about: a folder was named and the service serves another. */
+export function otherFolderServed(
+  state: ServiceState,
+  home: Home,
+  launcher: string,
+  env: NodeJS.ProcessEnv,
+): Home | null {
+  const served = servedDataDir(state);
+  if (served === null || !runsLauncher(state, launcher)) return null;
+  const there = resolveHome(served, env);
+  return there.dataDir === home.dataDir ? null : there;
+}
+
+/** Said where the restart moved a folder other than the one the upgrade was named for. */
+function servesAnother(service: string, served: Home, named: Home): string {
+  return `Your service (${service}) serves ${served.dataDir}, not ${named.dataDir}, which you named: restarting it moved ${served.dataDir} to the new release, and the way back for it is \`ukt rollback --data-dir ${served.dataDir}\`. The record of this upgrade is kept in both folders; the store of ${named.dataDir} is migrated when a server is next started on it, and its way back is \`ukt rollback --data-dir ${named.dataDir}\`.`;
 }
 
 /** What a settling is about: the releases, the service, the data directory, and the record it would write. */
@@ -177,7 +213,7 @@ async function settlingOf(io: Io, options: UpgradeOptions, env: NodeJS.ProcessEn
   const lib = await realpath(given);
   const { away, to, from, recorded, had } = await releasesAt(lib, env);
   const state = await serviceState(io, env);
-  const home = resolveHome(servedDataDir(state) ?? options.dataDir, env);
+  const home = meantHome(options.dataDir, state, env);
   const at = new Date();
   const before = away === null ? null : await readUpgrade(home);
   // An update that left its record as it was is not rewritten: its time and its copy stay.
@@ -202,6 +238,7 @@ async function settlingOf(io: Io, options: UpgradeOptions, env: NodeJS.ProcessEn
     before,
     standing,
     left: notRestarted(state, home, join(lib, "bin", "ukt")),
+    served: otherFolderServed(state, home, join(lib, "bin", "ukt"), env),
     postgres: await postgresNameOf(home),
   };
 }
@@ -291,7 +328,7 @@ export async function upgrade(
     });
   const url = `${served}/install.sh`;
   const state = await serviceState(io, env);
-  const postgres = await postgresNameOf(resolveHome(servedDataDir(state) ?? options.dataDir, env));
+  const postgres = await postgresNameOf(meantHome(options.dataDir, state, env));
   for (const line of planOf(lib, url, options.tarball, managerOf(io).name, postgres)) io.out(line);
   const script = await fetchText(url).catch((error: unknown) => {
     throw new CliFailure({
@@ -312,7 +349,14 @@ export async function upgrade(
       const child = spawn("sh", [file, ...args], {
         stdio: "inherit",
         // The script says the same of a PostgreSQL store when it is not told that this has.
-        env: { ...env, UKT_LIB_DIR: lib, ...(postgres === null ? {} : { UKT_STORE_TOLD: "1" }) },
+        // The folder goes to the script, which runs the settling in it: the record, the copy of the
+        // store and the last failed start are this folder's, which `ukt rollback` then looks in.
+        env: {
+          ...env,
+          UKT_LIB_DIR: lib,
+          ...(options.dataDir === undefined ? {} : { UKT_DATA_DIR: resolve(options.dataDir) }),
+          ...(postgres === null ? {} : { UKT_STORE_TOLD: "1" }),
+        },
       });
       child.on("close", (status) => done(status ?? 1));
       child.on("error", () => done(1));
@@ -328,101 +372,4 @@ export async function upgrade(
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
-}
-
-export interface RollbackOptions {
-  readonly dataDir?: string;
-  readonly yes?: boolean;
-  readonly json?: boolean;
-}
-
-/** `ukt rollback`: the release before the last upgrade and, where it migrated the store, the store as it was before. */
-export async function rollback(
-  io: Io,
-  options: RollbackOptions,
-  env: NodeJS.ProcessEnv,
-): Promise<Report> {
-  const lib = installOf(env, "rollback");
-  const { home } = await embeddedHostOf(options, env, "rollback");
-  const [previous, record] = [`${lib}.previous`, await readUpgrade(home)];
-  if (!(await isDir(previous)) || record === null || record.previous === null)
-    throw new CliFailure({
-      what: "There is no upgrade to go back from.",
-      meaning: `${previous} is not there, or the last upgrade did not leave a release behind. Nothing was changed.`,
-      next: "To return to an earlier release, install it again with the install script; `ukt restore` puts back a snapshot.",
-    });
-  // A server started by hand migrates at its first start after the upgrade, which `settle` did not see.
-  const snapshot = await snapshotOf(home, record);
-  const found = snapshot === null ? null : await stat(snapshot).catch(() => null);
-  if (snapshot !== null && found === null)
-    throw new CliFailure({
-      what: `The copy of the store from before the upgrade, ${snapshot}, is gone.`,
-      meaning: `Going back would leave ${record.from} on a store it may not read. Nothing was changed.`,
-      next: "Put the file back, or restore another snapshot with `ukt restore <file>` and install the release you want.",
-    });
-  const pause = await pauseFor(io, env, home, "rollback");
-  const kept = join(home.backupsDir, `before-rollback-${stamp(new Date())}.tgz`);
-  await confirmPlan(
-    io,
-    [
-      `This puts back ${record.from}, the release before the upgrade to ${record.to} on ${record.at}.`,
-      ...(snapshot === null || found === null
-        ? ["The upgrade did not migrate the store, so the store is not touched."]
-        : [
-            `The store goes back to ${snapshot} (${size(found.size)}, made ${minute(found.mtime)}, before the migration).`,
-            `Everything stored after that is lost from the store, and kept in ${kept}.`,
-            "People, their tokens and their choices go back to what they were then.",
-          ]),
-      ...(pause === null ? [] : [pause.line]),
-    ],
-    options,
-  );
-  const work = async (): Promise<void> => {
-    if (snapshot !== null) {
-      await snapshotTo(home, kept);
-      await restoreEmbeddedStore({
-        dataDir: home.dataDir,
-        file: snapshot,
-        keepSchema: true,
-      });
-    }
-    await swap(lib, previous);
-    await removeUpgrade(home);
-  };
-  await (pause === null ? work() : pause.around(work));
-  return {
-    data: {
-      from: record.to,
-      to: record.from,
-      snapshot,
-      kept: snapshot === null ? null : kept,
-    },
-    lines: [
-      `Back on ${record.from}.${snapshot === null ? "" : ` The store is as ${snapshot} had it; the store as it was is kept at ${kept}.`}`,
-      pause === null
-        ? "Start the server again with: ukt serve"
-        : "The service is running again, on that release.",
-    ],
-  };
-}
-
-/** Adds `upgrade` and `rollback` to the program. */
-export function upgradeVerbs({ io, env, verb, run }: Program): void {
-  verb("upgrade", "fetch the newest release and put it in place, with a way back")
-    .option(
-      "--from <address>",
-      "where the release is served, when it is not where this one was built to look",
-    )
-    .option(
-      "--tarball <file or URL>",
-      "install this release file instead of the one the script names; its SHA-256 is its .sha256 file beside it, or --sha256",
-    )
-    .option("--sha256 <hex>", "the SHA-256 the release file must have")
-    .addOption(new Option("--settle <folder>").hideHelp())
-    .action((options: UpgradeOptions) => run("upgrade", options, () => upgrade(io, options, env)));
-  verb("rollback", "go back to the release before the last upgrade, and the store it had")
-    .option("--yes", "do not ask before going back")
-    .action((options: RollbackOptions) =>
-      run("rollback", options, () => rollback(io, options, env)),
-    );
 }

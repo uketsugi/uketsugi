@@ -24,7 +24,7 @@ import {
 import { JOB_KINDS, type App, type AppPorts } from "@uketsugi/core";
 import type { Edition } from "./compose.ts";
 import { OPEN_DASHBOARD_WORDS, wordsOf } from "./dashboard-words.ts";
-import { embeddingState } from "./embedding.ts";
+import { degradedBy } from "./degraded.ts";
 import { CLAUDE_CODE_TELLING, type Telling } from "./telling.ts";
 
 /** Claude Code, as its MCP client names itself: the harness whose hooks the server answers. */
@@ -414,24 +414,18 @@ export function instructionFileOf(clientName: string): string | null {
   return harness?.instructionFile ?? null;
 }
 
-/**
- * What an embedding model's state leaves incomplete: `no_model`, `embedder_unavailable` (it did not
- * load), `embedder_loading`, and `embedder_not_the_stores`: the store's vectors were made by
- * another model (a server of another model took it later), so this server's vector search is off.
- */
-async function degradedBy(ports: Pick<AppPorts, "embedder" | "store">): Promise<string[]> {
-  const state = embeddingState(ports.embedder);
-  const left = { none: "no_model", failed: "embedder_unavailable", loading: "embedder_loading" };
-  if (state !== "loaded") return [left[state]];
-  const recorded = await ports.store.jobs.embeddingModel();
-  return recorded !== null && recorded !== ports.embedder?.model ? ["embedder_not_the_stores"] : [];
-}
-
 /** The descriptor of this server as it is composed now, for the edition of that name. */
 export async function capabilityDescriptor(
   edition: Pick<
     Edition,
-    "name" | "contact" | "loginPath" | "dashboard" | "personalData" | "billing" | "usage"
+    | "name"
+    | "contact"
+    | "loginPath"
+    | "dashboard"
+    | "personalData"
+    | "billing"
+    | "usage"
+    | "joinLink"
   >,
   app: App,
   ports: Pick<AppPorts, "embedder" | "runner" | "store">,
@@ -461,6 +455,7 @@ export async function capabilityDescriptor(
     ...(edition.contact === undefined ? {} : { contact: edition.contact }),
     data: {
       delete_account: edition.personalData !== undefined,
+      leave_group: edition.joinLink !== undefined,
       backups: edition.personalData?.backups ?? LOCAL_BACKUPS,
       ...(edition.personalData?.kept === undefined
         ? {}

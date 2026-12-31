@@ -13,14 +13,12 @@ import {
 } from "../src/home.ts";
 import { storeFailure } from "../src/host-store.ts";
 import type { Report } from "../src/report.ts";
-import { servingNow } from "../src/server-client.ts";
-import { setup } from "../src/setup.ts";
 import { backup, restore } from "../src/store-verbs.ts";
-import { rollback, upgrade } from "../src/upgrade.ts";
+import { rollback } from "../src/rollback.ts";
+import { upgrade } from "../src/upgrade.ts";
 import { restoreEmbeddedStore, StoreNewerError, StoreUnavailableError } from "@uketsugi/store";
 import type * as Store from "@uketsugi/store";
-import { HANG_GUARD_MS } from "@uketsugi/testkit";
-import { account } from "./machine.ts";
+import { installed, planned, release } from "./installed.ts";
 import { tempDir } from "./support.ts";
 
 // The real restore, watched: what `rollback` asks of it is what a test of the store cannot see.
@@ -31,31 +29,6 @@ vi.mock("@uketsugi/store", async (original) => {
 
 const findingsOf = (report: Report, check: string): Finding[] =>
   (report.data["findings"] as Finding[]).filter((finding) => finding.check === check);
-
-/** A folder shaped like an installed release, whose `VERSION` says what it is. */
-async function release(dir: string, version: string): Promise<void> {
-  await mkdir(join(dir, "bin"), { recursive: true });
-  await writeFile(join(dir, "VERSION"), `uketsugi ${version}\nnode v24\n`);
-  await writeFile(join(dir, "bin", "ukt"), "#!/bin/sh\n");
-}
-
-/** An account whose service has been set up from the release at `lib`, with the release before it kept beside. */
-async function installed(real = true) {
-  const made = await account({ manager: true, linger: "no", real });
-  const base = await tempDir();
-  const lib = join(base, "uketsugi");
-  await release(lib, "0.3.0+abc1234");
-  await release(`${lib}.previous`, "0.2.0");
-  const env = { ...made.env, UKT_LAUNCHER: join(lib, "bin", "ukt") };
-  await setup(made.io(), { ...made.options, yes: true }, env);
-  expect(made.machine.running).toBe(true);
-  // A server of this test's own process answers late while it is busy.
-  await vi.waitFor(
-    async () => expect(await servingNow(resolveHome(made.dataDir, env))).not.toBeNull(),
-    { timeout: HANG_GUARD_MS },
-  );
-  return { ...made, lib, env };
-}
 
 describe("settling an upgrade that has swapped the release", () => {
   test("restarts the service, waits for its server and records what it did", async () => {
@@ -307,6 +280,25 @@ describe("an upgrade of a host whose store is a PostgreSQL database", () => {
   });
 });
 
+describe("an upgrade of a data folder of one's own", () => {
+  test("hands the install script that folder, so that the record the script's settling writes is the one rollback looks for", async () => {
+    const { dataDir, env, io } = await installed();
+    const told = join(await tempDir(), "told");
+    // The script's whole work here: to say what folder the `ukt` it runs would settle for.
+    const script = `printf '%s' "$UKT_DATA_DIR" > ${told}\n`;
+    const served = createServer((_request, response) => response.end(script)).listen(
+      0,
+      "127.0.0.1",
+    );
+    await once(served, "listening");
+    const from = `http://127.0.0.1:${(served.address() as { port: number }).port}`;
+
+    await upgrade(io(), { dataDir, from }, env).finally(() => served.close());
+
+    expect(await readFile(told, "utf8")).toBe(resolveHome(dataDir, env).dataDir);
+  });
+});
+
 describe("going back after an upgrade", () => {
   test("finds the copy of the store that a server started by hand made when it first started on the new release", async () => {
     const { lib, dataDir, env, io } = await installed();
@@ -319,12 +311,11 @@ describe("going back after an upgrade", () => {
     const copy = join(home.backupsDir, "before-0003_digest_failure.tgz");
     await copyFile(made, copy);
 
-    const asked = io({ interactive: true, answer: false });
-    await rollback(asked, { dataDir }, env).catch(() => undefined);
+    const said = await planned(io, dataDir, env);
 
-    expect(asked.errLines.join("\n")).toContain(`The store goes back to ${copy} (`);
+    expect(said).toContain(`The store goes back to ${copy} (`);
     // The copy's instant is written as every instant is, not as an ISO string with seconds.
-    expect(asked.errLines.join("\n")).toMatch(/, made \d{4}-\d\d-\d\dT\d\d:\d\dZ,/);
+    expect(said).toMatch(/, made \d{4}-\d\d-\d\dT\d\d:\d\dZ,/);
     const doctored = await doctor(io(), { dataDir }, env);
     expect(findingsOf(doctored, "upgrade")[0]?.detail).toContain(
       `the store from before it: ${copy}`,
@@ -407,6 +398,7 @@ describe("going back after an upgrade", () => {
     expect(asked.errLines.join("\n")).toContain(
       "Everything stored after that is lost from the store",
     );
+    expect(asked.errLines.join("\n")).toContain("on 2026-11-26T10:00Z.");
     expect(await readFile(join(lib, "VERSION"), "utf8")).toContain("uketsugi 0.3.0");
 
     await writeFile(home.upgradeFile, "{}");

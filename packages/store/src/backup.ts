@@ -3,9 +3,12 @@
  * tarball of the engine's directory, vectors included, so a restore rebuilds nothing. A server
  * deployment uses PostgreSQL's own tools instead.
  */
-import { existsSync } from "node:fs";
+import { createReadStream, existsSync } from "node:fs";
 import { open, readFile, rename, rm } from "node:fs/promises";
 import { join } from "node:path";
+import { Writable } from "node:stream";
+import { pipeline } from "node:stream/promises";
+import { createGunzip } from "node:zlib";
 import {
   ENGINE_DIR,
   INCOMING_DIR,
@@ -15,7 +18,7 @@ import {
   writeSnapshot,
 } from "./data-dir.ts";
 import { startEngine, type EmbeddedStore } from "./embedded.ts";
-import { migrate } from "./migrations.ts";
+import { migrate, migrationState } from "./migrations.ts";
 
 /**
  * Writes a snapshot of a running store to `file` and returns its size in bytes. The store keeps
@@ -39,6 +42,29 @@ export interface RestoreOptions {
   readonly keepSchema?: boolean;
 }
 
+/** A snapshot that cannot be read whole: it is cut short or damaged. */
+export class SnapshotDamagedError extends Error {
+  constructor(file: string, cause: unknown) {
+    super(
+      `The snapshot ${file} is damaged (it cannot be read whole) and could not be restored. The store is unchanged.`,
+      {
+        cause,
+      },
+    );
+    this.name = "SnapshotDamagedError";
+  }
+}
+
+/** Reads a snapshot through to its end, so that one that is cut short is found before any store is touched. */
+export async function assertSnapshotReadable(file: string): Promise<void> {
+  const discard = new Writable({ write: (_chunk, _encoding, done) => done() });
+  await pipeline(createReadStream(file), createGunzip(), discard).catch((error: unknown) => {
+    throw error instanceof Error && "code" in error && error.code === "ENOENT"
+      ? error
+      : new SnapshotDamagedError(file, error);
+  });
+}
+
 /** Syncs a directory, so that a rename inside it survives a power cut. Not every platform can. */
 async function syncDirectory(directory: string): Promise<void> {
   const handle = await open(directory, "r");
@@ -54,6 +80,7 @@ async function syncDirectory(directory: string): Promise<void> {
  */
 export async function restoreEmbeddedStore(options: RestoreOptions): Promise<void> {
   const { dataDir } = options;
+  await assertSnapshotReadable(options.file);
   const release = await lockDataDir(dataDir);
   try {
     await settleRestore(dataDir);
@@ -77,6 +104,25 @@ export async function restoreEmbeddedStore(options: RestoreOptions): Promise<voi
     await rename(incoming, engineDir);
     await syncDirectory(dataDir);
     await rm(outgoing, { recursive: true, force: true });
+  } finally {
+    await release();
+  }
+}
+
+/**
+ * The migrations the store in a data directory has applied, read without changing it, or null where
+ * the directory holds no store. It takes the directory's lock, so it refuses while a server runs on it.
+ */
+export async function appliedMigrations(dataDir: string): Promise<string[] | null> {
+  if (!existsSync(join(dataDir, ENGINE_DIR))) return null;
+  const release = await lockDataDir(dataDir);
+  try {
+    const engine = await startEngine(join(dataDir, ENGINE_DIR));
+    try {
+      return (await migrationState(engine.db)).applied;
+    } finally {
+      await engine.close();
+    }
   } finally {
     await release();
   }

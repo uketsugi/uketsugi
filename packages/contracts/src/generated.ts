@@ -1301,6 +1301,10 @@ export interface CapabilityDescriptor {
      */
     delete_account: boolean;
     /**
+     * Whether a person can leave a group here (`POST /api/team/leave`), which the groups line of what is kept says.
+     */
+    leave_group: boolean;
+    /**
      * What this edition says of its backups, and what a deletion does not reach in them.
      */
     backups: string;

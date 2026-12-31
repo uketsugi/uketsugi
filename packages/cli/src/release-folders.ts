@@ -1,5 +1,5 @@
 /** The release folders an install holds: the one in place, the one before it, and the one a settling is told about. */
-import { readFile, stat } from "node:fs/promises";
+import { readdir, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 
 /** The first line of a release folder's `VERSION` file, as `ukt --version` says it; "unknown" where there is none. */
@@ -34,4 +34,32 @@ export async function releasesAt(lib: string, env: NodeJS.ProcessEnv) {
     recorded: (await isDir(previous)) ? previous : null,
     had: away === null ? from : await versionIn(away),
   };
+}
+
+/** The number a migration's name starts with: `0011_deferrable_keys` is 11. */
+export const migrationNumber = (name: string): number => Number.parseInt(name.slice(0, 4), 10);
+
+/**
+ * The newest migration a release in `dir` can read: the highest number among the migrations its
+ * store package carries; null where its files do not show it.
+ */
+export async function newestMigrationOf(dir: string): Promise<number | null> {
+  const packages = join(dir, "app", "node_modules", ".pnpm");
+  const store = (await readdir(packages).catch(() => [])).find((name) =>
+    name.startsWith("@uketsugi+store@"),
+  );
+  if (store === undefined) return null;
+  const migrations = join(
+    packages,
+    store,
+    "node_modules",
+    "@uketsugi",
+    "store",
+    "dist",
+    "migrations",
+  );
+  const numbers = (await readdir(migrations).catch(() => []))
+    .filter((name) => /^\d{4}_/.test(name) && name.endsWith(".js"))
+    .map(migrationNumber);
+  return numbers.length === 0 ? null : Math.max(...numbers);
 }

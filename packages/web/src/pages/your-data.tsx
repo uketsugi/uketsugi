@@ -7,7 +7,7 @@ import {
   AFTER_DELETION,
   DELETE_ACCOUNT_WORDS,
   harnessesSignIn,
-  RETENTION,
+  retentionFor,
   type AccountContents,
   type BillingPage,
   type CapabilityDescriptor,
@@ -92,7 +92,7 @@ function Retention({ data }: { data: CapabilityDescriptor["data"] }) {
       <div className="space-y-3 p-4">
         <h2 className="font-semibold">How long it is kept</h2>
         <dl className="space-y-2">
-          {[...RETENTION, ...(data.also_kept ?? [])].map((row) => (
+          {[...retentionFor(data.leave_group), ...(data.also_kept ?? [])].map((row) => (
             <div key={row.what}>
               <dt className="font-medium">{row.what}</dt>
               <dd className="text-ink-muted">{row.kept}</dd>

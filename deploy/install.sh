@@ -139,6 +139,18 @@ settle() {
   UKT_REPLACED=${2:-} "$settler" upgrade --settle "$lib"
 }
 
+# Whether the first release is older than the second ("yes", or nothing): by the three numbers before any `+build` or `-pre`.
+older() {
+  awk -v a="$1" -v b="$2" 'BEGIN {
+    sub(/[+-].*/, "", a); sub(/[+-].*/, "", b)
+    split(a, x, "."); split(b, y, ".")
+    for (i = 1; i <= 3; i++) {
+      if (x[i] + 0 < y[i] + 0) { print "yes"; exit }
+      if (x[i] + 0 > y[i] + 0) exit
+    }
+  }'
+}
+
 # Everything below runs from one function, called on the script's last line: a download of this
 # script that was cut short defines half a function and runs nothing.
 main() {
@@ -258,7 +270,14 @@ if [ -e "$lib" ]; then
   # which the script clears, and is what a new server that does not answer is replaced by.
   held=$(sed -n '1s/^uketsugi //p' "$lib.previous/VERSION" 2>/dev/null || true)
   if [ -n "$was" ] && [ "$was" = "$(printf '%s' "$version" | sed 's/^uketsugi //')" ] && [ -n "$held" ] && [ "$held" != "$was" ]; then keep=yes; fi
-  printf 'Upgrading uketsugi %s to %s in %s.\n' "${was:-(unknown version)}" "$version" "$lib"
+  now=$(printf '%s' "$version" | sed 's/^uketsugi //')
+  if [ -n "$was" ] && [ "$(older "$now" "$was")" = yes ]; then
+    # Nothing is asked: the person ran this knowing which release it is, and is told what it means for the store.
+    printf 'Putting uketsugi %s in place of %s, which is newer, in %s.\n' "$now" "$was" "$lib"
+    printf 'A newer release may have changed your store in a way this older one cannot read. If your server does not start on it: where the newer release migrated a store kept in your data directory, it made a copy first, in the backups folder there, and `ukt restore <file>` puts it back (none is made where nothing was migrated, and none of a PostgreSQL database, which only your own pg_dump covers); or install the newer release again.\n'
+  else
+    printf 'Upgrading uketsugi %s to %s in %s.\n' "${was:-(unknown version)}" "$version" "$lib"
+  fi
   if [ "$keep" = yes ]; then
     printf 'This release is the one you have, so %s, the release before it, stays at %s.previous, which is where `ukt rollback` goes. If your service (%s) is this install'"'"'s and running, it is restarted on the new release, and\n' "$held" "$lib" "$service"
   else

@@ -67,6 +67,22 @@ export const RETENTION = [
   },
 ] as const;
 
+/**
+ * What a server where nobody can leave a group or delete their account says of the groups line:
+ * what does end the keeping there. The hosted edition, where people can leave, says `RETENTION`'s.
+ */
+const GROUPS_WITHOUT_LEAVING =
+  "Kept until a group's administrator takes you out of it, or whoever runs the server removes you. Who was added to a group, by whom and when, is kept with it.";
+
+/** The lines of `RETENTION` as a server says them, by whether a person can leave a group there. */
+export function retentionFor(canLeave: boolean): readonly { what: string; kept: string }[] {
+  return canLeave
+    ? RETENTION
+    : RETENTION.map((row) =>
+        row.what === "Groups and who is in them" ? { ...row, kept: GROUPS_WITHOUT_LEAVING } : row,
+      );
+}
+
 /** What deleting an account leaves, and what a person is told before it is done. */
 export const AFTER_DELETION = [
   "Deleting your account deletes every fact, task, note and session you wrote, in every project and in every group you shared it with, wherever it now is, a group you have since left included: the people in those groups stop reading it. Facts of other people that cited yours are marked as having a source that changed.",

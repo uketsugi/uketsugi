@@ -2,7 +2,7 @@
 import {
   AFTER_DELETION,
   API_CSRF_HEADER,
-  RETENTION,
+  retentionFor,
   type AccountContents,
   type AccountDeleted,
 } from "@uketsugi/contracts";
@@ -37,7 +37,12 @@ describe("Your data", () => {
   it("says how long each kind of record is kept, and offers the two downloads, on the open edition, which has no deletion", async () => {
     open("/your-data");
     expect(await screen.findByRole("heading", { name: "How long it is kept" })).toBeTruthy();
-    for (const row of RETENTION) expect(screen.getByText(row.kept)).toBeTruthy();
+    for (const row of retentionFor(false)) expect(screen.getByText(row.kept)).toBeTruthy();
+    // Nobody can leave a group here: the page says what ends the keeping, not a leaving.
+    expect(screen.queryByText(/you leave the group/)).toBeNull();
+    expect(
+      screen.getByText(/takes you out of it, or whoever runs the server removes you/),
+    ).toBeTruthy();
     expect(screen.getByText(/A backup is a file you make with `ukt backup`/)).toBeTruthy();
     const json = screen.getByRole("link", { name: "Download as JSON" });
     expect(json.getAttribute("href")).toBe("/api/export/mine");
@@ -50,6 +55,33 @@ describe("Your data", () => {
     const none = within(screen.getByRole("region", { name: "Having it deleted" }));
     expect(none.getByText(/This server has no account to delete\./)).toBeTruthy();
     expect(await violations()).toEqual([]);
+  });
+
+  it("goes by whether people can leave a group, and not by whether they can delete the account", async () => {
+    const said = (deleteAccount: boolean, leaveGroup: boolean) =>
+      answer("/api/capabilities", {
+        ...capabilities,
+        data: { ...capabilities.data, delete_account: deleteAccount, leave_group: leaveGroup },
+      });
+    api.use(said(true, false), answer("/api/account/contents", HELD));
+    open("/your-data");
+    expect(
+      await screen.findByText(/takes you out of it, or whoever runs the server removes you/),
+    ).toBeTruthy();
+    expect(screen.queryByText(/you leave the group/)).toBeNull();
+  });
+
+  it("says that people leave a group where the server says they can, with no account to delete", async () => {
+    api.use(
+      answer("/api/capabilities", {
+        ...capabilities,
+        data: { ...capabilities.data, delete_account: false, leave_group: true },
+      }),
+    );
+    open("/your-data");
+    expect(
+      await screen.findByText(/Kept until you leave the group or delete your account/),
+    ).toBeTruthy();
   });
 
   it("tells somebody invited to the server whom to ask and what that person does, and whoever runs it to read the docs", async () => {
@@ -90,6 +122,10 @@ describe("Your data", () => {
       }),
     );
     const user = open("/your-data");
+    // Where people can leave, the groups line says so as it always did.
+    expect(
+      await screen.findByText(/Kept until you leave the group or delete your account/),
+    ).toBeTruthy();
     const card = within(await screen.findByRole("region", { name: "Delete your account" }));
     expect(await card.findByText(/This deletes 12 facts, 2 tasks, 5 sessions/)).toBeTruthy();
     expect(
