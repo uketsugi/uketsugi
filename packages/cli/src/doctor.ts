@@ -171,6 +171,7 @@ async function checkServer(
   fix: string,
   askModel: boolean,
   restarting: boolean,
+  origin: string | null,
 ): Promise<{
   findings: Finding[];
   vector: boolean | null;
@@ -182,7 +183,7 @@ async function checkServer(
   if (record !== null && "check" in record)
     return { findings: [record], vector: null, jobs: null, degraded: [] };
   if (record === null) {
-    const starting = await startingAt(home, await listensAt(home));
+    const starting = origin === null ? null : await startingAt(home, origin);
     if (starting !== null)
       return {
         findings: [startingFinding(starting), notChecked("store"), notChecked("language model")],
@@ -204,14 +205,14 @@ async function checkServer(
     // While the manager keeps starting the server, what answers at its port may be that server
     // between two starts, and the reason its last start failed is the current one.
     const kept = await startFailureFinding(home, detail);
-    const origin = kept !== null && restarting ? null : await foreignAnswer(home);
+    const foreign = kept !== null && restarting ? null : await foreignAnswer(home, origin);
     const stopped: Finding =
-      origin === null
+      foreign === null
         ? (kept ?? { check, state: "fail", detail, fix })
         : {
             check,
             state: "fail",
-            detail: `not running: something that is not this data directory's server answers at ${origin}, the address it listens on`,
+            detail: `not running: something that is not this data directory's server answers at ${foreign}, the address it listens on`,
             fix: "stop that program, or choose another port: ukt setup --port <a free port>",
           };
     return {
@@ -372,9 +373,8 @@ export async function doctor(
   );
   const service = await serviceState(io, env);
   // A server that is opening its store is waited for, as long as it says so: the checks below are of what is up.
-  await waitWhileStarting(home, (await readRecord(home))?.url ?? (await listensAt(home)), (line) =>
-    io.err(line),
-  );
+  const origin = (await readRecord(home))?.url ?? (await listensAt(home, service));
+  if (origin !== null) await waitWhileStarting(home, origin, (line) => io.err(line));
   // A server that started without what it has now is started again the way it is started.
   const restart = commandFor(service, home, "restart");
   // A service the manager keeps starting, and that keeps failing.
@@ -384,6 +384,7 @@ export async function doctor(
     startFix(service, home),
     options.llm !== false,
     restarting,
+    origin,
   );
   const about = (check: Finding["check"]): Finding[] =>
     server.findings.filter((finding) => finding.check === check);

@@ -9,9 +9,16 @@ import { Link, Outlet, useLocation } from "@tanstack/react-router";
 import { cx } from "class-variance-authority";
 import { CircleAlert, CircleCheck, Menu, X } from "lucide-react";
 import { createContext, use, useEffect, useRef, useState, type ReactNode } from "react";
-import { capabilitiesQuery, messagesQuery, sessionQuery, somebodyElse, signOut } from "./api.ts";
+import {
+  capabilitiesQuery,
+  heldQuery,
+  messagesQuery,
+  sessionQuery,
+  somebodyElse,
+  signOut,
+} from "./api.ts";
 import type { Refusal } from "./refusal.tsx";
-import { isSignedOut } from "./request.ts";
+import { ApiFailure, isSignedOut } from "./request.ts";
 import { serverLostQuery } from "./server-watch.ts";
 import { Alone, SignIn } from "./sign-in.tsx";
 import { Button, inWords, Loading, QueryFailed } from "./ui.tsx";
@@ -34,14 +41,38 @@ export function useChange<V = void, R = unknown>(
   refresh: (client: QueryClient) => Promise<unknown>,
   refusal?: Refusal,
 ) {
-  const { csrf } = useSession();
+  const session = useSession();
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (variables: V) => send(csrf, variables),
+    mutationFn: (variables: V) =>
+      sentAgain(client, session, (csrf) => send(csrf, variables)).catch((error: unknown) => {
+        throw error instanceof ApiFailure ? new ApiFailure(error.status, error.parts, true) : error;
+      }),
     onMutate: () => refusal?.clear(),
     onSuccess: () => refresh(client),
     onError: (error) => refusal?.hold(error),
   });
+}
+
+/**
+ * A change is sent with the CSRF value the page was read with. Refused because the session ended
+ * or changed, the session is read again. Where the same person has signed in again since, in
+ * another tab, it is sent once more with the new value, so that the same press works from a page
+ * that stayed open.
+ */
+async function sentAgain<R>(
+  client: QueryClient,
+  shown: DashboardSession,
+  send: (csrf: string) => Promise<R>,
+): Promise<R> {
+  try {
+    return await send(shown.csrf);
+  } catch (error) {
+    if (!(error instanceof ApiFailure) || ![401, 403].includes(error.status)) throw error;
+    const now = await client.fetchQuery({ ...sessionQuery, staleTime: 0 }).catch(() => null);
+    if (now === null || now.csrf === shown.csrf) throw error;
+    return send(now.csrf);
+  }
 }
 
 const NAV = [
@@ -199,6 +230,27 @@ function Sidebar({
  * plain note a status. Where the server has none, or cannot be read, nothing is drawn. It is
  * hidden, not removed, on the Plan page, which says all of it.
  */
+/** Said once, wherever the person is on a held page: whose it is, who is signed in now, and the two ways on. */
+function HeldNote() {
+  const held = useQuery(heldQuery).data;
+  const mine = useQuery(sessionQuery).data?.person;
+  if (held === null) return null;
+  return (
+    <p
+      role="status"
+      className="mx-6 mt-4 flex flex-wrap items-baseline gap-x-3 gap-y-2 rounded-md border border-warn bg-warn-soft p-3 text-warn-ink lg:mx-8"
+    >
+      <span>
+        {held.other ?? "Somebody else"} is signed in in this browser now. This page is still{" "}
+        {mine === null || mine === undefined ? "the first person’s" : `${mine}’s`} and stands still.
+        Reload to go on as them, or sign in again as yourself in another tab and it goes on by
+        itself.
+      </span>
+      <Button onClick={() => window.location.reload()}>Reload</Button>
+    </p>
+  );
+}
+
 function Messages() {
   const messages = useQuery(messagesQuery).data ?? [];
   // The Plan page has the whole text, and its link would lead to where the person is.
@@ -253,6 +305,7 @@ function Shell() {
       <Sidebar billing={server?.features.billing === true} server={server} />
       <div className="flex min-w-0 flex-1 flex-col">
         <TopBar edition={server?.edition} />
+        <HeldNote />
         <Messages />
         <main id="main" ref={main} tabIndex={-1} className="flex-1 px-6 py-6 outline-none lg:px-8">
           <Outlet />

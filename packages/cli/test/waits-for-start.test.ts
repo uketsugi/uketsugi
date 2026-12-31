@@ -26,7 +26,7 @@ async function behindStarting() {
   closing.push(() => real.close());
   const home = resolveHome(dataDir, {});
   const realUrl = String(real.report.data["url"]);
-  const held = { starting: true, asked: 0 };
+  const held = { starting: true, asked: 0, late: 0 };
   const stand: Server = createServer((request, response) => {
     const path = request.url ?? "/";
     if (held.starting && !path.startsWith("/api/host-proof")) {
@@ -46,21 +46,25 @@ async function behindStarting() {
     }
     const chunks: Buffer[] = [];
     request.on("data", (chunk: Buffer) => chunks.push(chunk));
-    request.on("end", () => {
-      const sent = new Headers();
-      for (const [name, value] of Object.entries(request.headers))
-        if (name !== "host" && typeof value === "string") sent.set(name, value);
-      const body =
-        request.method === "GET" || request.method === "HEAD" ? undefined : Buffer.concat(chunks);
-      void fetch(new URL(path, realUrl), { method: request.method, headers: sent, body }).then(
-        async (answer) => {
-          response.writeHead(answer.status, {
-            "content-type": answer.headers.get("content-type") ?? "text/plain",
-          });
-          response.end(Buffer.from(await answer.arrayBuffer()));
-        },
-      );
-    });
+    // A machine under load: the proof comes late.
+    const late = path.startsWith("/api/host-proof") ? held.late : 0;
+    request.on("end", () =>
+      setTimeout(() => {
+        const sent = new Headers();
+        for (const [name, value] of Object.entries(request.headers))
+          if (name !== "host" && typeof value === "string") sent.set(name, value);
+        const body =
+          request.method === "GET" || request.method === "HEAD" ? undefined : Buffer.concat(chunks);
+        void fetch(new URL(path, realUrl), { method: request.method, headers: sent, body }).then(
+          async (answer) => {
+            response.writeHead(answer.status, {
+              "content-type": answer.headers.get("content-type") ?? "text/plain",
+            });
+            response.end(Buffer.from(await answer.arrayBuffer()));
+          },
+        );
+      }, late),
+    );
   }).listen(0, "127.0.0.1");
   await once(stand, "listening");
   closing.push(() => new Promise((done) => stand.close(done)));
@@ -100,5 +104,28 @@ describe("a server that is starting", () => {
     expect(Date.now() - begun).toBeGreaterThanOrEqual(1_400);
     expect(report.lines.join("\n")).toContain("answers, lists its tools as a harness sees them");
     expect(report.failure).toBeUndefined();
+  });
+
+  test("ukt setup and ukt doctor do not give up on a server that answers some seconds late", async () => {
+    const { dataDir, held, port } = await behindStarting();
+    held.starting = false;
+    held.late = 4_000;
+
+    // Side by side: each verb waits as long as the other.
+    const [report, checked] = await Promise.all([
+      setup(
+        fakeIo(),
+        { dataDir, service: false, model: false, yes: true, host: "127.0.0.1", port: String(port) },
+        {},
+      ),
+      doctor(fakeIo(), { dataDir, llm: false }, {}),
+    ]);
+
+    expect(report.lines.join("\n")).toContain("answers, lists its tools as a harness sees them");
+    expect(
+      (checked.data["findings"] as { check: string; state: string }[]).find(
+        (found) => found.check === "server",
+      ),
+    ).toMatchObject({ state: "ok" });
   });
 });

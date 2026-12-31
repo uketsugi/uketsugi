@@ -3,6 +3,7 @@
  * running server when there is one, and `restore` replaces the store with a snapshot, which needs
  * the data directory to itself. A host whose store is on a PostgreSQL server has neither.
  */
+import { minute } from "@uketsugi/contracts";
 import { stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import {
@@ -89,7 +90,7 @@ export async function restore(
     io,
     [
       `This replaces the whole store in ${home.dataDir}`,
-      `with the snapshot ${file} (${size(found.size)}, written ${found.mtime.toISOString()}).`,
+      `with the snapshot ${file} (${size(found.size)}, written ${minute(found.mtime)}).`,
       "Everything stored after that snapshot was taken is lost.",
       "People, their tokens and their choices go back to what they were then: a token revoked since works again, and a project made private since is shared again.",
       keep

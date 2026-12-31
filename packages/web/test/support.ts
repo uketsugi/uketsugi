@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createMemoryHistory } from "@tanstack/react-router";
-import { cleanup, render } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import axe from "axe-core";
 import { http, HttpResponse, type JsonBodyType } from "msw";
@@ -61,6 +61,16 @@ export function mockApi(): void {
 export function open(address: string): UserEvent {
   const user = userEvent.setup();
   render(createElement(App, { history: createMemoryHistory({ initialEntries: [address] }) }));
+  return user;
+}
+
+/** Opens a fact's drawer with its correction form holding the claim typed. */
+export async function typeCorrection(factId: string, claim: string): Promise<UserEvent> {
+  const user = open(`/facts?fact=${factId}`);
+  await user.click(await screen.findByRole("button", { name: "Correct…" }));
+  const box = screen.getByRole("textbox", { name: "Claim" });
+  await user.clear(box);
+  await user.type(box, claim);
   return user;
 }
 

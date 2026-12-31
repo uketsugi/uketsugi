@@ -4,7 +4,7 @@ const URL_REMOTE =
 /** `[user@]host:path`, git's scp-like form: the colon comes before any slash. */
 const SCP_REMOTE = /^(?:[^/:@]+@)?([^/:@]{2,}):(?!\/\/)\/?([^:]*)$/;
 /** A key as the server shows it, `host/path`, whose host has a dot: what an agent passes back. */
-const BARE_REMOTE = /^([a-z0-9-]+(?:\.[a-z0-9-]+)+)\/(.*)$/i;
+const BARE_REMOTE = /^([a-z0-9_-]+(?:\.[a-z0-9-]+)+)\/(.*)$/i;
 const SEGMENT = /^[a-z0-9._~-]+$/;
 /**
  * Hosts whose repositories are always `owner/name` (GitHub, Bitbucket Cloud, Codeberg and

@@ -134,7 +134,7 @@ describe("one person on their own machine, with no token", () => {
     expect(whatOf(await mcp.text())).toBe("This server does not know the token this harness sent.");
   });
 
-  test("what needs the host's secret or a signed-in browser still does", async () => {
+  test("what needs the host's secret or a signed-in browser still does: 403 where a token is not enough, 401 where a change carries no sign-in at all", async () => {
     expect((await fetch(`${one.url}/api/people`)).status).toBe(403);
     expect((await fetch(`${one.url}/api/backup`)).status).toBe(403);
     expect((await fetch(`${one.url}/api/sign-in-codes`, { method: "POST" })).status).toBe(403);
@@ -150,7 +150,8 @@ describe("one person on their own machine, with no token", () => {
         headers: JSON_BODY,
         body: "{}",
       });
-      expect(change.status, path).toBe(403);
+      // Nobody is signed in on it, so it is 401 (nothing is changed); a foreign origin is still 403 below.
+      expect(change.status, path).toBe(401);
     }
   });
 

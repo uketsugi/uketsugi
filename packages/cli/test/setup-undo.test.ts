@@ -1,4 +1,6 @@
 /** A setting turned back is told when it takes effect, also for a server a person started by hand. */
+import { mkdir, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { expect, test } from "vitest";
 import { setup } from "../src/setup.ts";
 import { account } from "./machine.ts";
@@ -48,4 +50,26 @@ test("does not say that no harness needs a token while the running server, which
   expect(said).toContain("is running with the settings it started with");
   expect(said).not.toContain("No harness here needs a token");
   expect(said).toContain("Once it runs with the settings kept here");
+});
+
+test("gives no needs_token or harness lines in its data for a running server that is to need a token when it starts again", async () => {
+  const { byHand, env, io, options } = await account();
+  const alone = { ...options, service: false, yes: true };
+  await setup(io(), alone, env);
+  await byHand();
+
+  const report = await setup(io(), { ...alone, requireToken: true }, env);
+
+  expect(report.data).toMatchObject({ needs_token: null, harnesses: [] });
+});
+
+test("does not say a server moved from the built-in port when the one that runs, started by hand on another, is where set-up now puts it", async () => {
+  const { byHand, dataDir, env, io, options } = await account();
+  await mkdir(dataDir, { recursive: true });
+  await writeFile(join(dataDir, "token"), "ukt_held\n", { mode: 0o600 });
+  await byHand();
+
+  const report = await setup(io(), { ...options, service: false, yes: true }, env);
+
+  expect(report.lines.join("\n")).not.toContain("still points at the old address");
 });

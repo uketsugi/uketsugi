@@ -4,6 +4,7 @@ import { useState } from "react";
 import { messagesQuery, sessionQuery, somebodyElse } from "./api.ts";
 import { isGone, isSignedOut, NoAnswer } from "./request.ts";
 import { createAppRouter } from "./router.tsx";
+import { startWatching } from "./session-watch.ts";
 import { watchServer } from "./server-watch.ts";
 
 /**
@@ -13,7 +14,10 @@ import { watchServer } from "./server-watch.ts";
  */
 function createQueryClient(): QueryClient {
   const askSession = (error: unknown) => {
-    if (isSignedOut(error)) void somebodyElse(client);
+    // Once, however many reads were refused: the session is asked again only while it is a person's.
+    if (isSignedOut(error) && client.getQueryState(sessionQuery.queryKey)?.status === "success") {
+      void somebodyElse(client);
+    }
     if (error instanceof NoAnswer) watchServer(client);
   };
   const client = new QueryClient({
@@ -26,8 +30,9 @@ function createQueryClient(): QueryClient {
       // A change refused as not the person's, or of something gone, means what they were shown is
       // no longer so: the facts and tasks are asked again, and a button goes with the answer.
       onError: (error) => {
-        askSession(error);
-        if (isGone(error)) {
+        // A change refused for want of a sign-in is said where it was pressed, not by a page that goes.
+        if (error instanceof NoAnswer) watchServer(client);
+        if (isGone(error) && !isSignedOut(error)) {
           for (const key of ["facts", "tasks"]) void client.invalidateQueries({ queryKey: [key] });
         }
       },
@@ -37,6 +42,7 @@ function createQueryClient(): QueryClient {
     }),
     defaultOptions: { queries: { retry: false } },
   });
+  startWatching(client);
   return client;
 }
 

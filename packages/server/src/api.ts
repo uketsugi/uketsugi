@@ -164,8 +164,12 @@ function editionPersonRoutes(...[api, { ports, edition }, inPerson]: PersonRoute
  * any of these for its person.
  */
 function inPersonRoutes(api: Hono<AuthEnv>, { ports, signIn, edition }: ApiDeps): void {
+  // A request that carries a token is told that a token is not enough. One with none is a page whose
+  // session ended (a restart ends every one): it is answered as signed out, which the page says.
   const signedIn: MiddlewareHandler<AuthEnv> = (c, next) =>
-    signIn.loginOf(c) === null ? Promise.resolve(failed(c, personOnly())) : next();
+    signIn.loginOf(c) === null && c.req.header("authorization") !== undefined
+      ? Promise.resolve(failed(c, personOnly()))
+      : next();
   const inPerson = every(signedIn, signIn.cookieAuth, counted(edition.metering));
   api.post(
     "/projects/choice",

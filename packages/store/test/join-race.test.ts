@@ -182,12 +182,14 @@ onEachHost("joins that meet", (open) => {
       const s = await organizationOfThree(host.store, 1300 + next(), `-x${made}`);
       const p = await aloneWith(s, host, "pia");
       const q = await aloneWith(s, host, "quin");
+      // Both links are made before the race: once the hand-over wins, ann can no longer invite.
       const link = await s.invite();
+      const otherLink = await s.invite();
       const leaving = leaveTeam(s.ports, s.bob);
       const handing = handOver(s.ports, s.ann, { person: s.cy.principalId });
       const outcomes = await Promise.all([
         pressed(joinTeam(s.ports, p, { invitation: link, name: "pia" })),
-        pressed(joinTeam(s.ports, q, { invitation: await s.invite(), name: "quin" })),
+        pressed(joinTeam(s.ports, q, { invitation: otherLink, name: "quin" })),
       ]);
       await Promise.all([leaving, handing]);
       expect(joinedOf(outcomes)).toHaveLength(2);

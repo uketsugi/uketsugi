@@ -6,10 +6,10 @@
  * data directory and given to no harness; a person's token, the operator's own included, is not
  * enough for any of them.
  */
-import { plain, TOKEN_ENV, type ApiPerson, type Invitation } from "@uketsugi/contracts";
+import { minute, plain, TOKEN_ENV, type ApiPerson, type Invitation } from "@uketsugi/contracts";
 import { resolveHome } from "./home.ts";
 import type { Program } from "./program.ts";
-import { CliFailure, confirmPlan, minute, plural, type Io, type Report } from "./report.ts";
+import { CliFailure, confirmPlan, plural, type Io, type Report } from "./report.ts";
 import { connectAsHost, invite, people, removePerson, revoke } from "./server-client.ts";
 
 interface PeopleOptions {

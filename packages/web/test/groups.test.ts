@@ -17,6 +17,11 @@ describe("Groups", () => {
     expect(everyone.getByText("Ann")).toBeTruthy();
     expect(everyone.getByText("Bo")).toBeTruthy();
     expect(everyone.queryByRole("button")).toBeNull();
+    expect(
+      screen.getByText(
+        "Only the organization’s administrator makes groups and says who is in them.",
+      ),
+    ).toBeTruthy();
     expect(screen.queryByLabelText("Make a group")).toBeNull();
     expect(groups.administrator).toBe(false);
     expect(await violations()).toEqual([]);

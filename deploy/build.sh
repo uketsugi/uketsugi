@@ -85,6 +85,10 @@ NODE_ENV=production pnpm -C "$root" build
 
 echo "build.sh: collecting the command line and its production dependencies"
 pnpm -C "$root" --filter @uketsugi/cli deploy --prod "$stage/app" >/dev/null
+# pnpm links the files from its store. A release holds copies of its own: the store is changed by
+# every other install on this machine, and a file that changes while it is packed fails the tar.
+find "$stage/app" -type f -links +1 -exec sh -c \
+  'for f; do cp -p -- "$f" "$f.unlinked" && mv -- "$f.unlinked" "$f"; done' sh {} +
 
 # The plugins harnesses install are the server package's own files. A person points a harness at
 # them, so they sit at the top of the release, where the path is short and stays the same from

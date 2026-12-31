@@ -1036,6 +1036,10 @@
         "type": "object",
         "description": "`GET /api/session`: who is signed in. A 401 means nobody: the person runs `ukt ui` again.",
         "properties": {
+          "id": {
+            "type": "string",
+            "description": "Who is signed in, by the id the server knows them by: the same for the same person, whatever name they give. A page tells one person's sign-in from another's by it."
+          },
           "person": {
             "type": ["string", "null"],
             "description": "The person's display name; null until they have given one."
@@ -1049,7 +1053,7 @@
             "description": "When the cookie stops working. ISO 8601, UTC."
           }
         },
-        "required": ["person", "csrf", "expires_at"]
+        "required": ["id", "person", "csrf", "expires_at"]
       },
       "HostProof": {
         "type": "object",

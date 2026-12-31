@@ -3,7 +3,7 @@
  * lines for a person. A verb that cannot do its work throws a `CliFailure`. Either way one thing
  * is printed: the lines, or with `--json` one envelope on one line.
  */
-import { minute as minuteOf, type ErrorParts } from "@uketsugi/contracts";
+import { type ErrorParts } from "@uketsugi/contracts";
 
 /** A failure in the three parts every failure has: what happened, what it means, what to do next. */
 export type Failure = Readonly<Pick<ErrorParts, "what" | "meaning" | "next">>;
@@ -183,9 +183,6 @@ export function progressLine(
 /** A count and its noun, in the plural unless the count is one: `3 facts`. */
 export const plural = (count: number, noun: string): string =>
   `${count} ${noun}${count === 1 ? "" : "s"}`;
-
-/** An instant to the minute, in UTC. */
-export const minute = (at: string): string => minuteOf(at).replace("T", " ");
 
 /** A whole number of megabytes or kilobytes, for a line a person reads. */
 export function size(bytes: number): string {

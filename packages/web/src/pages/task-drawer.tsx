@@ -163,6 +163,14 @@ function TaskShown({ detail, refusal }: { detail: TaskDetail; refusal: Refusal }
       <Notes notes={notes} />
       <History events={history} />
       {task.can_close ? <Close task={task} refusal={refusal} /> : null}
+      {task.can_close ||
+      task.state === "done" ||
+      task.publisher === "you" ||
+      task.holder === "you" ? null : (
+        <p className="text-ink-muted">
+          Only the person who published this task, or whose agent holds it, can close it.
+        </p>
+      )}
     </>
   );
 }

@@ -16,7 +16,9 @@ to its own vendor, as your code does.
 **Secrets.** Before anything is stored, it is searched for passwords and keys of a known shape, such as
 a GitHub token or `password=...`, and those are replaced. A secret with no such shape is stored as it
 is. If one gets in, redact the fact on the dashboard and change the secret: a copy can stay in the
-database's files and in backups.
+database's files, in its own log and in backups. The log is overwritten by newer writes, not by the
+clock, so in a memory that is written to little a copy can stay in it for a long time; a PostgreSQL
+server of your own keeps its log as that server is set to, and longer where it is archived or copied.
 
 **Backing up.** `ukt backup` writes everything to one file while the server runs, and
 `ukt restore <file>` puts it back. The file holds all of the memory, so keep it as you would the

@@ -31,7 +31,8 @@ machine that has it to the same place, before you run `ukt setup`. To do without
 
 `ukt upgrade` fetches the newest release, puts it in place and starts your service on it. If the new
 server does not answer, the release you had is put back. If you run `ukt serve` yourself, stop it and
-start it again.
+start it again. To install a release file you already have, add `--tarball <file or URL>`; the script is
+still fetched. A file of another release than that script's must have a `.sha256` file beside it, or be given `--sha256 <hex>`.
 
 Your facts and tasks are kept. Two things outside the server are not upgraded with it:
 

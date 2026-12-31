@@ -4,6 +4,7 @@ import { createServer } from "node:net";
 import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { afterEach } from "vitest";
 import type { Io } from "../src/report.ts";
@@ -79,7 +80,11 @@ export async function unusedPort(): Promise<number> {
   return port;
 }
 
-const run = promisify(execFile);
+export const run = promisify(execFile);
+
+/** The install script, and whether this machine is the one it installs for: the tests that run it here need both. */
+export const INSTALLER = fileURLToPath(new URL("../../../deploy/install.sh", import.meta.url));
+export const here = process.platform === "linux" && process.arch === "x64";
 
 /** A tarball shaped like a release, whose `ukt` only says its version, and the tarball's SHA-256. */
 export async function fakeRelease(

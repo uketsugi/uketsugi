@@ -52,7 +52,7 @@ import {
   type TaskPage,
 } from "@uketsugi/contracts";
 import { infiniteQueryOptions, queryOptions, type QueryClient } from "@tanstack/react-query";
-import { request } from "./request.ts";
+import { pageIs, request } from "./request.ts";
 
 /** A fact of this browser's own that no request answers: it starts false and is set by what happens in the page. Nobody else's sign-in changes it. */
 export function flagQuery(name: string) {
@@ -68,15 +68,36 @@ export function flagQuery(name: string) {
 /** Whether this browser has just deleted its person's account, which the sign-in page says instead of only that the session ended. */
 export const accountDeletedQuery = flagQuery("account-deleted");
 
+/** Who else is signed in in this browser while the page is held for the person it was opened for; null when it is not. */
+export type Held = { other: string | null } | null;
+export const heldQuery = queryOptions({
+  queryKey: ["held"],
+  queryFn: () => Promise.resolve(null as Held),
+  initialData: null as Held,
+  staleTime: Infinity,
+  enabled: false,
+});
+
 export const sessionQuery = queryOptions({
   queryKey: ["session"],
-  queryFn: () => request<DashboardSession>("/api/session"),
+  queryFn: async ({ client }) => {
+    const had = client.getQueryData<DashboardSession>(["session"]);
+    try {
+      const now = await request<DashboardSession>("/api/session");
+      pageIs(now.id);
+      return now;
+    } catch (error) {
+      // Asked again only for a new CSRF value: a page that had a session keeps it when the answer fails.
+      if (had !== undefined) return had;
+      throw error;
+    }
+  },
   retry: false,
   staleTime: Infinity,
 });
 
 /** What nobody else's sign-in changes: who is signed in is asked again, and the rest is the server's, not a person's. */
-const SAME_FOR_ALL = ["session", "capabilities", "account-deleted", "server-lost"];
+const SAME_FOR_ALL = ["session", "capabilities", "account-deleted", "server-lost", "held"];
 
 /**
  * Somebody else is signed in now, or the same person in another organization: nothing that was
@@ -86,6 +107,7 @@ const SAME_FOR_ALL = ["session", "capabilities", "account-deleted", "server-lost
  * which has each query ask again and be refused again.
  */
 export function somebodyElse(client: QueryClient): Promise<unknown> {
+  pageIs(null);
   client.removeQueries({ predicate: (query) => !SAME_FOR_ALL.includes(String(query.queryKey[0])) });
   return client.resetQueries({ queryKey: sessionQuery.queryKey });
 }

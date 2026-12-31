@@ -235,6 +235,8 @@ export interface Listening {
 export interface UketsugiServer {
   /** Serves one request: the whole app as a web-standard handler. */
   fetch(request: Request): Response | Promise<Response>;
+  /** What the server answers, by method and path, for a test that walks them all. */
+  readonly routes: readonly { readonly method: string; readonly path: string }[];
   /** Listens on a host and port; port 0 takes a free one. */
   listen(options: { host?: string; port: number }): Promise<Listening>;
   /** Serves from a listener that has answered until now (`listenStarting`) and is the server's from here on. */
@@ -435,8 +437,7 @@ export function composeServer(options: ComposeOptions): UketsugiServer {
   const mcp = createMcpEndpoint(app, ports, toolUses, onError, edition);
   const plugins = pluginsFolder(options.pluginsDir);
   const signIn = createSignIn(ports, app, edition);
-  // An address given with a slash at its end makes `//mcp` of `/mcp`: a path is read with its
-  // repeated slashes as one, so a person who types the address that way is still served.
+  // An address given with a slash at its end is served as without: `//mcp` is read as `/mcp`.
   const http = new Hono<AuthEnv>({
     getPath: (request) => getPath(request).replace(/\/{2,}/g, "/"),
   });
@@ -490,9 +491,8 @@ export function composeServer(options: ComposeOptions): UketsugiServer {
   else if (plugins !== null) http.route(PLUGINS_PATH, pluginRoutes(plugins, edition.publicUrl));
   if (webDir !== undefined && existsSync(webDir)) serveDashboard(http, webDir);
 
-  const start = (): void => worker.start();
   const takeOver = (bound: StartingListener): Listening => {
-    start();
+    worker.start();
     nameAddress(hostnames, bound.host);
     if (!LOOPBACK_ADDRESSES.includes(bound.address)) reachable = true;
     bound.serveWith(http.fetch);
@@ -501,11 +501,11 @@ export function composeServer(options: ComposeOptions): UketsugiServer {
     listeners.push(listening);
     return listening;
   };
-
   return {
     fetch: (request) => http.fetch(request),
+    routes: http.routes,
     takeOver,
-    start,
+    start: () => worker.start(),
     async listen({ host = DEFAULT_HOST, port }) {
       return takeOver(await listen(http.fetch, bareAddress(host), port));
     },

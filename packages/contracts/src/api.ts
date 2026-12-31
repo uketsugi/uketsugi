@@ -105,6 +105,14 @@ export const CITATION_WORD: Readonly<Record<CitationClass, string>> = {
 /** The header a cookie-signed request that changes something must carry. */
 export const API_CSRF_HEADER = "x-uketsugi-csrf";
 
+/**
+ * The header a dashboard page sends with every request but the one that asks who is signed in: the
+ * session's `id` of the person the page was opened for. It is no secret and proves nothing. A
+ * request whose cookie is another person's is refused (409, `details.other_person`) before
+ * anything is done or told; one without the header is served as it always was.
+ */
+export const API_PERSON_HEADER = "x-uketsugi-person";
+
 /** Who a record shared with a group is shared with, said of `everyone`: both editions hold one organization. */
 export const EVERYONE_WORDS = "everyone in your organization";
 

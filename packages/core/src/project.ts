@@ -7,7 +7,6 @@ import type { CorePorts } from "./ports.ts";
 import { remoteKey } from "./remote.ts";
 import { asPerson, canShare, namedGroup, standing } from "./sharing.ts";
 
-const REPOSITORY = /^[a-z0-9._-]+\.[a-z0-9._-]+(\/[a-z0-9._-]+){2}$/;
 const NAMED = /^[a-z0-9][a-z0-9-]*\/[a-z0-9][a-z0-9-]*$/;
 /** `file://<machine>/<absolute path>`: the machine has no space, the path at least one part. */
 const PATH_PROJECT = /^file:\/\/([^/\s]+)(\/[\s\S]*)$/i;
@@ -45,7 +44,8 @@ export function parseProject(input: unknown): ProjectRef | null {
     .replace(/\/+$/, "")
     .replace(/\.git$/i, "")
     .toLowerCase();
-  if (REPOSITORY.test(key)) return { kind: "repository", key };
+  // A key already in the spelling `remoteKey` gives is a repository: that is its one rule.
+  if (remoteKey(key) === key) return { kind: "repository", key };
   const remote = remoteKey(trimmed);
   return remote === null ? null : { kind: "repository", key: remote };
 }
@@ -85,6 +85,9 @@ export async function projectFilter(
 ): Promise<string | undefined> {
   if (named === undefined) return undefined;
   const ref = parseProject(named);
+  // A project kept under a rule an earlier release had is still there to be read, by its key as
+  // stored, by whoever can see something in it. For anybody else the key is one nobody holds.
+  if (ref === null && (await seesIn(ports, caller, named))) return named;
   if (ref === null) {
     throw invalidInput(
       "The project filter does not name a project.",
@@ -92,6 +95,12 @@ export async function projectFilter(
     );
   }
   return (await ports.store.projects.nameFor(caller.orgId, caller.principalId, ref.key)) ?? ref.key;
+}
+
+/** Whether the caller holds or can see anything in the project stored under this key. */
+async function seesIn(ports: Pick<CorePorts, "store">, caller: Caller, key: string) {
+  const held = await ports.store.projects.holdings(scopeOf(caller), caller.principalId, key);
+  return Object.values(held).some((count) => count > 0);
 }
 
 /** The owner part of a named project that belongs to one person. */
@@ -275,9 +284,10 @@ export async function ownProject(
   caller: Caller,
   named: string,
 ): Promise<string> {
-  const key = parseProject(named)?.key;
+  // A key the rule now refuses is still its person's to delete when it is on their list.
+  const key = parseProject(named)?.key ?? named;
   const mine = await ports.store.projects.listOf(caller.orgId, caller.principalId);
-  if (key === undefined || !mine.some((project) => project.key === key)) {
+  if (!mine.some((project) => project.key === key)) {
     throw notFound("listed project", named);
   }
   return key;

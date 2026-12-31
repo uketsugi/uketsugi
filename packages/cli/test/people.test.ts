@@ -40,7 +40,7 @@ describe("the verbs of whoever runs a server several people use", () => {
     const report = await listPeople({ dataDir }, {});
     expect(report.lines[0]).toBe("you");
     expect(report.lines[1]).toMatch(
-      /^ {2}[0-9a-f-]{36} {2}harness token {2}"issued at first start" {2}made \d{4}-\d\d-\d\d \d\d:\d\dZ {2}last used /,
+      /^ {2}[0-9a-f-]{36} {2}harness token {2}"issued at first start" {2}made \d{4}-\d\d-\d\dT\d\d:\d\dZ {2}last used /,
     );
     // The line it gives works as it stands: a first invitation without the operator's name is refused.
     expect(report.lines.at(-1)).toBe(

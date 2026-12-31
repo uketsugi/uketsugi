@@ -1130,6 +1130,10 @@ export interface AccountDeletion {
  */
 export interface DashboardSession {
   /**
+   * Who is signed in, by the id the server knows them by: the same for the same person, whatever name they give. A page tells one person's sign-in from another's by it.
+   */
+  id: string;
+  /**
    * The person's display name; null until they have given one.
    */
   person: string | null;

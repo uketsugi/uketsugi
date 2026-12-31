@@ -95,6 +95,15 @@ describe("a remote as git prints it", () => {
     expect(parseProject(input)).toBeNull();
   });
 
+  test("a bare key is held to the one rule: a dot segment is not a repository's name", () => {
+    expect(parseProject("example.com/owner/..")).toBeNull();
+    expect(parseProject("example.com/./name")).toBeNull();
+    expect(parseProject("my_host.example/owner/name")).toEqual({
+      kind: "repository",
+      key: "my_host.example/owner/name",
+    });
+  });
+
   // A key whose host has no dot (`gitserver/team/repo`) is not read back bare: it cannot be told from a folder.
   test("every key it gives is read back as itself", () => {
     const inputs = [

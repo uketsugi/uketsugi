@@ -12,7 +12,7 @@ import {
   session,
 } from "./fixtures.ts";
 import { activity, readByModel } from "./activity-fixtures.ts";
-import { answer, api, mockApi, open, violations } from "./support.ts";
+import { answer, api, mockApi, open, typeCorrection, violations } from "./support.ts";
 
 /** A session that left a note, which its person reads on Activity and can remove. */
 const noted = {
@@ -64,11 +64,7 @@ describe("what a person does to what is stored", () => {
         return HttpResponse.json({ id: retries.id, changed: true });
       }),
     );
-    const user = open(`/facts?fact=${retries.id}`);
-    await user.click(await screen.findByRole("button", { name: "Correct…" }));
-    const claim = screen.getByRole("textbox", { name: "Claim" });
-    await user.clear(claim);
-    await user.type(claim, corrected.claim);
+    const user = await typeCorrection(retries.id, corrected.claim);
     await user.click(screen.getByRole("button", { name: "Save the correction" }));
     const drawer = within(screen.getByRole("dialog", { name: "Fact" }));
     expect(await drawer.findByText(corrected.claim)).toBeTruthy();
@@ -173,6 +169,11 @@ describe("what a person does to what is stored", () => {
     const drawer = within(await screen.findByRole("dialog", { name: "Task" }));
     await drawer.findByText("History");
     expect(drawer.queryByRole("button", { name: "Close task…" })).toBeNull();
+    expect(
+      drawer.getByText(
+        "Only the person who published this task, or whose agent holds it, can close it.",
+      ),
+    ).toBeTruthy();
   });
 
   it("offers the closing of another person's task that the person's own agent holds", async () => {

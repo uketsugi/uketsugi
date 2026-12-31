@@ -14,8 +14,9 @@ export function signInRoutes(api: Hono<AuthEnv>, deps: ApiDeps): void {
   api.get("/session", signIn.cookieAuth, (c) => {
     const login = signIn.loginOf(c);
     if (login === null) return failed(c, unauthorized());
-    const { displayName } = c.get("caller");
+    const { displayName, principalId } = c.get("caller");
     const session: DashboardSession = {
+      id: principalId,
       person: displayName === UNNAMED ? null : displayName,
       csrf: login.csrf,
       expires_at: login.expiresAt.toISOString(),

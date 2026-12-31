@@ -1,21 +1,27 @@
 /** The service and the address checks of `ukt doctor`: how the server is kept running, and what answers where it listens. */
 import { localUrl } from "@uketsugi/server";
 import type { Finding } from "./doctor.ts";
-import type { Home } from "./home.ts";
+import { readSettings, type Home } from "./home.ts";
 import { servingOf } from "./program.ts";
 import type { Io } from "./report.ts";
 import { whoAnswers } from "./server-client.ts";
 import { lastWords, linesOf, serves, startFix, type ServiceState } from "./service.ts";
 
-/** The address this data directory's server listens on, as it is told to. */
-export async function listensAt(home: Home): Promise<string> {
+/**
+ * The address this data directory's server is set to listen on, where something says so: set-up
+ * kept a port, or the service runs it. Null otherwise: a server started by hand with `--port` tells
+ * nobody where it listens until it has opened its store and left its record, and the built-in port
+ * may be another server's.
+ */
+export async function listensAt(home: Home, service: ServiceState): Promise<string | null> {
+  if (!serves(service, home) && (await readSettings(home)).port === undefined) return null;
   const runs = await servingOf(home, {});
   return localUrl(runs.host, Number(runs.port));
 }
 
-/** Where something that is not this data directory's server answers, at the address this one would listen on; null where nothing does. */
-export async function foreignAnswer(home: Home): Promise<string | null> {
-  const origin = await listensAt(home);
+/** Whether something that is not this data directory's server answers at `origin`, where it is set to listen. */
+export async function foreignAnswer(home: Home, origin: string | null): Promise<string | null> {
+  if (origin === null) return null;
   const who = await whoAnswers(home, origin);
   return who === "other" || who === "silent" ? origin : null;
 }
@@ -53,7 +59,7 @@ export async function checkService(
   ];
   if (!service.running) {
     const detail = `${service.via.name} is installed and not running: ${service.standing}`;
-    const origin = await foreignAnswer(home);
+    const origin = await foreignAnswer(home, await listensAt(home, service));
     if (origin !== null)
       return {
         check,

@@ -312,6 +312,9 @@ function FactShown({ detail, refusal }: { detail: FactDetail; refusal: Refusal }
       {fact.cannot_confirm === undefined ? null : (
         <p className="text-ink-muted">{CANNOT_CONFIRM[fact.cannot_confirm]}</p>
       )}
+      {fact.redacted || fact.own ? null : (
+        <p className="text-ink-muted">Only its author, {fact.author}, can correct or redact it.</p>
+      )}
       {fact.redacted ? null : (
         <div className="flex flex-wrap gap-2">
           {fact.can_confirm ? <Confirm fact={fact} refusal={refusal} /> : null}

@@ -9,6 +9,7 @@
  * to fetch it from. `ukt rollback` undoes an upgrade that went well: the release before, and the
  * copy of the store the migration made before it changed anything.
  */
+import { minute } from "@uketsugi/contracts";
 import { spawn } from "node:child_process";
 import {
   mkdtemp,
@@ -253,10 +254,18 @@ async function fetchText(url: string): Promise<string> {
 }
 
 /** What the person is told before `ukt upgrade` does anything. */
-function planOf(lib: string, url: string, service: string, postgres: string | null): string[] {
+function planOf(
+  lib: string,
+  url: string,
+  tarball: string | undefined,
+  service: string,
+  postgres: string | null,
+): string[] {
   return [
     ...(postgres === null ? [] : [postgresBeforeUpgrade(postgres)]),
-    `This fetches the install script from ${url} and runs it. It then:`,
+    tarball === undefined
+      ? `This fetches the install script from ${url} and runs it. It then:`
+      : `This fetches the install script from ${url} and runs it on ${tarball}, the release you named. It then:`,
     `  - checks the release's SHA-256 and unpacks it beside ${lib};`,
     `  - replaces ${lib} with it and keeps the release you have at ${lib}.previous;`,
     `  - restarts your service (${service}) if it is this install's and running, and waits until the new server answers;`,
@@ -283,7 +292,7 @@ export async function upgrade(
   const url = `${served}/install.sh`;
   const state = await serviceState(io, env);
   const postgres = await postgresNameOf(resolveHome(servedDataDir(state) ?? options.dataDir, env));
-  for (const line of planOf(lib, url, managerOf(io).name, postgres)) io.out(line);
+  for (const line of planOf(lib, url, options.tarball, managerOf(io).name, postgres)) io.out(line);
   const script = await fetchText(url).catch((error: unknown) => {
     throw new CliFailure({
       what: `The install script could not be fetched from ${url}: ${error instanceof Error ? error.message : String(error)}`,
@@ -360,7 +369,7 @@ export async function rollback(
       ...(snapshot === null || found === null
         ? ["The upgrade did not migrate the store, so the store is not touched."]
         : [
-            `The store goes back to ${snapshot} (${size(found.size)}, made ${found.mtime.toISOString()}, before the migration).`,
+            `The store goes back to ${snapshot} (${size(found.size)}, made ${minute(found.mtime)}, before the migration).`,
             `Everything stored after that is lost from the store, and kept in ${kept}.`,
             "People, their tokens and their choices go back to what they were then.",
           ]),
@@ -406,7 +415,7 @@ export function upgradeVerbs({ io, env, verb, run }: Program): void {
     )
     .option(
       "--tarball <file or URL>",
-      "install this release file instead of the one the script names",
+      "install this release file instead of the one the script names; its SHA-256 is its .sha256 file beside it, or --sha256",
     )
     .option("--sha256 <hex>", "the SHA-256 the release file must have")
     .addOption(new Option("--settle <folder>").hideHelp())

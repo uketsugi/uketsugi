@@ -258,6 +258,16 @@ describe("with the server stopped", () => {
     );
   });
 
+  test("restore says when the snapshot was written as every instant is written", async () => {
+    const io = fakeIo();
+
+    await restore(io, join(root, "first.tgz"), { dataDir, yes: true }, {});
+
+    expect(io.outLines.concat(io.errLines).join("\n")).toMatch(
+      /written \d{4}-\d\d-\d\dT\d\d:\d\dZ\)/,
+    );
+  });
+
   test("a server shared with other machines says the address they use, or that none can reach it yet", async () => {
     /** The status of `/healthz` asked for under a name, as a request from another machine carries it. */
     const statusUnder = (name: string, port: number) =>

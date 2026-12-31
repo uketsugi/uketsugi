@@ -24,10 +24,11 @@
  * must also carry the session's CSRF value in a header, which a page of another origin cannot read.
  */
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
-import { API_CSRF_HEADER } from "@uketsugi/contracts";
+import { API_CSRF_HEADER, API_PERSON_HEADER } from "@uketsugi/contracts";
 import {
   AuthError,
   ToolFailure,
+  UNNAMED,
   type App,
   type Caller,
   type Clock,
@@ -37,7 +38,14 @@ import type { Context, MiddlewareHandler } from "hono";
 import { bearerAuth } from "hono/bearer-auth";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { csrf } from "hono/csrf";
-import { failed, notOperator, staleSession, unauthorized, type TokenRefusals } from "./errors.ts";
+import {
+  failed,
+  notOperator,
+  otherPerson,
+  staleSession,
+  unauthorized,
+  type TokenRefusals,
+} from "./errors.ts";
 import type { Edition } from "./compose.ts";
 import { overTls } from "./guard.ts";
 
@@ -316,6 +324,10 @@ export function createSignIn(
       if (login === null || caller === null) {
         end(c);
         return failed(c, signedOut());
+      }
+      const page = c.req.header(API_PERSON_HEADER);
+      if (page !== undefined && page !== caller.principalId) {
+        return failed(c, otherPerson(caller.displayName === UNNAMED ? null : caller.displayName));
       }
       c.set("caller", caller);
       if (SAFE_METHODS.has(c.req.method)) return next();

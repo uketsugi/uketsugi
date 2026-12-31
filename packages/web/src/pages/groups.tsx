@@ -378,9 +378,14 @@ function Listed({ data }: { data: GroupList }) {
           {signsIn ? <Invite data={data} /> : null}
           {others.length === 0 ? null : <HandOver people={others} />}
         </div>
-      ) : signsIn ? (
-        <Leave />
-      ) : null}
+      ) : (
+        <>
+          <p className="text-ink-muted">
+            Only the organization’s administrator makes groups and says who is in them.
+          </p>
+          {signsIn ? <Leave /> : null}
+        </>
+      )}
     </div>
   );
 }

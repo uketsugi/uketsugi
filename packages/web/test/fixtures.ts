@@ -27,6 +27,7 @@ const ORIGIN = "http://127.0.0.1:7410";
 const MCP_URL = `${ORIGIN}/mcp`;
 
 export const session = {
+  id: "dana-id",
   person: "Dana",
   csrf: "csrf-7f2c",
   expires_at: "2026-11-14T09:00:00Z",

@@ -187,7 +187,9 @@ describe("a server that runs as the service", () => {
     const why = '"nonsense/model" is not a language model --llm takes.';
     expect(failed.failure?.what).toContain("The service was not started");
     expect(failed.lines.join("\n")).toMatch(
-      new RegExp(`The last start failed \\(\\d{4}-[^)]+\\):\n${why.replace(/[.]/g, "\\.")}`),
+      new RegExp(
+        `The last start failed \\(\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\dZ\\):\n${why.replace(/[.]/g, "\\.")}`,
+      ),
     );
     expect(checked.lines.join("\n")).toContain(why);
     expect(checked.lines.join("\n")).toContain("log: journalctl --user -u uketsugi");

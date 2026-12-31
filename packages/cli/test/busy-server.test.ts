@@ -135,7 +135,7 @@ describe("a server that is busy for longer than the probe waits", () => {
     await busyServer(dataDir, { lock: null });
 
     await expect(backup({ dataDir, out: join(dataDir, "x.tgz") }, {})).rejects.toMatchObject({
-      failure: { what: expect.stringContaining("did not answer in 3 seconds") as string },
+      failure: { what: expect.stringContaining("did not answer in 10 seconds") as string },
     });
     await expect(stat(join(dataDir, "x.tgz"))).rejects.toThrow();
   });
@@ -164,7 +164,7 @@ describe("a server that is busy for longer than the probe waits", () => {
     await busyServer(dataDir, { drops: true, lock: null });
 
     await expect(backup({ dataDir, out: join(dataDir, "z.tgz") }, {})).rejects.toMatchObject({
-      failure: { what: expect.stringContaining("did not answer in 3 seconds") as string },
+      failure: { what: expect.stringContaining("did not answer in 10 seconds") as string },
     });
   });
 
@@ -187,7 +187,7 @@ describe("a server that is busy for longer than the probe waits", () => {
       await busyServer(dataDir, who);
 
       await expect(backup({ dataDir, out: join(dataDir, "y.tgz") }, {})).rejects.toMatchObject({
-        failure: { what: expect.stringContaining("did not answer in 3 seconds") as string },
+        failure: { what: expect.stringContaining("did not answer in 10 seconds") as string },
       });
     },
   );

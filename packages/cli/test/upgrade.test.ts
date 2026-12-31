@@ -78,6 +78,8 @@ describe("settling an upgrade that has swapped the release", () => {
       state: "ok",
       detail: expect.stringContaining("0.2.0 to 0.3.0+abc1234") as string,
     });
+    // An instant is written as the brief and the dashboard write it: `2026-01-31T09:05Z`.
+    expect(findingsOf(doctored, "upgrade")[0]?.detail).toMatch(/, \d{4}-\d\d-\d\dT\d\d:\d\dZ/);
   });
 
   /** What the install script leaves when it puts 0.3.0 over 0.3.0: `.previous` is not touched, and the replaced copy is told of. */
@@ -238,6 +240,26 @@ describe("an upgrade of a host whose store is a PostgreSQL database", () => {
     expect(said).not.toContain("hunter2");
   });
 
+  test("says that the release is the file named, where one is, and that only the script is fetched", async () => {
+    const { dataDir, env, io } = await installedOnPostgres();
+    const named = io();
+    const plain = io();
+
+    await upgrade(
+      named,
+      { dataDir, from: "http://127.0.0.1:1", tarball: "/x/r.tar.gz" },
+      env,
+    ).catch(() => undefined);
+    await upgrade(plain, { dataDir, from: "http://127.0.0.1:1" }, env).catch(() => undefined);
+
+    expect(named.outLines.join("\n")).toContain(
+      "This fetches the install script from http://127.0.0.1:1/install.sh and runs it on /x/r.tar.gz, the release you named.",
+    );
+    expect(plain.outLines.join("\n")).toContain(
+      "This fetches the install script from http://127.0.0.1:1/install.sh and runs it. It then:",
+    );
+  });
+
   test("says afterwards that no copy was made, and does not say the store needed no migration or that rollback goes back", async () => {
     const { lib, dataDir, env, io } = await installedOnPostgres();
 
@@ -301,6 +323,8 @@ describe("going back after an upgrade", () => {
     await rollback(asked, { dataDir }, env).catch(() => undefined);
 
     expect(asked.errLines.join("\n")).toContain(`The store goes back to ${copy} (`);
+    // The copy's instant is written as every instant is, not as an ISO string with seconds.
+    expect(asked.errLines.join("\n")).toMatch(/, made \d{4}-\d\d-\d\dT\d\d:\d\dZ,/);
     const doctored = await doctor(io(), { dataDir }, env);
     expect(findingsOf(doctored, "upgrade")[0]?.detail).toContain(
       `the store from before it: ${copy}`,

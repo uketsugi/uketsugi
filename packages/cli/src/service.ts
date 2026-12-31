@@ -7,6 +7,7 @@
  * (`Settings`), so no upgrade rewrites it. What differs between the managers is in `systemd.ts` and
  * `launchd.ts`; this is what is the same.
  */
+import { minute } from "@uketsugi/contracts";
 import { mkdir, readFile, rm, rmdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import writeFileAtomic from "write-file-atomic";
@@ -156,7 +157,7 @@ export async function lastWords(io: Io, env: NodeJS.ProcessEnv, home: Home): Pro
   const parts = [
     ...(failure === null
       ? []
-      : [`The last start failed (${failure.at.toISOString()}):\n${failure.text}`]),
+      : [`The last start failed (${minute(failure.at)}):\n${failure.text}`]),
     ...(said === "" ? [] : [`Its last lines:\n${said}`]),
   ];
   if (parts.length > 0) return `\n${parts.join("\n")}`;

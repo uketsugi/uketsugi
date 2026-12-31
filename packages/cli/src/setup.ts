@@ -19,6 +19,7 @@ import {
   looseModes,
   readToken,
   readTrimmed,
+  readRecord,
   settingsWith,
   tightenModes,
   writeToken,
@@ -331,8 +332,10 @@ function modeLines(loose: readonly LooseMode[], done: boolean): string[] {
   );
 }
 
-/** The address the data directory's server had before this run's settings. */
+/** The address the data directory's server had before this run's settings: where a server that runs says it is, else where the settings put it. */
 async function addressKept(home: Home): Promise<string> {
+  const running = (await readRecord(home))?.url;
+  if (running !== undefined) return running;
   const before = await servingOf(home, {});
   return localUrl(before.host, numberOf(before.port, "--port", 0, 65535));
 }
@@ -363,6 +366,13 @@ async function modelUnusedLines(
     env,
     home,
     "is running without the model it now has, so search matches words only",
+  );
+}
+
+/** What a server says a harness is to type, as the data of a set-up: none for a server not asked or not to be believed. */
+function harnessesOf(info: ConnectInfo | null) {
+  return (
+    info?.harnesses.map(({ id, add, setup, activate }) => ({ id, add, setup, activate })) ?? []
   );
 }
 
@@ -407,6 +417,8 @@ export async function setup(
     ? `${home.tokenFile}${madeToken ? " (created)" : ""}`
     : `taken from ${TOKEN_ENV}`;
   const outside = parts.filter((part) => part.outside);
+  // What a server says of itself is not given for one that is to start again with other settings.
+  const ofServer = unused.length > 0 ? null : info;
   return {
     data: {
       data_dir: home.dataDir,
@@ -415,9 +427,8 @@ export async function setup(
       token_file: onFile ? home.tokenFile : null,
       model: { state: ended("model").state, id: CATALOG.embedModel, dir: home.modelDir },
       mcp_url: `${origin}/mcp`,
-      needs_token: info?.needs_token ?? null,
-      harnesses:
-        info?.harnesses.map(({ id, add, setup, activate }) => ({ id, add, setup, activate })) ?? [],
+      needs_token: ofServer?.needs_token ?? null,
+      harnesses: harnessesOf(ofServer),
       parts: outside.map(({ id }) => ({ id, state: ended(id).state, lines: ended(id).lines })),
     },
     lines: [

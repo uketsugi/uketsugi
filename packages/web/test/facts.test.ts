@@ -293,6 +293,14 @@ describe("Facts", () => {
     const drawer = within(await screen.findByRole("dialog", { name: "Fact" }));
     expect(await drawer.findByText("Lee")).toBeTruthy();
     expect(drawer.queryByRole("button", { name: "Redact…" })).toBeNull();
+    expect(drawer.getByText("Only its author, Lee, can correct or redact it.")).toBeTruthy();
+  });
+
+  it("says nothing of who can correct a fact the reader wrote", async () => {
+    open(`/facts?fact=${retries.id}`);
+    const drawer = within(await screen.findByRole("dialog", { name: "Fact" }));
+    expect(await drawer.findByRole("button", { name: "Redact…" })).toBeTruthy();
+    expect(drawer.queryByText(/can correct or redact it/)).toBeNull();
   });
 
   it("before redacting a fact that was merged, says its claim stays live in the fact it was merged into", async () => {

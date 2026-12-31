@@ -1,9 +1,10 @@
 /** The checks of `ukt doctor` about change: the last upgrade, why a server will not start, and whether a harness is in use. */
 import { stat } from "node:fs/promises";
+import { minute } from "@uketsugi/contracts";
 import type { Finding } from "./doctor.ts";
 import { postgresNameOf } from "./host-store.ts";
 import { readStartFailure, readUpgrade, type Home } from "./home.ts";
-import { minute, plural, size } from "./report.ts";
+import { plural, size } from "./report.ts";
 import { snapshotOf } from "./upgrade.ts";
 import {
   activity,
@@ -37,7 +38,7 @@ export async function startFailureFinding(home: Home, detail: string): Promise<F
   return {
     check: "server",
     state: "fail",
-    detail: `${detail}. The last start failed (${failure.at.toISOString()}): ${lines[0] ?? ""}`,
+    detail: `${detail}. The last start failed (${minute(failure.at.toISOString())}): ${lines[0] ?? ""}`,
     fix: way ?? "read the reason below, then start the server again",
     notes: lines.slice(1).filter((line) => !line.startsWith("Next: ")),
   };

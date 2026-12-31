@@ -29,10 +29,12 @@ import { hostProof, type Starting } from "@uketsugi/server";
 import { readRecord, readTrimmed, readToken, type Home, type ServerRecord } from "./home.ts";
 import { CliFailure, describe } from "./report.ts";
 
-/** How long a request to the local server may take before it counts as no answer. */
+/**
+ * How long a request to the local server, or the question "is a server there?", may take before it
+ * counts as no answer. A machine under heavy load answers seconds late, and what is told "it did
+ * not answer" is then wrong; a refused connection, the usual sign that nothing is there, does not wait.
+ */
 const ANSWER_WITHIN_MS = 10_000;
-/** How long the question "is a server there?" waits. */
-const PROBE_WITHIN_MS = 3_000;
 /** How long the server may take to copy a whole store. */
 const SNAPSHOT_WITHIN_MS = 300_000;
 
@@ -125,7 +127,7 @@ export async function servingNow(home: Home): Promise<ServerRecord | null> {
   // that is dropped, or that says nothing in time, may be a server holding the store: its process says.
   // A server that is starting or recovering answers every route in our own error's shape: that is a server too.
   const answered = await fetch(new URL("/api/capabilities", record.url), {
-    signal: AbortSignal.timeout(PROBE_WITHIN_MS),
+    signal: AbortSignal.timeout(ANSWER_WITHIN_MS),
   }).then(
     async (response) => response.ok || isApiError(await response.json().catch(() => undefined)),
     (error: unknown) => (refused(error) ? false : "unwell"),
@@ -134,7 +136,7 @@ export async function servingNow(home: Home): Promise<ServerRecord | null> {
   const runs = processRuns((await lockOwner(home.dataDir)) ?? record);
   if (runs === null)
     throw new CliFailure({
-      what: `Something at ${record.url}, where a server on ${home.dataDir} left its record, took the connection and did not answer in ${PROBE_WITHIN_MS / 1000} seconds.`,
+      what: `Something at ${record.url}, where a server on ${home.dataDir} left its record, took the connection and did not answer in ${ANSWER_WITHIN_MS / 1000} seconds.`,
       meaning:
         "It may be that server, busy, or another program, and this cannot tell which. Nothing was changed.",
       next: "Wait a minute and run this again, or stop the server and run it again.",
@@ -152,7 +154,7 @@ export async function servingNow(home: Home): Promise<ServerRecord | null> {
 export async function whoAnswers(
   home: Home,
   url: string,
-  within: number = PROBE_WITHIN_MS,
+  within: number = ANSWER_WITHIN_MS,
 ): Promise<"own" | "other" | "silent" | "nobody"> {
   const key = await readTrimmed(home.hostKeyFile);
   const challenge = randomBytes(32).toString("hex");
@@ -181,7 +183,7 @@ export async function whoAnswers(
 export async function startingAt(home: Home, url: string): Promise<Starting | null> {
   if ((await whoAnswers(home, url)) !== "own") return null;
   const response = await fetch(new URL("/healthz", url), {
-    signal: AbortSignal.timeout(PROBE_WITHIN_MS),
+    signal: AbortSignal.timeout(ANSWER_WITHIN_MS),
   }).catch(() => null);
   if (response?.status !== 503) return null;
   const body = (await response.json().catch(() => null)) as Starting | null;

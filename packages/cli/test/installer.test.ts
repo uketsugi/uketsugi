@@ -1,17 +1,12 @@
-import { execFile, spawn } from "node:child_process";
+import { spawn } from "node:child_process";
 import { chmod, copyFile, mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
-import { promisify } from "node:util";
 import { describe, expect, test } from "vitest";
-import { fakeRelease, tempDir } from "./support.ts";
+import { fakeRelease, here, INSTALLER, run, tempDir } from "./support.ts";
 
-const run = promisify(execFile);
-const INSTALLER = fileURLToPath(new URL("../../../deploy/install.sh", import.meta.url));
 /** The tests that run the script on this machine itself need it to be the one the script installs for. */
-const here = process.platform === "linux" && process.arch === "x64";
 
 describe.runIf(here)("deploy/install.sh, as a person's first command", () => {
   test("--help prints the whole of the script's opening comment, to its last sentence", async () => {

@@ -6,8 +6,10 @@
 #
 # The release is unpacked into ~/.local/lib/uketsugi and a `ukt` command is put in ~/.local/bin;
 # nothing else is written. UKT_LIB_DIR and UKT_BIN_DIR move the two. The tarball's SHA-256 is
-# checked before anything is unpacked: against --sha256 or UKT_SHA256, else the value this copy
-# of the script was built with, else the `.sha256` file beside the tarball. Run over an earlier
+# checked before anything is unpacked: against --sha256 or UKT_SHA256, else, for the release this
+# copy of the script was built with (the one it fetches, or a file of its name that is named),
+# the value it was built with whatever lies beside the file, else the `.sha256` file beside the
+# tarball (another release has this file or --sha256). Run over an earlier
 # release it replaces it and keeps that one at <lib>.previous; a server that runs as the person's
 # service (`ukt setup` installs one) is started again on the new release, and if it does not
 # answer, the earlier release is put back (`ukt upgrade --settle`, below). `ukt rollback` goes back
@@ -141,10 +143,11 @@ settle() {
 # script that was cut short defines half a function and runs nothing.
 main() {
 tarball=${UKT_TARBALL:-}
+named=${UKT_TARBALL:+yes}
 expected=${UKT_SHA256:-}
 while [ $# -gt 0 ]; do
   case "$1" in
-    --tarball) tarball=${2:?--tarball needs a file or a URL}; shift 2 ;;
+    --tarball) tarball=${2:?--tarball needs a file or a URL}; named=yes; shift 2 ;;
     --sha256) expected=${2:?--sha256 needs a value}; shift 2 ;;
     -h | --help) sed -n '2,/^[^#]/{/^#/s/^# \{0,1\}//p;}' "$0"; exit 0 ;;
     *) fail "unknown argument: $1" "Run it as: sh install.sh [--tarball <file or URL>] [--sha256 <hex>]" ;;
@@ -213,7 +216,12 @@ case "$tarball" in
 esac
 fetch "$tarball" "$work/release.tar.gz" shown || fail "the release could not be fetched from $tarball." "Check the path or the network and run the script again."
 
-if [ -z "$expected" ]; then expected=$BUILT_SHA256; fi
+# The release this script was built with is held to the sum it was built with, named or not.
+own=""
+if [ -n "$BUILT_TARBALL" ]; then
+  case $tarball in "$BUILT_TARBALL" | */"$BUILT_TARBALL") own=yes ;; esac
+fi
+if [ -z "$expected" ] && { [ -z "$named" ] || [ -n "$own" ]; }; then expected=$BUILT_SHA256; fi
 if [ -z "$expected" ]; then
   fetch "$tarball.sha256" "$work/release.sha256" 2>/dev/null ||
     fail "there is no SHA-256 to check the release against." "Pass --sha256 <hex>, or put the release's .sha256 file beside it."

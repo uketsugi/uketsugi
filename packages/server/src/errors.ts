@@ -118,6 +118,19 @@ export function staleSession(header: string): ToolFailure {
   });
 }
 
+/**
+ * A request from a page opened for one person, with the cookie of another: nothing was done or
+ * told. `details.other_person` is what a page tells it by, and holds the name of who is signed in.
+ */
+export function otherPerson(name: string | null): ToolFailure {
+  return new ToolFailure("conflict", {
+    what: "Somebody else is signed in in this browser.",
+    meaning: "Nothing was done or read, because this page was opened for another person.",
+    next: "Reload the page to go on as them, or sign in again as the person this page is for.",
+    details: { other_person: true, name },
+  });
+}
+
 /** A store its host cannot copy while it serves: one kept on a PostgreSQL server. */
 export function noSnapshot(): ToolFailure {
   return new ToolFailure("unsupported", {

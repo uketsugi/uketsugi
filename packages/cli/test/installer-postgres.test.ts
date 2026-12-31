@@ -1,18 +1,12 @@
 /** What the install script asks of a person whose store is a PostgreSQL database, before it changes anything. */
-import { execFile } from "node:child_process";
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
-import { promisify } from "node:util";
 import { describe, expect, test } from "vitest";
 import { launchd } from "../src/launchd.ts";
 import { systemd } from "../src/systemd.ts";
 import type { Home } from "../src/home.ts";
-import { fakeRelease, tempDir } from "./support.ts";
+import { fakeRelease, here, INSTALLER, run, tempDir } from "./support.ts";
 
-const run = promisify(execFile);
-const INSTALLER = fileURLToPath(new URL("../../../deploy/install.sh", import.meta.url));
-const here = process.platform === "linux" && process.arch === "x64";
 const POSTGRES = '{"databaseUrl":"postgres://person:hunter2@db.example:5432/notes"}\n';
 const WORDS = "take one with pg_dump before you go on.";
 
