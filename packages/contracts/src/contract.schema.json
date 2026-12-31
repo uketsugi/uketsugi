@@ -1872,6 +1872,11 @@
             "type": ["string", "null"],
             "description": "What the person reads before they hand their organization to somebody else, of what is theirs at the payment provider and what their card goes on paying, one paragraph to a line; null where nothing of theirs is there to say."
           },
+          "leaving": {
+            "type": "array",
+            "description": "What the person reads before they delete their account, of each team that goes on without them whose plan their card pays for: one text each, empty where there is none.",
+            "items": { "type": "string" }
+          },
           "notice": {
             "type": ["string", "null"],
             "description": "What went wrong with a payment, or why a plan ended, and what the person can do, in words. Null when nothing did."
@@ -1972,6 +1977,7 @@
           "you_pay",
           "paying",
           "hand_over",
+          "leaving",
           "notice",
           "plans",
           "limits_note",

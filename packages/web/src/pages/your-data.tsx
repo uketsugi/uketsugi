@@ -193,6 +193,20 @@ function PaidPlans({ billing }: { billing: BillingPage | undefined }) {
   );
 }
 
+/**
+ * What the edition says of each team that goes on without the person and whose plan their card
+ * pays for, before they decide: one paragraph each, in its own words. Nothing where it has none.
+ */
+function Leaving({ billing }: { billing: BillingPage | undefined }) {
+  return (
+    <>
+      {(billing?.leaving ?? []).map((words, n) => (
+        <p key={n}>{words}</p>
+      ))}
+    </>
+  );
+}
+
 function Delete({ pays }: { pays: boolean }) {
   const billing = useQuery({ ...billingQuery, enabled: pays }).data;
   const [typed, setTyped] = useState("");
@@ -235,6 +249,7 @@ function Delete({ pays }: { pays: boolean }) {
                   text="Delete my account and everything in it"
                 >
                   <PaidPlans billing={billing} />
+                  <Leaving billing={billing} />
                   <p>
                     This cannot be undone. You will be signed out, and the account cannot be opened
                     again.

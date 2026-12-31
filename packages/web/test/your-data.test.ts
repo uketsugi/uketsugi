@@ -210,6 +210,7 @@ const paid = (held_by: "person" | "organization", people: number): BillingPage =
     you_pay: true,
     paying: [],
     hand_over: null,
+    leaving: [],
     offers: [],
   }) as unknown as BillingPage;
 
@@ -258,6 +259,20 @@ describe("what deleting the account does to what a person pays", () => {
     const text = (await question(free)).textContent ?? "";
     expect(text).not.toMatch(/plan ends|given back/);
     expect(text).toContain("This cannot be undone");
+  });
+
+  it("says, a paragraph each, what the edition says of each team that goes on whose plan their card pays for", async () => {
+    const words = [
+      "Deleting your account stops it: the card comes off.",
+      "Another team: the same.",
+    ];
+    const text = (await question({ ...paid("person", 1), leaving: words })).textContent ?? "";
+    for (const one of words) expect(text).toContain(one);
+  });
+
+  it("says nothing of a team where the edition gives no words", async () => {
+    const text = (await question(paid("person", 1))).textContent ?? "";
+    expect(text).not.toContain("card comes off");
   });
 
   it("lists what only this edition keeps beside what every server keeps, and the open edition lists none", async () => {

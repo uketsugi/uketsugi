@@ -2131,6 +2131,10 @@ export interface BillingPage {
    */
   hand_over: string | null;
   /**
+   * What the person reads before they delete their account, of each team that goes on without them whose plan their card pays for: one text each, empty where there is none.
+   */
+  leaving: string[];
+  /**
    * What went wrong with a payment, or why a plan ended, and what the person can do, in words. Null when nothing did.
    */
   notice: string | null;

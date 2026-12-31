@@ -40,6 +40,7 @@ export const FREE: BillingPage = {
   you_pay: true,
   paying: [],
   hand_over: null,
+  leaving: [],
   notice: null,
   plans: [
     {
