@@ -2668,7 +2668,7 @@ export interface Showing1 {
 }
 
 /** The version of this contract: the release's, from `packages/cli/package.json`. */
-export const CONTRACT_VERSION = "0.5.0";
+export const CONTRACT_VERSION = "0.5.1";
 export const TOOL_NAMES = ["search_facts","publish_fact","update_fact","search_tasks","publish_task","claim_task","update_task"] as const;
 export type ToolName = (typeof TOOL_NAMES)[number];
 /** Each tool's arguments, once validated. */
