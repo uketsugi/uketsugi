@@ -9,8 +9,12 @@ export interface DrainTimes {
   readonly bound: number;
 }
 
-/** Under the 30 s a container is given to stop. */
-export const DRAIN: DrainTimes = { quiet: 1000, bound: 20_000 };
+/**
+ * What is still being answered after `bound` is cut, and the store is closed after that: the bound
+ * is half the 20 s the hosted machine gives a container to stop, so that the close has the other
+ * half.
+ */
+export const DRAIN: DrainTimes = { quiet: 1000, bound: 10_000 };
 
 interface Watch {
   /** The requests of the connection whose answer has not ended. */
