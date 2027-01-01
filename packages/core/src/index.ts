@@ -58,6 +58,7 @@ export {
   listGroups,
   makeGroup,
   makeInvitation,
+  leaveGroup,
   removeFromGroup,
 } from "./groups.ts";
 export { joinTeam, lookAtInvitation, type JoinTerms } from "./join.ts";
@@ -86,7 +87,8 @@ export { closeTask } from "./usecases/tasks/update.ts";
 export type { Conversation, TurnSide } from "./usecases/session-note.ts";
 export { chooseTreatment } from "./usecases/sharing.ts";
 export { inLockOrder } from "./sharing.ts";
-export { showFact, takeBackFact } from "./usecases/facts/show.ts";
+export { showFact, showFacts, takeBackFact } from "./usecases/facts/show.ts";
+export { listShowable } from "./usecases/facts/showable.ts";
 export { toHex } from "./hash.ts";
 export { normalizeText } from "./text/analyze.ts";
 export { passValuesOf, SEARCH_PROFILE, type SearchProfile } from "./search/fusion.ts";

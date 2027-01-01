@@ -21,7 +21,8 @@ import type { CorePorts } from "../ports.ts";
 import { footer } from "../render.ts";
 import { audienceOf, canShare, groupOf, namedGroup, sharedWith } from "../sharing.ts";
 import { cannotConfirm, isAuthor, mayConfirm, mayCorrect } from "./may.ts";
-import { citationView, mayHearQuote } from "./citations.ts";
+import { citationView } from "./citations.ts";
+import { mayHearQuote, type Hearing } from "./hearing.ts";
 
 type ReadPorts = Pick<CorePorts, "store">;
 
@@ -40,14 +41,14 @@ async function digestedFrom(
 /**
  * Everything a fact says that its readers read: the one place that says what that is, for what a
  * reader is shown, for what its author is asked before showing it, and for what the question
- * names. `quoted` is whether the reader may hear a person's quote (`mayHearQuote`).
+ * names. `hearing` is what the reader may hear of a person's quote (`mayHearQuote`).
  */
-export function wordsOf(fact: Fact & { readonly claim: string }, quoted: boolean): ShownWords {
+export function wordsOf(fact: Fact & { readonly claim: string }, hearing: Hearing): ShownWords {
   return {
     claim: fact.claim,
     detail: fact.detail,
     question: fact.question,
-    citations: fact.citations.map((entry) => citationView(entry, fact.project, quoted)),
+    citations: fact.citations.map((entry) => citationView(entry, fact.project, hearing)),
   };
 }
 
@@ -156,10 +157,14 @@ function citationLine(citation: Citation): string {
   const reason = citation.reason === undefined ? "" : `, ${citation.reason}`;
   // A person's words are shown with the line, as the person said them: the text says what is
   // kept, and a harness that hands its model this text and not the JSON loses nothing.
-  const said =
+  const quoted =
     citation.kind === "person" && citation.quote !== undefined
       ? `: "${oneLine(citation.quote)}"`
       : "";
+  const said =
+    citation.quote_cut === undefined
+      ? quoted
+      : `${quoted} (${citation.quote_cut === "left_out" ? "the words were left out" : "shortened"} by the person who said them)`;
   return `${citation.ref} (${citation.class}${reason})${said}`;
 }
 

@@ -3,7 +3,7 @@
  * it: the facts' own rules (`heldBack`, `mayHearQuote`, `offerOf`) read outside any unit. A result
  * says it to an agent in one sentence; a page says it to the person in the fact's own page.
  */
-import type { PrivateBecause, Showing } from "@uketsugi/contracts";
+import type { PrivateBecause, ShowableList, Showing } from "@uketsugi/contracts";
 import { scopeOf } from "../context.ts";
 import { EVERYONE, sharedWithWords } from "@uketsugi/contracts";
 import type { Caller, Fact, Group, ReadScope } from "../domain.ts";
@@ -19,7 +19,8 @@ import {
   type OwnAlone,
 } from "../sharing.ts";
 import type { CorePorts } from "../ports.ts";
-import { hasPersonQuote, isShown, restsOn, restsOnWord } from "./citations.ts";
+import { hasPersonQuote, restsOn, restsOnWord } from "./citations.ts";
+import { isReleased } from "./hearing.ts";
 import { isLive } from "./duplicates.ts";
 import { offerOf, type Offer } from "./showing.ts";
 
@@ -109,7 +110,31 @@ export async function showingOf(ports: Ports, reader: Caller, fact: Fact): Promi
       ? { shown_at: fact.shownAt.toISOString() }
       : {}),
     merged: offer.merged,
+    released: offer.released,
+    words: offer.words,
     ...(offer.contact ? { holds_contact: true } : {}),
+  };
+}
+
+/** A fact of the reader's that only they read and could show to the group, as the list of what to show has it; null for any other. */
+export async function showableOf(
+  ports: Ports,
+  reader: Caller,
+  fact: Fact,
+): Promise<ShowableList["facts"][number] | null> {
+  const showing = await showingOf(ports, reader, fact);
+  if (showing?.state !== "offer" || showing.kind !== "fact") return null;
+  const held = await heldFor(ports, reader, fact);
+  const because = held?.because;
+  if (because !== "no_source" && because !== "merged_word" && because !== "has_contact")
+    return null;
+  return {
+    id: fact.id,
+    showing,
+    because,
+    ...(held?.onFile === true ? { on_file: true } : {}),
+    // Words another person's, or a number or an address, are not shown with a choice of all.
+    look_first: because !== "no_source" || showing.holds_contact === true,
   };
 }
 
@@ -160,7 +185,14 @@ export async function seenBy(
   // `everyone` is the group a server always had, and is not named.
   if (group !== null) {
     const hidden =
-      hasPersonQuote(fact) && !isShown(fact, group.id) && fact.author === reader.principalId;
+      hasPersonQuote(fact) &&
+      fact.author === reader.principalId &&
+      fact.citations.some(
+        ({ citation }) =>
+          citation.kind === "person" &&
+          citation.quote !== undefined &&
+          !isReleased(fact, group.id, citation),
+      );
     return {
       audience: "shared",
       ...namedGroup(group),

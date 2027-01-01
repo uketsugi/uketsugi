@@ -11,7 +11,7 @@ import { confirmFact, correctFact, factQuery, redactFact, refreshFacts } from ".
 import { SeenByMark } from "../by-project.tsx";
 import { Detail, Details, Lead, Section, SideDrawer } from "../drawer.tsx";
 import { Citations } from "./fact-citations.tsx";
-import { ShowButton, ShowNote } from "./fact-showing.tsx";
+import { quoteReading, ShowButton, ShowNote } from "./fact-showing.tsx";
 import { Record, type Refusal } from "../refusal.tsx";
 import { useChange } from "../shell.tsx";
 import { Ago, Button, FlagMarks, sentence, StatusMark, TrustMark } from "../ui.tsx";
@@ -307,7 +307,10 @@ function FactShown({ detail, refusal }: { detail: FactDetail; refusal: Refusal }
           <Ago at={fact.updated_at} />
         </Detail>
       </Details>
-      <Citations citations={fact.citations} />
+      <Citations
+        citations={fact.citations}
+        {...(showing === undefined ? {} : { quoteOf: quoteReading(showing) })}
+      />
       <Checks confirmations={confirmations} />
       <Connections fact={fact} />
       <History entries={history} />

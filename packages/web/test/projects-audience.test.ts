@@ -102,7 +102,7 @@ describe("Projects, for a folder two machines hold", () => {
     open("/projects");
     expect(
       await screen.findByText(
-        "What you told your agents stays yours until you show it: open the fact and choose Show.",
+        "What you told your agents stays yours until you show it, one fact at a time or several at once.",
       ),
     ).toBeTruthy();
   });

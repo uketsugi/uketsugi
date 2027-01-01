@@ -4,7 +4,7 @@
  */
 import { describe, expect, test } from "vitest";
 import type { ClassedCitation, Fact } from "../src/domain.ts";
-import { mayHearQuote } from "../src/facts/citations.ts";
+import { mayHearQuote } from "../src/facts/hearing.ts";
 import { sentenceOf } from "../src/facts/seen.ts";
 import { renderSearch } from "../src/facts/views.ts";
 import { heldBack } from "../src/sharing.ts";
@@ -221,11 +221,11 @@ describe("what holds a fact back for the contact it holds", () => {
 });
 
 describe("who is given a person's quote", () => {
-  test("its author always, and others only for the words their author agreed to show", () => {
-    expect(mayHearQuote("ann", fact("f"))).toBe(true);
-    expect(mayHearQuote("bob", fact("f"))).toBe(false);
-    expect(mayHearQuote("bob", agreed("f"))).toBe(true);
-    expect(mayHearQuote("bob", fact("f", { shownHash: "hash-of-the-old-words" }))).toBe(false);
+  test("its author always, and others only while their author shows the fact, and then only the quotes released", () => {
+    expect(mayHearQuote("ann", fact("f"))).toBe("own");
+    expect(mayHearQuote("bob", fact("f"))).toBe("none");
+    expect(mayHearQuote("bob", agreed("f"))).toBe("shown");
+    expect(mayHearQuote("bob", fact("f", { shownHash: "hash-of-the-old-words" }))).toBe("none");
   });
 });
 

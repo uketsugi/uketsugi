@@ -253,6 +253,46 @@ export function removeFromGroup(
   );
 }
 
+/**
+ * The caller leaves a group of theirs by themselves: they see none of its projects from then on,
+ * as when the administrator takes them out, and what they wrote there stays under their name. The
+ * administrator cannot leave a group that has others in it: the organization is handed to
+ * another person first. `everyone` is left by leaving the team. The groups as the caller now
+ * stands in them are returned.
+ */
+export async function leaveGroup(
+  ports: Ports,
+  caller: Caller,
+  groupName: string,
+): Promise<GroupList> {
+  await stillHere(ports, caller);
+  const wanted = idOf(groupName);
+  const mine = caller.groups.find((group) => group.name.toLowerCase() === wanted);
+  if (mine === undefined || mine.name === EVERYONE) {
+    throw invalidInput(
+      mine === undefined
+        ? `You are not in a group called ${groupName}.`
+        : `${EVERYONE} is every person's own group of this organization.`,
+      mine === undefined
+        ? "Choose one of your groups."
+        : "To go, leave the team: where people sign in through a provider, the Groups page has the button.",
+    );
+  }
+  const group = await membersOf(ports, caller, mine);
+  if (
+    (await administratorOf(ports, caller)) === caller.principalId &&
+    group.members.some((member) => member !== caller.principalId)
+  ) {
+    throw forbidden(
+      `You made this organization, so you cannot leave ${group.name} while others are in it.`,
+      "Hand the organization to another of its people first, on the Groups page; then you can leave.",
+    );
+  }
+  await ports.store.directory.removeMember(caller.orgId, group.id, caller.principalId);
+  const remaining = caller.groups.filter((other) => other.id !== group.id);
+  return listGroups(ports, { ...caller, groups: remaining });
+}
+
 /** The caller leaves their organization for one of their own, as they asked on the dashboard; they are returned as they are there. */
 export function leaveTeam(ports: Ports, caller: Caller): Promise<Caller> {
   const { principalId: id, displayName: name } = caller;

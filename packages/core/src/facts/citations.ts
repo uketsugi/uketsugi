@@ -4,6 +4,7 @@
  * only refuses to call checkable what cannot be open to an audience: a path on one machine, an
  * address that is not public.
  */
+import type { Hearing } from "./hearing.ts";
 import { UUID_SHAPE } from "../text/uuid-shape.ts";
 import type { Citation as CitationView } from "@uketsugi/contracts";
 import type { Citation, ClassedCitation, Fact, ProjectRef } from "../domain.ts";
@@ -401,19 +402,26 @@ export function citationText(citation: Citation): string {
  * was shown names the same source: the repository when it is not the project's, a web or
  * person quote, the time of a person's word or an observation.
  */
-function beyondRef(citation: Citation, project: string, quoted: boolean): Record<string, string> {
+function beyondRef(citation: Citation, project: string, hearing: Hearing): Record<string, string> {
   const extra: Record<string, string> = {};
   if ("repo" in citation && citation.repo !== project) extra.repo = citation.repo;
   if (citation.kind === "web" && citation.quote !== undefined) extra.quote = citation.quote;
-  if (citation.kind === "person" && citation.quote !== undefined && quoted)
-    extra.quote = citation.quote;
+  if (citation.kind === "person" && citation.quote !== undefined) {
+    if (hearing === "own" || (hearing === "shown" && citation.released === true)) {
+      extra.quote = citation.quote;
+      if (citation.cut !== undefined) extra.quote_cut = citation.cut;
+    } else if (hearing === "shown") {
+      // The fact is shown and its person did not release these words: the reader is told so.
+      extra.quote_cut = "left_out";
+    }
+  }
   if ((citation.kind === "person" || citation.kind === "observation") && citation.at !== undefined)
     extra.at = citation.at;
   return extra;
 }
 
 /** What a fact needs to say whether its author agreed to show it as it stands. */
-type Agreeable = Pick<Fact, "contentHash" | "shownHash" | "shownTo">;
+export type Agreeable = Pick<Fact, "contentHash" | "shownHash" | "shownTo">;
 
 /**
  * Whether the fact's author agreed, on the dashboard, to show it as it now stands to the audience
@@ -515,30 +523,18 @@ function decoded(text: string): string {
 }
 
 /**
- * Whether a reader may be shown what a person said in a fact's citations: the fact's author, and
- * anyone else only when the author showed it (`isShown`). A person's quote is said to one
- * person's agent; it is not shared with the fact. The one place this is answered.
- */
-export function mayHearQuote(
-  reader: string,
-  fact: Agreeable & Pick<Fact, "author" | "audienceId">,
-): boolean {
-  return fact.author === reader || isShown(fact, fact.audienceId);
-}
-
-/**
- * A classed citation as a result carries it, in the project it is shown in. `quoted` is whether
- * the reader may hear a person's quote (`mayHearQuote`); the writer of a fact always may.
+ * A classed citation as a result carries it, in the project it is shown in. `hearing` is what
+ * the reader may hear of a person's quote (`mayHearQuote`); the writer of a fact hears it all.
  */
 export function citationView(
   entry: ClassedCitation,
   project: string,
-  quoted: boolean,
+  hearing: Hearing,
 ): CitationView {
   return {
     ref: citationText(entry.citation),
     kind: entry.citation.kind,
-    ...beyondRef(entry.citation, project, quoted),
+    ...beyondRef(entry.citation, project, hearing),
     class: entry.class,
     ...(entry.reason === undefined ? {} : { reason: entry.reason }),
   };

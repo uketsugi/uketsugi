@@ -298,6 +298,7 @@ export interface ContractTypes {
   InviteRequest?: InviteRequest;
   FactCorrection?: FactCorrection;
   FactShowing?: FactShowing;
+  FactsShowing?: FactsShowing;
   FactConfirmation?: FactConfirmation;
   ProjectJoin?: ProjectJoin;
   ProjectNamed?: ProjectNamed;
@@ -335,6 +336,8 @@ export interface ContractTypes {
   TokenReplaced?: TokenReplaced;
   ModelCheck?: ModelCheck;
   FactCorrected?: FactCorrected;
+  ShowableList?: ShowableList;
+  FactsShown?: FactsShown;
   FactShown?: FactShown;
   FactTakenBack?: FactTakenBack;
   FactConfirmed?: FactConfirmed;
@@ -814,6 +817,10 @@ export interface Citation {
    */
   quote?: string;
   /**
+   * Present where the fact is shown to the group and the person who said the words did not release them (`left_out`, and no `quote`), or shortened them before releasing them: what is here is all the group reads.
+   */
+  quote_cut?: "left_out" | "shortened";
+  /**
    * When a person said it or an observation was made.
    */
   at?: string;
@@ -1137,6 +1144,36 @@ export interface FactShowing {
    * The `token` of the page's `showing`.
    */
   token: string;
+  /**
+   * The quotes of theirs that the person releases: a quote not named is not read by the group, and stays in the person's own copy.
+   *
+   * Items: A quote of theirs the person releases to the group: `words` is where its fact is in the page's `said` (0) and `merged` (1 and on), `citation` its place among that fact's citations. Without `quote` it is read as they said it; with a text, only those stretches of the words, each as the person said it, with `…` between them.
+   */
+  quotes?: {
+    words: number;
+    citation: number;
+    quote?: string;
+  }[];
+}
+/**
+ * `POST /api/facts/show`: the person has read the words of each fact the list offered to show, and shows them in one act. Only a signed-in browser sends it.
+ */
+export interface FactsShowing {
+  facts: {
+    id: string;
+    /**
+     * The `token` of that fact's `showing`.
+     */
+    token: string;
+    /**
+     * Items: A quote of theirs the person releases to the group: `words` is where its fact is in the page's `said` (0) and `merged` (1 and on), `citation` its place among that fact's citations. Without `quote` it is read as they said it; with a text, only those stretches of the words, each as the person said it, with `…` between them.
+     */
+    quotes?: {
+      words: number;
+      citation: number;
+      quote?: string;
+    }[];
+  }[];
 }
 /**
  * `POST /api/facts/:id/confirm`: the person has checked the fact.
@@ -1710,6 +1747,17 @@ export interface Showing {
    * True where the fact, or one it replaced, holds a phone number or an e-mail address: showing it is also showing that, and the page says so whatever else holds the fact back.
    */
   holds_contact?: boolean;
+  /**
+   * The quotes of theirs, by the place `quotes` of a show names, that the group reads now.
+   */
+  released: {
+    words: number;
+    citation: number;
+  }[];
+  /**
+   * Which of the person's quotes in `said` and `merged` the group reads: `none` where there are no quotes, `withheld` where they have released none of them, `partly` or `shown`. A quote is released by the person, one by one, when they show the fact or later.
+   */
+  words: "none" | "withheld" | "partly" | "shown";
 }
 /**
  * Everything a fact says that its readers read, with the quotes of a person's words in it as they would read them.
@@ -2555,6 +2603,86 @@ export interface FactCorrected {
   redacted?: Redacted;
 }
 /**
+ * `GET /api/facts/showable`: what is the person's alone in a project they share and could be shown to its group, each with the exact words that would be shown. A fact whose `look_first` is true is never chosen by a choice of all: it holds a phone number or an e-mail address, or a duplicate merged into it does.
+ */
+export interface ShowableList {
+  /**
+   * Who the project is shared with, as the page says it; null while it is private, when there is nothing to show.
+   */
+  group: string | null;
+  facts: {
+    id: string;
+    showing: Showing1;
+    /**
+     * Why the group does not read it yet.
+     */
+    because: "no_source" | "merged_word" | "has_contact";
+    /**
+     * True where what it rests on is a file or a document only the person can open, not what they told.
+     */
+    on_file?: boolean;
+    look_first: boolean;
+  }[];
+}
+/**
+ * What a person may do with a fact of theirs that rests on what they told their agent. `said` is the fact as the group would read it once shown, and `merged` the duplicates shown with it: the page asks about these and nothing else. `fact`: the whole fact is theirs alone, or is shared only because they showed it; `words`: the fact is shared by another source, and a quote of theirs in it is hidden or was shown by them. `state` is `offer` while they have not shown it, and `shown` once they have.
+ *
+ * This interface was referenced by `ContractTypes`'s JSON-Schema
+ * via the `definition` "showing".
+ */
+export interface Showing1 {
+  state: "offer" | "shown";
+  kind: "fact" | "words";
+  /**
+   * Who the project is shared with, as the page says it: `everyone in your organization`, or the group's name.
+   */
+  group: string;
+  /**
+   * Names the exact words below and the group they are shown to. It is sent back with the answer: when either is not the same any more, nothing is shown.
+   */
+  token: string;
+  said: ShownWords;
+  /**
+   * ISO 8601, UTC. Present once they have shown it: when they agreed, to the group named in `group`.
+   */
+  shown_at?: string;
+  /**
+   * Duplicates merged into the fact that rest on the person's word and would be shown with it.
+   */
+  merged: ShownWords[];
+  /**
+   * True where the fact, or one it replaced, holds a phone number or an e-mail address: showing it is also showing that, and the page says so whatever else holds the fact back.
+   */
+  holds_contact?: boolean;
+  /**
+   * The quotes of theirs, by the place `quotes` of a show names, that the group reads now.
+   */
+  released: {
+    words: number;
+    citation: number;
+  }[];
+  /**
+   * Which of the person's quotes in `said` and `merged` the group reads: `none` where there are no quotes, `withheld` where they have released none of them, `partly` or `shown`. A quote is released by the person, one by one, when they show the fact or later.
+   */
+  words: "none" | "withheld" | "partly" | "shown";
+}
+/**
+ * `POST /api/facts/show`: what was shown, and what was not and why. A fact that changed since the list was read is not shown.
+ */
+export interface FactsShown {
+  shown: {
+    id: string;
+    shown: "fact" | "words";
+  }[];
+  not_shown: {
+    id: string;
+    /**
+     * Why nothing of it was shown, in a sentence.
+     */
+    what: string;
+  }[];
+}
+/**
  * `POST /api/facts/:id/show`: what is shown now, to the group the project is shared with.
  */
 export interface FactShown {
@@ -2787,37 +2915,6 @@ export interface MyData {
     at: string;
   }[];
 }
-/**
- * What a person may do with a fact of theirs that rests on what they told their agent. `said` is the fact as the group would read it once shown, and `merged` the duplicates shown with it: the page asks about these and nothing else. `fact`: the whole fact is theirs alone, or is shared only because they showed it; `words`: the fact is shared by another source, and a quote of theirs in it is hidden or was shown by them. `state` is `offer` while they have not shown it, and `shown` once they have.
- *
- * This interface was referenced by `ContractTypes`'s JSON-Schema
- * via the `definition` "showing".
- */
-export interface Showing1 {
-  state: "offer" | "shown";
-  kind: "fact" | "words";
-  /**
-   * Who the project is shared with, as the page says it: `everyone in your organization`, or the group's name.
-   */
-  group: string;
-  /**
-   * Names the exact words below and the group they are shown to. It is sent back with the answer: when either is not the same any more, nothing is shown.
-   */
-  token: string;
-  said: ShownWords;
-  /**
-   * ISO 8601, UTC. Present once they have shown it: when they agreed, to the group named in `group`.
-   */
-  shown_at?: string;
-  /**
-   * Duplicates merged into the fact that rest on the person's word and would be shown with it.
-   */
-  merged: ShownWords[];
-  /**
-   * True where the fact, or one it replaced, holds a phone number or an e-mail address: showing it is also showing that, and the page says so whatever else holds the fact back.
-   */
-  holds_contact?: boolean;
-}
 
 /** The version of this contract: the release's, from `packages/cli/package.json`. */
 export const CONTRACT_VERSION = "0.6.0";
@@ -2867,6 +2964,7 @@ export interface ApiRequests {
   InviteRequest: InviteRequest;
   FactCorrection: FactCorrection;
   FactShowing: FactShowing;
+  FactsShowing: FactsShowing;
   FactConfirmation: FactConfirmation;
   ProjectJoin: ProjectJoin;
   ProjectNamed: ProjectNamed;

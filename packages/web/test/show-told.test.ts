@@ -32,6 +32,8 @@ const offer: Showing = {
     citations: told.citations,
   },
   merged: [{ claim: "UTC again", detail: null, question: "why twice?", citations: [] }],
+  released: [],
+  words: "withheld",
 };
 const detailOf = (showing: Showing, fact = told): FactDetail => ({
   ...retriesDetail,
@@ -69,7 +71,9 @@ describe("showing what the person told their agent", () => {
       }),
     );
     expect(
-      question.getByText(/Everyone in the group will see all of this, under your name:/),
+      question.getByText(
+        /Everyone in the group will read this, under your name\. Your own words in it are read only where you choose to show them:/,
+      ),
     ).toBeTruthy();
     expect(question.getByText(retries.claim ?? "")).toBeTruthy();
     expect(question.getByText(new RegExp(SAID))).toBeTruthy();
@@ -196,6 +200,59 @@ describe("showing what the person told their agent", () => {
     );
     open(`/facts?fact=${retries.id}`);
     expect(await screen.findByRole("button", { name: "Show my words too…" })).toBeTruthy();
+  });
+
+  it("offers the words kept back of a fact already shown, beside the way back, and sends the quote chosen", async () => {
+    const sent: unknown[] = [];
+    api.use(
+      answer(
+        `/api/facts/${retries.id}`,
+        detailOf({ ...offer, state: "shown", words: "withheld" }, { ...told, audience: "shared" }),
+      ),
+      http.post(`*/api/facts/${retries.id}/show`, async ({ request }) => {
+        sent.push(await request.json());
+        return HttpResponse.json({ id: retries.id, shown: "words" });
+      }),
+    );
+    const user = open(`/facts?fact=${retries.id}`);
+    expect(await screen.findByRole("button", { name: "Take it back…" })).toBeTruthy();
+    expect(screen.getByText(/The group cannot read your own words in it/)).toBeTruthy();
+    await user.click(await screen.findByRole("button", { name: "Show the words I kept back…" }));
+    const question = within(await screen.findByRole("alertdialog"));
+    await user.click(question.getByRole("radio", { name: "Show my words as I said them" }));
+    await user.click(question.getByRole("button", { name: "Show it" }));
+    await waitFor(() =>
+      expect(sent).toEqual([{ token: "text-one", quotes: [{ words: 0, citation: 0 }] }]),
+    );
+  });
+
+  it("says beside each quote of a fact with several whether the group can read it", async () => {
+    const two = {
+      ...told,
+      audience: "shared" as const,
+      citations: ["Monday", "Tuesday"].map((day) => ({
+        ref: `Ann, ${day}`,
+        kind: "person",
+        class: "testimony" as const,
+        reason: "a person said so",
+        quote: `${day} words`,
+      })),
+    };
+    api.use(
+      answer(
+        `/api/facts/${retries.id}`,
+        detailOf(
+          { ...offer, state: "shown", words: "partly", released: [{ words: 0, citation: 1 }] },
+          two,
+        ),
+      ),
+    );
+    open(`/facts?fact=${retries.id}`);
+    expect(
+      await screen.findAllByText("Kept back: the group cannot read these words."),
+    ).toHaveLength(1);
+    expect(screen.getAllByText("The group can read these words.")).toHaveLength(1);
+    expect(screen.getByText(/The group can read some of your own words in it/)).toBeTruthy();
   });
 
   it("offers nothing where the server offers nothing", async () => {

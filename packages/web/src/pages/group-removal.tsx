@@ -1,7 +1,7 @@
 /** Taking a person out of a group, asked about first, and what a change to a group asks the dashboard to read again. */
 import { EVERYONE } from "@uketsugi/contracts";
 import { useQuery, type QueryClient } from "@tanstack/react-query";
-import { capabilitiesQuery, groupsQuery, removeFromGroup } from "../api.ts";
+import { capabilitiesQuery, groupsQuery, leaveGroup, removeFromGroup } from "../api.ts";
 import { ChangeDialog } from "../dialog.tsx";
 import { useChange } from "../shell.tsx";
 import { Button } from "../ui.tsx";
@@ -90,6 +90,46 @@ export function Remove({
           again.
         </>
       )}
+    </ChangeDialog>
+  );
+}
+
+/**
+ * A member leaves a group by themselves, asked about first, with what they lose and what they
+ * keep: as when they are taken out. The one who runs the organization is told how, instead.
+ */
+export function LeaveGroup({
+  group,
+  administrator,
+  alone,
+}: {
+  group: string;
+  /** Whether the person made the organization, and cannot leave a group that has others in it. */
+  administrator: boolean;
+  /** Whether nobody else is in the group. */
+  alone: boolean;
+}) {
+  const left = useChange((csrf) => leaveGroup(group, csrf), refreshGroups);
+  if (administrator && !alone) {
+    return (
+      <p className="text-ink-muted">
+        You made this organization, so you can leave {group} only after you have handed the
+        organization to another person, below.
+      </p>
+    );
+  }
+  return (
+    <ChangeDialog
+      mutation={left}
+      trigger={<Button tone="danger" aria-label={`Leave ${group}`} />}
+      triggerText={`Leave ${group}…`}
+      title={`Leave ${group}?`}
+      keep="Stay in it"
+      text={`Leave ${group}`}
+    >
+      You will no longer read what is shared with {group}, and the projects {group} owns close to
+      you. What you wrote there stays yours: you can see, export and delete it on your Projects
+      page. You stay in the organization, and the person who runs it can add you to {group} again.
     </ChangeDialog>
   );
 }

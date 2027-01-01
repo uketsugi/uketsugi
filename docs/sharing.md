@@ -24,7 +24,10 @@ From now on **every agent sends a token, yours included**. Take the server out o
 
 On the Groups page, "Remove" beside a person in `everyone` asks before it does anything, and then
 takes them off the server: their credentials end, and what was private to them can no longer be
-reached. "Take out", in any other group, only takes them out of that group.
+reached. "Take out", in any other group, only takes them out of that group. A member can also leave
+a group of theirs by themselves from its card on the Groups page, which says what they lose and keep
+first; the person who made the organization cannot leave a group that has others in it until they
+have handed the organization to someone else, and `everyone` is left by leaving the team.
 
 ## What others can see
 
@@ -35,7 +38,15 @@ The page says exactly what before anything is shared.
 A fact that rests on what the person told their agent, on a file only they have or on a document that
 needs sign-in is theirs alone until they show it. So is a fact that holds a phone number or an e-mail
 address, whatever it cites. The person shows such a fact from its page on the dashboard, which says
-exactly what the group would then read, and can take it back.
+exactly what the group would then read, and can take it back. The page "Show what is yours" (linked
+from the project's row on the Projects page) lists all of them at once, each with its exact words, and
+shows those the person chooses in one press; a fact with a number or an address is never chosen by
+"choose all", which only counts and chooses. The words a person said in a fact are shown only where
+the person says so, one quote at a time: by default the group reads the fact and is told that the
+words were left out, and the person's own copy keeps every word. A person can show a quote as it is,
+or only part of it; showing part takes the rest out of their own copy too, for good. The last step
+before showing reads every quote that will go out, word for word. A quote kept back can be shown
+later, from the fact's own page.
 
 Everyone is in the group `everyone`. To let a project be shared with fewer people, the person who runs
 the server makes a smaller group on the Groups page.

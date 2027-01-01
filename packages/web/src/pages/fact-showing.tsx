@@ -2,17 +2,39 @@
  * What a person may show of what they told their agent, on the page of the fact: the question,
  * asked with everything that would be shown, and the way back from what they showed.
  */
-import type { ApiFact, ShownWords, Showing } from "@uketsugi/contracts";
+import type { ApiFact, Citation, ShownWords, Showing } from "@uketsugi/contracts";
 import { useQueryClient } from "@tanstack/react-query";
+import { useState, type ReactNode } from "react";
 import { refreshFacts, showFact, takeBackFact } from "../api.ts";
 import type { Refusal } from "../refusal.tsx";
 import { useChange } from "../shell.tsx";
 import { Ago, Button } from "../ui.tsx";
 import { ChangeDialog } from "../dialog.tsx";
 import { Citations } from "./fact-citations.tsx";
+import { choicesOf, quoteQuestion, type QuotePick, type QuotePicks } from "./show-quotes.tsx";
+
+/** How the person answers the question about a quote of theirs. */
+interface Choosing {
+  readonly picks: QuotePicks;
+  readonly onPick: (key: string, pick: QuotePick) => void;
+  /** Which quotes the group reads already: they are not asked about again. */
+  readonly released: Showing["released"];
+}
 
 /** Everything the group would read of one fact: the page draws it from the words the server names, and from nothing else. */
-function Words({ words }: { words: ShownWords }) {
+export function Words({
+  words,
+  at,
+  choosing,
+  from,
+}: {
+  words: ShownWords;
+  /** The heading over where the fact comes from, for a page that says it in plain words. */
+  from?: string;
+  /** Where these words are among what is shown: 0 the fact, 1 and on the duplicates merged into it. */
+  at: number;
+  choosing?: Choosing;
+}) {
   return (
     <div className="space-y-2">
       <p className="font-medium">{words.claim}</p>
@@ -22,20 +44,45 @@ function Words({ words }: { words: ShownWords }) {
           <span className="text-ink-muted">Recorded to answer: </span>“{words.question}”
         </p>
       )}
-      <Citations citations={words.citations} />
+      <Citations
+        title={from ?? "Citations"}
+        plain={from !== undefined}
+        citations={words.citations}
+        {...(choosing === undefined
+          ? {}
+          : { quoteOf: quoteQuestion(at, choosing.picks, choosing.onPick, choosing.released) })}
+      />
     </div>
   );
 }
 
 /** The fact as the group would read it, and the duplicates merged into it that are shown with it. */
-function Said({ showing }: { showing: Showing }) {
+export function Said({
+  showing,
+  choosing,
+  from,
+}: {
+  showing: Showing;
+  choosing?: Choosing;
+  from?: string;
+}) {
   return (
     <div className="mt-2 space-y-2 rounded-md border border-line p-3">
-      <Words words={showing.said} />
+      <Words
+        words={showing.said}
+        at={0}
+        {...(choosing === undefined ? {} : { choosing })}
+        {...(from === undefined ? {} : { from })}
+      />
       {showing.merged.map((words, index) => (
         <div key={`${index} ${words.claim}`} className="space-y-2 border-t border-line pt-2">
           <p className="text-ink-muted">A duplicate merged into it:</p>
-          <Words words={words} />
+          <Words
+            words={words}
+            at={index + 1}
+            {...(choosing === undefined ? {} : { choosing })}
+            {...(from === undefined ? {} : { from })}
+          />
         </div>
       ))}
     </div>
@@ -57,9 +104,16 @@ interface ShowingProps {
 export function Show({ fact, showing, refusal }: ShowingProps) {
   const client = useQueryClient();
   const { group, kind, token } = showing;
+  const more = showing.state === "shown";
+  const [picks, setPicks] = useState<QuotePicks>({});
+  const choosing = {
+    released: showing.released,
+    picks,
+    onPick: (key: string, pick: QuotePick) => setPicks({ ...picks, [key]: pick }),
+  };
   const show = useChange(
     (csrf) =>
-      showFact(fact.id, token, csrf).catch(async (error: unknown) => {
+      showFact(fact.id, token, choicesOf(picks), csrf).catch(async (error: unknown) => {
         await refreshFacts(client);
         throw error;
       }),
@@ -72,13 +126,27 @@ export function Show({ fact, showing, refusal }: ShowingProps) {
       mutation={show}
       tone="primary"
       trigger={<Button />}
-      triggerText={whole ? `Show this fact to ${group}…` : "Show my words too…"}
-      title={whole ? `Show this fact to ${group}?` : `Show your words in this fact to ${group}?`}
+      triggerText={
+        more
+          ? "Show the words I kept back…"
+          : whole
+            ? `Show this fact to ${group}…`
+            : "Show my words too…"
+      }
+      title={
+        more
+          ? `Show more of your words to ${group}?`
+          : whole
+            ? `Show this fact to ${group}?`
+            : `Show your words in this fact to ${group}?`
+      }
       keep="Keep it private"
       text="Show it"
-      detail={<Said showing={showing} />}
+      detail={<Said showing={showing} choosing={choosing} />}
     >
-      Everyone in the group will see all of this, under your name:
+      {more
+        ? "Everyone in the group will read the words you choose to show, under your name:"
+        : "Everyone in the group will read this, under your name. Your own words in it are read only where you choose to show them:"}
     </ChangeDialog>
   );
 }
@@ -102,6 +170,34 @@ export function TakeBack({ fact, showing, refusal }: ShowingProps) {
   );
 }
 
+/** What the group reads of the person's own words in a fact they showed. */
+const WORDS_NOTE = {
+  none: "",
+  withheld: "The group cannot read your own words in it: they are kept back.",
+  partly: "The group can read some of your own words in it, and not the others.",
+  shown: "The group can read your own words in it.",
+} as const;
+
+/** Beside each quote of the person's own, whether the group can read it: the fact's page says it where a fact has several. */
+export function quoteReading(showing: Showing): (citation: Citation, index: number) => ReactNode {
+  return (citation, index) => {
+    if (citation.kind !== "person" || citation.quote === undefined) return undefined;
+    const read = showing.released.some((one) => one.words === 0 && one.citation === index);
+    return (
+      <>
+        <blockquote className="border-l-2 border-line-strong pl-3 whitespace-pre-wrap">
+          “{citation.quote}”
+        </blockquote>
+        <p className="text-ink-muted">
+          {read
+            ? "The group can read these words."
+            : "Kept back: the group cannot read these words."}
+        </p>
+      </>
+    );
+  };
+}
+
 /** What the person has done with the fact, said beside it: why only they see it, or when and to whom they showed it. */
 export function ShowNote({
   showing,
@@ -123,7 +219,7 @@ export function ShowNote({
             <Ago at={showing.shown_at} />
           </>
         )}
-        .
+        . {WORDS_NOTE[showing.words]}
       </p>
     );
   }
@@ -147,9 +243,12 @@ export function ShowButton(props: {
 }) {
   const { fact, showing, refusal } = props;
   if (showing === undefined) return null;
-  return showing.state === "offer" ? (
-    <Show fact={fact} showing={showing} refusal={refusal} />
-  ) : (
-    <TakeBack fact={fact} showing={showing} refusal={refusal} />
+  const more = showing.words === "withheld" || showing.words === "partly";
+  if (showing.state === "offer") return <Show fact={fact} showing={showing} refusal={refusal} />;
+  return (
+    <>
+      {more ? <Show fact={fact} showing={showing} refusal={refusal} /> : null}
+      <TakeBack fact={fact} showing={showing} refusal={refusal} />
+    </>
   );
 }

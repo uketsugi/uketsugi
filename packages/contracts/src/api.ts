@@ -13,6 +13,8 @@
  * | DELETE | `/api/session`            | cookie             | none                   | 204                    |
  * | GET    | `/api/connect`            | cookie or token    | none                   | `ConnectInfo`          |
  * | GET    | `/api/facts`              | cookie or token    | `FactListParams`       | `FactPage`             |
+ * | GET    | `/api/facts/showable`     | cookie             | `ProjectNamed`         | `ShowableList`         |
+ * | POST   | `/api/facts/show`         | cookie             | `FactsShowing`         | `FactsShown`           |
  * | GET    | `/api/facts/:id`          | cookie or token    | none                   | `FactDetail`           |
  * | POST   | `/api/facts/:id/redact`   | cookie             | none                   | `RedactResult`         |
  * | POST   | `/api/facts/:id/correct`  | cookie             | `FactCorrection`       | `FactCorrected`        |
@@ -38,6 +40,7 @@
  * | POST   | `/api/groups`             | cookie             | `GroupNamed`           | `GroupChanged`         |
  * | POST   | `/api/groups/:name/members` | cookie           | `GroupMember`          | `GroupChanged`         |
  * | POST   | `/api/groups/:name/members/:person/remove` | cookie | none              | `GroupChanged`         |
+ * | POST   | `/api/groups/:name/leave` | cookie             | none                   | `GroupList`            |
  * | POST   | `/api/administrator`      | cookie             | `AdministratorHandover` | `GroupList`           |
  * | POST   | `/api/name`               | cookie             | `PersonName`           | 204                    |
  * | POST   | `/api/join-links`         | cookie             | `JoinLinkRequest`      | `JoinLink`             |

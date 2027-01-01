@@ -8,7 +8,8 @@ import {
   type Outcome,
 } from "../../context.ts";
 import type { Fact } from "../../domain.ts";
-import { citationView, mayHearQuote, parseCitations } from "../../facts/citations.ts";
+import { citationView, parseCitations } from "../../facts/citations.ts";
+import { mayHearQuote } from "../../facts/hearing.ts";
 import type { LiveFact } from "../../facts/duplicates.ts";
 import { invalidInput, notFound, unsupported } from "../../failure.ts";
 import type { CorePorts } from "../../ports.ts";

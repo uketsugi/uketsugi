@@ -1,13 +1,15 @@
 import {
   confirmFact,
   correctFact,
+  listShowable,
   redactFact,
   showFact,
+  showFacts,
   takeBackFact,
   type CorePorts,
 } from "@uketsugi/core";
 import type { Hono, MiddlewareHandler } from "hono";
-import { onBody, onRecord } from "./request.ts";
+import { onBody, onQuery, onRecord } from "./request.ts";
 import type { AuthEnv } from "./auth.ts";
 
 /** What only a person does to a fact of theirs: redact it, correct it, check it, show it and take it back. */
@@ -16,6 +18,16 @@ export function factRoutes(
   ports: CorePorts,
   inPerson: MiddlewareHandler<AuthEnv>,
 ): void {
+  api.get(
+    "/facts/showable",
+    inPerson,
+    ...onQuery("ProjectNamed", (caller, _id, said) => listShowable(ports, caller, said)),
+  );
+  api.post(
+    "/facts/show",
+    inPerson,
+    ...onBody("FactsShowing", (caller, _id, said) => showFacts(ports, caller, said)),
+  );
   api.post(
     "/facts/:id/redact",
     inPerson,

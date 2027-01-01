@@ -83,7 +83,12 @@ describeUseCases("what a person told their agent is shown when they say so", (w)
     ).rejects.toThrow();
     expect(await bobFinds(project, made.id)).toBeUndefined();
 
-    expect(await showFact(s.ports, s.ann, made.id, { token: offered?.token ?? "" })).toEqual({
+    expect(
+      await showFact(s.ports, s.ann, made.id, {
+        token: offered?.token ?? "",
+        quotes: [{ words: 0, citation: 0 }],
+      }),
+    ).toEqual({
       id: made.id,
       shown: "fact",
     });
@@ -185,7 +190,12 @@ describeUseCases("what a person told their agent is shown when they say so", (w)
     const offered = await annSees(made.id);
     expect(offered).toMatchObject({ state: "offer", kind: "words" });
 
-    expect(await showFact(s.ports, s.ann, made.id, { token: offered?.token ?? "" })).toEqual({
+    expect(
+      await showFact(s.ports, s.ann, made.id, {
+        token: offered?.token ?? "",
+        quotes: [{ words: 0, citation: 1 }],
+      }),
+    ).toEqual({
       id: made.id,
       shown: "words",
     });
@@ -228,7 +238,10 @@ describeUseCases("what a person told their agent is shown when they say so", (w)
       claim: "Greetings are logged",
       citations: ["src/greet.ts:30", { kind: "person", who: "Ann", quote: SAID }],
     });
-    await showFact(s.ports, s.ann, made.id, { token: (await annSees(made.id))?.token ?? "" });
+    await showFact(s.ports, s.ann, made.id, {
+      token: (await annSees(made.id))?.token ?? "",
+      quotes: [{ words: 0, citation: 1 }],
+    });
     expect(await takeBackFact(s.ports, s.ann, made.id)).toEqual({
       id: made.id,
       taken_back: "words",
@@ -246,8 +259,14 @@ describeUseCases("what a person told their agent is shown when they say so", (w)
       claim: "Sessions are kept in memory",
       citations: ["src/session.ts:1", { kind: "person", who: "Ann", quote: SAID }],
     });
-    for (const id of [made.id, mixed.id]) {
-      await showFact(s.ports, s.ann, id, { token: (await annSees(id))?.token ?? "" });
+    for (const [id, citation] of [
+      [made.id, 0],
+      [mixed.id, 1],
+    ] as const) {
+      await showFact(s.ports, s.ann, id, {
+        token: (await annSees(id))?.token ?? "",
+        quotes: [{ words: 0, citation }],
+      });
     }
     await s.choose(s.ann, project, "private");
     expect(await bobFinds(project, made.id)).toBeUndefined();
@@ -363,7 +382,10 @@ describeUseCases("what a person who leaves shows", (w) => {
     const made = await g.calls(g.bob, project)("publish_fact", told("Alerts page the on-call"));
     const bob = await g.again(g.bob);
     const { showing } = await factDetail(g.ports, bob, made.id);
-    await showFact(g.ports, bob, made.id, { token: showing?.token ?? "" });
+    await showFact(g.ports, bob, made.id, {
+      token: showing?.token ?? "",
+      quotes: [{ words: 0, citation: 0 }],
+    });
     return made.id;
   }
 
@@ -401,7 +423,10 @@ describeUseCases("what a person who deletes their account shows", (w) => {
     const made = await g.calls(g.bob, project)("publish_fact", told("Alerts page the on-call"));
     const bob = await g.again(g.bob);
     const { showing } = await factDetail(g.ports, bob, made.id);
-    await showFact(g.ports, bob, made.id, { token: showing?.token ?? "" });
+    await showFact(g.ports, bob, made.id, {
+      token: showing?.token ?? "",
+      quotes: [{ words: 0, citation: 0 }],
+    });
     return made.id;
   }
 

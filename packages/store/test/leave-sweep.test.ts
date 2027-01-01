@@ -127,9 +127,18 @@ const SWEEP: Record<string, { outcome: Outcome; call?: (c: Ctx) => Promise<unkno
     call: (c) => core.confirmFact(ports(c), c.s.bob, c.fact, { checked: "late" }),
   },
   showFact: {
-    outcome: "refused",
+    outcome: "moved",
     call: (c) => core.showFact(ports(c), c.s.bob, c.fact, { token: "late" }),
   },
+  showFacts: {
+    outcome: "moved",
+    call: (c) => core.showFacts(ports(c), c.s.bob, { facts: [{ id: c.fact, token: "late" }] }),
+  },
+  listShowable: {
+    outcome: "shows",
+    call: (c) => core.listShowable(ports(c), c.s.bob, { project: PRIVATE }),
+  },
+  leaveGroup: { outcome: "refused", call: (c) => core.leaveGroup(ports(c), c.s.bob, "everyone") },
   takeBackFact: { outcome: "refused", call: (c) => core.takeBackFact(ports(c), c.s.bob, c.fact) },
   redactFact: {
     outcome: "refused",

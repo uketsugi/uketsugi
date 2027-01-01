@@ -16,6 +16,7 @@ import { FactsPage } from "./pages/facts.tsx";
 import { GroupsPage } from "./pages/groups.tsx";
 import { JoinPage } from "./pages/join.tsx";
 import { PlanPage } from "./pages/plan.tsx";
+import { ShowPage } from "./pages/show-group.tsx";
 import { ProjectsPage } from "./pages/projects.tsx";
 import { TasksPage } from "./pages/tasks.tsx";
 import { YourDataPage } from "./pages/your-data.tsx";
@@ -93,6 +94,13 @@ const projects = createRoute({
   component: ProjectsPage,
 });
 
+const show = createRoute({
+  getParentRoute: () => root,
+  path: "/show",
+  validateSearch: (search: Search): { project?: string } => ({ project: text(search.project) }),
+  component: ShowPage,
+});
+
 const groups = createRoute({
   getParentRoute: () => root,
   path: "/groups",
@@ -134,6 +142,7 @@ const routeTree = root.addChildren([
   tasks,
   activity,
   projects,
+  show,
   groups,
   join,
   yourData,

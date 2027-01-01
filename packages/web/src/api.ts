@@ -22,6 +22,9 @@ import {
   type FactCorrected,
   type FactDetail,
   type FactShown,
+  type FactsShowing,
+  type FactsShown,
+  type FactShowing,
   type FactTakenBack,
   type FactPage,
   type GroupChanged,
@@ -48,6 +51,7 @@ import {
   type RedactResult,
   type RevertResult,
   type RulingList,
+  type ShowableList,
   type TaskClosed,
   type TaskDetail,
   type TaskListParams,
@@ -244,13 +248,32 @@ export function confirmFact(id: string, csrf: string): Promise<FactConfirmed> {
   );
 }
 
-/** Shows what the person read on the fact's page to the group the project is shared with. */
-export function showFact(id: string, token: string, csrf: string): Promise<FactShown> {
+/** Shows what the person read on the fact's page to the group the project is shared with, less the quotes they cut. */
+export function showFact(
+  id: string,
+  token: string,
+  quotes: NonNullable<FactShowing["quotes"]>,
+  csrf: string,
+): Promise<FactShown> {
+  const body: FactShowing = { token, ...(quotes.length === 0 ? {} : { quotes }) };
   return request<FactShown>(
     `/api/facts/${encodeURIComponent(id)}/show`,
     {},
-    { method: "POST", csrf, body: { token } },
+    { method: "POST", csrf, body },
   );
+}
+
+/** What of the person's own in a project the group does not read yet, each with the words that would be shown. */
+export function showableQuery(project: string) {
+  return queryOptions({
+    queryKey: ["facts", "showable", project],
+    queryFn: () => request<ShowableList>("/api/facts/showable", { project }),
+  });
+}
+
+/** Shows what the person chose, in one act. */
+export function showFacts(chosen: FactsShowing, csrf: string): Promise<FactsShown> {
+  return request<FactsShown>("/api/facts/show", {}, { method: "POST", csrf, body: chosen });
 }
 
 /** Takes back what the person showed of a fact. */
@@ -368,6 +391,15 @@ export function removeFromGroup(
 ): Promise<GroupChanged> {
   const path = `/api/groups/${encodeURIComponent(group)}/members/${encodeURIComponent(person)}/remove`;
   return request<GroupChanged>(path, {}, { method: "POST", csrf });
+}
+
+/** Leaves a group of the person's, by themselves. */
+export function leaveGroup(group: string, csrf: string): Promise<GroupList> {
+  return request<GroupList>(
+    `/api/groups/${encodeURIComponent(group)}/leave`,
+    {},
+    { method: "POST", csrf },
+  );
 }
 
 /** Leaves the team: the person's own memory goes with them to an organization of their own, and this browser goes on there. */

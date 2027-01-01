@@ -13,6 +13,8 @@ const offer: Showing = {
   token: "text-one",
   said: { claim: BIG, detail: null, question: null, citations: [] },
   merged: [],
+  released: [],
+  words: "none",
 };
 const detail: FactDetail = {
   ...retriesDetail,
@@ -47,7 +49,9 @@ describe("a dialog that asks before a change", () => {
       .split(" ")
       .map((id) => document.getElementById(id)?.textContent ?? "")
       .join(" ");
-    expect(described).toBe("Everyone in the group will see all of this, under your name:");
+    expect(described).toBe(
+      "Everyone in the group will read this, under your name. Your own words in it are read only where you choose to show them:",
+    );
     const region = within(dialog).getByRole("region", { name: /Everything it says/ });
     expect(region.textContent).toContain(BIG);
   });

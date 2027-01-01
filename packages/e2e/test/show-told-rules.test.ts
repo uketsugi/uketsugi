@@ -68,7 +68,10 @@ describeUseCases("the question names everything the group will read", (w) => {
     });
     const offered = await offerOf(made.id);
     expect(offered?.said.question).toBe("QUESTIONREAD why is it nightly?");
-    await showFact(s.ports, s.ann, made.id, { token: offered?.token ?? "" });
+    await showFact(s.ports, s.ann, made.id, {
+      token: offered?.token ?? "",
+      quotes: [{ words: 0, citation: 0 }],
+    });
 
     const read = (await factDetail(s.ports, s.bob, made.id)).fact;
     const { claim, detail, question, citations } = read;
@@ -136,7 +139,10 @@ describeUseCases("who may answer, and what an old text is not", (w) => {
       claim: "Greetings are cut at 200 characters",
       citations: ["src/greet.ts:10", word],
     });
-    await showFact(s.ports, s.ann, made.id, { token: await offerOf(made.id) });
+    await showFact(s.ports, s.ann, made.id, {
+      token: await offerOf(made.id),
+      quotes: [{ words: 0, citation: 1 }],
+    });
     expect(await bobReads(project, made.id)).toContain(SAID);
 
     await ann("update_fact", { id: made.id, claim: "Greetings are cut at 300 characters" });
@@ -149,7 +155,10 @@ describeUseCases("who may answer, and what an old text is not", (w) => {
     const ann = await bothShare(project);
     const citations = ["src/greet.ts:10", word];
     const made = await ann("publish_fact", { claim: "Greetings are logged", citations });
-    await showFact(s.ports, s.ann, made.id, { token: await offerOf(made.id) });
+    await showFact(s.ports, s.ann, made.id, {
+      token: await offerOf(made.id),
+      quotes: [{ words: 0, citation: 1 }],
+    });
     await ann("update_fact", { id: made.id, citations: ["src/greet.ts:10", "src/log.ts:2", word] });
     await ann("update_fact", { id: made.id, citations });
     expect(await bobReads(project, made.id)).not.toContain(SAID);

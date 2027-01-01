@@ -143,7 +143,21 @@ export type Citation =
   | { kind: "fact"; fact: string }
   | { kind: "observation"; text: string; at?: string }
   | { kind: "document"; title: string; url?: string }
-  | { kind: "person"; who: string; at?: string; quote?: string };
+  | {
+      kind: "person";
+      who: string;
+      at?: string;
+      quote?: string;
+      cut?: QuoteCut;
+      released?: true;
+    };
+
+/**
+ * How a person cut a quote of theirs before they released it to a group: to some stretches of it.
+ * Set only by that choice, never by an agent's citation. `released` is the person's word that the
+ * group may read the quote (`mayHearQuote`); a quote not released is read by its person alone.
+ */
+export type QuoteCut = "shortened";
 
 /** A citation with the class the server gave it, and why when it is testimony. */
 export interface ClassedCitation {

@@ -1004,9 +1004,61 @@
           "token": {
             "type": "string",
             "description": "The `token` of the page's `showing`."
+          },
+          "quotes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "A quote of theirs the person releases to the group: `words` is where its fact is in the page's `said` (0) and `merged` (1 and on), `citation` its place among that fact's citations. Without `quote` it is read as they said it; with a text, only those stretches of the words, each as the person said it, with `…` between them.",
+              "properties": {
+                "words": { "type": "integer", "minimum": 0 },
+                "citation": { "type": "integer", "minimum": 0 },
+                "quote": { "type": "string", "maxLength": 4000 }
+              },
+              "required": ["words", "citation"],
+              "additionalProperties": false
+            },
+            "description": "The quotes of theirs that the person releases: a quote not named is not read by the group, and stays in the person's own copy."
           }
         },
         "required": ["token"],
+        "additionalProperties": false
+      },
+      "FactsShowing": {
+        "type": "object",
+        "description": "`POST /api/facts/show`: the person has read the words of each fact the list offered to show, and shows them in one act. Only a signed-in browser sends it.",
+        "properties": {
+          "facts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": { "type": "string", "maxLength": 100 },
+                "token": {
+                  "type": "string",
+                  "description": "The `token` of that fact's `showing`."
+                },
+                "quotes": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "description": "A quote of theirs the person releases to the group: `words` is where its fact is in the page's `said` (0) and `merged` (1 and on), `citation` its place among that fact's citations. Without `quote` it is read as they said it; with a text, only those stretches of the words, each as the person said it, with `…` between them.",
+                    "properties": {
+                      "words": { "type": "integer", "minimum": 0 },
+                      "citation": { "type": "integer", "minimum": 0 },
+                      "quote": { "type": "string", "maxLength": 4000 }
+                    },
+                    "required": ["words", "citation"],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": ["id", "token"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["facts"],
         "additionalProperties": false
       },
       "FactConfirmation": {
@@ -2316,6 +2368,70 @@
         },
         "required": ["id", "changed"]
       },
+      "ShowableList": {
+        "type": "object",
+        "description": "`GET /api/facts/showable`: what is the person's alone in a project they share and could be shown to its group, each with the exact words that would be shown. A fact whose `look_first` is true is never chosen by a choice of all: it holds a phone number or an e-mail address, or a duplicate merged into it does.",
+        "properties": {
+          "group": {
+            "type": ["string", "null"],
+            "description": "Who the project is shared with, as the page says it; null while it is private, when there is nothing to show."
+          },
+          "facts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": { "type": "string" },
+                "showing": { "$ref": "#/$defs/showing" },
+                "because": {
+                  "type": "string",
+                  "enum": ["no_source", "merged_word", "has_contact"],
+                  "description": "Why the group does not read it yet."
+                },
+                "on_file": {
+                  "type": "boolean",
+                  "description": "True where what it rests on is a file or a document only the person can open, not what they told."
+                },
+                "look_first": { "type": "boolean" }
+              },
+              "required": ["id", "showing", "because", "look_first"]
+            }
+          }
+        },
+        "required": ["group", "facts"]
+      },
+      "FactsShown": {
+        "type": "object",
+        "description": "`POST /api/facts/show`: what was shown, and what was not and why. A fact that changed since the list was read is not shown.",
+        "properties": {
+          "shown": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": { "type": "string" },
+                "shown": { "type": "string", "enum": ["fact", "words"] }
+              },
+              "required": ["id", "shown"]
+            }
+          },
+          "not_shown": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": { "type": "string" },
+                "what": {
+                  "type": "string",
+                  "description": "Why nothing of it was shown, in a sentence."
+                }
+              },
+              "required": ["id", "what"]
+            }
+          }
+        },
+        "required": ["shown", "not_shown"]
+      },
       "FactShown": {
         "type": "object",
         "description": "`POST /api/facts/:id/show`: what is shown now, to the group the project is shared with.",
@@ -2993,6 +3109,11 @@
           "type": "string",
           "description": "The quoted words of a web or person citation."
         },
+        "quote_cut": {
+          "type": "string",
+          "enum": ["left_out", "shortened"],
+          "description": "Present where the fact is shown to the group and the person who said the words did not release them (`left_out`, and no `quote`), or shortened them before releasing them: what is here is all the group reads."
+        },
         "at": {
           "type": "string",
           "description": "When a person said it or an observation was made."
@@ -3044,9 +3165,27 @@
         "holds_contact": {
           "type": "boolean",
           "description": "True where the fact, or one it replaced, holds a phone number or an e-mail address: showing it is also showing that, and the page says so whatever else holds the fact back."
+        },
+        "released": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "words": { "type": "integer", "minimum": 0 },
+              "citation": { "type": "integer", "minimum": 0 }
+            },
+            "required": ["words", "citation"],
+            "additionalProperties": false
+          },
+          "description": "The quotes of theirs, by the place `quotes` of a show names, that the group reads now."
+        },
+        "words": {
+          "type": "string",
+          "enum": ["none", "withheld", "partly", "shown"],
+          "description": "Which of the person's quotes in `said` and `merged` the group reads: `none` where there are no quotes, `withheld` where they have released none of them, `partly` or `shown`. A quote is released by the person, one by one, when they show the fact or later."
         }
       },
-      "required": ["state", "kind", "group", "token", "said", "merged"]
+      "required": ["state", "kind", "group", "token", "said", "merged", "released", "words"]
     },
     "shownWords": {
       "type": "object",

@@ -32,6 +32,7 @@ const QUERY: Record<string, string> = {
   "/tasks": `limit=100&project=${REPO}`,
   "/activity": "days=30",
   "/projects/contents": `project=${REPO}`,
+  "/facts/showable": `project=${REPO}`,
   "/export/mine": "format=json",
   "/export": `project=${REPO}`,
 };

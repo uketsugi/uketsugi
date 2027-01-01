@@ -43,7 +43,7 @@ import {
 } from "../ui.tsx";
 import { ChangeDialog } from "../dialog.tsx";
 import { ADMINISTRATOR_CAN, Additions } from "./group-additions.tsx";
-import { refreshGroups, Remove, useSeats } from "./group-removal.tsx";
+import { LeaveGroup, refreshGroups, Remove, useSeats } from "./group-removal.tsx";
 
 type Group = GroupList["groups"][number];
 
@@ -127,6 +127,13 @@ function GroupCard({ group, data, signsIn }: { group: Group; data: GroupList; si
             </li>
           ))}
         </ul>
+        {group.mine && group.name !== EVERYONE ? (
+          <LeaveGroup
+            group={group.name}
+            administrator={data.administrator}
+            alone={group.members.length <= 1}
+          />
+        ) : null}
         <Additions group={group} />
         {data.administrator ? <Add group={group} people={data.people} /> : null}
       </div>

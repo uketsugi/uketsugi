@@ -28,6 +28,7 @@ import {
   closeTask,
   addToGroup,
   handOver,
+  leaveGroup,
   createNamedProject,
   deleteAccount,
   deleteProject,
@@ -128,6 +129,11 @@ function groupRoutes(...[api, { ports, edition, signIn }, inPerson]: PersonRoute
     "/groups/:name/members",
     inPerson,
     ...onBody("GroupMember", (caller, id, said) => addToGroup(ports, caller, id, said)),
+  );
+  api.post(
+    "/groups/:name/leave",
+    inPerson,
+    onRecord((caller, name) => leaveGroup(ports, caller, name)),
   );
   api.post(
     "/administrator",

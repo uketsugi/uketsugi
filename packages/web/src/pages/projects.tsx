@@ -17,6 +17,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTable } from "@tanstack/react-table";
 import { Input } from "@base-ui/react/input";
+import { Link } from "@tanstack/react-router";
 import { createContext, Fragment, use, useState } from "react";
 import {
   capabilitiesQuery,
@@ -50,7 +51,7 @@ type Treatment = ProjectChoiceRequest["treatment"];
 
 /** What sharing does not do, said on a project that is shared, where the dialog that said it is long gone. */
 const TOLD_STAYS =
-  "What you told your agents stays yours until you show it: open the fact and choose Show.";
+  "What you told your agents stays yours until you show it, one fact at a time or several at once.";
 
 /** What each choice does, said before it is made. */
 const ASK: Record<Treatment, { title: string; body: (group?: string) => string; confirm: string }> =
@@ -204,7 +205,14 @@ function TreatmentCell({ project }: { project: ApiProject }) {
     <span className="flex flex-col gap-1">
       <Mark look={SEEN_BY[treatment]}>{project.chosen ? shown : `${shown} · not chosen yet`}</Mark>
       {note === null ? null : <span className="text-ink-muted">{note}</span>}
-      {treatment === "shared" ? <span className="text-ink-muted">{TOLD_STAYS}</span> : null}
+      {treatment === "shared" ? (
+        <span className="text-ink-muted">
+          {TOLD_STAYS}{" "}
+          <Link to="/show" search={{ project: project.key }} className="underline">
+            Choose what to show
+          </Link>
+        </span>
+      ) : null}
     </span>
   );
 }

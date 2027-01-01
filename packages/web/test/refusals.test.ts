@@ -18,6 +18,8 @@ const SHOWING = {
   token: "t1",
   said: { claim: "c", detail: null, question: null, citations: [] },
   merged: [],
+  released: [],
+  words: "none" as const,
 };
 const factWith = (fact: Partial<FactDetail["fact"]>, showing?: FactDetail["showing"]) => ({
   ...retriesDetail,
