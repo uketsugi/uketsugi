@@ -25,7 +25,9 @@ export function roadOf(path: string, said?: McpSaid | null): MeteredRequest["roa
   if (path === "/mcp")
     return said?.method === "tools/call" && said.params?.name === HOOK_TOOL ? "hook" : "mcp";
   if (path === "/api/hooks/claude-code") return "hook";
-  return path === "/api/export" || path.startsWith("/api/export/") ? "export" : "api";
+  // The page of what a person wrote in teams they left reads all of it, as an export does.
+  const reads = path === "/api/export" || path.startsWith("/api/export/");
+  return reads || path === "/api/left-teams" ? "export" : "api";
 }
 
 /**

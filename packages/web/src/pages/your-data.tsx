@@ -27,6 +27,7 @@ import { Page, useChange } from "../shell.tsx";
 import { Button, Card, count, QueryState, TextBox } from "../ui.tsx";
 import { ChangeDialog } from "../dialog.tsx";
 import { dayOf } from "../time.ts";
+import { LeftTeamsLink } from "./left-teams.tsx";
 
 const DOWNLOAD = "inline-block rounded-md border border-line-strong px-3 py-1.5 hover:bg-sunken";
 
@@ -81,6 +82,7 @@ function LeftTeams() {
             You are no longer in a team, since {dayOf(team.left_at)}. <Shared team={team} />
           </p>
         ))}
+        <LeftTeamsLink lead="Read and delete what you wrote there on" />
       </div>
     </Card>
   );

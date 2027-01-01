@@ -219,7 +219,7 @@ describe("Groups", () => {
       expect(dialog.getByText("Leave this team?")).toBeTruthy();
       expect(
         dialog.getByText(
-          "12 facts and 3 tasks you shared stay with the team, under your name. You will not see them in the dashboard or in your agents’ answers any more, but you can still download them from Your data. Everything private leaves with you. If you delete your account later, the shared facts go too. What you showed the team, one fact at a time, stays shown, and after you have left you cannot take it back. If you want to take back what you shared or showed, do it first: make those projects private on the Projects page, and use “Take it back” on a fact you showed.",
+          "12 facts and 3 tasks you shared stay with the team, under your name. You will not see them in your lists or in your agents’ answers any more. You can still read them on a page called Teams you left, delete any of them there, or all of a project’s, and download them from Your data. Everything private leaves with you. What you showed the team, one fact at a time, stays shown until you delete it there, and after you have left the button to take it back is gone. If you would rather take back what you shared or showed first, make those projects private on the Projects page, and use “Take it back” on a fact you showed.",
         ),
       ).toBeTruthy();
       await user.click(dialog.getByRole("button", { name: "Stay" }));

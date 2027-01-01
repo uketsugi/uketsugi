@@ -6,7 +6,7 @@
  * group's work and is not theirs to delete.
  */
 import type { ApiFact, ApiTask, FactDetail, FactPage, TaskPage } from "@uketsugi/contracts";
-import type { Caller } from "./domain.ts";
+import type { Caller, ReadScope } from "./domain.ts";
 import { apiFacts } from "./facts/views.ts";
 import { leftIn, type LeftGroup } from "./left-group.ts";
 import type { CorePorts } from "./ports.ts";
@@ -19,18 +19,31 @@ import { viewerOf } from "./usecases/tasks/shared.ts";
 type ReadPorts = Pick<CorePorts, "store" | "clock">;
 type Ports = Pick<CorePorts, "store" | "clock" | "ids" | "embedder">;
 
+/**
+ * Where what a person wrote is read after they are out: a project, and the scope that reaches it.
+ * A group they are out of names the group; a team they have left has none.
+ */
+export interface LeftReach {
+  readonly key: string;
+  readonly reach: ReadScope;
+  readonly group?: string;
+}
+
 /** A fact of theirs as they may read it after they are out: their own words, none of anybody else's, and nothing to do with it but read it. */
-function bare(fact: ApiFact, left: LeftGroup): ApiFact {
+export function bare(fact: ApiFact, left: LeftReach): ApiFact {
   return {
     ...fact,
     flags: [],
     trust: "unreviewed",
+    // What colleagues did since (a confirmation, a touch that moves the time) is not the leaver's to read.
+    status: fact.status === "superseded" ? "superseded" : "unconfirmed",
+    updated_at: fact.created_at,
     superseded_by: null,
     confirmed_at: null,
     can_confirm: false,
     cannot_confirm: undefined,
     can_correct: false,
-    left_group: left.group,
+    ...(left.group === undefined ? {} : { left_group: left.group }),
   };
 }
 
@@ -49,7 +62,7 @@ export async function leftProjects(
 }
 
 /** What of a left project the person reads: the facts they wrote there, and none of anybody else's. */
-const theirs = (caller: Caller, left: LeftGroup) => ({
+const theirs = (caller: Caller, left: LeftReach) => ({
   project: left.key,
   author: caller.principalId,
 });
@@ -73,7 +86,7 @@ export async function leftFact(
 export async function leftFacts(
   ports: ReadPorts,
   caller: Caller,
-  left: LeftGroup,
+  left: LeftReach,
   page: { before?: { updatedAt: Date; id: string }; limit: number },
 ): Promise<FactPage> {
   const rows = await ports.store.facts.list(left.reach, {
@@ -97,7 +110,7 @@ export async function leftFacts(
 export async function leftExport(
   ports: ReadPorts,
   caller: Caller,
-  left: LeftGroup,
+  left: LeftReach,
 ): Promise<ApiFact[]> {
   const stored = await allFacts(ports, left.reach, theirs(caller, left));
   return (await exportable(ports, caller, stored)).map((fact) => bare(fact, left));
@@ -107,7 +120,7 @@ export async function leftExport(
 export async function leftTasks(
   ports: ReadPorts,
   caller: Caller,
-  left: LeftGroup,
+  left: LeftReach,
   limit: number,
 ): Promise<TaskPage> {
   const all = await ports.store.tasks.list(left.reach, {
@@ -116,7 +129,15 @@ export async function leftTasks(
     limit,
   });
   const mine = all.filter((task) => task.publisher === caller.principalId);
-  const bare = mine.map((task) => ({ ...task, lease: null }));
+  // What colleagues did to a task since (a claim, a note, a close, each of which moves the version
+  // and the time) is not the leaver's to read: it is shown as it was published.
+  const bare = mine.map((task) => ({
+    ...task,
+    lease: null,
+    state: "open" as const,
+    version: 1,
+    updatedAt: task.createdAt,
+  }));
   const viewer = await viewerOf(ports, { caller }, ports.clock.now(), { tasks: bare, notes: [] });
   const tasks: ApiTask[] = bare.map((task) =>
     apiTask(task, null, viewer, { reader: caller, whole: false, sharedWith: new Map() }),

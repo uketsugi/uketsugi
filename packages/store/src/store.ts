@@ -9,7 +9,7 @@ import { inWords } from "./moved.ts";
 import type { StoreExtension } from "./extension.ts";
 import { SqlProjects } from "./projects.ts";
 import { SqlFacts } from "./facts.ts";
-import { forgetProject, forgetWritten } from "./forget.ts";
+import { forgetNotes, forgetProject, forgetWritten } from "./forget.ts";
 import { joinProject, sharedRecords } from "./join.ts";
 import { Heads, writesOn } from "./writes.ts";
 import { SqlJobs } from "./jobs.ts";
@@ -111,8 +111,11 @@ function unitOver(trx: Db, target: UnitTarget, heads: Heads): Unit {
     },
     choice: async (project) => choices.choice(orgId, await person(), project),
     choose: async (project, groupId) => choices.choose(orgId, await person(), project, groupId),
-    async forgetWritten(person, project) {
-      return forgetWritten(trx, target, person, project);
+    async forgetWritten(person, project, only) {
+      return forgetWritten(trx, target, person, project, only);
+    },
+    async forgetNotes(person, which) {
+      return forgetNotes(trx, target, person, which);
     },
     async forgetProject(project) {
       return forgetProject(trx, target, await person(), project);

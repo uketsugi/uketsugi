@@ -81,6 +81,7 @@ export {
   exportMine,
   renderMine,
 } from "./usecases/personal-data.ts";
+export { forgetInLeftTeam, leftTeams } from "./left-team.ts";
 export { joinProjects } from "./usecases/join-project.ts";
 export { listTasks, taskDetail } from "./usecases/tasks/list.ts";
 export { closeTask } from "./usecases/tasks/update.ts";

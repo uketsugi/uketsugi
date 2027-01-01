@@ -1116,6 +1116,30 @@
         "required": ["project"],
         "additionalProperties": false
       },
+      "LeftTeamForget": {
+        "type": "object",
+        "description": "`POST /api/left-teams/forget`: deletes what the person wrote in a project of a team they have left: one fact, task or note (`kind` and `id`), or all of the project's.",
+        "properties": {
+          "team": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "project": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["fact", "task", "note"]
+          },
+          "id": {
+            "type": "string",
+            "maxLength": 100
+          }
+        },
+        "required": ["team", "project"],
+        "additionalProperties": false
+      },
       "ExportMineParams": {
         "type": "object",
         "description": "`GET /api/export/mine` query: the whole of what the person wrote, as JSON (the default) or as a Markdown document.",
@@ -2660,6 +2684,96 @@
           }
         },
         "required": ["project", "facts", "tasks", "sessions"]
+      },
+      "LeftTeams": {
+        "type": "object",
+        "description": "`GET /api/left-teams`: what the person wrote in each team they have left that its people can read, by project, and nothing anybody else wrote.",
+        "properties": {
+          "teams": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "team": {
+                  "type": "string",
+                  "description": "The team's handle, to name it in a deletion."
+                },
+                "left_at": {
+                  "type": "string",
+                  "description": "ISO 8601, UTC."
+                },
+                "projects": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "project": {
+                        "type": "string"
+                      },
+                      "facts": {
+                        "type": "array",
+                        "items": {
+                          "$ref": "#/$defs/apiFact"
+                        }
+                      },
+                      "tasks": {
+                        "type": "array",
+                        "items": {
+                          "$ref": "#/$defs/apiTask"
+                        }
+                      },
+                      "notes": {
+                        "type": "array",
+                        "description": "Notes they wrote on tasks, their own or another person's; the other person's task is not named or described.",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "kind": {
+                              "type": "string"
+                            },
+                            "text": {
+                              "type": "string"
+                            },
+                            "at": {
+                              "type": "string"
+                            }
+                          },
+                          "required": ["id", "kind", "text", "at"]
+                        }
+                      }
+                    },
+                    "required": ["project", "facts", "tasks", "notes"]
+                  }
+                }
+              },
+              "required": ["team", "left_at", "projects"]
+            }
+          }
+        },
+        "required": ["teams"]
+      },
+      "LeftTeamForgotten": {
+        "type": "object",
+        "description": "`POST /api/left-teams/forget`: what went, and how many tasks stayed with the team's work.",
+        "properties": {
+          "facts": {
+            "type": "integer"
+          },
+          "tasks": {
+            "type": "integer"
+          },
+          "notes": {
+            "type": "integer"
+          },
+          "kept": {
+            "type": "integer",
+            "description": "Tasks of theirs the deletion left, because somebody else has written a note on them, holds them, or they are done."
+          }
+        },
+        "required": ["facts", "tasks", "notes", "kept"]
       },
       "AccountContents": {
         "type": "object",

@@ -43,6 +43,7 @@ import {
 } from "../ui.tsx";
 import { ChangeDialog, ConfirmDialog } from "../dialog.tsx";
 import { NamedProjects } from "./named-project.tsx";
+import { LeftTeamsLink } from "./left-teams.tsx";
 import { Delete, everythingChanged } from "./project-delete.tsx";
 import { STAYS_ALONE } from "./held-back.ts";
 import { audienceNote, namesGroup, sameFolderOn } from "./project-audience.ts";
@@ -403,6 +404,7 @@ export function ProjectsPage() {
           )}
         </p>
       ) : null}
+      <LeftTeamsLink lead="You wrote in a team you are no longer in, and you can read it and delete it on" />
       <p role="status">{choice.isSuccess ? outcome(choice.data) : ""}</p>
       {choice.isError ? <ErrorPanel error={choice.error} /> : null}
       <Card label="Your projects">

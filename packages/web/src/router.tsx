@@ -15,6 +15,7 @@ import { ConnectPage } from "./pages/connect.tsx";
 import { FactsPage } from "./pages/facts.tsx";
 import { GroupsPage } from "./pages/groups.tsx";
 import { JoinPage } from "./pages/join.tsx";
+import { LeftTeamsPage } from "./pages/left-teams.tsx";
 import { PlanPage } from "./pages/plan.tsx";
 import { ShowPage } from "./pages/show-group.tsx";
 import { ProjectsPage } from "./pages/projects.tsx";
@@ -113,6 +114,12 @@ const join = createRoute({
   component: JoinPage,
 });
 
+const leftTeams = createRoute({
+  getParentRoute: () => root,
+  path: "/left-teams",
+  component: LeftTeamsPage,
+});
+
 const yourData = createRoute({
   getParentRoute: () => root,
   path: "/your-data",
@@ -145,6 +152,7 @@ const routeTree = root.addChildren([
   show,
   groups,
   join,
+  leftTeams,
   yourData,
   plan,
   connect,

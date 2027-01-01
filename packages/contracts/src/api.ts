@@ -49,6 +49,8 @@
  * | POST   | `/api/team/leave`         | cookie             | none                   | 204, new cookie set    |
  * | POST   | `/api/team/join/look`     | cookie             | `JoinRequest`          | `JoinLook`             |
  * | POST   | `/api/team/join`          | cookie             | `JoinRequest`          | `JoinResult`, new cookie set |
+ * | GET    | `/api/left-teams`         | cookie             | none                   | `LeftTeams`            |
+ * | POST   | `/api/left-teams/forget`  | cookie             | `LeftTeamForget`       | `LeftTeamForgotten`    |
  *   (only on a server whose edition signs people in itself)
  * | GET    | `/api/usage`              | cookie             | none                   | `Usage`                |
  *   (only on a server that limits a day: `features.usage`)

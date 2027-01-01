@@ -26,11 +26,11 @@ import { forbidden, invalidInput } from "../failure.ts";
 import { stillHere, whileHere } from "../identity.ts";
 import { apiFacts } from "../facts/views.ts";
 import type { CorePorts } from "../ports.ts";
-import type { LeftTeam } from "../store-port.ts";
 import { listProjects } from "../project.ts";
 import { allFacts } from "./facts/all-facts.ts";
 import { factSection } from "./facts/export.ts";
 import { flagWhatCited } from "../left-group-records.ts";
+import { inEachTeamLeft } from "../left-team.ts";
 
 type Ports = Pick<CorePorts, "store" | "clock" | "ids" | "embedder">;
 
@@ -45,33 +45,6 @@ async function wherever(ports: Pick<CorePorts, "store">, caller: Caller): Promis
     orgId: caller.orgId,
     audienceIds: [caller.privateAudienceId, ...groups.map((g) => g.id)],
   };
-}
-
-/**
- * A team the person has left, as the person who wrote there: the groups it holds are all the
- * records of theirs it has (their own audience moved with them), none of them one they are in.
- */
-async function leftTeam(
-  ports: Pick<CorePorts, "store">,
-  caller: Caller,
-  orgId: string,
-): Promise<{ as: Caller; scope: ReadScope }> {
-  const groups = await ports.store.directory.groups(orgId);
-  const audienceIds = groups.map((group) => group.id);
-  const as = { ...caller, orgId, groups: [], visibleAudienceIds: audienceIds };
-  return { as, scope: { orgId, audienceIds } };
-}
-
-/** Reads each team the person has left, with how they read what they wrote there. */
-async function inEachTeamLeft<T>(
-  ports: Pick<CorePorts, "store">,
-  caller: Caller,
-  read: (left: { team: LeftTeam; as: Caller; scope: ReadScope }) => Promise<T>,
-): Promise<T[]> {
-  const teams = await ports.store.directory.leftTeams(caller.principalId, caller.orgId);
-  return Promise.all(
-    teams.map(async (team) => read({ team, ...(await leftTeam(ports, caller, team.orgId)) })),
-  );
 }
 
 /** What the person wrote in one organization, in the document's shape. */

@@ -196,6 +196,8 @@ describe("Your data", () => {
     expect(
       card.getByText(`You are no longer in a team, since ${LEFT}. You had shared nothing there.`),
     ).toBeTruthy();
+    // Where something stays, the page that reads and deletes it is named; the team with nothing in it has no such line.
+    expect(card.getAllByRole("link", { name: "Teams you left" })).toHaveLength(1);
     expect(await violations()).toEqual([]);
   });
 

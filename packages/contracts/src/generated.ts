@@ -303,6 +303,7 @@ export interface ContractTypes {
   FactConfirmation?: FactConfirmation;
   ProjectJoin?: ProjectJoin;
   ProjectNamed?: ProjectNamed;
+  LeftTeamForget?: LeftTeamForget;
   ExportMineParams?: ExportMineParams;
   AccountDeletion?: AccountDeletion;
   DashboardSession?: DashboardSession;
@@ -351,6 +352,8 @@ export interface ContractTypes {
   ProjectContents?: ProjectContents;
   ProjectJoined?: ProjectJoined;
   ProjectDeleted?: ProjectDeleted;
+  LeftTeams?: LeftTeams;
+  LeftTeamForgotten?: LeftTeamForgotten;
   AccountContents?: AccountContents;
   AccountDeleted?: AccountDeleted;
   MyData?: MyData;
@@ -1215,6 +1218,15 @@ export interface ProjectJoin {
  */
 export interface ProjectNamed {
   project: string;
+}
+/**
+ * `POST /api/left-teams/forget`: deletes what the person wrote in a project of a team they have left: one fact, task or note (`kind` and `id`), or all of the project's.
+ */
+export interface LeftTeamForget {
+  team: string;
+  project: string;
+  kind?: "fact" | "task" | "note";
+  id?: string;
 }
 /**
  * `GET /api/export/mine` query: the whole of what the person wrote, as JSON (the default) or as a Markdown document.
@@ -2858,6 +2870,47 @@ export interface ProjectDeleted {
   sessions: number;
 }
 /**
+ * `GET /api/left-teams`: what the person wrote in each team they have left that its people can read, by project, and nothing anybody else wrote.
+ */
+export interface LeftTeams {
+  teams: {
+    /**
+     * The team's handle, to name it in a deletion.
+     */
+    team: string;
+    /**
+     * ISO 8601, UTC.
+     */
+    left_at: string;
+    projects: {
+      project: string;
+      facts: ApiFact[];
+      tasks: ApiTask[];
+      /**
+       * Notes they wrote on tasks, their own or another person's; the other person's task is not named or described.
+       */
+      notes: {
+        id: string;
+        kind: string;
+        text: string;
+        at: string;
+      }[];
+    }[];
+  }[];
+}
+/**
+ * `POST /api/left-teams/forget`: what went, and how many tasks stayed with the team's work.
+ */
+export interface LeftTeamForgotten {
+  facts: number;
+  tasks: number;
+  notes: number;
+  /**
+   * Tasks of theirs the deletion left, because somebody else has written a note on them, holds them, or they are done.
+   */
+  kept: number;
+}
+/**
  * `GET /api/account/contents`: what deleting the account takes, and what stays.
  */
 export interface AccountContents {
@@ -3017,6 +3070,7 @@ export interface ApiRequests {
   FactConfirmation: FactConfirmation;
   ProjectJoin: ProjectJoin;
   ProjectNamed: ProjectNamed;
+  LeftTeamForget: LeftTeamForget;
   ExportMineParams: ExportMineParams;
   AccountDeletion: AccountDeletion;
 }

@@ -25,6 +25,7 @@ vi.mock("hono", async (importOriginal) => {
 const PRICED: Record<string, string> = {
   "GET /api/export": "export",
   "GET /api/export/mine": "export",
+  "GET /api/left-teams": "export",
   "POST /api/hooks/claude-code": "hook",
   "ALL /mcp": "mcp",
 };
@@ -74,6 +75,7 @@ const ONE_REQUEST: Record<string, true> = {
   "POST /api/facts/:id/take-back": true,
   "POST /api/facts/:id/wish": true,
   "POST /api/groups": true,
+  "POST /api/left-teams/forget": true,
   "POST /api/groups/:name/leave": true,
   "POST /api/groups/:name/members": true,
   "POST /api/groups/:name/members/:person/remove": true,

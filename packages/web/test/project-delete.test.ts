@@ -45,7 +45,7 @@ describe("Deleting a project", () => {
     const dialog = within(await screen.findByRole("alertdialog", { name: "Delete this project?" }));
     expect(
       await dialog.findByText(
-        /This does not delete 44 facts and 1 task you shared with a team you have left: they stay with that team, under your name\. Deleting your account takes them away/,
+        /This does not delete 44 facts and 1 task you shared with a team you have left: they stay with that team, under your name, until you delete them on the Teams you left page or delete your account\./,
       ),
     ).toBeTruthy();
   });

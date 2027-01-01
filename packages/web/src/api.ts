@@ -38,6 +38,9 @@ import {
   type JoinLook,
   type JoinRequest,
   type JoinResult,
+  type LeftTeamForget,
+  type LeftTeamForgotten,
+  type LeftTeams,
   type PersonName,
   type NewProjectRequest,
   type NoteList,
@@ -422,6 +425,30 @@ export function leaveGroup(group: string, csrf: string): Promise<GroupList> {
 /** Leaves the team: the person's own memory goes with them to an organization of their own, and this browser goes on there. */
 export function leaveTeam(csrf: string): Promise<void> {
   return request<void>("/api/team/leave", {}, { method: "POST", csrf });
+}
+
+/** What the person wrote in the teams they have left, by project. */
+export const leftTeamsQuery = queryOptions({
+  queryKey: ["left-teams"],
+  queryFn: () => request<LeftTeams>("/api/left-teams"),
+  gcTime: 0,
+});
+
+/** Deletes what the person wrote in a project of a team they left: one fact, task or note, or all of it. */
+export function forgetInLeftTeam(asked: LeftTeamForget, csrf: string): Promise<LeftTeamForgotten> {
+  return request<LeftTeamForgotten>(
+    "/api/left-teams/forget",
+    {},
+    { method: "POST", csrf, body: asked },
+  );
+}
+
+/** Asks again for what deleting from a left team changes: its page and what Your data counts. */
+export function refreshLeftTeams(client: QueryClient): Promise<unknown> {
+  return Promise.all([
+    client.invalidateQueries({ queryKey: leftTeamsQuery.queryKey }),
+    client.invalidateQueries({ queryKey: ["account"] }),
+  ]);
 }
 
 /** Makes an invitation link to the person's organization, where the server signs people in through a provider. */

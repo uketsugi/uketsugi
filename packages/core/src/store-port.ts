@@ -300,6 +300,18 @@ export interface Leaving {
   readonly id: () => string;
 }
 
+/** How many facts and tasks a deletion of what a person wrote took. */
+export interface ForgottenWritten {
+  readonly facts: number;
+  readonly tasks: number;
+}
+
+/** One fact or task, named to be the only record a deletion is about. */
+export interface OnlyRecord {
+  readonly kind: "fact" | "task";
+  readonly id: string;
+}
+
 /** An organization a person has left, and when. */
 export interface LeftTeam {
   readonly orgId: string;
@@ -355,7 +367,14 @@ export interface Unit extends UnitWrites {
    * facts, and their tasks that nobody else has written a note on, holds by a live claim or closed, which stay otherwise, with what
    * hangs off them and what any log holds about them.
    */
-  forgetWritten(person: string, project: string): Promise<{ facts: number; tasks: number }>;
+  forgetWritten(
+    person: string,
+    project: string,
+    /** Only this fact or this task, by the same rules. */
+    only?: OnlyRecord,
+  ): Promise<ForgottenWritten>;
+  /** Deletes notes the person wrote on tasks, in the unit's audience: one by its id, or all those on the tasks of a project; how many went. */
+  forgetNotes(person: string, which: { id: string } | { project: string }): Promise<number>;
   /**
    * Joins the person's project `from` into `into`, the key of a project that exists: what they hold in
    * `from` (facts and tasks in the unit's audience, their sessions) becomes `into`'s, their

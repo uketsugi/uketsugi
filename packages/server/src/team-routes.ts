@@ -6,8 +6,10 @@
  */
 import type { JoinLink, JoinRequest, JoinResult } from "@uketsugi/contracts";
 import {
+  forgetInLeftTeam,
   joinTeam,
   leaveTeam,
+  leftTeams,
   lookAtInvitation,
   makeInvitation,
   type AppPorts,
@@ -53,6 +55,13 @@ export function teamRoutes(
     signIn.open(c, now);
     return c.body(null, 204);
   });
+  // What the person wrote in teams they have left: read and deleted from a page of their own.
+  api.get("/left-teams", inPerson, async (c) => c.json(await leftTeams(ports, c.get("caller"))));
+  api.post(
+    "/left-teams/forget",
+    inPerson,
+    ...onBody("LeftTeamForget", (caller, _id, said) => forgetInLeftTeam(ports, caller, said)),
+  );
   // The Join page shows the invitation to the person who opened it, and their press joins them to
   // the team that page showed. Both go through the session's own check, as every change does.
   api.post(

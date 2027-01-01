@@ -37,8 +37,8 @@ function StaysWithTeams() {
   return (
     <span className="mt-2 block font-medium">
       This does not delete {count(facts, "fact")} and {count(tasks, "task")} you shared with a team
-      you have left: they stay with that team, under your name. Deleting your account takes them
-      away; the Your data page says how.
+      you have left: they stay with that team, under your name, until you delete them on the Teams
+      you left page or delete your account.
     </span>
   );
 }

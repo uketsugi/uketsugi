@@ -11,6 +11,8 @@
 import type {
   AccountHoldings,
   ForgottenProject,
+  ForgottenWritten,
+  OnlyRecord,
   ProjectHoldings,
   ReadScope,
   UnitTarget,
@@ -24,14 +26,27 @@ import { anyUuid, live, scoped, type Db } from "./codec.ts";
  * facts, and their tasks that are not done, that nobody else holds by a live claim and that
  * nobody else has written a note on. Returns the facts and tasks that went.
  */
-async function deleteIn(db: Db, target: UnitTarget, project: string, onlyBy?: string) {
+async function deleteIn(
+  db: Db,
+  target: UnitTarget,
+  project: string,
+  onlyBy?: string,
+  only?: OnlyRecord,
+) {
   const { orgId } = target;
   const here = sql<boolean>`${scoped({ orgId, audienceIds: [target.audienceId] })} and project = ${project}`;
-  const idsIn = (table: "facts" | "tasks") => db.selectFrom(table).select("id").where(here);
-  const facts = await idsIn("facts")
+  /** The rows of a table that the call is about: all, or the one record it names, or none when it names the other kind. */
+  const idsIn = (table: "facts" | "tasks", kind: OnlyRecord["kind"]) =>
+    db
+      .selectFrom(table)
+      .select("id")
+      .where(here)
+      .$if(only !== undefined && only.kind !== kind, (query) => query.where(sql<boolean>`false`))
+      .$if(only?.kind === kind, (query) => query.where("id", "=", anyUuid([only?.id ?? ""])));
+  const facts = await idsIn("facts", "fact")
     .$if(onlyBy !== undefined, (query) => query.where("author", "=", onlyBy ?? ""))
     .execute();
-  const tasks = await idsIn("tasks")
+  const tasks = await idsIn("tasks", "task")
     .$if(onlyBy !== undefined, (query) =>
       query
         .where("publisher", "=", onlyBy ?? "")
@@ -173,10 +188,43 @@ export async function forgetWritten(
   target: UnitTarget,
   person: string,
   project: string,
-): Promise<{ facts: number; tasks: number }> {
-  const { facts, tasks } = await deleteIn(db, target, project, person);
+  only?: OnlyRecord,
+): Promise<ForgottenWritten> {
+  const { facts, tasks } = await deleteIn(db, target, project, person, only);
   await dropIfUnheld(db, target.orgId, [project]);
   return { facts: facts.length, tasks: tasks.length };
+}
+
+/**
+ * Deletes the notes a person wrote on tasks in the unit's audience: one by its id, or all those on
+ * the tasks of a project. Returns how many went (none for a note that is not theirs or not there).
+ */
+export async function forgetNotes(
+  db: Db,
+  target: UnitTarget,
+  person: string,
+  which: { id: string } | { project: string },
+): Promise<number> {
+  const mine = db
+    .deleteFrom("taskNotes")
+    .where("orgId", "=", target.orgId)
+    .where("audienceId", "=", target.audienceId)
+    .where("author", "=", person);
+  const gone =
+    "id" in which
+      ? await mine.where("id", "=", anyUuid([which.id])).executeTakeFirst()
+      : await mine
+          .where(
+            "taskId",
+            "in",
+            db
+              .selectFrom("tasks")
+              .select("id")
+              .where("orgId", "=", target.orgId)
+              .where("project", "=", which.project),
+          )
+          .executeTakeFirst();
+  return Number(gone.numDeletedRows);
 }
 
 /** What a person holds in a project, and what other people hold there that the person sees. */
