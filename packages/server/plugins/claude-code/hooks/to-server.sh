@@ -11,9 +11,20 @@
 # nobody told. A server that is still starting (it answers 503 meanwhile) is waited for, up to
 # ten seconds, because a session's start is the one chance to hand it the block and the brief;
 # any other failure to get an answer is waited for two. Every other event waits three seconds at most.
+#
+# Grok's plugin runs this script too, by `plugins/grok/hooks/from-grok.sh`, from a copy of this file that a test holds equal, which gives it the address
+# and token that Claude Code gives as the plugin's options, and what differs for Grok in these:
+# UKT_SESSION, the display id of the session the hook speaks for, sent in a header of its own;
+# UKT_ROAD, `GET /api/connect` for a start, which only asks whether the server answers, because Grok
+# hands nothing a start prints to its model; UKT_REFUSED and UKT_UNREACHABLE, the warnings
+# where the token is refused and the server cannot be reached, which tell Grok's person what to do.
 
 url=${CLAUDE_PLUGIN_OPTION_URL%/}
 if [ -z "$url" ]; then exit 0; fi
+# Grok also runs Claude Code's plugin, with its own session's id. Only a start is of use there: any
+# other event would open a session of Claude Code's for Grok's id and leave a second note on it,
+# beside the one Grok's plugin leaves on the session itself. Grok's plugin sets one of the two.
+if [ -n "${GROK_SESSION_ID:-}" ] && [ -z "${UKT_ROAD:-}${UKT_SESSION:-}" ] && [ "${1:-}" != SessionStart ]; then exit 0; fi
 if ! command -v curl >/dev/null 2>&1; then
   if [ "${1:-}" = SessionStart ]; then
     echo '{"systemMessage":"The Uketsugi plugin needs `curl` and does not find it, so this session has no memory. Install curl, then start a new session."}'
@@ -66,15 +77,17 @@ fi
 # prints the answer and then, on a line of its own, the answer's status (000 where none came) and
 # the seconds it took to connect (0.000000 where it never did).
 input=$(cat)
+road=${UKT_ROAD:-POST /api/hooks/claude-code}
 send() {
   printf %s "$input" |
     curl -q --silent --connect-timeout 1 --max-time 3 --config /dev/fd/3 \
-      --write-out '\n%{http_code} %{time_connect}' --data-binary @- "$url/api/hooks/claude-code" 3<<HEADERS
+      --write-out '\n%{http_code} %{time_connect}' --request "${road%% *}" --data-binary @- "$url${road#* }" 3<<HEADERS
 $authorization
 header = "Content-Type: application/json"
 header = "X-Uketsugi-Origin: $origin"
 $place
 header = "X-Uketsugi-Capture: $capture"
+header = "X-Uketsugi-Session: ${UKT_SESSION:-}"
 HEADERS
 }
 newline='
@@ -125,13 +138,13 @@ if [ "${1:-}" = SessionStart ]; then
       fi
       ;;
     401 | 403)
-      warn='Uketsugi refused the token this plugin sends, so this session has no memory. Run `ukt token` where the server runs, give it to the plugin with `/plugin configure uketsugi@uketsugi`, then start a new session.'
+      warn=${UKT_REFUSED:-'Uketsugi refused the token this plugin sends, so this session has no memory. Run `ukt token` where the server runs, give it to the plugin with `/plugin configure uketsugi@uketsugi`, then start a new session.'}
       ;;
     503 | 000)
       if [ -n "$starting" ]; then
         warn='Uketsugi is still starting (or too busy to answer), so this session began without its memory. Start a new session in a minute; if this keeps happening, `ukt doctor` on the server'"'"'s machine says why.'
       else
-        warn='Uketsugi could not be reached, so this session has no memory. If you only just started the server, start a new session in a moment; if not, start it with `ukt serve`. `ukt doctor` says what is wrong, and the address in the plugin'"'"'s options (`/plugin configure uketsugi@uketsugi`) is what to check.'
+        warn=${UKT_UNREACHABLE:-'Uketsugi could not be reached, so this session has no memory. If you only just started the server, start a new session in a moment; if not, start it with `ukt serve`. `ukt doctor` says what is wrong, and the address in the plugin'"'"'s options (`/plugin configure uketsugi@uketsugi`) is what to check.'}
       fi
       ;;
     *)

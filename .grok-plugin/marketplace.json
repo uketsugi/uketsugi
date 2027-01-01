@@ -1,0 +1,12 @@
+{
+  "name": "uketsugi",
+  "description": "The plugin of the public uketsugi repository.",
+  "owner": { "name": "uketsugi" },
+  "plugins": [
+    {
+      "name": "uketsugi",
+      "description": "Leaves the uketsugi server your session's last message when each turn ends, and tells you when a session starts and the server cannot be reached.",
+      "source": "./packages/server/plugins/grok"
+    }
+  ]
+}

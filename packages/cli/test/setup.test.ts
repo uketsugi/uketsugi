@@ -341,6 +341,7 @@ describe("ukt uninstall", () => {
       `  Codex's plugin, if you installed it: codex plugin remove ${SERVER_NAME}@${SERVER_NAME} && codex plugin marketplace remove ${SERVER_NAME}`,
       "  Codex's block, if it is in ~/.codex/AGENTS.md: delete the lines from <!-- uketsugi:start --> to <!-- uketsugi:end -->",
       `  Grok: grok mcp remove ${SERVER_NAME}`,
+      `  Grok's plugin, if you installed it: grok plugin uninstall ${SERVER_NAME}`,
       "  Grok's block, if it is in ~/.grok/rules/uketsugi.md: delete the lines from <!-- uketsugi:start --> to <!-- uketsugi:end -->",
       "Your data and the program are as they were. To delete them as well:",
       `  rm -rf ${dataDir} /opt/uketsugi /opt/uketsugi.previous`,

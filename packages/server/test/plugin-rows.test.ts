@@ -55,10 +55,12 @@ describe("every harness with a plugin", () => {
     );
   });
 
-  test("Codex and Grok each find a marketplace file of their own: neither can install Claude Code's plugin from this folder, and Grok's lists nothing", () => {
+  test("Codex and Grok each find a marketplace file of their own: neither can install Claude Code's plugin from this folder", () => {
     for (const file of [".agents/plugins/marketplace.json", ".grok-plugin/marketplace.json"])
       expect(existsSync(join(FOLDER, file)), file).toBe(true);
-    expect(read(".grok-plugin/marketplace.json")).toMatchObject({ plugins: [] });
+    expect(read(".grok-plugin/marketplace.json")).toMatchObject({
+      plugins: [{ name: "uketsugi", source: "./grok" }],
+    });
     expect(read(".agents/plugins/marketplace.json")).toMatchObject({
       plugins: [{ name: "uketsugi", source: { path: "./codex" } }],
     });

@@ -12,7 +12,8 @@
  * - `UserPromptSubmit`, as a turn begins: what the person asked. The script sends this event only
  *   where the person turned on sending each turn, and says so in a header with everything it sends.
  * - `Stop`, as each turn ends: the agent's last message, as the session's note, and, where each
- *   turn is sent, as the turn's answer.
+ *   turn is sent, as the turn's answer. Where the script names the session by its display id
+ *   (`SESSION_HEADER`, Grok's), the note goes on that session and nothing is sent as a turn.
  * - `SessionEnd`: that note is the session's last word.
  *
  * A server its harnesses sign in to has no token for a script to send: its plugin's hooks call the
@@ -52,6 +53,15 @@ export const DIRECTORY_HEADER = "x-uketsugi-directory";
  */
 export const CAPTURE_HEADER = "x-uketsugi-capture";
 
+/**
+ * The header a harness's script names its session in where the harness's own id says nothing to the
+ * server: the display id (`s-7f2c`) that the session's own results gave, which the script reads out of
+ * the session's transcript. Grok's calls carry no id of their conversation, so only this ties its
+ * hook to the session its calls opened. Sent with a `Stop`, it puts the note on that session.
+ */
+export const SESSION_HEADER = "x-uketsugi-session";
+const SESSION_LABEL = /^s-[0-9a-f]{4}$/;
+
 /** What the script sent beside the hook's own input. */
 export interface HookHeaders {
   readonly origin: string | undefined;
@@ -60,6 +70,8 @@ export interface HookHeaders {
   readonly directory: string | undefined;
   /** Whether the person turned on sending each turn's request and final answer. */
   readonly capture: boolean;
+  /** The session's display id, where the script read it out of the transcript. */
+  readonly session?: string;
   /** Set by the road whose `Stop` also tells the person (`hook` over `/mcp`): the route a token plugin uses does not. */
   readonly tells?: true;
 }
@@ -91,7 +103,7 @@ export async function answerHookOf(
   caller: Caller,
   client: string,
   hook: ClaudeCodeHook,
-  { origin, machine, directory, capture, tells }: HookHeaders,
+  { origin, machine, directory, capture, tells, session }: HookHeaders,
 ): Promise<ClaudeCodeHookOutput> {
   const project = hookProject(origin, decoded(machine), decoded(directory));
   const conversation = { client, id: hook.session_id, project };
@@ -126,7 +138,9 @@ export async function answerHookOf(
       }
       return {};
     case "Stop":
-      if (hook.last_assistant_message !== undefined) {
+      if (hook.last_assistant_message !== undefined && session !== undefined) {
+        await app.noteLabelledSession(caller, session, hook.last_assistant_message);
+      } else if (hook.last_assistant_message !== undefined) {
         const answer = hook.last_assistant_message;
         await app.noteSession(caller, conversation, answer);
         if (capture) await app.keepTurn(caller, conversation, { answer });
@@ -209,7 +223,9 @@ export function answerHookRequest(
   c: Context<AuthEnv>,
   hook: ClaudeCodeHook,
 ): Promise<ClaudeCodeHookOutput> {
+  const label = c.req.header(SESSION_HEADER);
   const sent = {
+    ...(label !== undefined && SESSION_LABEL.test(label) ? { session: label } : {}),
     origin: c.req.header(ORIGIN_HEADER),
     machine: c.req.header(MACHINE_HEADER),
     directory: c.req.header(DIRECTORY_HEADER),

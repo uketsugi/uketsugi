@@ -110,7 +110,8 @@ the memory with nobody there to answer; [With nobody at the terminal](docs/agent
 
 Codex can also leave your session's last message for the next session as a closing note, with a
 plugin that holds that one hook and nothing else; [The Codex plugin](docs/agents.md#the-codex-plugin)
-has the install line and what it asks of you.
+has the install line and what it asks of you. Grok has the same, and also tries to warn you at the start of
+a session when the server cannot be reached: [The Grok plugin](docs/agents.md#the-grok-plugin).
 
 **4. Try it.** Start a new session in an ordinary folder, not a code repository, and tell it
 something you would not want to repeat:
@@ -198,7 +199,7 @@ back.
 
 ## More
 
-- [Connecting an agent](docs/agents.md): the Claude Code and Codex plugins, agents run from a script, other
+- [Connecting an agent](docs/agents.md): the Claude Code, Codex and Grok plugins, agents run from a script, other
   agents
 - [Which project a session is in](docs/projects.md): a folder with no origin remote, a repository that
   was renamed

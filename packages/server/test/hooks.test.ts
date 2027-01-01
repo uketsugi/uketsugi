@@ -1,5 +1,5 @@
 import { BLOCK_TEXT, type ClaudeCodeHookOutput } from "@uketsugi/contracts";
-import { acceptToken, listProjects } from "@uketsugi/core";
+import { acceptToken, createApp, createTokenIdentity, listProjects } from "@uketsugi/core";
 import { expect, test } from "vitest";
 import { composeServer, openLocalPorts } from "../src/index.ts";
 
@@ -243,6 +243,78 @@ test("what /api/hooks/claude-code sends is filed under Claude Code, the road eve
       conversationId: "c-1",
       note: { text: "Left off at the retry job." },
     });
+  } finally {
+    await server.close();
+    await local.close();
+  }
+});
+
+test("a Stop that names its session by the display id its results gave leaves the note on that session, whatever id its harness has", async () => {
+  const local = await openLocalPorts({});
+  await acceptToken(local.ports, local.owner, TOKEN, "test");
+  const server = composeServer({ ports: local.ports });
+  const app = createApp({ ...local.ports, identity: createTokenIdentity(local.ports) });
+  const client = { name: "grok-shell-uketsugi", version: null, conversationId: "connection-1" };
+  const sessionOf = async (label: string) => {
+    const [found] = (
+      await local.ports.store.sessions.recent(local.owner.orgId, local.owner.principalId, 50)
+    ).filter((session) => session.displayId === label);
+    return found;
+  };
+  const stop = (label: string | null) =>
+    server.fetch(
+      new Request("http://127.0.0.1/api/hooks/claude-code", {
+        method: "POST",
+        headers: {
+          host: "127.0.0.1",
+          authorization: `Bearer ${TOKEN}`,
+          "content-type": "application/json",
+          ...(label === null ? {} : { "x-uketsugi-session": label }),
+        },
+        body: JSON.stringify({
+          hook_event_name: "Stop",
+          session_id: "01a2cb64-4303-7ae2-8053-3a71a3fcec86",
+          last_assistant_message: "Stopped at the retry test.",
+        }),
+      }),
+    );
+  try {
+    const result = await app.callTool(
+      local.owner,
+      "search_facts",
+      { project: "github.com/acme/billing-service", query: "retry" },
+      client,
+    );
+    const label = String(result.structuredContent["session"]);
+    // The harness's own id is of no help: a note by it lands nowhere.
+    expect((await stop(null)).status).toBe(200);
+    expect((await sessionOf(label))?.note).toBeNull();
+    // A header that is not a display id is no label: the hook is taken as any other, by its own session id.
+    for (const odd of ["s-not", "S-1A2B", `${label}0`]) {
+      expect((await stop(odd)).status).toBe(200);
+      expect((await sessionOf(label))?.note, odd).toBeNull();
+    }
+    await app.callTool(
+      local.owner,
+      "search_facts",
+      { project: "github.com/acme/billing-service", query: "retry" },
+      {
+        name: "claude-code",
+        version: null,
+        conversationId: "01a2cb64-4303-7ae2-8053-3a71a3fcec86",
+      },
+    );
+    expect((await stop(label.toUpperCase())).status).toBe(200);
+    const unlabelled = await local.ports.store.sessions.latestIn(
+      local.owner.orgId,
+      local.owner.principalId,
+      "claude-code",
+      "01a2cb64-4303-7ae2-8053-3a71a3fcec86",
+    );
+    expect(unlabelled?.note?.text).toBe("Stopped at the retry test.");
+    expect((await sessionOf(label))?.note).toBeNull();
+    expect((await stop(label)).status).toBe(200);
+    expect((await sessionOf(label))?.note?.text).toBe("Stopped at the retry test.");
   } finally {
     await server.close();
     await local.close();

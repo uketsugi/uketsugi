@@ -118,6 +118,36 @@ export async function noteSession(
   return writeNote(ports, caller, session, { text, final: false, at: ports.clock.now() }, "quiet");
 }
 
+/** How many of a person's latest sessions a label is looked for among. */
+const LABELLED_SEARCH = 200;
+
+/**
+ * Records where a session stands, for a hook that can say only what the session's own results said
+ * of it: its display id (`s-7f2c`), which a harness's hook reads from the session's transcript
+ * where the harness's calls carry no id of their conversation. Four characters are shared by
+ * sessions of one person now and then, so a label that fits more than one session that has not
+ * closed, or none, puts the note nowhere: none is better than one on a session that is not the
+ * hook's. Returns the session it was put on.
+ */
+export async function noteLabelledSession(
+  ports: NotePorts,
+  caller: Caller,
+  label: string,
+  message: string,
+): Promise<Session | null> {
+  await stillHere(ports, caller);
+  const text = keptOf(message, LIMITS.closing_note_chars);
+  if (text === "") return null;
+  const { orgId, principalId } = caller;
+  const now = ports.clock.now();
+  const going = (await ports.store.sessions.recent(orgId, principalId, LABELLED_SEARCH)).filter(
+    (session) => session.displayId === label && sessionState(session, now) !== "closed",
+  );
+  const [only, ...others] = going;
+  if (only === undefined || others.length > 0) return null;
+  return writeNote(ports, caller, only, { text, final: false, at: now }, "quiet");
+}
+
 /**
  * Puts a note on a session and arms the model's reading of it, where a model reads this person's
  * sessions: once the session has been quiet a while, or now. Returns the session with its note.

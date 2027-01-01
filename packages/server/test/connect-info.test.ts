@@ -43,6 +43,8 @@ const textsOf = (info: ConnectInfo): string[] =>
     ...(harness.plugin === undefined ? [] : [harness.plugin.install, harness.plugin.remove]),
   ]);
 
+const FROM_REPOSITORY = new Set(["codex", "grok"]);
+
 describe("what the Connect page is given", () => {
   test.each(ANSWERS)("$name: every slot of every row is filled", ({ info }) => {
     // A `${NAME}` is a shell's or Grok's own, kept as it is.
@@ -84,8 +86,8 @@ describe("what the Connect page is given", () => {
     }
     const away = ANSWERS.find(({ name }) => name === "https, no token")?.info;
     for (const harness of away?.harnesses ?? []) {
-      // Codex's takes no address of ours: it comes from the public repository.
-      if (harness.plugin === undefined || harness.id === "codex") continue;
+      // Codex's and Grok's take no address of ours: they come from the public repository.
+      if (harness.plugin === undefined || FROM_REPOSITORY.has(harness.id)) continue;
       expect(harness.plugin.install, harness.id).toMatch(
         /https:\/\/memory\.example\.com\/plugins\/(marketplace\.json|[\w-]+\.zip)/,
       );

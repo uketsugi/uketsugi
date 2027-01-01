@@ -7,6 +7,8 @@ import { CLAUDE_CODE_TELLING, type Telling } from "./telling.ts";
 
 /** Where Codex's plugin is in the public repository: the one place the install line and the repository's marketplace file (`.agents/plugins/marketplace.json`) both name. */
 export const CODEX_PLUGIN_FOLDER = "packages/server/plugins/codex";
+/** Where Grok's plugin is in the public repository, as `CODEX_PLUGIN_FOLDER` is Codex's: its marketplace file (`.grok-plugin/marketplace.json`) names it. */
+export const GROK_PLUGIN_FOLDER = "packages/server/plugins/grok";
 
 /**
  * What `grok -p` is allowed in a run with nobody at the terminal: this server's tools, and the two
@@ -56,6 +58,12 @@ export interface PluginRow {
    * said before its lines and after the steps that add the server and put the block in place.
    */
   readonly only?: string;
+  /**
+   * Whether it works only where the harness sends a token that the person holds, which a server
+   * whose harnesses sign in to it does not give: its hook has no sign-in to send, so that edition
+   * lists no such plugin.
+   */
+  readonly tokenOnly?: true;
   /** Whether the harness fetches it from an address only over TLS. */
   readonly httpsOnly: boolean;
   /**
@@ -343,6 +351,20 @@ export const HARNESSES: readonly Harness[] = [
       says: "It lets Grok use this server's tools without asking, in every run, a run with nobody at the terminal included. It names this server's tools and nothing else: shell commands and other servers are asked about as before, and `grok -p` still ends a run at a command that is not allowed, before it reaches the memory if that is its first command.",
       onceSays:
         "This command allows this server's tools and the two shell commands that the block asks for: `git remote get-url origin` and `uname -n`. Each rule is a prefix of the command, so a command that begins with one of them is allowed whatever follows it, a redirection included. Grok ends the whole session at the first command that is not allowed (the five runs of a second tester ended at `find`, `python3`, `command -v` and `git remote -v`), and what it had begun, a task it took up, stays as it was; a command joined of several parts needs each part allowed. For work that writes files or runs programs, start Grok at the terminal, where it asks instead of ending, and answer \"Always allow\" for what you trust, one command at a time; allowing every command to avoid the question allows the harmful ones as well. It does not make every unattended run reach the memory: Grok often words its first command with another part, such as `|| echo`, and the run then ends there. A way to try, not one that has been shown: write the project's name (host/owner/name, as `git remote get-url origin` gives it) into the prompt or the project's rules file, so that no command is needed to learn it.",
+    },
+    // Hooks of a plugin run where the plugin was installed with `--trust` (seen, 1.0.77): a start and a turn's end, and no tool hook, so the plugin can carry neither the block nor the brief.
+    plugin: {
+      source: "local",
+      install: "grok plugin marketplace add {source} && grok plugin install {plugin} --trust",
+      fromRepository: {
+        install: `grok plugin marketplace add uketsugi/uketsugi && grok plugin install {plugin} --trust`,
+        update: "grok plugin marketplace update && grok plugin update {plugin}",
+      },
+      remove: "grok plugin uninstall {plugin}",
+      addsServer: false,
+      httpsOnly: false,
+      tokenOnly: true,
+      only: "It leaves the server your session's last message at the end of each turn as a closing note, which the next session in the project is shown, and tries to warn you at the start of a session when the server cannot be reached or refuses the token (Grok did not always show the warning when tried: `grok mcp list` and `ukt doctor` show the state); it does no more: add the server and put the block in place first, and keep the server named {name}. A session that has not called the server leaves no note. docs/agents.md, under The Grok plugin, has the rest.",
     },
     known:
       "run here: Grok 1.0.77 (grok-4.7, SuperGrok) stores the address with `grok mcp add` (run in a Grok home of its own at the user scope it prints, and, for the sessions, at project scope), sessions (`grok -p` and the terminal) then called the server's tools, read the block from the project's AGENTS.md and from ~/.claude/CLAUDE.md, and used facts that Claude Code, Antigravity and Grok had recorded, and took up tasks that Claude Code and Grok had recorded, closing some; the folder was trusted by the environment and not by an answer, and ~/.grok/rules/uketsugi.md is from Grok's documents and was not run; its terminal form offers no server command to type, and asks before the first call of each tool",

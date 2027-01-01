@@ -301,7 +301,8 @@ function signedInPlugin(
   slots: Slots,
 ): { plugin: Plugin; signIn?: string } | null {
   if (row.signedIn === undefined) {
-    const plugin = row.source === "local" ? fromRepository(row, slots) : null;
+    const plugin =
+      row.source === "local" && row.tokenOnly !== true ? fromRepository(row, slots) : null;
     return plugin === null ? null : { plugin };
   }
   if (row.httpsOnly && !origin.startsWith("https://")) return null;

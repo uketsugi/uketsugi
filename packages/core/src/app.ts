@@ -31,6 +31,7 @@ import { TOOL_TABLE, type Tool } from "./tools.ts";
 import {
   endSession,
   keepTurn,
+  noteLabelledSession,
   noteSession,
   type Conversation,
   type TurnSide,
@@ -82,6 +83,12 @@ export interface App extends Pick<Identity, "challenge" | "authenticate" | "sign
    * message holds nothing to keep or there is no session to put it on.
    */
   noteSession(caller: Caller, of: Conversation, message: string): Promise<Session | null>;
+  /**
+   * The same, for a hook that knows only the display id (`s-7f2c`) its session's own results gave:
+   * the note goes on the one session of the caller's that has it and has not closed, and nowhere
+   * where that is none or more than one.
+   */
+  noteLabelledSession(caller: Caller, label: string, message: string): Promise<Session | null>;
   /**
    * Keeps one side of a conversation's turn for the language model that reads its person's
    * sessions. False where no model reads them, or the side holds nothing to keep.
@@ -231,6 +238,8 @@ export function createApp(ports: AppPorts, options: AppOptions = {}): App {
       }
     },
     noteSession: (caller, of, message) => noteSession(words, caller, of, message),
+    noteLabelledSession: (caller, label, message) =>
+      noteLabelledSession(words, caller, label, message),
     keepTurn: (caller, of, side) => keepTurn(words, caller, of, side),
     endSession: (caller, of) => endSession(words, caller, of),
     async callTool(caller, name, args, client) {

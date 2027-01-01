@@ -8,6 +8,7 @@ file.
 - [For one session only](#for-one-session-only)
 - [The Claude Code plugin](#the-claude-code-plugin)
 - [The Codex plugin](#the-codex-plugin)
+- [The Grok plugin](#the-grok-plugin)
 - [With nobody at the terminal](#with-nobody-at-the-terminal)
 - [Other agents](#other-agents)
 
@@ -63,6 +64,22 @@ An upgrade of the server that does not change this plugin leaves its files as th
 **"Hook failed".** Where Codex has no uketsugi tools, its hook has no server to call, and Codex prints "Hook failed" under the answer at the end of the turn (seen with the token's variable not set, and with no sign-in to a server that asks for one: "failed to get client"). The session goes on and nothing is lost but the note. At its terminal Codex also says why, in a warning under the prompt that f2 opens: that the variable is not set, or that the server is not logged in and `codex mcp login uketsugi` signs it in. `codex exec` prints neither. Where the server is down, start it (`ukt doctor` says what is wrong); where the variable is not set, export the token variable the Connect page names and start Codex again.
 
 To take it out: `codex plugin remove uketsugi@uketsugi && codex plugin marketplace remove uketsugi`. Codex leaves some of its own records behind: a trust entry for the plugin in `config.toml`, a file under `.hook-trust` in Codex's home, and an empty `plugins/cache/uketsugi` folder. They are harmless, and you can delete them with your own editor or file manager.
+
+## The Grok plugin
+
+Grok needs no plugin to use the memory: the server added with `grok mcp add` and the block in `~/.grok/rules/uketsugi.md` or a project's `AGENTS.md` are enough. The plugin adds two things. When each turn ends, your session's last message is left on the server as a closing note, which the next session in the project is shown. And when a session starts, it tries to warn you if the server cannot be reached, is still starting, or refuses the token, which otherwise nothing says: the session then has no memory. Grok's terminal showed that warning once, for a server that could not be reached, and did not show it in four other starts (one a refused token), so do not count on it: `grok mcp list` shows the address Grok has, and `ukt doctor` says whether the server answers. It holds two hooks and no address or token: it reads both from the server you added to Grok, so add the server first and keep it named `uketsugi`. Grok does not let a plugin's hook reach the model, so the plugin cannot carry the block or the brief; they come as they did.
+
+```sh
+grok plugin marketplace add ~/.local/lib/uketsugi/plugins && grok plugin install uketsugi --trust
+```
+
+That line is for the machine the server is installed on. On any other machine take it from the public repository: `grok plugin marketplace add uketsugi/uketsugi && grok plugin install uketsugi --trust`. It is the same plugin. It works for a server that takes a token, which Grok's hook can send, and not for the hosted service, where Grok signs in itself and gives a hook no sign-in: the hosted Connect page lists no plugin for Grok. Where your server asks for a token, Grok reads it from the variable the server was added with (`grok mcp add ... --header 'Authorization: Bearer ${UKT_TOKEN}'`), and so does the plugin: in a terminal where that variable is not set, the server refuses the token.
+
+A note is left only by a session that has called the server at least once: it is tied to its session by the id the server gave in its own results, which the hook reads from the session's transcript, so two Grok sessions at once in one project each leave their own note, and a session that made no call leaves none. To bring a new version in, run `grok plugin marketplace update` and `grok plugin update uketsugi`. An update that left the version number as it was needed no new trust, and the hooks ran after it; one that raises the number was not tried. To take it out: `grok plugin uninstall uketsugi`, and `grok plugin marketplace remove` with what you added.
+
+What was seen and what was not. The block in `~/.grok/rules/uketsugi.md` reaches the model, and a session with a token left its note. An unattended `grok -p` run with the project's name in the prompt reached the memory with no shell command; the name in the rules file was not tried. If Grok also runs Claude Code's plugin, its script sends only its start from a Grok session (Grok's session id is set), so no second note is left; that Grok runs it was not seen, and neither was whether a Claude Code started from Grok's shell inherits that id (if it did, it would send only its start and leave no closing notes). Grok's own sign-in to the hosted service was not tried, and the plugin is not offered there.
+
+**What it sends.** When a turn ends, the session's last message and its id from the server's results, to your own server, with the token if it takes one, and the remote of the folder's Git origin (or, where there is none, this machine's name and the folder), as Claude Code's plugin sends them. At the start of a session it asks the server whether it answers and sends nothing of yours. Nothing else leaves: not what you typed, and not a tool's result.
 
 ## With nobody at the terminal
 
