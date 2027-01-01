@@ -89,7 +89,7 @@ describeUseCases("merges, reverts and redaction", (w) => {
       const tuning = { vectorCutoff: 0, admissionCoverage: 0, trigramThreshold: 0, passLimit: 5 };
       const asked = {
         scope: w.scope,
-        project: PROJECT,
+        projects: [PROJECT],
         query: "thumbnails",
         idents: [],
         ...tuning,
@@ -181,7 +181,7 @@ describeUseCases("merges, reverts and redaction", (w) => {
     const [vector] = await embedder.embed([claim]);
     const query = {
       scope: w.scope,
-      project: PROJECT,
+      projects: [PROJECT],
       query: "zyzzyva signs exports",
       idents: ["zyzzyva"],
     };

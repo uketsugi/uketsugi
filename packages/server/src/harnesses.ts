@@ -274,7 +274,7 @@ export const HARNESSES: readonly Harness[] = [
     more: '`codex exec` has nobody to ask, so it refuses every tool that has no saved answer until `default_tools_approval_mode = "approve"` stands under `[mcp_servers.{name}]` in config.toml (~/.codex/config.toml, or in the folder CODEX_HOME names).',
     // `codex mcp add` has no option for it (0.172.0), nor has any other command of Codex's that writes config.toml.
     approve: {
-      once: `codex exec -c 'mcp_servers.{name}.default_tools_approval_mode="approve"' "Why does the first retry wait so long?"`,
+      once: `codex exec -c 'mcp_servers.{name}.default_tools_approval_mode="approve"' "We are planning the trip with Ana. Which day should we fly home?"`,
       file: "In `config.toml` (in `~/.codex`, or in the folder CODEX_HOME names), under the `[mcp_servers.{name}]` heading that `codex mcp add` wrote, add this line with your own editor. Where the heading already has a `default_tools_approval_mode`, change its value and add no second one: a file with the key twice cannot be read.",
       setting: 'default_tools_approval_mode = "approve"',
       says: "It lets Codex use this server's tools without asking, in every run, so that a run with nobody at the terminal reaches the memory. It names this server's tools and nothing else: other servers and shell commands are asked about as before.",
@@ -324,7 +324,7 @@ export const HARNESSES: readonly Harness[] = [
     more: "`grok -p` has nobody to ask, so a tool or a shell command that is not allowed ends the whole run, with exit 0 and the line \"permission required: ... was not run\" on its error output. This lets Grok reach the memory: --allow 'MCPTool({name}__*)' --allow 'Bash(git remote get-url*)' --allow 'Bash(uname*)' --allow 'Bash(pwd*)' --allow 'Bash(echo*)'. Each command the work itself needs has to be allowed as well, or the run ends there; a command joined of several parts needs each part allowed. At the terminal Grok asks instead of ending, so start there.",
     // A rule of Grok's `[permission]` section (its guide, 22-permissions-and-safety.md), read by `grok inspect` as one rule loaded; no command of Grok's writes it.
     approve: {
-      once: `grok -p "Why does the first retry wait so long?" --allow 'MCPTool({name}__*)' --allow 'Bash(git remote get-url*)' --allow 'Bash(uname*)' --allow 'Bash(pwd*)' --allow 'Bash(echo*)'`,
+      once: `grok -p "We are planning the trip with Ana. Which day should we fly home?" --allow 'MCPTool({name}__*)' --allow 'Bash(git remote get-url*)' --allow 'Bash(uname*)' --allow 'Bash(pwd*)' --allow 'Bash(echo*)'`,
       file: "In `config.toml` (in `~/.grok`, or in the folder GROK_HOME names), add this with your own editor. Where the file already has a `[permission]` section, add the rule to its `allow` list and no second heading: a file with the heading twice cannot be read.",
       setting: '[permission]\nallow = ["MCPTool({name}__*)"]',
       says: "It lets Grok use this server's tools without asking, in every run, so that a run with nobody at the terminal reaches the memory. It names this server's tools and nothing else: shell commands and other servers are asked about as before, and `grok -p` still ends a run at a command that is not allowed.",

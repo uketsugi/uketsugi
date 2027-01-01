@@ -120,7 +120,7 @@ export async function nearFacts(
 ): Promise<LiveFact[]> {
   const query: SearchQuery = {
     scope,
-    project,
+    projects: [project],
     query: claim,
     idents: [],
     // No vector pass: see the head of this file.

@@ -49,7 +49,7 @@ export function projectRequired(): ToolFailure {
   return new ToolFailure("project_required", {
     ...PROJECT_REFUSAL_PARTS,
     meaning:
-      "The call named no project, or one that is not a repository remote or a named project, so nothing was done.",
+      "The call named no project, or one that is not a repository remote, a folder (file://) or a project of the person's, such as `me`, so nothing was done.",
   });
 }
 

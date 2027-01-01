@@ -60,7 +60,7 @@ describe("the measured texts", () => {
 
   test("a call with no project is refused in these words", () => {
     expect(PROJECT_REFUSAL).toBe(
-      "project is required. Pass this repository's origin remote as host/owner/name (run: git remote get-url origin). If this directory is not a repository, pass the project named in your instructions.",
+      "project is required. Pass this repository's origin remote as host/owner/name (run: git remote get-url origin). If this directory is not a repository, pass the project named in your instructions, or `me`, the person's own memory.",
     );
   });
 });

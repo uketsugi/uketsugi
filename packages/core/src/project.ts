@@ -7,9 +7,11 @@ import type { CorePorts } from "./ports.ts";
 import { remoteKey } from "./remote.ts";
 import { asPerson, canShare, namedGroup, standing } from "./sharing.ts";
 
+/** The person's own memory, for work no folder or repository names. */
+export const OWN = "me";
 const NAMED = /^[a-z0-9][a-z0-9-]*\/[a-z0-9][a-z0-9-]*$/;
 /** `file://<machine>/<absolute path>`: the machine has no space, the path at least one part. */
-const PATH_PROJECT = /^file:\/\/([^/\s]+)(\/[\s\S]*)$/i;
+const PATH_PROJECT = /^file:\/\/([^/\s]*)(\/[\s\S]*)$/i;
 
 /**
  * The project a call names, in its canonical spelling, or null when the text is not one.
@@ -33,9 +35,10 @@ export function parseProject(input: unknown): ProjectRef | null {
     .trim()
     .replace(/^[`'"]+|[`'"]+$/g, "")
     .trim();
+  if (trimmed.toLowerCase() === OWN) return { kind: "named", key: OWN };
   if (NAMED.test(trimmed)) return { kind: "named", key: trimmed };
   const folder = PATH_PROJECT.exec(trimmed);
-  if (folder !== null) return pathProject(folder[1] ?? "", folder[2] ?? "");
+  if (folder !== null) return pathProject(folder[1] || "unknown", folder[2] ?? "");
   const key = trimmed
     .replace(/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//, "") // scheme
     .replace(/^[^@/]+@/, "") // user@
@@ -119,6 +122,8 @@ const SLUG = /^[a-z0-9][a-z0-9-]{0,62}$/;
 const REFUSAL_LIST_LIMIT = 20;
 
 type ProjectPorts = Pick<CorePorts, "store" | "clock">;
+/** What a search needs to know of a project: its key and whether it is a repository, a folder or named. */
+type Placed = Pick<Project, "key" | "kind">;
 
 /**
  * The project's record, or null when a named project is unknown to the caller. A repository
@@ -140,6 +145,7 @@ export async function resolveProject(
   if (joined !== null) return projects.find(caller.orgId, joined);
   if (ref.kind === "repository") return projects.ensure(caller.orgId, caller.principalId, ref);
   if (ref.kind === "path") return sameFolder(ports, caller, ref);
+  if (ref.key === OWN) return projects.ensure(caller.orgId, caller.principalId, ref);
   const made = await projects.choice(caller.orgId, caller.principalId, ref.key);
   return made === null ? null : projects.find(caller.orgId, ref.key);
 }
@@ -190,8 +196,7 @@ function noMachine(machine: string): boolean {
  * joined into that machine's project (nothing is lost) and it is the project's other name. Where
  * two real machines hold the path nothing is joined by guess; the person joins them on Projects.
  * A project that holds nothing does not count as one that was written in, however it came to be.
- * No read is answered from another project: a search that finds nothing says where the person's
- * facts are (`foldersToTry`).
+ * A search reads the person's other folders as well (`searchedWith`).
  */
 async function sameFolder(ports: ProjectPorts, caller: Caller, ref: ProjectRef): Promise<Project> {
   const { projects } = ports.store;
@@ -239,27 +244,20 @@ const lastPart = (path: string): string | undefined =>
     ?.toLowerCase();
 
 /**
- * Where a person's facts may be when they hold none in `project`, among projects that can be the
- * same folder: for a folder, the same path under another machine's name; for a repository, their
- * folders whose last part is the repository's name. For any other project, nowhere: a search that
- * finds nothing there is answered as it always was. Candidates only: the caller's own projects,
- * and nothing is joined by guess.
+ * Where a person's facts may be when they hold none in a repository: their folders whose last
+ * part is the repository's name. A folder's own search reads them all already (`searchedWith`),
+ * and any other project has nowhere. Candidates only: nothing is joined by guess.
  */
 export async function foldersToTry(
   ports: ProjectPorts,
   caller: Caller,
-  project: Pick<Project, "key" | "kind">,
+  project: Placed,
 ): Promise<string[]> {
-  if (project.kind === "named") return [];
-  const others = (await ports.store.projects.listOf(caller.orgId, caller.principalId))
-    .filter((other) => other.kind === "path" && other.key !== project.key)
-    .map((other) => other.key);
-  if (project.kind === "path") {
-    const { path } = folderOf(project.key);
-    return others.filter((key) => folderOf(key).path === path);
-  }
+  if (project.kind !== "repository") return [];
   const name = lastPart(project.key);
-  return others.filter((key) => lastPart(folderOf(key).path) === name);
+  return (await ports.store.projects.listOf(caller.orgId, caller.principalId))
+    .filter((other) => other.kind === "path" && lastPart(folderOf(other.key).path) === name)
+    .map((other) => other.key);
 }
 
 /**
@@ -417,4 +415,23 @@ export async function listProjects(
     apiProject(caller, project, await facts.count(scope, project.key), names.get(project.key)),
   );
   return { projects: await Promise.all(rows), sharing: canShare(caller) };
+}
+
+/** Whether a project is in the pool: a folder, or the person's own memory. A repository and a named project are walls. */
+const inPool = (project: Placed): boolean => project.kind === "path" || project.key === OWN;
+
+/**
+ * The projects a search in `project` reads, the one place that decides it. A folder's search and
+ * `me`'s read all of the caller's folders and `me`; any other project reads itself alone, and is
+ * read by no search from elsewhere. The folders are the caller's own list, so one person's pool
+ * never holds another's.
+ */
+export async function searchedWith(
+  ports: Pick<CorePorts, "store">,
+  caller: Caller,
+  project: Placed,
+): Promise<string[]> {
+  if (!inPool(project)) return [project.key];
+  const listed = await ports.store.projects.listOf(caller.orgId, caller.principalId);
+  return [...new Set([project.key, OWN, ...listed.filter(inPool).map((one) => one.key)])];
 }

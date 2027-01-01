@@ -372,7 +372,7 @@ export interface ToolError {
 }
 export interface SearchFactsInput {
   /**
-   * This repository's origin remote as host/owner/name, for example github.com/acme/api. Run `git remote get-url origin` once and reuse it.
+   * This repository's origin remote as host/owner/name, for example github.com/acme/api. Run `git remote get-url origin` once and reuse it. With no repository: the name your instructions give, or `me`, the person's own memory.
    */
   project: string;
   query?: string;
@@ -391,7 +391,7 @@ export interface SearchFactsInput {
 }
 export interface PublishFactInput {
   /**
-   * This repository's origin remote as host/owner/name, for example github.com/acme/api. Run `git remote get-url origin` once and reuse it.
+   * This repository's origin remote as host/owner/name, for example github.com/acme/api. Run `git remote get-url origin` once and reuse it. With no repository: the name your instructions give, or `me`, the person's own memory.
    */
   project: string;
   claim: string;
@@ -436,7 +436,7 @@ export interface PublishFactInput {
 }
 export interface UpdateFactInput {
   /**
-   * This repository's origin remote as host/owner/name, for example github.com/acme/api. Run `git remote get-url origin` once and reuse it.
+   * This repository's origin remote as host/owner/name, for example github.com/acme/api. Run `git remote get-url origin` once and reuse it. With no repository: the name your instructions give, or `me`, the person's own memory.
    */
   project: string;
   id: string;
@@ -473,7 +473,7 @@ export interface UpdateFactInput {
 }
 export interface SearchTasksInput {
   /**
-   * This repository's origin remote as host/owner/name, for example github.com/acme/api. Run `git remote get-url origin` once and reuse it.
+   * This repository's origin remote as host/owner/name, for example github.com/acme/api. Run `git remote get-url origin` once and reuse it. With no repository: the name your instructions give, or `me`, the person's own memory.
    */
   project: string;
   /**
@@ -495,7 +495,7 @@ export interface SearchTasksInput {
 }
 export interface PublishTaskInput {
   /**
-   * This repository's origin remote as host/owner/name, for example github.com/acme/api. Run `git remote get-url origin` once and reuse it.
+   * This repository's origin remote as host/owner/name, for example github.com/acme/api. Run `git remote get-url origin` once and reuse it. With no repository: the name your instructions give, or `me`, the person's own memory.
    */
   project: string;
   /**
@@ -517,7 +517,7 @@ export interface PublishTaskInput {
 }
 export interface ClaimTaskInput {
   /**
-   * This repository's origin remote as host/owner/name, for example github.com/acme/api. Run `git remote get-url origin` once and reuse it.
+   * This repository's origin remote as host/owner/name, for example github.com/acme/api. Run `git remote get-url origin` once and reuse it. With no repository: the name your instructions give, or `me`, the person's own memory.
    */
   project: string;
   id: string;
@@ -532,7 +532,7 @@ export interface ClaimTaskInput {
 }
 export interface UpdateTaskInput {
   /**
-   * This repository's origin remote as host/owner/name, for example github.com/acme/api. Run `git remote get-url origin` once and reuse it.
+   * This repository's origin remote as host/owner/name, for example github.com/acme/api. Run `git remote get-url origin` once and reuse it. With no repository: the name your instructions give, or `me`, the person's own memory.
    */
   project: string;
   id: string;
@@ -739,6 +739,10 @@ export interface BriefFact {
  */
 export interface Fact {
   id: string;
+  /**
+   * Present when the fact is kept under another of the person's projects than the one searched.
+   */
+  project?: string;
   claim: string;
   detail?: string;
   question?: string;

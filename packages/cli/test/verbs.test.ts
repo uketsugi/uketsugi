@@ -205,8 +205,9 @@ describe("ukt setup and ukt token", () => {
       "",
       `Once it runs, \`ukt doctor --data-dir ${dataDir}\` prints what to type for each harness.`,
       "",
-      "An agent names its project by the repository's origin remote. For work in a directory",
-      "without one, make a project name on the dashboard's Projects page.",
+      "An agent names its project by the repository's origin remote, or by the folder it started in",
+      "where there is none, or `me` where it has no folder. A search from a folder or from `me` reads",
+      "all of your folders; to keep some work apart, give it a name on the dashboard's Projects page.",
     ]);
   });
 

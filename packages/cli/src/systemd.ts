@@ -87,7 +87,7 @@ export const systemd: ServiceManager = {
     return [
       "# Written by `ukt setup`, which writes it again where it differs. `ukt uninstall` removes it.",
       "[Unit]",
-      "Description=uketsugi, memory and task handoff for AI coding agents",
+      "Description=uketsugi, memory and task handoff for AI agents",
       "Documentation=https://github.com/uketsugi/uketsugi",
       // A server that fails five times in a row stops being started, so that a port or a store that
       // is gone does not have the manager start it every few seconds for good.

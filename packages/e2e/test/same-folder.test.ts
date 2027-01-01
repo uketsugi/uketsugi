@@ -5,7 +5,7 @@
  * answered from the one project at the path, when a search asks. Where two real machines hold one
  * path nothing is joined by guess.
  */
-import { factsMatchUnder, NOTHING_FOUND } from "@uketsugi/contracts";
+import { NOTHING_FOUND } from "@uketsugi/contracts";
 import { toolCaller } from "@uketsugi/testkit";
 import { expect, test } from "vitest";
 import { sharedWorld, TESTIMONY } from "./sharing-world.ts";
@@ -15,8 +15,11 @@ describeUseCases("one folder, named by two harnesses", (w) => {
   const shared = sharedWorld(w);
   let made = 0;
   const calls = (project: string) => toolCaller(w.app, w.owner, CLIENT, project);
+  /** The claims kept in the project itself: a search from a folder also shows labelled facts of the person's other folders. */
   const claims = async (project: string) =>
-    (await calls(project)("search_facts", { query: "queue retries" })).facts.map((f) => f.claim);
+    (await calls(project)("search_facts", { query: "queue retries" })).facts
+      .filter((f) => f.project === undefined)
+      .map((f) => f.claim);
   const store = (project: string, claim: string) =>
     calls(project)("publish_fact", { claim, citations: TESTIMONY });
   const folder = () => `/home/ann/shop-${(made += 1)}`;
@@ -58,27 +61,25 @@ describeUseCases("one folder, named by two harnesses", (w) => {
     expect(await claims(`file://sandbox${path}`)).toEqual(["The queue retries nine times"]);
   });
 
-  test("a search under a name nobody wrote under answers nothing and says where the person's facts are; claims and writes under that name then meet", async () => {
+  test("a search under a name nobody wrote under finds the person's facts of that folder, labelled with the name they are kept under; claims and writes under that name then meet", async () => {
     const path = folder();
     const real = `file://jason-mini${path}`;
     await store(real, "The queue retries eight times");
     await calls(real)("publish_task", { title: "Raise the queue retries", detail: "to nine" });
     const guess = `file://lena-host${path}`;
     const found = await calls(guess)("search_facts", { query: "queue retries" });
-    expect(found.facts).toEqual([]);
     expect(found.project).toBe(guess);
-    // The structured result is what Claude Code gives its agent: the line is in `message`.
-    expect(found.message).toBe(factsMatchUnder([{ project: real, matched: 1 }]));
-    expect(found.message).not.toContain("nothing found");
+    expect(found.facts.map((f) => [f.claim, f.project])).toContainEqual([
+      "The queue retries eight times",
+      real,
+    ]);
     // The agent says the right name from then on: search, claim and update meet.
     const [task] = (await calls(real)("search_tasks", { query: "queue retries" })).tasks;
     expect(task).toBeDefined();
     await calls(real)("claim_task", { id: task?.id ?? "" });
     // A refused call under the guess left no project behind to hide the facts from later guesses.
     await calls(guess)("claim_task", { id: task?.id ?? "" }).catch(() => undefined);
-    expect((await calls(guess)("search_facts", { query: "queue retries" })).message).toContain(
-      real,
-    );
+    expect(await claims(real)).toEqual(["The queue retries eight times"]);
   });
 
   test("a note written under a name that could be a machine's is that machine's own, and what is searched there is not lost", async () => {
@@ -98,7 +99,7 @@ describeUseCases("one folder, named by two harnesses", (w) => {
     );
   });
 
-  test("with two machines at the path a guess finds nothing, and another person's projects are never looked at", async () => {
+  test("with two machines at the path a guess holds nothing of its own, and another person's projects are never looked at", async () => {
     const path = folder();
     await store(`file://mini${path}`, "The queue retries fifteen times");
     await store(`file://laptop${path}`, "The queue retries sixteen times");

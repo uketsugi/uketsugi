@@ -125,7 +125,13 @@ export function hostingCases(fixture: HostingFixture): void {
       store.unit(foreign, (unit) => unit.facts.setCitations(draft.id, cleared)),
     ).rejects.toThrow(/is not a fact of the unit's audience/);
     const tuning = { vectorCutoff: 0.78, admissionCoverage: 0.6, trigramThreshold: 0.5 };
-    const asked = { scope, project: draft.project, query: "anything", embedding: null, ...tuning };
+    const asked = {
+      scope,
+      projects: [draft.project],
+      query: "anything",
+      embedding: null,
+      ...tuning,
+    };
     const byIdent = (ident: string) =>
       store.search.passes({ ...asked, idents: [ident], passLimit: 5 });
     expect(await byIdent("xk-77")).toEqual([{ factId: draft.id, pass: "identifier", rank: 1 }]);

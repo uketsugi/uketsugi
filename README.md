@@ -8,26 +8,43 @@
 <h1 align="center">Uketsugi <sub>受け継ぎ</sub></h1>
 
 <p align="center">
-  <strong>Memory and task handoff for AI coding agents:<br>across sessions, across agents, across vendors.</strong>
+  <strong>One memory for your AI agents:<br>across sessions, across agents, across vendors.</strong>
 </p>
 
-Uketsugi is a small server on your own machine that gives your coding agents one shared memory.
-When an agent works something out about your code, it writes it down with where it comes from. The
-next session, in the same agent or another vendor's, is told to look there first.
+Uketsugi is a small server on your own machine that gives the AI agents you use one shared memory.
+Agents are told to write down what you tell them and what they work out, with where it came from.
+The next session, in the same agent or another vendor's, is told to look there first.
 
-**It is for you if** you use more than one coding agent, or many sessions on the same
-repositories, and each one starts out knowing nothing of what the last one learned.
+**It is for you if** you keep telling agents the same things, because each session starts out
+knowing nothing of the last one. It can be code or any other work:
 
-- **What one session works out, the next one finds**, with the file and lines to check it against.
-- **What you tell one agent, the others find too:** a rule, a decision, a reason.
+- **A trip:** you say once that Ana can't fly on Sundays, and next week's session, looking for
+  flights, can find it.
+- **Research:** which of two studies is the stronger one, and why.
+- **A household or a client:** when the lease ends; the payment terms a client asked for.
+- **Code:** why the first retry waits so long, with the file and lines to check it against.
+
+What it does:
+
+- **What one session works out, the next one can find**, with its source: a file and its lines, a web
+  page, a commit, or your own words.
+- **What you tell one agent, the others can find too:** a rule, a decision, a reason.
 - **Work can stop half-way** and be left as a task, which another agent takes up.
 - **You can see all of it** in a dashboard, and correct or delete it. It is stored on your machine.
 
+A code repository with an origin remote has a memory of its own. For work in any other folder, a git
+repository without an origin included, a session can also find what you said in your other folders,
+and is told which one it came from. Tasks stay with the folder they were left in.
+[To keep some work apart](docs/projects.md), give it a name.
+
 > **Early release.** It runs on Linux on x86-64 and on Macs with Apple silicon. On a Mac, the install,
 > the service and the search have been tried, and no agent has yet been signed in on one: see
-> [Using it on a Mac](docs/macos.md). It has been used most with Claude Code and Antigravity, and less
-> with [other agents](#other-agents). Agents are told to search the memory before they investigate,
-> and do not always do it. Commands, and what is stored, may still change between versions.
+> [Using it on a Mac](docs/macos.md). It has been used with agents that run in a terminal, most with
+> Claude Code and Antigravity and less with [other agents](#other-agents), and far more on code than
+> on other work. It has not been tried with the Claude or ChatGPT apps. Agents are told to search the
+> memory before they investigate, and do not always do it, least of all when asked to write
+> something. Phone numbers and e-mail addresses are [taken out](docs/your-data.md) of what is stored.
+> Commands, and what is stored, may still change between versions.
 
 The name is Japanese, 受け継ぎ: handing on, taking over from someone.
 
@@ -94,13 +111,18 @@ Codex can also leave your session's last message for the next session as a closi
 plugin that holds that one hook and nothing else; [The Codex plugin](docs/agents.md#the-codex-plugin)
 has the install line and what it asks of you.
 
-**4. Try it.** Start a new session in one of your repositories and ask something about the code:
+**4. Try it.** Start a new session in an ordinary folder, not a code repository, and tell it
+something you would not want to repeat:
 
-> Why does the first retry wait so long?
+> Ana can't fly on Sundays. Remember that for later.
 
-The agent searches the memory, finds nothing, works the answer out and writes it down. Now start
-another session, in either agent, and ask about the same thing in other words. It finds what the
-first one wrote.
+Now start another session, in either agent and in another such folder, and ask:
+
+> We are planning the trip with Ana. Which day should we fly home?
+
+In a code repository, ask something about the code instead, such as "Why does the first retry wait
+so long?" The agent searches the memory, finds nothing, works the answer out and writes it down. The
+next session to ask finds what the first one wrote.
 
 If something does not work, `ukt doctor` says what is wrong and what to do about it.
 
@@ -115,7 +137,7 @@ If something does not work, `ukt doctor` says what is wrong and what to do about
 
 Most of the time you do nothing: you ask for work as you always do. Three things are worth saying.
 
-**Tell it something once.** Any later session on that repository can find it, marked as your word:
+**Tell it something once.** Any later session on that repository can find it, or in any of your folders if you were not in one, marked as your word:
 
 > We never retry a storm warning more than twice. Remember that for later.
 

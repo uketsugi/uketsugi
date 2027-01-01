@@ -23,9 +23,10 @@ import {
 } from "../../facts/citations.ts";
 import { isAuthor } from "../../facts/may.ts";
 import type { LiveFact } from "../../facts/duplicates.ts";
-import { forbidden, invalidInput, notFound, type ToolFailure } from "../../failure.ts";
+import { forbidden, invalidInput, notFound, ToolFailure } from "../../failure.ts";
 import { claimHashOf, contentHashOf } from "../../hash.ts";
 import type { CorePorts, ModelVector } from "../../ports.ts";
+import { searchedWith } from "../../project.ts";
 import { scanFields, scanText, type Replacement } from "../../scan/scanner.ts";
 import type { UnitWrites, VectorChange } from "../../store-port.ts";
 import { extractIdentifiers } from "../../text/analyze.ts";
@@ -211,7 +212,30 @@ export async function liveFactOf(
   id: string,
   refusals: Refusals,
 ): Promise<LiveFact> {
-  return liveOf(ports, ctx.caller, await factInProject(ports, ctx, id), refusals);
+  const named = await ports.store.facts.get(scopeOf(ctx.caller), idOf(id));
+  if (named === null || named.project === ctx.project.key)
+    return liveOf(ports, ctx.caller, named, refusals);
+  await refuseIfKeptElsewhere(ports, ctx, named);
+  // Outside the session's pool the fact is absent, as it was before folders were read together.
+  return liveOf(ports, ctx.caller, null, refusals);
+}
+
+/**
+ * A search from a folder shows facts kept in the person's other folders and `me`, each with its
+ * project. A write on one that names the session's own project is refused here with the project
+ * to name. Only a project of the caller's pool is named: a wall holds for a write as for a read, and any other fact reads as absent.
+ */
+async function refuseIfKeptElsewhere(
+  ports: Pick<CorePorts, "store">,
+  ctx: Pick<CallContext, "caller" | "project">,
+  fact: Fact,
+): Promise<void> {
+  if (!(await searchedWith(ports, ctx.caller, ctx.project)).includes(fact.project)) return;
+  throw new ToolFailure("not_found", {
+    what: `Fact ${fact.id} is kept under ${fact.project}, not under ${ctx.project.key}.`,
+    meaning: "Nothing was changed: a fact is changed from the project it is kept in.",
+    next: `Send the call again with \`project\` set to ${fact.project}.`,
+  });
 }
 
 /** The fact a person names on the dashboard, wherever it is, as their scope shows it; they are told if it is not there. */

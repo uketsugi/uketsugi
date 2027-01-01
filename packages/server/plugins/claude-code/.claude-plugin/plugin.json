@@ -1,6 +1,6 @@
 {
   "name": "uketsugi",
-  "description": "Memory and task handoff for this project's agents: the server's tools, a brief before the first prompt, and a note of where each session stopped.",
+  "description": "Memory and task handoff for your AI agents: the server's tools, a brief before the first prompt, and a note of where each session stopped.",
   "homepage": "https://github.com/uketsugi/uketsugi",
   "license": "Apache-2.0",
   "userConfig": {

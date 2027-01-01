@@ -19,7 +19,7 @@ export interface SearchQuery {
   /** The reader's organization and visible audiences: no statement runs without them. */
   readonly scope: ReadScope;
   /** A hard filter: only facts published in this project. */
-  readonly project: string;
+  readonly projects: readonly string[];
   /** The query as the caller wrote it. */
   readonly query: string;
   /** Normalized identifiers found in the query, for the identifier pass. */

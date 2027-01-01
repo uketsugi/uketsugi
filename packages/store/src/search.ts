@@ -43,7 +43,7 @@ function keywordScore(query: SearchQuery): RawBuilder<number> {
 
 /** The facts `f` a search may score: the reader's scope, the project, live facts only. */
 function pool(query: SearchQuery): RawBuilder<boolean> {
-  return sql<boolean>`${scoped(query.scope, "f")} and f.project = ${query.project} and ${live("f")}`;
+  return sql<boolean>`${scoped(query.scope, "f")} and f.project = any(${[...query.projects]}::text[]) and ${live("f")}`;
 }
 
 export class SqlSearch extends Repo implements SearchRepo {

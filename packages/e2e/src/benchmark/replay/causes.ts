@@ -24,7 +24,7 @@ import { namingOf, type Naming } from "./naming.ts";
 import { RELAXATIONS, relaxedProfile } from "./profile.ts";
 
 type Explain = {
-  query: { identifiers: string[] };
+  query: { identifiers: string[]; projects: string[] };
   profile: SearchProfile;
   candidates: { id: string; ranks: Record<string, number> }[];
 };
@@ -135,7 +135,7 @@ async function queryOf(context: MissContext): Promise<SearchQuery> {
   const embedded = embedder === null ? null : await embedder.embed([query], "query");
   return {
     scope: env.scope,
-    project: found.project,
+    projects: explain.query.projects,
     query,
     idents: explain.query.identifiers,
     embedding:

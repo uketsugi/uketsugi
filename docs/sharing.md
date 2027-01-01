@@ -37,7 +37,7 @@ the server makes a smaller group on the Groups page.
 
 Whoever runs the server can read all of it, shared or not. Tell the people you invite, and tell them
 that with [the Claude Code plugin](agents.md#the-claude-code-plugin) the last message of each turn is
-sent to your server, from every repository they work in. One who does not want that adds the server
+sent to your server, from every folder they work in. One who does not want that adds the server
 with `claude mcp add` instead.
 
 ## Reaching it from other machines

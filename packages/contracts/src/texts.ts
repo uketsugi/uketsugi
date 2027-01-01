@@ -8,7 +8,7 @@
 /** The refusal of a call whose `project` is missing or malformed, in the parts its error carries. */
 export const PROJECT_REFUSAL_PARTS = {
   what: "project is required.",
-  next: "Pass this repository's origin remote as host/owner/name (run: git remote get-url origin). If this directory is not a repository, pass the project named in your instructions.",
+  next: "Pass this repository's origin remote as host/owner/name (run: git remote get-url origin). If this directory is not a repository, pass the project named in your instructions, or `me`, the person's own memory.",
 } as const;
 
 /** The same refusal as the whole text of the result: the sentence the recording runs taught with. */
@@ -47,7 +47,7 @@ export function noConfidentMatch(shown: number): string {
 
 /** What the server says of itself at `initialize` and `server/discover`. It describes; it never instructs. */
 export const SERVER_INSTRUCTIONS =
-  "uketsugi holds this project's shared memory: facts with citations, published by earlier sessions and other agents.";
+  "uketsugi holds the memory this person's agents share: facts with citations about any of their work, published by earlier sessions and other agents. It is private to the person until they share a project.";
 
 /** The name the server is added to a harness under; the commands' names follow from it, and the block names it. */
 export const SERVER_NAME = "uketsugi";
@@ -129,7 +129,7 @@ export function promptText(
 
 /** The MCP prompts the server offers, by name, with the description each is listed under. */
 export const PROMPT_DESCRIPTIONS = {
-  activate: "Use uketsugi, this project's shared memory, in this session.",
+  activate: "Use uketsugi, the memory your agents share, in this session.",
   setup: "Add uketsugi's block to your user-level instruction file.",
 } as const;
 

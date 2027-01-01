@@ -144,12 +144,13 @@ function nextLines(
             "Add the server to each harness you use, then type its command in a session:",
             ...connectLines(info, next.token, signsInThemselves).map((line) => `  ${line}`),
             "",
-            "A session that is open now does not have it. Ask a new one something about the code:",
-            `it searches memory first. \`${next.ui}\` opens the dashboard.`,
+            "A session that is open now does not have it. Tell a new one something to remember, or ask it",
+            `something it may have been told: it searches memory first. \`${next.ui}\` opens the dashboard.`,
           ]),
     "",
-    "An agent names its project by the repository's origin remote. For work in a directory",
-    "without one, make a project name on the dashboard's Projects page.",
+    "An agent names its project by the repository's origin remote, or by the folder it started in",
+    "where there is none, or `me` where it has no folder. A search from a folder or from `me` reads",
+    "all of your folders; to keep some work apart, give it a name on the dashboard's Projects page.",
   ];
 }
 

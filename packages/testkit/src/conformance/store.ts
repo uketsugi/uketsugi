@@ -17,7 +17,13 @@ import {
 
 function query(caller: Caller, text: string, project = PROJECT): SearchQuery {
   const tuning = { vectorCutoff: 0.78, admissionCoverage: 0.6, trigramThreshold: 0.5 };
-  const asked = { scope: scopeOf(caller), project, query: text, idents: [], embedding: null };
+  const asked = {
+    scope: scopeOf(caller),
+    projects: [project],
+    query: text,
+    idents: [],
+    embedding: null,
+  };
   return { ...asked, ...tuning, passLimit: 50 };
 }
 

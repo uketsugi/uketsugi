@@ -72,7 +72,7 @@ you allow the server's tools beforehand.
 **Claude Code** (`claude -p`): name them, and the tools the agent works with.
 
 ```sh
-claude -p "Why does the first retry wait so long?" --allowedTools mcp__uketsugi Bash Read
+claude -p "We are planning the trip with Ana. Which day should we fly home?" --allowedTools mcp__uketsugi Bash Read
 ```
 
 With the plugin the name is `mcp__plugin_uketsugi_uketsugi`. To turn the memory on for one such
@@ -90,7 +90,7 @@ there.
 the command itself; it writes no file:
 
 ```sh
-codex exec -c 'mcp_servers.uketsugi.default_tools_approval_mode="approve"' "Why does the first retry wait so long?"
+codex exec -c 'mcp_servers.uketsugi.default_tools_approval_mode="approve"' "We are planning the trip with Ana. Which day should we fly home?"
 ```
 
 To allow the server's tools in every run, put this line in `config.toml` (in `~/.codex`, or in the
@@ -111,7 +111,7 @@ says more than "permission required ... was not run". For one run, name what it 
 itself; it writes no file:
 
 ```sh
-grok -p "Why does the first retry wait so long?" --allow 'MCPTool(uketsugi__*)' --allow 'Bash(git remote get-url*)' --allow 'Bash(uname*)' --allow 'Bash(pwd*)' --allow 'Bash(echo*)'
+grok -p "We are planning the trip with Ana. Which day should we fly home?" --allow 'MCPTool(uketsugi__*)' --allow 'Bash(git remote get-url*)' --allow 'Bash(uname*)' --allow 'Bash(pwd*)' --allow 'Bash(echo*)'
 ```
 
 This command allows this server's tools and four shell commands: `git remote get-url` and `uname`, which the block asks for, and `pwd` and `echo`, which Grok often puts on the same line. Grok ends the whole session at the first command that is not allowed, so add what your own task needs.

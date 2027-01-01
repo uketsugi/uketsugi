@@ -21,7 +21,7 @@ import {
 } from "../../search/fusion.ts";
 import { confidenceOf, rankCandidates, type RankedCandidate } from "../../search/standing.ts";
 import { extractIdentifiers, normalizeText } from "../../text/analyze.ts";
-import { foldersToTry } from "../../project.ts";
+import { foldersToTry, searchedWith } from "../../project.ts";
 import { factInProject } from "./write.ts";
 
 type SearchOutcome = Outcome<SearchFactsResult>;
@@ -132,7 +132,7 @@ export interface Ranking {
 }
 
 /**
- * Ranks the facts the asker may see in one project for a query (flow F3). Four passes run in the
+ * Ranks the facts the asker may see in one project, or in the `projects` given, for a query (flow F3). Four passes run in the
  * store under the asker's visible set; their ranks are fused, loose matches are dropped, and each
  * fact's standing is read from its row. The agents' search and the dashboard's are both this.
  */
@@ -142,13 +142,14 @@ export async function rankFacts(
   text: string,
   limit: number,
   embedded?: Embedded,
+  projects: readonly string[] = [ctx.project.key],
 ): Promise<Ranking> {
   const scope = scopeOf(ctx.caller);
   const profile = searchProfileOf(ports);
   const { vector, degraded } = embedded ?? (await embedQuery(ports, text));
   const query: SearchQuery = {
     scope,
-    project: ctx.project.key,
+    projects,
     query: text,
     idents: extractIdentifiers(text),
     embedding: vector,
@@ -213,6 +214,7 @@ function explanation(ranking: Ranking, shown: ReadonlySet<string>): Record<strin
     query: {
       normalized: normalizeText(query.query),
       identifiers: query.idents,
+      projects: query.projects,
       embedded: query.embedding !== null,
     },
     skipped: degraded.map((reason) => ({ pass: "vector", reason })),
@@ -249,9 +251,10 @@ export async function searchFacts(
     throw invalidInput("search_facts needs a query or an id.", "Pass your question as `query`.");
   }
   const embedded = await embedQuery(ports, text);
-  const ranking = await rankFacts(ports, ctx, text, input.limit, embedded);
+  const pool = await searchedWith(ports, ctx.caller, ctx.project);
+  const ranking = await rankFacts(ports, ctx, text, input.limit, embedded, pool);
   const shownFacts = [...ranking.facts, ...(await toldBelow(ports, ctx, ranking, input.limit))];
-  const facts = await factViews(ports, ctx.caller, shownFacts);
+  const facts = await factViews(ports, ctx.caller, shownFacts, undefined, ctx.project.key);
   const elsewhere = facts.length === 0 ? await whereFactsMatch(ports, ctx, text, embedded) : [];
   const { confidence } = ranking.verdict;
   const lead =

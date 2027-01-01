@@ -62,6 +62,7 @@ export async function factViews(
   reader: Caller,
   facts: readonly Fact[],
   heads?: ReadonlyMap<string, string>,
+  here?: string,
 ): Promise<FactView[]> {
   const scope = scopeOf(reader);
   const ids = facts.map((fact) => fact.id);
@@ -84,6 +85,7 @@ export async function factViews(
     return [
       {
         id: fact.id,
+        ...(here === undefined || fact.project === here ? {} : { project: fact.project }),
         claim: words.claim,
         ...(words.detail === null ? {} : { detail: words.detail }),
         ...(words.question === null ? {} : { question: words.question }),
@@ -189,7 +191,7 @@ function factLines(fact: FactView): string[] {
   const flags = flaggedSuffix(fact.flags);
   const seen = fact.audience === undefined ? "" : ` · ${fact.audience}`;
   return [
-    `${fact.id} · ${oneLine(fact.claim)}`,
+    `${fact.id} · ${fact.project === undefined ? "" : `[from ${fact.project}] `}${oneLine(fact.claim)}`,
     ...(fact.detail === undefined ? [] : [`  ${fact.detail}`]),
     `  citations: ${fact.citations.map(citationLine).join("; ")}`,
     `  ${fact.trust} · ${fact.status}${flags} · ${byLine(fact)}${seen} · ${fact.updated_at}`,

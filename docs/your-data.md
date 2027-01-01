@@ -11,7 +11,12 @@
 
 **What leaves your machine.** The server sends nothing anywhere, unless you give it
 [a language model](language-model.md). Your agents read from the memory, and what an agent reads goes
-to its own vendor, as your code does.
+to its own vendor, as what you tell it does.
+
+**Contacts.** Phone numbers and e-mail addresses are taken out too, from every fact and task, private
+ones included, and replaced as secrets are. "Call the plumber on ..." is stored without the number.
+An address on a documentation domain such as `example.com`, a login inside a URL and a remote's
+`git@host` are left alone.
 
 **Secrets.** Before anything is stored, it is searched for passwords and keys of a known shape, such as
 a GitHub token or `password=...`, and those are replaced. A secret with no such shape is stored as it

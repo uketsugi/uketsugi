@@ -143,7 +143,13 @@ describeUseCases("the write use cases", (w) => {
     expect(await factOf(id)).toMatchObject({ embedded: true });
     expect(await takeJobs(id)).toEqual(["consolidate"]);
     const tuning = { vectorCutoff: 0.99, admissionCoverage: 0.6, trigramThreshold: 0.5 };
-    const query = { scope: w.scope, project: PROJECT, query: "reset", embedding: null, ...tuning };
+    const query = {
+      scope: w.scope,
+      projects: [PROJECT],
+      query: "reset",
+      embedding: null,
+      ...tuning,
+    };
     const hits = await w.store.search.passes({ ...query, idents: ["econnreset"], passLimit: 5 });
     expect(hits).toContainEqual({ factId: id, pass: "identifier", rank: 1 });
     const target = targetOf(w.owner, clock.now());

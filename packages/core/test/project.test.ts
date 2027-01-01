@@ -6,6 +6,7 @@ import {
   keepFolder,
   parseProject,
   resolveProject,
+  searchedWith,
 } from "../src/project.ts";
 
 describe("parseProject", () => {
@@ -144,7 +145,6 @@ describe("a remote as git prints it", () => {
     "../sibling",
     "/home/x",
     "/srv/git/api.git",
-    "file:///srv/git/api.git",
     "https://gitlab.com/onlyone",
     "https://gitlab.com/",
     "git@gitlab.com:onlyone",
@@ -170,14 +170,7 @@ const KEPT: [input: string, ref: ProjectRef][] = [
   ["github.com/acme/api.GIT", { kind: "repository", key: "github.com/acme/api" }],
   ["ssh://git@host.example/a/b.git/", { kind: "repository", key: "host.example/a/b" }],
 ];
-const REFUSED = [
-  "",
-  "billing",
-  "github.com/acme",
-  "/home/me/code/api",
-  "file:///x",
-  "file:///srv/git/api.git",
-];
+const REFUSED = ["", "billing", "github.com/acme", "/home/me/code/api"];
 
 describe("what parseProject accepted before path projects", () => {
   test.each(KEPT)("%s has the key it had", (input, ref) => {
@@ -206,12 +199,26 @@ describe("a path project", () => {
     expect(parseProject("`file://box/srv/x`")).toEqual({ kind: "path", key: "file://box/srv/x" });
   });
 
-  test.each(["file://box", "file://box/", "file:///x", "file://my box/x", "box/home/ann"])(
+  test.each(["file://box", "file://box/", "file://my box/x", "box/home/ann"])(
     "%j names none",
     (input) => {
       expect(parseProject(input)?.kind).not.toBe("path");
     },
   );
+
+  test("file:///path is the folder on an unnamed machine, as is a local git remote", () => {
+    expect(parseProject("file:///home/ann/house")).toEqual({
+      kind: "path",
+      key: "file://unknown/home/ann/house",
+    });
+    expect(parseProject("file:///srv/git/api.git")?.kind).toBe("path");
+  });
+
+  test("me is the person's own memory, in any case, and is named and personal", () => {
+    for (const input of ["me", "Me", "`me`"])
+      expect(parseProject(input)).toEqual({ kind: "named", key: "me" });
+    expect(isPersonal({ kind: "named", key: "me" })).toBe(true);
+  });
 
   test("is its person's own and cannot be shared", () => {
     expect(isPersonal({ kind: "path", key: "file://box/x" })).toBe(true);
@@ -294,5 +301,45 @@ describe("resolving a path project", () => {
     const { ports, choices } = projectsOf();
     await keepFolder(ports, person("ann"), "github.com/acme/api");
     expect(choices.size).toBe(0);
+  });
+});
+
+describe("searchedWith", () => {
+  const caller = { orgId: "o", principalId: "p" } as Caller;
+  const listing = (keys: [string, "path" | "named" | "repository"][]) =>
+    ({
+      store: {
+        projects: {
+          listOf: async () => keys.map(([key, kind]) => ({ key, kind, choice: null })),
+        },
+      },
+    }) as unknown as Parameters<typeof searchedWith>[0];
+
+  test("me is read from a folder and a folder from me, though the person's list holds neither", async () => {
+    const none = listing([]);
+    expect(await searchedWith(none, caller, { kind: "path", key: "file://a/x" })).toEqual([
+      "file://a/x",
+      "me",
+    ]);
+    expect(await searchedWith(none, caller, { kind: "named", key: "me" })).toEqual(["me"]);
+  });
+
+  test("a repository and a named project read themselves alone, and are in no pool", async () => {
+    const ports = listing([
+      ["github.com/a/b", "repository"],
+      ["me/notes", "named"],
+      ["file://a/x", "path"],
+    ]);
+    expect(
+      await searchedWith(ports, caller, { kind: "repository", key: "github.com/a/b" }),
+    ).toEqual(["github.com/a/b"]);
+    expect(await searchedWith(ports, caller, { kind: "named", key: "me/notes" })).toEqual([
+      "me/notes",
+    ]);
+    expect(await searchedWith(ports, caller, { kind: "path", key: "file://a/y" })).toEqual([
+      "file://a/y",
+      "me",
+      "file://a/x",
+    ]);
   });
 });

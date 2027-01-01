@@ -22,7 +22,11 @@ function aboutOf(manifest: string): { name: string; description: string; homepag
   const { name, homepage } = JSON.parse(
     readFileSync(new URL(`../plugins/${manifest}`, import.meta.url), "utf8"),
   ) as { name: string; homepage: string };
-  return { name, description: "Memory and task handoff for this project's agents.", homepage };
+  return {
+    name,
+    description: "Memory and task handoff for the agents of the person who uses it.",
+    homepage,
+  };
 }
 
 /**
