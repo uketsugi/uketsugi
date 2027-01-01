@@ -142,21 +142,40 @@ describeUseCases("a model provider that fails", (w) => {
     },
   );
 
-  test("what waits on a provider that keeps failing is dropped after twelve hours, and the reading is given up", async () => {
-    const runner = scripted({ extract: () => down });
-    const server = serverWith(w, runner);
-    const { orgId, id } = await sessionOfSixTurns(server);
-    const hour = 3_600_000;
-    await server.drain();
-    clock.advance(11 * hour);
-    await server.drain();
-    // Eleven hours on, still waiting: its turns are held, and the first failure's time is kept.
-    expect(await w.store.sessions.turns(orgId, id)).not.toEqual([]);
-    expect(await w.store.jobs.counts(w.clock.now())).toMatchObject({ waiting: 1, dead: 0 });
-    clock.advance(hour + WAIT_MS);
-    await server.drain();
-    expect(await w.store.sessions.turns(orgId, id)).toEqual([]);
-    expect(await w.store.jobs.counts(w.clock.now())).toMatchObject({ waiting: 0, dead: 1 });
-    expect(server.failures.map(String)).toEqual([expect.stringContaining("twelve hours")]);
-  });
+  const wrongAddress = new ModelError(
+    "the provider refused the call (status 404): not found",
+    false,
+  );
+  test.each([
+    ["keeps failing", down],
+    ["was given a wrong address for good", wrongAddress],
+  ])(
+    "what waits on a provider that %s is dropped after twelve hours, and the reading is given up",
+    async (_, failure) => {
+      const runner = scripted({ extract: () => failure });
+      const server = serverWith(w, runner);
+      const { orgId, id } = await sessionOfSixTurns(server);
+      const hour = 3_600_000;
+      // The store is shared by the cases: what an earlier one gave up is already counted.
+      const { dead: given } = await w.store.jobs.counts(w.clock.now());
+      await server.drain();
+      clock.advance(11 * hour);
+      await server.drain();
+      // Eleven hours on, still waiting: its turns are held, and the first failure's time is kept.
+      expect(await w.store.sessions.turns(orgId, id)).not.toEqual([]);
+      expect(await w.store.jobs.counts(w.clock.now())).toMatchObject({
+        waiting: 1,
+        dead: given,
+        readingsWaiting: 1,
+      });
+      clock.advance(hour + WAIT_MS);
+      await server.drain();
+      expect(await w.store.sessions.turns(orgId, id)).toEqual([]);
+      expect(await w.store.jobs.counts(w.clock.now())).toMatchObject({
+        waiting: 0,
+        dead: given + 1,
+      });
+      expect(server.failures.map(String)).toEqual([expect.stringContaining("twelve hours")]);
+    },
+  );
 });

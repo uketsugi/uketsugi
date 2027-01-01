@@ -128,13 +128,20 @@ function withoutKey(text: string, key: string): string {
  * the request, which is a session's text, and a log must never get that.
  */
 function failureOf(sdk: typeof AiSdk, error: unknown, key: string): ModelError {
+  // A provider that was down for every try is the last try's failure: it is asked again later,
+  // and the words it was sent wait. Taken for an answer that could not be read, it would end the
+  // reading for good and delete them unread.
+  if (sdk.RetryError.isInstance(error)) return failureOf(sdk, error.lastError, key);
   if (sdk.APICallError.isInstance(error)) {
+    // A gateway that answers an outage with a 200 and a page of its own has not said anything
+    // about the words it was sent: it is an outage, and they wait.
+    const notTheProvider = error.statusCode !== undefined && error.statusCode < 300;
     const status = error.statusCode === undefined ? "no answer" : `status ${error.statusCode}`;
     // The key comes out before the cut: a cut could leave half of it, which no rule would know.
     const reason = withoutKey(error.message, key).replace(/\s+/g, " ").slice(0, REASON_CHARS);
     return new ModelError(
       `the provider refused the call (${status}): ${reason}`,
-      error.isRetryable,
+      error.isRetryable || notTheProvider,
     );
   }
   const name = error instanceof Error ? error.name : "unknown error";

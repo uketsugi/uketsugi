@@ -106,7 +106,7 @@ describe("the model runner", () => {
   let provider: FakeProvider;
   let base: string;
   const received: ProviderRequest[] = [];
-  let reply: { status: number; body: object } = { status: 200, body: {} };
+  let reply: { status: number; body: object | string } = { status: 200, body: {} };
 
   beforeAll(async () => {
     provider = await startFakeProvider();
@@ -185,6 +185,30 @@ describe("the model runner", () => {
       // What a person needs is left: the provider's words about it.
       expect(said).toContain("Incorrect API key provided");
     },
+  );
+
+  test("a provider that is down for every try is a failure to ask again, not an answer that could not be read", async () => {
+    reply = { status: 503, body: { error: { message: "Service unavailable" } } };
+    const asked = (await runnerOn("openai-compatible", "local-test")).run(CHORE);
+    await expect(asked).rejects.toMatchObject({
+      name: "ModelError",
+      retryable: true,
+      message: expect.stringContaining("status 503") as string,
+    });
+  }, 60_000);
+
+  test.each([
+    ["a page of HTML", "<html><body>502 Bad Gateway</body></html>"],
+    ["JSON that is not the provider's", { ok: true }],
+  ])(
+    "a gateway that answers an outage with a 200 and %s is an outage to wait out",
+    async (_, body) => {
+      reply = { status: 200, body };
+      const asked = (await runnerOn("openai-compatible", "local-test")).run(CHORE);
+      await expect(asked).rejects.toMatchObject({ name: "ModelError", retryable: true });
+      await expect(asked).rejects.not.toBeInstanceOf(AnswerError);
+    },
+    60_000,
   );
 
   test("an answer that is not JSON is an unreadable answer, and says what it cost", async () => {

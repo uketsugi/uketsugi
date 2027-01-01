@@ -17,8 +17,10 @@ export interface FakeProvider {
   readonly url: string;
   /** Every request received, in order. */
   readonly received: ProviderRequest[];
-  /** Sets what each request from now on is answered with: a status and a JSON body. */
-  answerWith(answer: (request: ProviderRequest) => { status?: number; body: object }): void;
+  /** Sets what each request from now on is answered with: a status and a JSON body, or a text sent as it is. */
+  answerWith(
+    answer: (request: ProviderRequest) => { status?: number; body: object | string },
+  ): void;
   close(): Promise<void>;
 }
 
