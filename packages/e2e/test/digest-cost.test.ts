@@ -7,7 +7,7 @@ import { RESERVE_TOKENS, SESSION_IDLE_MS, SESSION_TOKENS } from "@uketsugi/core"
 import type { FakeRunner } from "@uketsugi/testkit";
 import { expect, test } from "vitest";
 import { candidate, FOUND, scripted, serverWith } from "./digest-world.ts";
-import { describeUseCases } from "./use-case-world.ts";
+import { describeUseCases, type World } from "./use-case-world.ts";
 
 /** A model whose count is `share` of what the fake counts, which is one token to the character. */
 function counting(runner: FakeRunner, share: number): FakeRunner {
@@ -45,6 +45,20 @@ function metered(
 
 /** What the server estimates a chore of this many characters may cost, before the call. */
 const estimate = (chars: number): number => Math.ceil(chars / 3) + 2_000;
+
+/** A session of two turns, ended, on a server whose day's budget has room for little more than what was spent. */
+async function overBudget(w: World) {
+  const runner = scripted({});
+  const server = serverWith(w, runner);
+  await server.call("search_facts", { query: "how are webhooks retried" });
+  const { orgId, id } = await server.session();
+  await server.turn({ request: "Why do webhooks arrive twice?" });
+  await server.turn({ answer: FOUND });
+  const used = await w.store.sessions.spentSince(new Date(w.clock.now().getTime() - 86_400_000));
+  runner.dailyTokens = used + 100;
+  await server.end(FOUND);
+  return { runner, server, orgId, id, used };
+}
 
 describeUseCases("what the model step may spend", (w) => {
   const { clock } = w;
@@ -263,15 +277,7 @@ describeUseCases("what the model step may spend", (w) => {
   });
 
   test("a reading that would pass the day's budget waits, keeps what it holds, and is read when there is room", async () => {
-    const runner = scripted({});
-    const server = serverWith(w, runner);
-    await server.call("search_facts", { query: "how are webhooks retried" });
-    const { orgId, id } = await server.session();
-    await server.turn({ request: "Why do webhooks arrive twice?" });
-    await server.turn({ answer: FOUND });
-    const used = await w.store.sessions.spentSince(new Date(clock.now().getTime() - day));
-    runner.dailyTokens = used + 100;
-    await server.end(FOUND);
+    const { runner, server, orgId, id, used } = await overBudget(w);
     await server.drain();
 
     expect(runner.asked).toEqual([]);
@@ -295,15 +301,7 @@ describeUseCases("what the model step may spend", (w) => {
 
 describeUseCases("a reading that waits for the day's budget", (w) => {
   test("is not given up after twelve hours, as the words say: it waits for room without a limit of time", async () => {
-    const runner = scripted({});
-    const server = serverWith(w, runner);
-    await server.call("search_facts", { query: "how are webhooks retried" });
-    const { orgId, id } = await server.session();
-    await server.turn({ request: "Why do webhooks arrive twice?" });
-    await server.turn({ answer: FOUND });
-    const used = await w.store.sessions.spentSince(new Date(w.clock.now().getTime() - 86_400_000));
-    runner.dailyTokens = used + 100;
-    await server.end(FOUND);
+    const { server, orgId, id } = await overBudget(w);
     // Thirteen hours in half-hours' steps, past what a failing provider is given: the budget has no room, and nothing is dropped.
     for (let half = 0; half < 26; half += 1) {
       w.clock.advance(30 * 60_000);
