@@ -215,7 +215,7 @@ export async function rememberModel(
  * is a change here.
  */
 export function sentLine(name: string): string {
-  return `${name} is sent what your sessions' agents said once a session is over (the closing note). ${TURN_SENT} ${TURN_OFF} It is also sent the claims of the facts you published in it and of your own facts near what it reads, and up to 60 more of your claims in the project, private ones included. Known kinds of secret are removed first; a password with no known form is not.`;
+  return `${name} is sent what your sessions' agents said once a session is over (the closing note). ${TURN_SENT} ${TURN_OFF} ${name} is also sent the claims of the facts you published in it and of your own facts near what it reads, and up to 60 more of your claims in the project, private ones included. Known kinds of secret are removed first; a password with no known form is not.`;
 }
 
 /** Whether a run was given a budget, which has no use without a model. */

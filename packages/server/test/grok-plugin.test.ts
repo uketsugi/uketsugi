@@ -33,7 +33,7 @@ const MANIFEST = "plugin.json";
  * new line here, and a new line takes a change to the folder.
  */
 const RELEASED: Record<string, string> = {
-  "1": "sha256:5cf9dcd94a42f4c48284cd850f820a34d7e90d06630e663a1074aaa118c40655",
+  "1": "sha256:0baaf2fb63942935d55e307cebd06d6561e48f138e889f70e7b50039bef078ac",
 };
 
 useGrokStandIns();

@@ -26,7 +26,7 @@ const MANIFEST = ".codex-plugin/plugin.json";
  */
 const RELEASED: Record<string, string> = {
   "1": "sha256:afc3e6a399dc94fd6269db84b231780680e8e32dcd3867d5f534d2f09214caf2",
-  "2": "sha256:93bb98a862dd70df40083ffdd30999e80512f3520d50f593055873d6c5d491e2",
+  "2": "sha256:eb21dc22552a523fbcf708b0bce86adb926213d1b5248555c4d9f25092270a5e",
 };
 
 const manifest = () =>

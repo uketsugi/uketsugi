@@ -64,14 +64,14 @@ when it cannot be done, is in [Your data](your-data.md), under Closing notes.
 **A password you type into a prompt is sent too**, and goes on to the provider unless it has a shape the
 server knows. It can also stay in a fact: a fact quotes the whole sentence it rests on.
 
-A server with no model is sent none of it: the plugin learns at the start of each session whether
-the server has one, and sends what you type only if it does. To send none of it even so, turn the
+A server with no model is sent nothing you type: the plugin learns at the start of each session whether
+the server has one, and sends what you type only if it does. To send nothing you type even so, turn the
 plugin's `capture` option off:
 
 ```sh
 printf '{"capture":"false"}' | claude plugin configure uketsugi@uketsugi --values-stdin
 ```
 
-Codex and Grok give a plugin no options: start either with `UKT_TURNS=false` in its environment to send none of it.
+Codex and Grok give a plugin no options: start either with `UKT_TURNS=false` in its environment.
 
-The agent's last message of each turn is still sent, and the model reads the last one of the session.
+The agent's last message can still be sent with the switch off, and on a server with no model. The latest is kept as the session's closing note until you remove it; the model, where there is one, reads that note once the session is over. To send no closing note, take the plugin out.

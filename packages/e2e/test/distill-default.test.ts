@@ -2,7 +2,8 @@
  * Distilling is on as installed: the Claude Code plugin's own script, run as Claude Code runs it,
  * against a real server. With a model named, what the person typed and the agent answered is read
  * and facts are stored with no option touched; with none, nothing of a prompt leaves the machine;
- * with the one switch off, no turn is sent.
+ * with the one switch off, no turn is sent. In both the agent's last message still goes, and is kept
+ * as the session's closing note, which is what a person is told (`TURN_OFF`).
  */
 import { spawn } from "node:child_process";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
@@ -103,11 +104,19 @@ describe("the plugin's script and a server, with no option touched", () => {
   }
 
   /** A whole session, as Claude Code's hooks tell it. */
-  async function session(capture?: string) {
+  async function session(capture?: string, answered = FOUND) {
     await hook("SessionStart", {}, capture);
     await hook("UserPromptSubmit", { prompt: ASKED }, capture);
-    await hook("Stop", { last_assistant_message: FOUND }, capture);
+    await hook("Stop", { last_assistant_message: answered }, capture);
     await hook("SessionEnd", {}, capture);
+  }
+
+  /** The closing note the person's latest session is listed with. */
+  async function latestNote(from: RunningServer) {
+    const headers = { authorization: `Bearer ${TOKEN}` };
+    const answer = await fetch(`${from.url}/api/notes`, { headers });
+    const { notes } = (await answer.json()) as { notes: { note: { text: string } }[] };
+    return notes[0]?.note.text;
   }
 
   /** What arrived after the session began: a start is sent before it learns what the server says. */
@@ -150,9 +159,10 @@ describe("the plugin's script and a server, with no option touched", () => {
       // The one switch: a session of a person who turned it off sends no turn, and the model reads
       // only what it read before this change.
       arrived.length = 0;
-      await session("false");
+      await session("false", "Said with the switch off.");
       expect(prompts()).toHaveLength(0);
       expect(afterStart().every((hit) => hit.capture === "")).toBe(true);
+      expect(await latestNote(server)).toBe("Said with the switch off.");
     } finally {
       await server.close();
     }
@@ -165,6 +175,7 @@ describe("the plugin's script and a server, with no option touched", () => {
       await session();
       expect(arrived.map((hit) => hit.event)).toEqual(["SessionStart", "Stop", "SessionEnd"]);
       expect(afterStart().every((hit) => hit.capture === "")).toBe(true);
+      expect(await latestNote(server)).toBe(FOUND);
     } finally {
       await server.close();
     }

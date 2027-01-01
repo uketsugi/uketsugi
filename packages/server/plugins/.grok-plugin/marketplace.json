@@ -5,7 +5,7 @@
   "plugins": [
     {
       "name": "uketsugi",
-      "description": "Leaves the uketsugi server your session's last message when each turn ends, and tells you when a session starts and the server cannot be reached.",
+      "description": "Leaves the uketsugi server your session's last message when each turn ends. Where a language model reads your sessions, it also sends what you type and the agent's final answers. It tells you when a session starts and the server cannot be reached.",
       "source": "./grok"
     }
   ]

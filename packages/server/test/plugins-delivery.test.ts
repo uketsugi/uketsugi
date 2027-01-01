@@ -6,7 +6,13 @@ import { cp, mkdtemp, readFile, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { BLOCK_TEXT, SERVER_NAME, type ConnectInfo } from "@uketsugi/contracts";
+import {
+  BLOCK_TEXT,
+  SERVER_NAME,
+  TURN_OFF,
+  TURN_SENT,
+  type ConnectInfo,
+} from "@uketsugi/contracts";
 import { acceptToken } from "@uketsugi/core";
 import { strFromU8, unzipSync } from "fflate";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
@@ -103,13 +109,17 @@ describe("how a person gets the plugins", () => {
       add: 'agy mcp add --header "Authorization: Bearer $UKT_TOKEN" uketsugi http://127.0.0.1:7410/mcp\nchmod 600 ~/.gemini/config/mcp_config.json',
       plugin: { install: `agy plugin install ${folder}/antigravity`, adds_server: false },
     });
-    // Codex's plugin is the closing note alone: it adds neither the server nor the block, and it is installed from the folder of plugins, which Codex reads as a marketplace.
+    // Codex's plugin adds neither the server nor the block, and it is installed from the folder of plugins, which Codex reads as a marketplace.
     expect(here["codex"]?.plugin).toMatchObject({
       install: `codex plugin marketplace add ${folder} && codex plugin add uketsugi@uketsugi`,
       remove: "codex plugin remove uketsugi@uketsugi && codex plugin marketplace remove uketsugi",
       adds_server: false,
     });
-    expect(here["codex"]?.plugin?.only).toContain("closing note");
+    for (const id of ["codex", "grok"]) {
+      expect(here[id]?.plugin?.only, id).toContain("closing note");
+      // What these two send beside the note, and what the switch keeps back, in the one set of words.
+      expect(here[id]?.plugin?.only, id).toContain(`${TURN_SENT} ${TURN_OFF}`);
+    }
     expect(here["other"]?.plugin).toBeUndefined();
   });
 

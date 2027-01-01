@@ -159,11 +159,12 @@ describe("ukt setup on a machine with a service manager", () => {
     // Before the model is saved, the person is told what it is sent, that a password goes too, and how to stop it.
     for (const said of [
       "is sent what your sessions' agents said",
-      "what you type and the agent's final answer of every turn",
-      "deleted once read",
-      "a password you type into a prompt goes too",
-      "Claude Code, Codex or Grok plugin sends them",
-      "set the Claude Code plugin's capture option to false, or start Codex or Grok with UKT_TURNS=false",
+      "what you type and the agent's final answers",
+      "the server deletes them once read",
+      "A password you type goes too",
+      "the Claude Code, Codex or Grok plugin also sends",
+      "turn off the Claude Code plugin's capture option, or start Codex or Grok with UKT_TURNS=false",
+      "The agent's last message can still be sent",
     ])
       expect(plan.lines.join("\n")).toContain(said);
     expect(machine.changes).toHaveLength(before);

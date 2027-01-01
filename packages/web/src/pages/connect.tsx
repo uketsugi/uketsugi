@@ -10,6 +10,8 @@ import { Tabs } from "@base-ui/react/tabs";
 import {
   harnessesSignIn,
   NOTE_WORDS,
+  TURN_OFF,
+  TURN_SENT,
   type CapabilityDescriptor,
   type ConnectHarness,
   type ConnectInfo,
@@ -230,7 +232,7 @@ function WithPlugin({ harness, info }: { harness: ConnectHarness; info: ConnectI
             The plugin adds the server itself: install it instead of adding the server above. Every
             session then starts with its project&apos;s brief in front of the agent and uses memory
             with nothing typed, and where a session stopped is kept as a note for the next one. It
-            tells the server the repository&apos;s origin remote and the last message of each turn.
+            tells the server the repository&apos;s origin remote. {TURN_SENT} {TURN_OFF}
           </p>
           <ShellLines lines={plugin.install} label={label} info={info} />
         </>

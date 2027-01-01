@@ -21,7 +21,7 @@
       "type": "boolean",
       "title": "Send each turn",
       "default": true,
-      "description": "Where your server has a language model, send it what you type and the agent's final answer of every turn, for the model to read once the session is over. The text is deleted once read. A password you type into a prompt goes too. Turn this off to send none of it. A server with no language model is sent nothing."
+      "description": "Where a language model reads your sessions, send what you type and the agent's final answers for it to read once the session is over; the server deletes them once read. A password you type goes too. Turn this off to keep what you type to yourself. The agent's last message is still sent, and the latest is kept as the session's closing note until you remove it."
     }
   },
   "mcpServers": {

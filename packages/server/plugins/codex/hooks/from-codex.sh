@@ -6,10 +6,11 @@
 # the address, and the name of the variable the token is read from, in the terminal Codex started
 # from). It sends what was typed and what the agent answered where the server has a language model,
 # as Claude Code's plugin does and under the same rules (`docs/language-model.md`): a start asks the
-# server whether a model reads, a prompt and a turn's end are sent only if it does, and the variable
-# `UKT_TURNS=false` in Codex's terminal sends none. The plugin's `Stop` that calls the server over
-# its connection (`hooks.json`) leaves the closing note as it did, and serves a server Codex signs in
-# to, which this script cannot: it has no token to send, and then sends nothing.
+# server whether a model reads, and a prompt is sent only if one does and `UKT_TURNS=false` is not set
+# in Codex's terminal. A turn's end is sent whatever those say, with the agent's last message, which the
+# server keeps as the closing note. The plugin's `Stop` that calls the server over its connection
+# (`hooks.json`) leaves the same note, and serves a server Codex signs in to, which this script cannot:
+# it has no token for one.
 #
 # Whatever goes wrong the hook succeeds and says nothing: the session goes on.
 

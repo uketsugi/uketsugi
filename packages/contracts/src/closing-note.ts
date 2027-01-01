@@ -19,8 +19,8 @@ export const WAIT_WORDS =
 
 /** What is sent of every turn, and where: said once, as set-up, the Activity page and the documents say it. */
 export const TURN_SENT =
-  "Where the Claude Code, Codex or Grok plugin sends them, the model is also sent what you type and the agent's final answer of every turn; the text is deleted once read, and a password you type into a prompt goes too.";
+  "Where a language model reads your sessions, the Claude Code, Codex or Grok plugin also sends what you type and the agent's final answers; the server deletes them once read. A password you type goes too.";
 
-/** How a person sends none of it: the plugin's one switch for each harness. */
+/** What the plugin's one switch for each harness keeps back, and what can go whatever it says: the closing note. Who sends none is said on each harness's own page. */
 export const TURN_OFF =
-  "To send none of it, set the Claude Code plugin's capture option to false, or start Codex or Grok with UKT_TURNS=false in its environment; a server with no model is sent none of it.";
+  "To keep what you type to yourself, turn off the Claude Code plugin's capture option, or start Codex or Grok with UKT_TURNS=false in its environment. The agent's last message can still be sent, and the latest is kept as the session's closing note until you remove it.";
