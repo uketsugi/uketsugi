@@ -188,10 +188,12 @@ describe("the Grok row", () => {
     expect(row?.more).toContain("ends the whole run");
     expect(row?.more).toContain("--allow 'MCPTool(uketsugi__*)'");
     expect(row?.more).toContain(
-      "--allow 'Bash(git remote get-url*)' --allow 'Bash(uname*)' --allow 'Bash(pwd*)' --allow 'Bash(echo*)'",
+      "--allow 'Bash(git remote get-url origin)' --allow 'Bash(uname -n)'",
     );
     expect(row?.more).not.toContain("Bash(*)");
-    expect(row?.more).toContain("Each command the work itself needs has to be allowed as well");
+    expect(row?.more).toContain("start Grok at the terminal, where it asks instead of ending");
+    expect(row?.more).toContain("Do not allow every command");
+    expect(row?.more).not.toContain("python3");
   });
 
   test("says what was seen, with the version, and what was only read", () => {

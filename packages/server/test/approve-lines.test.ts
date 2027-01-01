@@ -51,7 +51,7 @@ test("a command that allows more than the server's tools is never described as a
   }
   const grok = rows.find((row) => row.id === "grok")?.approve;
   expect(grok?.once_says).toContain(
-    "`git remote get-url` and `uname`, which the block asks for, and `pwd` and `echo`, which Grok often puts on the same line",
+    "the two shell commands that the block asks for: `git remote get-url origin` and `uname -n`",
   );
   expect(grok?.once_says).toContain(
     "ends the whole session at the first command that is not allowed",
@@ -66,4 +66,20 @@ test("docs/agents.md says what each command allows in the row's words", () => {
   for (const { id, approve } of rows) {
     if (id === "grok") expect(docs, id).toContain(approve?.once_says);
   }
+});
+
+test("Grok's printed rules are the block's own commands, and none of them is a program that writes", () => {
+  // A Bash rule of Grok's is a plain prefix that does not look at a redirection or an --output
+  // option, so a rule for `cat`, `echo` or `git diff` would admit `cat a > f` and `git diff --output=f`.
+  const grok = rows.find((row) => row.id === "grok");
+  const rules = [...(grok?.approve?.once.matchAll(/--allow 'Bash\(([^)]*)\)'/g) ?? [])].map(
+    (found) => found[1],
+  );
+  expect(rules).toEqual(["git remote get-url origin", "uname -n"]);
+  expect(grok?.approve?.once).not.toMatch(/Bash\([^)]*\*\)/);
+  const block = connectInfo("http://127.0.0.1:7410", null, false).block;
+  for (const rule of rules) expect(block).toContain(rule);
+  expect(grok?.approve?.once_says).toContain("a redirection included");
+  expect(grok?.approve?.once_says).toContain("does not make every unattended run reach the memory");
+  expect(grok?.approve?.once_says).toContain("A way to try, not one that has been shown");
 });

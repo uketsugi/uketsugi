@@ -111,10 +111,10 @@ says more than "permission required ... was not run". For one run, name what it 
 itself; it writes no file:
 
 ```sh
-grok -p "We are planning the trip with Ana. Which day should we fly home?" --allow 'MCPTool(uketsugi__*)' --allow 'Bash(git remote get-url*)' --allow 'Bash(uname*)' --allow 'Bash(pwd*)' --allow 'Bash(echo*)'
+grok -p "We are planning the trip with Ana. Which day should we fly home?" --allow 'MCPTool(uketsugi__*)' --allow 'Bash(git remote get-url origin)' --allow 'Bash(uname -n)'
 ```
 
-This command allows this server's tools and four shell commands: `git remote get-url` and `uname`, which the block asks for, and `pwd` and `echo`, which Grok often puts on the same line. Grok ends the whole session at the first command that is not allowed, so add what your own task needs.
+This command allows this server's tools and the two shell commands that the block asks for: `git remote get-url origin` and `uname -n`. Each rule is a prefix of the command, so a command that begins with one of them is allowed whatever follows it, a redirection included. Grok ends the whole session at the first command that is not allowed (the five runs of a second tester ended at `find`, `python3`, `command -v`, `ukt` and `git remote -v`), and what it had begun, a task it took up, stays as it was; a command joined of several parts needs each part allowed. For work that writes files or runs programs, start Grok at the terminal, where it asks instead of ending, and answer "Always allow" for what you trust, one command at a time; allowing every command to avoid the question allows the harmful ones as well. It does not make every unattended run reach the memory: Grok often words its first command with another part, such as `|| echo`, and the run then ends there. A way to try, not one that has been shown: write the project's name (host/owner/name, as `git remote get-url origin` gives it) into the prompt or the project's rules file, so that no command is needed to learn it.
 
 To allow the server's tools in every run, put this in `config.toml` (in `~/.grok`, or in the folder
 GROK_HOME names) with your own editor. Where the file already has a `[permission]` section, add the

@@ -8,6 +8,19 @@ import { CLAUDE_CODE_TELLING, type Telling } from "./telling.ts";
 /** Where Codex's plugin is in the public repository: the one place the install line and the repository's marketplace file (`.agents/plugins/marketplace.json`) both name. */
 export const CODEX_PLUGIN_FOLDER = "packages/server/plugins/codex";
 
+/**
+ * What `grok -p` is allowed in a run with nobody at the terminal: this server's tools, and the two
+ * commands our block asks an agent to run (`git remote get-url origin`, `uname -n`). Grok ends the
+ * whole run at the first command outside the list. A `Bash(...)` rule is a prefix, with no word
+ * boundary and no look at a redirection, so nothing wider than the block's own commands is
+ * printed: a rule for `cat`, `echo` or `git diff` admits `cat a > f` and `git diff --output=f`.
+ */
+export const GROK_ALLOW_COMMANDS = ["git remote get-url origin", "uname -n"] as const;
+const GROK_ALLOW = [
+  "--allow 'MCPTool({name}__*)'",
+  ...GROK_ALLOW_COMMANDS.map((command) => `--allow 'Bash(${command})'`),
+].join(" ");
+
 /** Claude Code, as its MCP client names itself: the harness whose hooks the server answers. */
 export const CLAUDE_CODE = "claude-code";
 
@@ -321,15 +334,15 @@ export const HARNESSES: readonly Harness[] = [
     instructionFile: "~/.grok/rules/uketsugi.md",
     note: 'At the first call of a tool Grok asks "Allow (Uketsugi) Search Facts?": press ← on "Always allow: (Uketsugi) Search Facts", which then reads "Always allow: all tools from Uketsugi", and Enter. Grok keeps that answer for the folder and does not ask again. The first time it starts in a folder it asks "Do you trust the contents of this directory?", and with `grok -p`, which cannot ask, a folder not trusted gets none of the folder\'s own .grok/config.toml (the server, seen at project scope; whether trust holds back a server added at user scope was not tried) or AGENTS.md (the block), and nothing says so; that a Yes brings them is from Grok\'s documents and was not tried here.',
     // `grok -p` asks nobody, and what it is not allowed to run ends the whole run.
-    more: "`grok -p` has nobody to ask, so a tool or a shell command that is not allowed ends the whole run, with exit 0 and the line \"permission required: ... was not run\" on its error output. This lets Grok reach the memory: --allow 'MCPTool({name}__*)' --allow 'Bash(git remote get-url*)' --allow 'Bash(uname*)' --allow 'Bash(pwd*)' --allow 'Bash(echo*)'. Each command the work itself needs has to be allowed as well, or the run ends there; a command joined of several parts needs each part allowed. At the terminal Grok asks instead of ending, so start there.",
+    more: `\`grok -p\` has nobody to ask, so a tool or a shell command that is not allowed ends the whole run, with exit 0 and the line "permission required: ... was not run" on its error output, and what the run had begun (a task it took up, say) stays as it was. This allows the memory's own tools and the block's two commands, no more: ${GROK_ALLOW}. Grok often words its first command with another part, such as \`|| echo\`, and the run then ends there before it reaches the memory, so many unattended runs still end at a command of Grok's own wording. Where nobody is at the terminal, a way to try, not one that has been shown: write the project's name (host/owner/name, as \`git remote get-url origin\` gives it) into the prompt or into the project's rules file, so that no command is needed to learn it. Each rule is a prefix of the command, so a command that begins with one of the two is allowed whatever follows it, a redirection included; a command joined of several parts needs each part allowed. Anything else the work runs ends the run at that command, so for work that writes files or runs programs start Grok at the terminal, where it asks instead of ending, and answer "Always allow" one command at a time. Do not allow every command to avoid being asked.`,
     // A rule of Grok's `[permission]` section (its guide, 22-permissions-and-safety.md), read by `grok inspect` as one rule loaded; no command of Grok's writes it.
     approve: {
-      once: `grok -p "We are planning the trip with Ana. Which day should we fly home?" --allow 'MCPTool({name}__*)' --allow 'Bash(git remote get-url*)' --allow 'Bash(uname*)' --allow 'Bash(pwd*)' --allow 'Bash(echo*)'`,
+      once: `grok -p "We are planning the trip with Ana. Which day should we fly home?" ${GROK_ALLOW}`,
       file: "In `config.toml` (in `~/.grok`, or in the folder GROK_HOME names), add this with your own editor. Where the file already has a `[permission]` section, add the rule to its `allow` list and no second heading: a file with the heading twice cannot be read.",
       setting: '[permission]\nallow = ["MCPTool({name}__*)"]',
-      says: "It lets Grok use this server's tools without asking, in every run, so that a run with nobody at the terminal reaches the memory. It names this server's tools and nothing else: shell commands and other servers are asked about as before, and `grok -p` still ends a run at a command that is not allowed.",
+      says: "It lets Grok use this server's tools without asking, in every run, a run with nobody at the terminal included. It names this server's tools and nothing else: shell commands and other servers are asked about as before, and `grok -p` still ends a run at a command that is not allowed, before it reaches the memory if that is its first command.",
       onceSays:
-        "This command allows this server's tools and four shell commands: `git remote get-url` and `uname`, which the block asks for, and `pwd` and `echo`, which Grok often puts on the same line. Grok ends the whole session at the first command that is not allowed, so add what your own task needs.",
+        "This command allows this server's tools and the two shell commands that the block asks for: `git remote get-url origin` and `uname -n`. Each rule is a prefix of the command, so a command that begins with one of them is allowed whatever follows it, a redirection included. Grok ends the whole session at the first command that is not allowed (the five runs of a second tester ended at `find`, `python3`, `command -v`, `ukt` and `git remote -v`), and what it had begun, a task it took up, stays as it was; a command joined of several parts needs each part allowed. For work that writes files or runs programs, start Grok at the terminal, where it asks instead of ending, and answer \"Always allow\" for what you trust, one command at a time; allowing every command to avoid the question allows the harmful ones as well. It does not make every unattended run reach the memory: Grok often words its first command with another part, such as `|| echo`, and the run then ends there. A way to try, not one that has been shown: write the project's name (host/owner/name, as `git remote get-url origin` gives it) into the prompt or the project's rules file, so that no command is needed to learn it.",
     },
     known:
       "run here: Grok 1.0.77 (grok-4.7, SuperGrok) stores the address with `grok mcp add` (run in a Grok home of its own at the user scope it prints, and, for the sessions, at project scope), sessions (`grok -p` and the terminal) then called the server's tools, read the block from the project's AGENTS.md and from ~/.claude/CLAUDE.md, and used facts that Claude Code, Antigravity and Grok had recorded, and took up tasks that Claude Code and Grok had recorded, closing some; the folder was trusted by the environment and not by an answer, and ~/.grok/rules/uketsugi.md is from Grok's documents and was not run; its terminal form offers no server command to type, and asks before the first call of each tool",
