@@ -28,7 +28,8 @@ import { apiFacts } from "../facts/views.ts";
 import type { CorePorts } from "../ports.ts";
 import type { LeftTeam } from "../store-port.ts";
 import { listProjects } from "../project.ts";
-import { allFacts, factSection } from "./facts/export.ts";
+import { allFacts } from "./facts/all-facts.ts";
+import { factSection } from "./facts/export.ts";
 import { flagWhatCited } from "../left-group-records.ts";
 
 type Ports = Pick<CorePorts, "store" | "clock" | "ids" | "embedder">;

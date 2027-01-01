@@ -6,69 +6,19 @@
 import { stillHere } from "../../identity.ts";
 import { CITATION_WORD, type ApiFact } from "@uketsugi/contracts";
 import { scopeOf } from "../../context.ts";
-import type { Caller, Fact, ReadScope } from "../../domain.ts";
-import { apiFacts, flaggedSuffix } from "../../facts/views.ts";
+import type { Caller } from "../../domain.ts";
+import { flaggedSuffix } from "../../facts/views.ts";
 import type { CorePorts } from "../../ports.ts";
 import { parseProject } from "../../project.ts";
-import type { FactListQuery } from "../../store-port.ts";
+import { allFacts, exportable } from "./all-facts.ts";
+import { leftExport, leftProjects } from "../../left-group-records.ts";
+
+type ReadPorts = Pick<CorePorts, "store" | "clock">;
 
 /** One document of an export: a project's facts as Markdown. Where it is filed is the caller's to decide. */
 export interface ExportFile {
   readonly project: string;
   readonly content: string;
-}
-
-const PAGE = 200;
-
-type ReadPorts = Pick<CorePorts, "store" | "clock">;
-
-type Position = Pick<Fact, "updatedAt" | "id">;
-
-function newerThan(fact: Position, than: Position): boolean {
-  return (
-    fact.updatedAt.getTime() > than.updatedAt.getTime() ||
-    (fact.updatedAt.getTime() === than.updatedAt.getTime() && fact.id > than.id)
-  );
-}
-
-/**
- * Every fact of a scope that a listing matches, newest first, read a page at a time. A page is
- * read from where the last one ended, so a fact edited meanwhile jumps to the front and would be
- * missed: after the last page the front is read again, down to what was there at the start, until
- * nothing is newer than that, and each fact is kept once, as its last reading had it.
- */
-export async function allFacts(
-  ports: Pick<CorePorts, "store">,
-  scope: ReadScope,
-  query: Pick<FactListQuery, "project" | "author">,
-): Promise<Fact[]> {
-  const found = new Map<string, Fact>();
-  /** Reads pages from the front, or after `from`, until a page falls short or `stop` says so. */
-  const read = async (from: Position | undefined, stop: (fact: Fact) => boolean) => {
-    let before = from;
-    for (;;) {
-      const page = await ports.store.facts.list(scope, { ...query, before, limit: PAGE });
-      const held = page.findIndex(stop);
-      for (const fact of held < 0 ? page : page.slice(0, held)) found.set(fact.id, fact);
-      const last = page.at(-1);
-      if (held >= 0 || last === undefined || page.length < PAGE) return;
-      before = last;
-    }
-  };
-  const newest = () =>
-    [...found.values()].reduce<Fact | undefined>(
-      (best, fact) => (best === undefined || newerThan(fact, best) ? fact : best),
-      undefined,
-    );
-  await read(undefined, () => false);
-  for (let top = newest(); top !== undefined;) {
-    const was = top;
-    await read(undefined, (fact) => !newerThan(fact, was));
-    const now = newest();
-    if (now === undefined || !newerThan(now, was)) break;
-    top = now;
-  }
-  return [...found.values()].sort((a, b) => (newerThan(a, b) ? -1 : 1));
 }
 
 /** A fact as a section of a project's document. */
@@ -122,15 +72,16 @@ async function exportedFiles(
 ): Promise<ExportFile[]> {
   const only = project === undefined ? undefined : (parseProject(project)?.key ?? project);
   const stored = await allFacts(ports, scopeOf(caller), { project: only });
-  const facts = await apiFacts(
-    ports,
-    caller,
-    stored.filter((fact) => fact.claim !== null),
-  );
+  const facts = await exportable(ports, caller, stored);
+  // A project the person was taken out of is exported as the page lists it: what they wrote there.
+  const left = await leftProjects(ports, caller, only);
+  const theirs = (await Promise.all(left.map((one) => leftExport(ports, caller, one)))).flat();
+  // What the list shows of a left project is what it exports, so the left reading replaces any other of the same fact.
+  const kept = [...new Map([...facts, ...theirs].map((fact) => [fact.id, fact])).values()];
   const at = ports.clock.now();
-  const keys = [...new Set(facts.map((fact) => fact.project))].sort();
+  const keys = [...new Set(kept.map((fact) => fact.project))].sort();
   return keys.map((key) => {
-    const own = facts.filter((fact) => fact.project === key);
+    const own = kept.filter((fact) => fact.project === key);
     return { project: key, content: document(key, own, at) };
   });
 }

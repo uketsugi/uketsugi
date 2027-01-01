@@ -11,7 +11,7 @@ import { showableOf } from "../../facts/seen.ts";
 import type { CorePorts } from "../../ports.ts";
 import { projectFilter } from "../../project.ts";
 import { standingOf } from "../../sharing.ts";
-import { allFacts } from "./export.ts";
+import { allFacts } from "./all-facts.ts";
 
 /** The facts of the caller's own in one project that they could show to the group it is shared with, newest first; none, and no group, while it is private. */
 export async function listShowable(

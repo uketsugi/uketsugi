@@ -11,7 +11,7 @@ import { apiFacts } from "./facts/views.ts";
 import { leftIn, type LeftGroup } from "./left-group.ts";
 import type { CorePorts } from "./ports.ts";
 import type { Unit } from "./store-port.ts";
-import { allFacts } from "./usecases/facts/export.ts";
+import { allFacts, exportable } from "./usecases/facts/all-facts.ts";
 import { flagCiting } from "./usecases/facts/write.ts";
 import { apiTask } from "./tasks/views.ts";
 import { viewerOf } from "./usecases/tasks/shared.ts";
@@ -34,17 +34,35 @@ function bare(fact: ApiFact, left: LeftGroup): ApiFact {
   };
 }
 
+/** The projects of groups the person is out of, that hold what they wrote: the one a key names, or all of them. What the list, one fact and the export all read. */
+export async function leftProjects(
+  ports: Pick<CorePorts, "store">,
+  caller: Caller,
+  key: string | undefined,
+): Promise<LeftGroup[]> {
+  const keys =
+    key === undefined
+      ? (await ports.store.projects.listOf(caller.orgId, caller.principalId)).map((one) => one.key)
+      : [key];
+  const found = await Promise.all(keys.map((one) => leftIn(ports, caller, one)));
+  return found.filter((left) => left !== null);
+}
+
+/** What of a left project the person reads: the facts they wrote there, and none of anybody else's. */
+const theirs = (caller: Caller, left: LeftGroup) => ({
+  project: left.key,
+  author: caller.principalId,
+});
+
 /** One of their facts by its id, opened from their list; null for any other, which reads as it did. */
 export async function leftFact(
   ports: Pick<CorePorts, "store">,
   caller: Caller,
   id: string,
 ): Promise<FactDetail | null> {
-  const projects = await ports.store.projects.listOf(caller.orgId, caller.principalId);
-  for (const project of projects) {
-    const left = await leftIn(ports, caller, project.key);
-    const fact = left === null ? null : await ports.store.facts.get(left.reach, id);
-    if (left === null || fact === null || fact.author !== caller.principalId) continue;
+  for (const left of await leftProjects(ports, caller, undefined)) {
+    const fact = await ports.store.facts.get(left.reach, id);
+    if (fact === null || fact.author !== caller.principalId) continue;
     const [view] = await apiFacts(ports, caller, [fact]);
     if (view !== undefined) return { fact: bare(view, left), confirmations: [], history: [] };
   }
@@ -59,8 +77,7 @@ export async function leftFacts(
   page: { before?: { updatedAt: Date; id: string }; limit: number },
 ): Promise<FactPage> {
   const rows = await ports.store.facts.list(left.reach, {
-    project: left.key,
-    author: caller.principalId,
+    ...theirs(caller, left),
     before: page.before,
     limit: page.limit + 1,
   });
@@ -74,6 +91,16 @@ export async function leftFacts(
         ? `${last.updatedAt.toISOString()}~${last.id}`
         : null,
   };
+}
+
+/** All their facts in a left project, as the export has them: those the list pages through, with their text. */
+export async function leftExport(
+  ports: ReadPorts,
+  caller: Caller,
+  left: LeftGroup,
+): Promise<ApiFact[]> {
+  const stored = await allFacts(ports, left.reach, theirs(caller, left));
+  return (await exportable(ports, caller, stored)).map((fact) => bare(fact, left));
 }
 
 /** Their tasks in the project, with no note and no holder: what they published. */
