@@ -17,7 +17,7 @@ export const BRIEF_LINES = {
   noFacts: "This project holds no facts yet.",
   /** After the tasks a brief or a task listing shows: the calls an agent that has not met them needs. */
   taskCalls:
-    "claim_task takes a task; update_task closes it (state done) once the work is finished.",
+    "Before you claim one, read it: claim a task only if what it describes is exactly the change you were asked for. A task that touches the same file, function or list but describes a different change is not yours: leave it open. When one is yours, call claim_task, do the work, then call update_task with state done.",
   /** The end of the facts heading, after its counts. */
   factsEnd: "search_facts finds the rest):",
 } as const;

@@ -26,6 +26,14 @@ describe("the contract", () => {
     );
   });
 
+  test("the task tools' descriptions say when each is for: work left to be done, taking what is the work, finishing it", () => {
+    const description = (name: string) => TOOLS.find((tool) => tool.name === name)?.description;
+    expect(description("publish_task")).toContain("not publish_fact");
+    expect(description("publish_fact")).toContain("leave it with publish_task");
+    expect(description("claim_task")).toContain("when it is the work you are doing");
+    expect(description("update_task")).toContain("state done");
+  });
+
   test("every tool requires a project and its input schema is valid JSON Schema", () => {
     const ajv = new Ajv({ strict: true });
     expect(TOOLS.map((tool) => tool.name)).toEqual([...TOOL_NAMES]);

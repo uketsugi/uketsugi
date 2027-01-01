@@ -85,6 +85,16 @@ describe("the session brief", () => {
   test("names the call that takes a task and the one that finishes it, wherever a task is listed and nowhere else", () => {
     expect(BRIEF_LINES.taskCalls).toContain("claim_task");
     expect(BRIEF_LINES.taskCalls).toContain("update_task");
+    // The judgment comes before the claim: a task is taken only where it describes the change asked for, not where it touches the same file, function or list.
+    expect(
+      BRIEF_LINES.taskCalls.indexOf(
+        "only if what it describes is exactly the change you were asked for",
+      ),
+    ).toBeLessThan(BRIEF_LINES.taskCalls.indexOf("call claim_task"));
+    expect(BRIEF_LINES.taskCalls).toContain(
+      "same file, function or list but describes a different change is not yours",
+    );
+    expect(BRIEF_LINES.taskCalls).toContain("update_task with state done");
     const open = composeBrief(sources({ tasks: [task(1, "Fix the flaky upload test")] }));
     expect(open.brief.task_calls).toBe(BRIEF_LINES.taskCalls);
     expect(open.text.split("\n")).toContain(BRIEF_LINES.taskCalls);

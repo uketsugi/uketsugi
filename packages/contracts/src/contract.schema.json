@@ -43,7 +43,7 @@
     },
     {
       "name": "publish_fact",
-      "description": "Store a fact with its detail, citations and the question it answers.",
+      "description": "Store a fact with its detail, citations and the question it answers. Work still to be done is a task, not a fact: leave it with publish_task.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -238,7 +238,7 @@
     },
     {
       "name": "publish_task",
-      "description": "Store a new task, optionally taking it in the same call.",
+      "description": "Leave work for a later session or another agent to do: the work is described here, not done. Use it, and not publish_fact, when asked to leave, hand over or save something for the next agent to do. A later session finds it with search_tasks, claims it and closes it. Optionally takes it in the same call.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -271,7 +271,7 @@
     },
     {
       "name": "claim_task",
-      "description": "Take a task. Returns the lease that every later change to it passes.",
+      "description": "Take a task when it is the work you are doing, so that no other session starts it. Returns the lease that every later change to it passes.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -296,7 +296,7 @@
     },
     {
       "name": "update_task",
-      "description": "Add a note to a task you hold, hand it over or finish it.",
+      "description": "Add a note to a task you hold, hand it over, or finish it: state done when the work is done, so that the next session does not find it open.",
       "inputSchema": {
         "type": "object",
         "properties": {
