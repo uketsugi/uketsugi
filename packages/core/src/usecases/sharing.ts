@@ -8,12 +8,12 @@
  * else can see is confirmed by nobody else. The choice is a person's: no tool makes it.
  */
 import type { ProjectChoice, ProjectChoiceRequest } from "@uketsugi/contracts";
-import { EVERYONE, type Caller, type Fact, type Group } from "../domain.ts";
+import { EVERYONE, type Caller, type Fact, type Group, type Project } from "../domain.ts";
 import { isLive } from "../facts/duplicates.ts";
 import { invalidInput, ToolFailure, unsupported } from "../failure.ts";
 import type { CorePorts } from "../ports.ts";
 import { requireName } from "../identity.ts";
-import { isPersonal, projectNamed } from "../project.ts";
+import { isPersonal, ownerOf, projectNamed } from "../project.ts";
 import { asPerson, canShare, heldBack, namedGroup, reachAll, type Place } from "../sharing.ts";
 import type { UnitWrites } from "../store-port.ts";
 import { move } from "./facts/place.ts";
@@ -145,7 +145,7 @@ export async function chooseTreatment(
   }
   if (treatment === "shared")
     await requireName(ports, caller, undefined, "Nothing was shared: the project is as it was.");
-  const group = treatment === "shared" ? groupNamed(caller, input.group) : null;
+  const group = treatment === "shared" ? sharedWith(caller, project, input.group) : null;
   const who = { caller, project: project.key, at: ports.clock.now() };
   const moved = await asPerson(ports, who, async (place) => {
     if (group !== null && place.group !== null && place.group.id !== group.id) {
@@ -167,6 +167,22 @@ export async function chooseTreatment(
     return reconcile(ports, chosen, shared, project.key);
   });
   return { project: project.key, treatment, ...namedGroup(group), moved };
+}
+
+/**
+ * The group a project is shared with: the one a request names. A group's project is shared with
+ * that group alone, since another group's people could not know the project is there.
+ */
+function sharedWith(caller: Caller, project: Project, named: string | undefined): Group {
+  if (project.groupId === null) return groupNamed(caller, named);
+  const owner = ownerOf(caller, project);
+  if (owner === undefined || (named !== undefined && named.trim() !== owner.name)) {
+    throw invalidInput(
+      `${project.key} belongs to ${owner?.name ?? "a group you are not in"}, and is shared with it alone.`,
+      owner === undefined ? "Nothing was changed." : `Share it with ${owner.name}.`,
+    );
+  }
+  return owner;
 }
 
 /** The group of the caller's a request names; `everyone` when it names none. */

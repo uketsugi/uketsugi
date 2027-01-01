@@ -140,6 +140,9 @@ export function describeMoveConformance(name: string, harness: StoreHarness): vo
       expect(await projects.ensure(alice.orgId, alice.principalId, folder)).toEqual({
         orgId: alice.orgId,
         ...folder,
+        groupId: null,
+        name: null,
+        about: null,
       });
       await projects.choose(alice.orgId, alice.principalId, folder.key, null);
       const folders = async (who: Caller) =>

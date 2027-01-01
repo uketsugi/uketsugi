@@ -13,13 +13,21 @@
 [a language model](language-model.md). Your agents read from the memory, and what an agent reads goes
 to its own vendor, as what you tell it does.
 
-**Contacts.** Phone numbers and e-mail addresses are taken out too, from every fact and task, private
-ones included, and replaced as secrets are. "Call the plumber on ..." is stored without the number.
-An address on a documentation domain such as `example.com`, a login inside a URL and a remote's
-`git@host` are left alone.
+**Contacts.** Phone numbers and e-mail addresses are kept in a fact's claim, its detail and the words it
+quotes, so that "Call the plumber on ..." is stored as written. In a project nobody else sees, nothing
+more happens. In a project you [share](sharing.md) with a group, a fact that holds one is yours alone
+until you show it from its page on the dashboard, and stays so if the project is shared after the fact
+was written. A phone number or an address in the web address, path or repository a fact cites holds it back the same way, whether it is written plainly or percent-encoded. What you show, the group reads as written; you can take it back. An address on a
+documentation domain such as `example.com` is not a contact. Facts stored before this release have
+already lost theirs: they were replaced when the fact was written, and nothing brings them back.
+
+Contacts are still taken out of everything else: tasks, the closing notes of sessions, a fact's question,
+and every text a [language model](language-model.md) is given, whatever that text is made of. They
+are replaced as secrets are.
 
 **Secrets.** Before anything is stored, it is searched for passwords and keys of a known shape, such as
-a GitHub token or `password=...`, and those are replaced. A secret with no such shape is stored as it
+a GitHub token or `password=...`, for card numbers and for social security numbers, and those are
+replaced everywhere, in every text and every project. A secret with no such shape is stored as it
 is. If one gets in, redact the fact on the dashboard and change the secret: a copy can stay in the
 database's files, in its own log and in backups. The log is overwritten by newer writes, not by the
 clock, so in a memory that is written to little a copy can stay in it for a long time; a PostgreSQL
@@ -46,7 +54,8 @@ edition has one.
   tasks and sessions in it, shared or private; what other people wrote stays. Do this first. Then ask
   whoever runs the server to run `ukt remove <your name>`, which ends your credentials. What you shared
   and had not deleted stays under your name, and what was private to you stays where nobody reaches it.
-  Backups the person who runs the server made still hold what you deleted.
+  Backups the person who runs the server made still hold what you deleted. The name and the line you
+  typed for a group's project stay with the group, since everybody in it read them as the group's.
 
 **Merged notes.** Notes of yours that say the same thing in the same words become one: one of them
 stays and takes the others' sources. Two that differ in a symbol, such as `<` and `>`, stay two. The

@@ -39,6 +39,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import {
+  Fragment,
   useEffect,
   useRef,
   useState,
@@ -299,6 +300,24 @@ export function CopyButton({
 /** How a command or a name is drawn inside a sentence. */
 export const INLINE_CODE =
   "rounded-sm bg-neutral-soft px-1 py-0.5 font-mono text-[0.8125rem] [overflow-wrap:anywhere]";
+
+/**
+ * A project's key or a path, in code type: it may break after a `/`, a `-`, a `.` or a `_` and
+ * nowhere else, unless one piece alone is wider than its line.
+ */
+export function Key({ text }: { text: string }) {
+  const parts = text.split(/(?<=[/\-._])/);
+  return (
+    <span className="font-mono [overflow-wrap:anywhere]">
+      {parts.map((part, at) => (
+        <Fragment key={at}>
+          {part}
+          {at < parts.length - 1 ? <wbr /> : null}
+        </Fragment>
+      ))}
+    </span>
+  );
+}
 
 /** A sentence the server says, with what it puts in backticks shown as code. */
 export function Said({ text }: { text: string }) {

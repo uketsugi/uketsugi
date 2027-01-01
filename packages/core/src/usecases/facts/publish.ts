@@ -13,7 +13,6 @@ import { isLive, nearFacts, takeCitations } from "../../facts/duplicates.ts";
 import { invalidInput, type ToolFailure } from "../../failure.ts";
 import { armDigest } from "../../digest/arm.ts";
 import type { CorePorts, ModelVector } from "../../ports.ts";
-import { scanFields } from "../../scan/scanner.ts";
 import { seenBy } from "../../facts/seen.ts";
 import { asPerson, sharedIfSharing, type Place } from "../../sharing.ts";
 import { holdCited, landingOf, onFact } from "./place.ts";
@@ -26,6 +25,7 @@ import {
   liveFactOf,
   requireAuthor,
   scanCitations,
+  scanWords,
 } from "./write.ts";
 
 type PublishOutcome = Outcome<PublishFactResult>;
@@ -39,7 +39,7 @@ export type FactWords = Pick<PublishFactInput, "claim" | "citations" | "detail" 
 /** A write's text and citations after the scan: nothing unscanned goes further than this. */
 export function scanned(project: ProjectRef, input: FactWords) {
   const parsed = scanCitations(parseCitations(input.citations, project));
-  const text = scanFields({ claim: input.claim, detail: input.detail, question: input.question });
+  const text = scanWords(input);
   const { claim, detail, question } = text.fields;
   if (claim === null) {
     throw invalidInput("claim is empty.", "Pass one claim that stands by itself.");

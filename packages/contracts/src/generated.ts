@@ -252,13 +252,13 @@ export type MessageList = {
   };
 }[];
 /**
- * Why a fact is its author's alone on a server with several people. `project`: its project is private. In a project its person shares: `model_unchecked`, a model wrote it and nobody has checked it; `no_source`, none of its citations is checkable; `cites_private`, it cites a fact of its author's that others cannot see; `merged_word`, a duplicate merged into it has no checkable citation and would be shown with it.
+ * Why a fact is its author's alone on a server with several people. `project`: its project is private. In a project its person shares: `model_unchecked`, a model wrote it and nobody has checked it; `no_source`, none of its citations is checkable; `cites_private`, it cites a fact of its author's that others cannot see; `merged_word`, a duplicate merged into it has no checkable citation and would be shown with it; `has_contact`, it holds a phone number or an e-mail address, which its person shows or does not.
  *
  * This interface was referenced by `ContractTypes`'s JSON-Schema
  * via the `definition` "privateBecause".
  */
 export type PrivateBecause =
-  "project" | "model_unchecked" | "no_source" | "cites_private" | "merged_word";
+  "project" | "model_unchecked" | "no_source" | "cites_private" | "merged_word" | "has_contact";
 
 export interface ContractTypes {
   ToolError?: ToolError;
@@ -918,7 +918,7 @@ export interface HostProofParams {
   challenge: string;
 }
 /**
- * `POST /api/projects`: a named project of the person's own, `me/<slug>`.
+ * `POST /api/projects`: a named project of the person's own, `me/<slug>`; or, with `group`, a project of a group they are in, `<owner>/<slug>`, whose owner part the server makes from the group's name the first time and keeps.
  */
 export interface NewProjectRequest {
   /**
@@ -929,6 +929,22 @@ export interface NewProjectRequest {
    * The display name.
    */
   name?: string;
+  /**
+   * The name of a group the person is in, which then owns the project: its people name it and see that it exists, and nobody else does.
+   */
+  group?: string;
+  /**
+   * One line on the work, for a group's project: what the people who see it are told it is for. A single line, with no secret in it.
+   */
+  about?: string;
+  /**
+   * Said by the form for a group's project: everybody in the group sees the name and the line, so a phone number or an e-mail address typed there is meant. Without it a contact in either is refused.
+   */
+  shown_to_group?: boolean;
+  /**
+   * The short name of the group in its projects' keys, for the group's first project, when its name has no letters or digits of the Latin alphabet to make one from. Ignored once the group has a project.
+   */
+  owner?: string;
 }
 /**
  * `POST /api/hooks/claude-code`: what Claude Code hands one of its hooks, sent on as it came. Only what the server reads is named here: the harness sends more, and adds to it between versions.
@@ -1596,7 +1612,8 @@ export interface FactDetail {
   /**
    * Present for the reader's own fact that only they see, while nothing has replaced it and other people are on the server.
    */
-  private_because?: "project" | "model_unchecked" | "no_source" | "cites_private" | "merged_word";
+  private_because?:
+    "project" | "model_unchecked" | "no_source" | "cites_private" | "merged_word" | "has_contact";
   showing?: Showing;
 }
 /**
@@ -1883,6 +1900,13 @@ export interface ProjectList {
    * Whether this server has other people, so that a project can be shared with them.
    */
   sharing: boolean;
+  /**
+   * For each group of the person's but `everyone`: the first part of the key its next project will have (the one its projects already have, or the one the first will be given), null where its name has nothing to make one from and the person gives it.
+   */
+  owners?: {
+    group: string;
+    owner: string | null;
+  }[];
 }
 /**
  * A project the person works in, as the dashboard lists it.
@@ -1897,7 +1921,7 @@ export interface ApiProject {
   key: string;
   kind: "repository" | "named" | "path";
   /**
-   * A named project's display name.
+   * A named project's display name; for a group's project, the group's name for it.
    */
   name: string | null;
   /**
@@ -1920,6 +1944,14 @@ export interface ApiProject {
    * The group it is shared with, when one other than `everyone`.
    */
   group?: string;
+  /**
+   * The group that owns the project, for one made for a group: only its people see that it exists, and it can be shared with that group alone.
+   */
+  owned_by?: string;
+  /**
+   * One line on the work, for a group's project.
+   */
+  about?: string;
 }
 /**
  * `GET /api/groups`: the groups the person is in, and for the organization's administrator every group and every person.

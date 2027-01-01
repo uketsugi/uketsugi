@@ -199,7 +199,7 @@ describe("showing what the person told their agent", () => {
     await user.click((await screen.findAllByRole("button", { name: /^Share / }))[0] as HTMLElement);
     expect(
       await screen.findByText(
-        /What you told your agents stays private, even here\. To show one of those facts, open it and choose to show it\./,
+        /What you told your agents, a file or a document only you can open, and a fact with a phone number or an e-mail address are shown to the group only when you choose to: open the fact and show it\./,
       ),
     ).toBeTruthy();
   });

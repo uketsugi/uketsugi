@@ -265,6 +265,10 @@ describe("Facts", () => {
       "merged_word",
       /a duplicate merged into it has no citation that can be looked up.*undo the merge on Activity/,
     ],
+    [
+      "has_contact",
+      /it holds a phone number or an e-mail address, and a contact is shown only when you choose to\./,
+    ],
   ] as const)(
     "says why a fact of the person's own stays theirs alone: %s",
     async (because, sentence) => {

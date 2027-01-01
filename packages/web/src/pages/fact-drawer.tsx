@@ -250,6 +250,8 @@ const PRIVATE_BECAUSE: Record<NonNullable<FactDetail["private_because"]>, string
     "Only you see this fact, though you share its project: it cites a fact of yours that others cannot see. It is shared once that one is. If that one was redacted it never will be: have your agent correct this fact without that citation, and this fact is shared.",
   merged_word:
     "Only you see this fact, though you share its project: a duplicate merged into it has no citation that can be looked up, and would be shown with it. Redact that duplicate, or undo the merge on Activity, and this fact is shared.",
+  has_contact:
+    "Only you see this fact, though you share its project: it holds a phone number or an e-mail address, and a contact is shown only when you choose to. Show the fact below, or correct it without the contact.",
 };
 
 /** Why a fact that waits for a check is not the reader's to confirm, said where the button would be (the server's `cannot_confirm`). */
@@ -287,7 +289,7 @@ function FactShown({ detail, refusal }: { detail: FactDetail; refusal: Refusal }
         <FlagMarks flags={fact.flags} />
       </div>
       {because === undefined ? null : <p className="text-ink-muted">{PRIVATE_BECAUSE[because]}</p>}
-      <ShowNote showing={showing} />
+      <ShowNote showing={showing} because={because} />
       {fact.from_session === null ? null : <p className="text-ink-muted">{BY_A_MODEL}</p>}
       <Text fact={fact} />
       <Details>

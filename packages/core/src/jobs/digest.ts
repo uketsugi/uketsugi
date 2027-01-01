@@ -53,6 +53,7 @@ import { choosePicks } from "../digest/picks.ts";
 import { givenUpSaid, piecesOf, RUNNING_TURN_MS, saidIn, type Said } from "../digest/record.ts";
 import { isLive, type LiveFact } from "../facts/duplicates.ts";
 import { AnswerError, ModelError, type Chore, type CorePorts, type ModelRunner } from "../ports.ts";
+import { scanMaterial } from "../scan/scanner.ts";
 import { sessionState } from "../sessions.ts";
 import type { JobHandler } from "./registry.ts";
 import { headOf } from "../render.ts";
@@ -135,7 +136,8 @@ async function attempt<T>(run: Run, step: () => Promise<T>): Promise<T | undefin
 async function ask(run: Pick<Run, "ports" | "spent" | "halt">, chore: Chore): Promise<unknown> {
   const { runner, clock } = run.ports;
   const signal = AbortSignal.any([run.halt, clock.timeout(CHORE_MS)]);
-  const answer = await runner.run(chore, signal);
+  // What the model is given is scanned in full: the facts it is shown may hold contacts.
+  const answer = await runner.run({ ...chore, material: scanMaterial(chore.material) }, signal);
   const counted = countedFor(chore, answer);
   run.spent.input += counted.input;
   run.spent.output += counted.output;

@@ -51,7 +51,9 @@ async function upgradeKeepsKeys(db: Db): Promise<void> {
 
   await migrate(db);
   const after = (await keys(db)).rows[0];
-  expect(after).toEqual({ total: before?.total, immediate: 0 });
+  // Every key there was stays, and a key a later migration adds is deferrable as well.
+  expect(after?.total).toBeGreaterThanOrEqual(before?.total ?? Infinity);
+  expect(after?.immediate).toBe(0);
   expect((await sql`select 1 from facts where id = ${fact}`.execute(db)).rows).toHaveLength(1);
   expect(
     (await sql`select 1 from fact_idents where fact_id = ${fact}`.execute(db)).rows,

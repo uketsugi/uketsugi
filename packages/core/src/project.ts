@@ -1,7 +1,19 @@
-import type { ApiProject, NewProjectRequest, ProjectList } from "@uketsugi/contracts";
+import {
+  oneLine,
+  type ApiProject,
+  type NewProjectRequest,
+  type ProjectList,
+} from "@uketsugi/contracts";
+import { groupLine, notCreated } from "./project-lines.ts";
 import { stillHere } from "./identity.ts";
 import { scopeOf } from "./context.ts";
-import type { Caller, PersonProject, Project, ProjectRef } from "./domain.ts";
+import {
+  EVERYONE,
+  type Caller,
+  type PersonProject,
+  type Project,
+  type ProjectRef,
+} from "./domain.ts";
 import { invalidInput, notFound, projectRequired, ToolFailure } from "./failure.ts";
 import type { CorePorts } from "./ports.ts";
 import { remoteKey } from "./remote.ts";
@@ -114,8 +126,27 @@ const PERSONAL_OWNER = "me";
  * makes one as `me/<slug>`, a name that is each person's own. So is a folder's, which only its
  * person's machine can name. Only a repository's origin is every contributor's.
  */
-export function isPersonal(project: ProjectRef): boolean {
-  return project.kind !== "repository";
+export function isPersonal(project: ProjectRef & { readonly groupId?: string | null }): boolean {
+  return project.kind !== "repository" && (project.groupId ?? null) === null;
+}
+
+/**
+ * Whether the caller may name a project and know it exists: any project, but a group's, which
+ * only the group's people may. A person taken out of a group has none of its projects from then on,
+ * and has them again if they are put back.
+ */
+function visibleTo(caller: Caller, project: Project): boolean {
+  return project.groupId === null || caller.groups.some((group) => group.id === project.groupId);
+}
+
+/** The project, or null when the caller may not know of it. */
+async function visibleFound(
+  ports: ProjectPorts,
+  caller: Caller,
+  key: string,
+): Promise<Project | null> {
+  const found = await ports.store.projects.find(caller.orgId, key);
+  return found !== null && visibleTo(caller, found) ? found : null;
 }
 const SLUG = /^[a-z0-9][a-z0-9-]{0,62}$/;
 /** The most named projects a refusal lists. */
@@ -135,8 +166,8 @@ export function ownMemory(ports: Pick<CorePorts, "store">, caller: Caller): Prom
  * The project's record, or null when a named project is unknown to the caller. A repository
  * exists once it is named, and so does a folder's, as a record; a folder's becomes its caller's
  * own project, private, only when they write there (`keepFolder`), so a search leaves nothing on
- * their list. A named project is its maker's own: one another person made reads as
- * unknown, exactly as one nobody made. Nothing is asked: a project met for the first time is used
+ * their list. A named project is its maker's own, or its group's: one another person made, or a
+ * group the caller is not in owns, reads as unknown, exactly as one nobody made. Nothing is asked: a project met for the first time is used
  * here and kept private, and on a server with several people it stays private until its person
  * chooses to share it.
  */
@@ -148,12 +179,14 @@ export async function resolveProject(
   const { projects } = ports.store;
   // A key the person joined into another project means that project for them.
   const joined = await projects.nameFor(caller.orgId, caller.principalId, ref.key);
-  if (joined !== null) return projects.find(caller.orgId, joined);
+  if (joined !== null) return visibleFound(ports, caller, joined);
   if (ref.kind === "repository") return projects.ensure(caller.orgId, caller.principalId, ref);
   if (ref.kind === "path") return sameFolder(ports, caller, ref);
   if (ref.key === OWN) return ownMemory(ports, caller);
+  const found = await visibleFound(ports, caller, ref.key);
+  if (found?.groupId != null) return found;
   const made = await projects.choice(caller.orgId, caller.principalId, ref.key);
-  return made === null ? null : projects.find(caller.orgId, ref.key);
+  return made === null ? null : found;
 }
 
 /**
@@ -349,8 +382,11 @@ export async function projectRefusal(ports: ProjectPorts, caller: Caller): Promi
 }
 
 /**
- * Creates a named project of the person's own, `me/<slug>`, for work outside a repository. Only a
- * person creates one, on the dashboard; an agent never does. The slug never changes.
+ * Creates a named project, for work outside a repository: the person's own, `me/<slug>`, or, when
+ * `group` names a group they are in, that group's, `<owner>/<slug>`, with a name and one line on the
+ * work that the group's people read. Only a person creates one, on the dashboard; an agent never
+ * does. The slug never changes. A person who is not in the group is told what anyone is who names a
+ * group that is not there, so a group's name tells them nothing.
  */
 export async function createNamedProject(
   ports: ProjectPorts,
@@ -360,29 +396,87 @@ export async function createNamedProject(
   const slug = input.slug.trim();
   if (!SLUG.test(slug)) {
     // A person reads this on the dashboard, so it is in their words and not a caller's.
-    throw new ToolFailure("invalid_input", {
-      what: `"${slug}" cannot be a project's slug.`,
-      meaning: "Nothing was created.",
-      next: "Use lower-case letters, digits and hyphens, starting with a letter or a digit, 63 characters at most.",
-    });
+    throw notCreated(
+      `"${slug}" cannot be a project's slug.`,
+      "Use lower-case letters, digits and hyphens, starting with a letter or a digit, 63 characters at most.",
+    );
+  }
+  const displayName = input.name?.trim() || null;
+  if (input.group !== undefined) {
+    return createForGroup(ports, caller, { ...input, group: input.group, slug });
+  }
+  if (input.about !== undefined && input.about.trim() !== "") {
+    throw notCreated(
+      "A line on what the work is goes with a group's project.",
+      "Choose the group the project is for, or leave the line out.",
+    );
   }
   const { projects } = ports.store;
   const ref: ProjectRef = { kind: "named", key: `${PERSONAL_OWNER}/${slug}` };
   // A personal project is its maker's own: whether someone else has one of this slug is not said.
   const mine = await projects.listOf(caller.orgId, caller.principalId);
-  if (mine.some((project) => project.key === ref.key)) {
-    throw new ToolFailure("conflict", {
-      what: `The project ${ref.key} already exists.`,
-      meaning: "Nothing was created: a slug names one project and never changes.",
-      next: "Use the existing project, or choose another slug.",
-    });
-  }
-  const displayName = input.name?.trim() || null;
+  if (mine.some((project) => project.key === ref.key)) throw alreadyThere(ref.key);
   const project = await projects.ensure(caller.orgId, caller.principalId, ref);
   // Its maker's choice is what makes it one of their projects before any session names it.
   const { orgId, principalId } = caller;
   await projects.choose(orgId, principalId, project.key, null, displayName ?? undefined);
   return apiProject(caller, { ...project, choice: { groupId: null }, displayName }, 0);
+}
+
+const alreadyThere = (key: string) =>
+  new ToolFailure("conflict", {
+    what: `The project ${key} already exists.`,
+    meaning: "Nothing was created: a slug names one project and never changes.",
+    next: "Use the existing project, or choose another slug.",
+  });
+
+/** A project for a group the caller is in. Its key's owner part is the group's, fixed when its first one was made. */
+async function createForGroup(
+  ports: ProjectPorts,
+  caller: Caller,
+  input: NewProjectRequest & { group: string; slug: string },
+): Promise<ApiProject> {
+  const group = caller.groups.find(
+    (member) => member.name === input.group.trim() && member.name !== EVERYONE,
+  );
+  if (group === undefined) {
+    throw notCreated(
+      `You are not in a group called "${oneLine(input.group)}".`,
+      `Choose one of your groups: ${caller.groups
+        .filter((member) => member.name !== EVERYONE)
+        .map((member) => member.name)
+        .join(", ")}.`,
+    );
+  }
+  const meant = input.shown_to_group === true;
+  const name = groupLine("name", input.name, meant);
+  const about = groupLine("about", input.about, meant);
+  const made = await ports.store.projects.createForGroup(caller, {
+    group,
+    owner: input.owner?.trim() || null,
+    slug: input.slug,
+    name,
+    about,
+  });
+  if (made === "no_owner") {
+    throw notCreated(
+      `The name of ${group.name} has no letters or digits to make its projects' keys from.`,
+      "Give the group a short name of letters, digits and hyphens for them, and make the project again.",
+    );
+  }
+  if (made === "taken") throw alreadyThere(`${group.name}'s ${input.slug}`);
+  return apiProject(caller, { ...made, choice: null, displayName: name }, 0);
+}
+
+/** The group of the caller's that owns the project; undefined for a project no group owns. */
+export const ownerOf = (caller: Caller, project: Project) =>
+  caller.groups.find((group) => group.id === project.groupId);
+
+/** Which group owns a project and what it is for, said to the group's people. */
+function ownedBy(caller: Caller, project: Project): { owned_by?: string; about?: string } {
+  const owner = ownerOf(caller, project);
+  if (owner === undefined) return {};
+  return { owned_by: owner.name, ...(project.about === null ? {} : { about: project.about }) };
 }
 
 /** A project as the dashboard shows it to one person. */
@@ -397,6 +491,7 @@ function apiProject(
     kind: project.kind,
     name: project.displayName,
     names: [...names],
+    ...ownedBy(caller, project),
     facts,
     ...(({ treatment, group, chosen }) => ({ treatment, chosen, ...namedGroup(group) }))(
       standing(caller, project.choice),
@@ -415,12 +510,18 @@ export async function listProjects(
   await stillHere(ports, caller);
   const { projects, facts } = ports.store;
   const scope = scopeOf(caller);
-  const listed = await projects.listOf(caller.orgId, caller.principalId);
+  // A group's project is listed to the group's people, whatever else the person holds in it.
+  const listed = (await projects.listOf(caller.orgId, caller.principalId)).filter((project) =>
+    visibleTo(caller, project),
+  );
   const names = await projects.otherNames(caller.orgId, caller.principalId);
   const rows = listed.map(async (project) =>
     apiProject(caller, project, await facts.count(scope, project.key), names.get(project.key)),
   );
-  return { projects: await Promise.all(rows), sharing: canShare(caller) };
+  const groups = caller.groups.filter((group) => group.name !== EVERYONE);
+  const parts = await projects.ownerParts(caller.orgId, groups);
+  const owners = groups.map((group) => ({ group: group.name, owner: parts.get(group.id) ?? null }));
+  return { projects: await Promise.all(rows), sharing: canShare(caller), owners };
 }
 
 /** Whether a project is in the pool: a folder, or the person's own memory. A repository and a named project are walls. */

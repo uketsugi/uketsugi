@@ -104,6 +104,25 @@ export interface ProjectRef {
 /** A project's record. Its key is its identity within the organization. */
 export interface Project extends ProjectRef {
   readonly orgId: string;
+  /** The group that owns the project, for one made for a group (`<owner>/<slug>`); null for every other. */
+  readonly groupId: string | null;
+  /** What the group calls it and one line on its work: set with `groupId`, null otherwise. */
+  readonly name: string | null;
+  readonly about: string | null;
+}
+
+/**
+ * A project made for a group, `<owner>/<slug>`: the owner part the group's projects already have,
+ * else one the store makes from `owner`, which the person gave, or from the group's name, and keeps
+ * from then on. The store makes none when the group has a project of this slug, or when nothing
+ * is there to make an owner part from.
+ */
+export interface NewGroupProject {
+  readonly group: Group;
+  readonly owner: string | null;
+  readonly slug: string;
+  readonly name: string | null;
+  readonly about: string | null;
 }
 
 /**

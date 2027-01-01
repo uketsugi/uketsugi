@@ -8,7 +8,7 @@ import type { ShownWords } from "@uketsugi/contracts";
 import type { Fact } from "../domain.ts";
 import { canonicalJson, sha256Hex } from "../hash.ts";
 import { heldBack, type OwnAlone } from "../sharing.ts";
-import { hasPersonQuote, hasSource, isShown } from "./citations.ts";
+import { hasPersonQuote, hasSource, holdsContact, isShown } from "./citations.ts";
 import { isLive } from "./duplicates.ts";
 import { wordsOf } from "./views.ts";
 
@@ -34,9 +34,11 @@ function unagreed(fact: Fact): Fact {
   return { ...fact, shownHash: null, shownTo: null };
 }
 
-/** The duplicates merged into a fact whose words nothing else backs: shown with it, so read with it. */
+/** The duplicates merged into a fact whose words nothing else backs, or that hold a contact: shown with it, so read with it. */
 export function mergedWords(behind: readonly Fact[]): Fact[] {
-  return behind.filter((member) => member.claim !== null && !hasSource(member));
+  return behind.filter(
+    (member) => member.claim !== null && (!hasSource(member) || holdsContact(member)),
+  );
 }
 
 /** The facts whose agreement showing the fact records: the fact and the merged words shown with it. */
@@ -73,7 +75,7 @@ export async function offerOf(
   const asked = await askedOf(fact, mergedWords(behind), group);
   if (!inGroup) {
     const held = await heldBack(fact, behind, ownAlone, group);
-    if (held !== "no_source" && held !== "merged_word") return null;
+    if (held !== "no_source" && held !== "merged_word" && held !== "has_contact") return null;
     const then = await heldBack(agreed(group)(fact), behind.map(agreed(group)), ownAlone, group);
     return then === null ? { state: "offer", kind: "fact", ...asked } : null;
   }

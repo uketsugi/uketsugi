@@ -63,7 +63,14 @@ async function upgradeKeepsRows(db: Db, below: string): Promise<void> {
 
   expect(await migrationState(db)).toMatchObject({ pending: [] });
   expect(await db.selectFrom("projects").selectAll().execute()).toEqual([
-    { orgId: org, key: "github.com/acme/api", kind: "repository" },
+    {
+      orgId: org,
+      key: "github.com/acme/api",
+      kind: "repository",
+      groupId: null,
+      name: null,
+      about: null,
+    },
   ]);
   expect(await db.selectFrom("facts").select(["id", "claim"]).execute()).toEqual([
     { id: fact, claim: "Kept" },

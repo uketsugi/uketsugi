@@ -19,7 +19,7 @@ import {
   type OwnAlone,
 } from "../sharing.ts";
 import type { CorePorts } from "../ports.ts";
-import { hasPersonQuote, isShown, restsOnWord } from "./citations.ts";
+import { hasPersonQuote, isShown, restsOn, restsOnWord } from "./citations.ts";
 import { isLive } from "./duplicates.ts";
 import { offerOf, type Offer } from "./showing.ts";
 
@@ -40,6 +40,8 @@ async function standingFor(ports: Ports, reader: Caller, fact: Fact) {
 interface Held {
   readonly because: PrivateBecause;
   readonly group: Group | null;
+  /** Whether what it rests on is a file or a document of its person's and not their word. */
+  readonly onFile?: boolean;
   /** For a model's fact: what would still hold it back once it is checked. */
   readonly then?: HeldBack | null;
 }
@@ -58,9 +60,10 @@ async function heldFor(ports: Ports, reader: Caller, fact: Fact): Promise<Held |
   const { mine, ownAlone } = own(ports, reader);
   const behind = await ports.store.facts.behind(mine, fact.id);
   const because = await heldBack(fact, behind, ownAlone, group.id);
-  if (because !== "model_unchecked") return because === null ? null : { because, group };
+  const onFile = restsOn(fact) === "theirs";
+  if (because !== "model_unchecked") return because === null ? null : { because, group, onFile };
   const checked = { ...fact, status: "confirmed" as const };
-  return { because, group, then: await heldBack(checked, behind, ownAlone, group.id) };
+  return { because, group, onFile, then: await heldBack(checked, behind, ownAlone, group.id) };
 }
 
 export async function privateBecause(
@@ -112,16 +115,16 @@ export async function showingOf(ports: Ports, reader: Caller, fact: Fact): Promi
 /** The words an agent is told, once, of a fact that only its person sees, and of what only they can do about it. */
 const WORDS_OF: Record<
   HeldBack,
-  (to: string, showable: boolean, then?: HeldBack | null) => string
+  (to: string, showable: boolean, then?: HeldBack | null, onFile?: boolean) => string
 > = {
-  model_unchecked: (to, showable, then = null) => {
+  model_unchecked: (to, showable, then = null, onFile) => {
     const check = `a model wrote it and nobody has checked it. Check it against what it cites and confirm it with update_fact`;
     if (then === null) return `${check}, and ${to} can see it.`;
-    return `${check}. Even then only your person can see it, because ${WORDS_OF[then](to, showable)}`;
+    return `${check}. Even then only your person can see it, because ${WORDS_OF[then](to, showable, null, onFile)}`;
   },
-  no_source: (to, showable) =>
+  no_source: (to, showable, _then, onFile) =>
     showable
-      ? `it rests on what they told you. They can show it to ${to} from the fact's page on the dashboard. You cannot do it for them.`
+      ? `it rests on ${onFile === true ? "a file or a document that only they can open" : "what they told you"}. They can show it to ${to} from the fact's page on the dashboard. You cannot do it for them.`
       : `nobody else can open what it cites. If a file, a commit or a public page says the same, add it as a citation and ${to} can see the fact.`,
   cites_private: (to) =>
     `it cites a fact of theirs that only they can see. When that fact is shared, or this one stops citing it, ${to} can see this one.`,
@@ -129,6 +132,10 @@ const WORDS_OF: Record<
     showable
       ? `a duplicate merged into it rests on what they told you. They can show it to ${to} from the fact's page on the dashboard. You cannot do it for them.`
       : `a duplicate merged into it has nothing anyone else can open to check it. Your person can redact that duplicate, or undo the merge on the dashboard's Activity page, and then ${to} can see this fact.`,
+  has_contact: (to, showable) =>
+    showable
+      ? `it holds a phone number or an e-mail address. They can show it to ${to} from the fact's page on the dashboard. You cannot do it for them.`
+      : `it holds a phone number or an e-mail address, which only they can show to ${to}, and something else keeps it from them as well.`,
 };
 
 /** What a shared fact says of the words of its person in it, which no one else is given until they show them. */
@@ -167,10 +174,10 @@ export async function seenBy(
   return { audience: "private", private_because: sentenceOf(held, offered || onWord) };
 }
 
-export function sentenceOf({ because, group, then }: Held, showable: boolean): string {
+export function sentenceOf({ because, group, then, onFile }: Held, showable: boolean): string {
   if (because === "project" || group === null) {
     return "This project is private for your person, so only your person can see this fact. They can share the project on the dashboard's Projects page.";
   }
   const to = sharedWithWords(group.name);
-  return `This project is shared with ${to}, but only your person can see this fact, because ${WORDS_OF[because](to, showable, then)}`;
+  return `This project is shared with ${to}, but only your person can see this fact, because ${WORDS_OF[because](to, showable, then, onFile)}`;
 }

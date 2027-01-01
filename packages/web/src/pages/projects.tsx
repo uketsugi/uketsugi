@@ -7,6 +7,7 @@
  * a repository that was renamed or moved, so that its memory is found under the new name.
  */
 import {
+  EVERYONE,
   EVERYONE_WORDS,
   sharedWithWords,
   type ApiProject,
@@ -16,7 +17,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTable } from "@tanstack/react-table";
 import { Input } from "@base-ui/react/input";
-import { createContext, use, useState } from "react";
+import { createContext, Fragment, use, useState } from "react";
 import {
   capabilitiesQuery,
   chooseTreatment,
@@ -27,10 +28,22 @@ import {
 } from "../api.ts";
 import { Page, useChange, useSession } from "../shell.tsx";
 import { columnsFor, DataTable, features } from "../table.tsx";
-import { Button, Card, count, Empty, ErrorPanel, Said, Mark, QueryState, SEEN_BY } from "../ui.tsx";
+import {
+  Button,
+  Card,
+  count,
+  Key,
+  Empty,
+  ErrorPanel,
+  Said,
+  Mark,
+  QueryState,
+  SEEN_BY,
+} from "../ui.tsx";
 import { ChangeDialog, ConfirmDialog } from "../dialog.tsx";
 import { NamedProjects } from "./named-project.tsx";
 import { Delete, everythingChanged } from "./project-delete.tsx";
+import { STAYS_ALONE } from "./held-back.ts";
 import { audienceNote, namesGroup, sameFolderOn } from "./project-audience.ts";
 
 type Treatment = ProjectChoiceRequest["treatment"];
@@ -41,7 +54,7 @@ const ASK: Record<Treatment, { title: string; body: (group?: string) => string; 
     shared: {
       title: "Share this project?",
       body: (group) =>
-        `Your facts here with a citation that can be looked up, and your tasks that are not steps of a plan, become visible to ${sharedWithWords(group)}, under your name. That includes the ones you have already published. A fact stays yours alone while it has no such citation, while a duplicate merged into it has none, or while it cites a fact of yours that others cannot see; open the fact and it says which. What you told your agents stays private, even here. To show one of those facts, open it and choose to show it. You can take it back.`,
+        `Your facts here with a citation that can be looked up, and your tasks that are not steps of a plan, become visible to ${sharedWithWords(group)}, under your name. That includes the ones you have already published. ${STAYS_ALONE} You can take it back.`,
       confirm: "Share the project",
     },
     private: {
@@ -61,6 +74,8 @@ const Choosing = createContext<{
   audience: (group: string | undefined) => string | null;
   /** The machines that hold this folder under another name. */
   twins: (project: ApiProject) => string[];
+  /** The group that owns the project with this key, when a group does. */
+  ownerOf: (key: string) => string | undefined;
   pending: boolean;
   choose: (choice: ProjectChoiceRequest) => void;
 }>({
@@ -68,6 +83,7 @@ const Choosing = createContext<{
   groups: [],
   audience: () => null,
   twins: () => [],
+  ownerOf: () => undefined,
   pending: false,
   choose: () => undefined,
 });
@@ -106,16 +122,25 @@ function AskFirst({
       keep="Leave it as it is"
       change={{ text: ask.confirm, tone: "primary", onClick: confirm }}
     >
-      <span className="block font-mono break-all">{project.key}</span>
+      <KeyLine text={project.key} />
       <span className="mt-2 block">{ask.body(group)}</span>
       {note === null ? null : <span className="mt-2 block font-medium">{note}</span>}
     </ConfirmDialog>
   );
 }
 
+/** The key a dialog is about, on a line of its own. */
+const KeyLine = ({ text }: { text: string }) => (
+  <span className="block">
+    <Key text={text} />
+  </span>
+);
+
 /** Joins the project into another the person names, asked about first: what moves, and that it stays. */
 function Join({ project }: { project: ApiProject }) {
   const [into, setInto] = useState("");
+  const { ownerOf } = use(Choosing);
+  const group = ownerOf(into.trim());
   const joined = useChange(
     (csrf) => joinProject({ from: project.key, into: into.trim() }, csrf),
     everythingChanged,
@@ -129,14 +154,24 @@ function Join({ project }: { project: ApiProject }) {
       keep="Leave it as it is"
       text="Join the project"
     >
-      <span className="block font-mono break-all">{project.key}</span>
+      <KeyLine text={project.key} />
       <span className="mt-2 block">
-        Everything of yours here (facts, tasks and sessions) moves to the project you name, and{" "}
-        {project.key} becomes another name for it, so an agent that still names it lands there. Use
-        it when a repository was renamed or moved, or a folder was pushed for the first time. If
-        both projects hold the same fact, you will have it twice: a join does not merge them. A join
-        cannot be undone.
+        Everything of yours here moves to the project you name: facts, tasks and sessions, and facts
+        restated here from other folders. <Key text={project.key} /> becomes another name for it, so
+        an agent that still names it lands there.
       </span>
+      {group === undefined ? (
+        <span className="mt-2 block">
+          Use it when a repository was renamed or moved, or a folder was pushed for the first time.
+          If both projects hold the same fact, you will have it twice: a join does not merge them. A
+          join cannot be undone.
+        </span>
+      ) : (
+        <span className="mt-2 block">
+          What comes in is yours alone at first. When you share it, everybody in {group} can read it
+          under your name. This cannot be undone.
+        </span>
+      )}
       <label htmlFor={`join-${project.key}`} className="mt-2 block font-medium">
         Join it into
       </label>
@@ -145,7 +180,7 @@ function Join({ project }: { project: ApiProject }) {
         autoComplete="off"
         autoCapitalize="none"
         spellCheck={false}
-        placeholder="github.com/owner/new-name"
+        placeholder="github.com/owner/new-name or design-team/budget"
         value={into}
         onChange={(event) => setInto(event.target.value)}
         className="mt-1 h-8 w-full rounded-md border border-line-strong bg-surface px-3 font-mono"
@@ -173,16 +208,20 @@ function ChoiceCell({ project }: { project: ApiProject }) {
   if (project.kind === "path") {
     return (
       <span className="text-ink-muted">
-        Cannot be shared: this folder has no origin. Run <code>git remote add origin</code> in it,
-        then join this project into the repository’s.
+        Cannot be shared: a folder is yours alone. To share its work, join it into a repository’s
+        project or into a project of a group you are in.
       </span>
     );
   }
-  if (project.kind !== "repository") return <span className="text-ink-muted">yours alone</span>;
+  if (project.kind !== "repository" && project.owned_by === undefined) {
+    return <span className="text-ink-muted">yours alone</span>;
+  }
   if (project.treatment === "shared") return <AskFirst project={project} to="private" />;
   return (
     <span className="flex flex-wrap gap-2">
-      {namesGroup(groups) ? (
+      {project.owned_by !== undefined ? (
+        <AskFirst project={project} to="shared" group={project.owned_by} named />
+      ) : namesGroup(groups) ? (
         groups.map((group) => (
           <AskFirst key={group} project={project} to="shared" group={group} named />
         ))
@@ -208,7 +247,13 @@ function OtherNames({ names }: { names: string[] }) {
   if (names.length === 0) return null;
   return (
     <span className="block text-ink-muted">
-      Also called <span className="font-mono">{names.join(", ")}</span>
+      Also called{" "}
+      {names.map((name, at) => (
+        <Fragment key={name}>
+          {at === 0 ? null : ", "}
+          <Key text={name} />
+        </Fragment>
+      ))}
     </span>
   );
 }
@@ -221,9 +266,9 @@ function Name({ project }: { project: ApiProject }) {
     const folder = project.key.slice("file://".length);
     const at = folder.indexOf("/");
     return (
-      <span className="flex flex-col break-all">
+      <span className="flex flex-col">
         <span className="text-ink-muted">{folder.slice(0, at)}</span>
-        <span className="font-mono">{folder.slice(at)}</span>
+        <Key text={folder.slice(at)} />
         <OtherNames names={project.names} />
         {same.length === 0 ? null : (
           <span className="text-ink-muted break-normal">
@@ -235,8 +280,21 @@ function Name({ project }: { project: ApiProject }) {
     );
   }
   return (
-    <span className="break-all">
-      {project.name === null ? project.key : `${project.name} (${project.key})`}
+    <span>
+      {project.name === null ? null : `${project.name} `}
+      {project.name === null ? (
+        <Key text={project.key} />
+      ) : (
+        <>
+          (<Key text={project.key} />)
+        </>
+      )}
+      {project.owned_by === undefined ? null : (
+        <span className="block text-ink-muted">
+          Belongs to {project.owned_by}
+          {project.about === undefined ? "" : `: ${project.about}`}
+        </span>
+      )}
       <OtherNames names={project.names} />
     </span>
   );
@@ -277,7 +335,7 @@ const columns = column.columns([
 function outcome({ project, treatment, group, moved }: ProjectChoice): string {
   const what = `${count(moved.facts, "fact")} and ${count(moved.tasks, "task")}`;
   return treatment === "shared"
-    ? `${project} is shared: ${what} of yours became visible to ${sharedWithWords(group)}. A fact of yours that others cannot check stays yours alone; open it to see why.`
+    ? `${project} is shared: ${what} of yours became visible to ${sharedWithWords(group)}. A fact of yours that something holds back stays yours alone; open it to see why.`
     : `${project} is private: ${what} of yours went back to being yours alone.`;
 }
 
@@ -333,6 +391,7 @@ export function ProjectsPage() {
                 groups: mine,
                 audience: (group) => audienceNote(groups.data, group),
                 twins: (project) => sameFolderOn(project, data.projects),
+                ownerOf: (key) => data.projects.find((one) => one.key === key)?.owned_by,
                 pending: choice.isPending,
                 choose: choice.mutate,
               }}
@@ -342,7 +401,11 @@ export function ProjectsPage() {
           )}
         </QueryState>
       </Card>
-      <NamedProjects projects={projects.data?.projects ?? NONE} />
+      <NamedProjects
+        projects={projects.data?.projects ?? NONE}
+        groups={mine.filter((name) => name !== EVERYONE)}
+        owners={projects.data?.owners ?? []}
+      />
     </Page>
   );
 }

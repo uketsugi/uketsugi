@@ -265,7 +265,13 @@ function projectsOf() {
   const store = {
     projects: {
       ensure: (_org: string, _who: string, ref: ProjectRef) => {
-        const project = known.get(ref.key) ?? { orgId: "org", ...ref };
+        const project = known.get(ref.key) ?? {
+          orgId: "org",
+          groupId: null,
+          name: null,
+          about: null,
+          ...ref,
+        };
         known.set(ref.key, project);
         return Promise.resolve(project);
       },

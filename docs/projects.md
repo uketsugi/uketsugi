@@ -40,11 +40,45 @@ folder. To keep work apart, put up a wall; a project is walled when it is
 
 - a repository with an origin remote, or
 - a name you made on the dashboard's Projects page (`me/<name>`), whose line you put in the folder's
-  instruction file.
+  instruction file, or
+- a name you made there for a group you are in (`<group>/<name>`), which is a household's, a research
+  group's or a team's. See below.
 
 A walled project reads only itself, and no search from a folder or from `me` reads it. What is stored
 in a folder before you name it stays in the pool; to move it behind the wall, choose Join on the folder
 and type the name.
+
+## A project for a group
+
+A person who is in a group (a household, a research group, a team) can make a project for it on the
+Projects page: choose the group, a short name for the project and, if you like, one line on what the
+work is. Only a person makes one; an agent cannot. Only the group's people can name it or know it
+exists: to everyone else it is as if it had never been made, and an agent that names it is told only
+what it would be told of a name nobody made. Take a person out of the group and its projects are gone
+from their list and cannot be named; what they wrote there stays where it was, under their name, and
+they have all of it again if they are put back.
+
+Everybody in the group reads the project's name and its line, so they go through what any shared
+text goes through: each is one line, a key or a password in one is refused, and so is a phone number
+or an e-mail address unless the form says that everybody in the group sees the line, which then makes
+it meant. The form shows the name agents will use before the project is made.
+
+The project's name is the group's name in lower case, with hyphens for what is not a letter or a
+digit, followed by what you chose: `design-team/moodboard` for the group "Design team". That first
+part is fixed when the group's first project is made and never changes after, so a group that is
+renamed keeps its projects' names, and two groups whose names come to the same form get different
+ones (`design-team`, `design-team-2`). The part you chose never changes either, and `me` is never a
+group's. If the group's name has no letter or digit of the Latin alphabet in it (a name in
+another script), the form asks you for the short name to use, once, and that is kept the same way.
+
+It is a wall, like any named project: a search there reads only the project, and no search from a
+folder or from `me`, of anyone in the group, reads it. Sharing is a repository's, one person at a
+time: each person chooses whether what they write there is shown to the group, and what is held back in a
+repository is held back here. A group's project can be shared with its own group only. A folder, or
+a project of yours named `me/<name>`, can be joined into it with Join: everything in the folder goes
+along, restated facts from other folders included, and it cannot be undone. `me` itself cannot be
+joined into a group's project. Deleting a group's project from your page deletes what you wrote in
+it and leaves it, and what others wrote, to the group.
 
 ## A git repository with no origin
 

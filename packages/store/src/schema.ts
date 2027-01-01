@@ -71,6 +71,11 @@ export interface Database {
     orgId: string;
     key: string;
     kind: ProjectRef["kind"];
+    /** The group that owns it, for a project made for a group; null for every other. */
+    groupId: string | null;
+    /** The group's name for it and one line on its work: set with `groupId`. */
+    name: string | null;
+    about: string | null;
   };
   projectChoices: {
     orgId: string;

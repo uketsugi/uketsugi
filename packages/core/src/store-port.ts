@@ -39,9 +39,6 @@ import type {
   DigestFailure,
   ModelTokens,
   Person,
-  PersonProject,
-  Project,
-  ProjectRef,
   ReadScope,
   Ruling,
   Session,
@@ -56,6 +53,8 @@ import type {
   Turn,
 } from "./domain.ts";
 import type { ModelVector } from "./ports.ts";
+import type { ProjectsRepo } from "./projects-port.ts";
+export type { ProjectsRepo } from "./projects-port.ts";
 import type { SearchRepo } from "./search-port.ts";
 import type { Joined, Joining } from "./joining.ts";
 export type { Joined, Joining } from "./joining.ts";
@@ -610,45 +609,6 @@ export interface SessionsRepo {
    * that finished last among their sessions there. None when no reading has chosen.
    */
   picks(orgId: string, principalId: string, project: string): Promise<string[]>;
-}
-
-/** An organization's projects, and each person's choice for the ones they work in. */
-export interface ProjectsRepo {
-  /** What the person holds in a project (what `forgetProject` would take) and what of other people's the scope shows there. */
-  holdings(scope: ReadScope, person: string, project: string): Promise<ProjectHoldings>;
-  /** What the person wrote in every project, where the scope reaches: what deleting the account takes. */
-  authored(scope: ReadScope, person: string): Promise<AccountHoldings>;
-  find(orgId: string, key: string): Promise<Project | null>;
-  /** The project the person's name for it now means, when a join made it their name; null for a key that is no name of theirs. */
-  nameFor(orgId: string, principalId: string, name: string): Promise<string | null>;
-  /** The person's other names, by the project each means, in byte order. */
-  otherNames(orgId: string, principalId: string): Promise<Map<string, string[]>>;
-  /** The project with this key, created if it does not exist yet. */
-  ensure(orgId: string, principalId: string, ref: ProjectRef): Promise<Project>;
-  /**
-   * The projects one person works in, by key: those a session of theirs made a call in or left a
-   * note in, and those they made a choice for. A project where a session only began is not one
-   * yet. Another person's projects are not among them.
-   */
-  listOf(orgId: string, principalId: string): Promise<PersonProject[]>;
-  /** The person's choice for a project; null while they have made none. */
-  choice(orgId: string, principalId: string, project: string): Promise<Choice | null>;
-  /** The person's choices for these projects, in one read: a project they made none for is not in it. */
-  choicesAmong(
-    person: { orgId: string; principalId: string },
-    projects: readonly string[],
-  ): Promise<ReadonlyMap<string, Choice>>;
-  /**
-   * Records the person's choice for a project; the one before it is replaced. `displayName`,
-   * when given, becomes their name for the project; left out, the name they gave stays.
-   */
-  choose(
-    orgId: string,
-    principalId: string,
-    project: string,
-    groupId: string | null,
-    displayName?: string,
-  ): Promise<void>;
 }
 
 /** Who put a person in a group, and when. */

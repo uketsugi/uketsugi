@@ -43,7 +43,7 @@ and is told which one it came from. Tasks stay with the folder they were left in
 > Claude Code and Antigravity and less with [other agents](#other-agents), and far more on code than
 > on other work. It has not been tried with the Claude or ChatGPT apps. Agents are told to search the
 > memory before they investigate, and do not always do it, least of all when asked to write
-> something. Phone numbers and e-mail addresses are [taken out](docs/your-data.md) of what is stored.
+> something. Phone numbers and e-mail addresses are [kept for you alone](docs/your-data.md) in a project you share.
 > Commands, and what is stored, may still change between versions.
 
 The name is Japanese, 受け継ぎ: handing on, taking over from someone.

@@ -4,14 +4,16 @@
  * only refuses to call checkable what cannot be open to an audience: a path on one machine, an
  * address that is not public.
  */
+import { UUID_SHAPE } from "../text/uuid-shape.ts";
 import type { Citation as CitationView } from "@uketsugi/contracts";
 import type { Citation, ClassedCitation, Fact, ProjectRef } from "../domain.ts";
 import { invalidInput } from "../failure.ts";
+import { remoteKey } from "../remote.ts";
+import { contactsIn, hasContact } from "../scan/scanner.ts";
 import { isRecord } from "../validate.ts";
 
 const COMMIT = /^(?:commit\s+)?([0-9a-f]{7,40})$/i;
 /** The shape of an id, in a syntax every regular-expression engine here reads; match it ignoring case. */
-export const UUID_SHAPE = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 const UUID = new RegExp(`^${UUID_SHAPE}$`, "i");
 
 /** Whether a text has the shape of an id. One that has not is never sent to a store as one. */
@@ -71,11 +73,13 @@ export function citesPerson(fact: Pick<Fact, "citations" | "author">, reader: st
 function referenceOf(value: string, project: ProjectRef): Citation | null {
   if (WEB.test(value)) return { kind: "web", url: value };
   if (isUuid(value)) return { kind: "fact", fact: value.toLowerCase() };
-  // Only a repository has commits and files anyone else can open.
-  if (project.kind !== "repository") return null;
-  const commit = COMMIT.exec(value)?.[1];
-  if (commit !== undefined)
-    return { kind: "commit", repo: project.key, commit: commit.toLowerCase() };
+  // Only a repository has commits anyone else can open. A file is a file wherever it is: outside
+  // a repository it is a citation too, and `classify` says that only its person has it.
+  if (project.kind === "repository") {
+    const commit = COMMIT.exec(value)?.[1];
+    if (commit !== undefined)
+      return { kind: "commit", repo: project.key, commit: commit.toLowerCase() };
+  }
   return fileOf(value, project.key);
 }
 
@@ -286,6 +290,20 @@ function notPublic(url: string): string | null {
   return isAddress || isInternal ? "not a public address" : null;
 }
 
+/** Why a file cited outside a repository is no source for anyone else. */
+export const ONLY_YOU_HAVE = "a file only you have";
+
+/** A file's class: checkable only where it is in a repository, which is where anyone it is shown to can open it. */
+function classifiedFile(citation: Extract<Citation, { kind: "file" }>): ClassedCitation {
+  if (MACHINE_PATH.test(citation.path)) {
+    return { citation, class: "testimony", reason: "a path on one machine, not in the repository" };
+  }
+  // A project that is not a repository names its files by its own key, which no one else can look in.
+  return remoteKey(citation.repo) === citation.repo
+    ? { citation, class: "checkable" }
+    : { citation, class: "testimony", reason: ONLY_YOU_HAVE };
+}
+
 /**
  * A citation's class. A repository item or a public web page is checkable: anyone in the audience
  * can open it. A cited fact passes its own class on, which `factIsCheckable` answers. Everything
@@ -298,9 +316,7 @@ export function classify(
   const testimony = (reason: string): ClassedCitation => ({ citation, class: "testimony", reason });
   switch (citation.kind) {
     case "file":
-      return MACHINE_PATH.test(citation.path)
-        ? testimony("a path on one machine, not in the repository")
-        : { citation, class: "checkable" };
+      return classifiedFile(citation);
     case "commit":
     case "pull_request":
     case "issue":
@@ -417,9 +433,21 @@ export function hasSource(fact: Cited): boolean {
   return fact.citations.some((entry) => entry.class === "checkable");
 }
 
-/** Whether a fact rests on what a person told an agent: no source anyone can open, and a person's word among its citations. */
+/**
+ * What a fact with no source anyone can open rests on, which only its person can show: `word`,
+ * what they told an agent, or `theirs`, a file only they have or a document that needs sign-in. Null
+ * where a source stands in, or nothing of the person's does. The one place this is decided.
+ */
+export function restsOn(fact: Cited): "word" | "theirs" | null {
+  if (hasSource(fact)) return null;
+  const kinds = new Set(fact.citations.map((entry) => entry.citation.kind));
+  if (kinds.has("person")) return "word";
+  return kinds.has("file") || kinds.has("document") ? "theirs" : null;
+}
+
+/** Whether a fact rests on what only its person has, and so they can show it, and vouch for it, to the group. */
 export function restsOnWord(fact: Cited): boolean {
-  return !hasSource(fact) && fact.citations.some((entry) => entry.citation.kind === "person");
+  return restsOn(fact) !== null;
 }
 
 /** Whether a fact has a quote of a person's words, which another reader is not given unless the author showed it. */
@@ -427,6 +455,63 @@ export function hasPersonQuote(fact: Cited): boolean {
   return fact.citations.some(
     (entry) => entry.citation.kind === "person" && entry.citation.quote !== undefined,
   );
+}
+
+/**
+ * Whether a fact's words hold a phone number or an e-mail address: in its claim, its detail, a
+ * quote, a title, or where a citation points, which a group would read as it is. Read from the
+ * text, so a correction that adds or removes one changes the answer, and a fact stored before
+ * contacts were kept holds none.
+ */
+export function holdsContact(
+  fact: Cited & { readonly claim?: string | null; readonly detail?: string | null },
+): boolean {
+  const cited = fact.citations.flatMap((entry) =>
+    Object.entries(entry.citation).filter(
+      (field): field is [string, string] =>
+        typeof field[1] === "string" && !FIXED_FIELDS.has(field[0]),
+    ),
+  );
+  const prose = [
+    fact.claim,
+    fact.detail,
+    ...cited.filter(([field]) => !isReference(field)).map(([, text]) => text),
+  ];
+  return (
+    prose.some((text) => typeof text === "string" && hasContact(text)) ||
+    cited.some(([field, text]) => isReference(field) && pointsAtContact(field, text))
+  );
+}
+
+const isReference = (field: string): boolean => REFERENCE_FIELDS.has(field);
+
+/** A link that is a mail or a call: `mailto:` with an address, `tel:` with a number. */
+const CONTACT_LINK = /\b(?:mailto:[^\s?#]*@|tel:\+?[\d\s().-]{6,})/i;
+
+/**
+ * Whether where a citation points is somebody's address or number. A file, a package and a
+ * repository name things, and `logo@2x.png` or `?id=415-555-2671` in one is not a person, so a link's
+ * `mailto:` or `tel:` is all that counts there. A URL is read as strictly as prose, except that a
+ * number counts only when it is written as one with its plus, since a URL's digits are ids.
+ */
+function pointsAtContact(field: string, text: string): boolean {
+  const reads = [text, decoded(text)];
+  if (reads.some((read) => CONTACT_LINK.test(read))) return true;
+  return (
+    field === "url" &&
+    reads.some((read) =>
+      contactsIn(read).some((found) => found.rule === "email" || found.text.startsWith("+")),
+    )
+  );
+}
+
+/** A text with its percent-encoding undone, as an address says an `@` or a `+`; as it is when it holds none. */
+function decoded(text: string): string {
+  try {
+    return decodeURIComponent(text);
+  } catch {
+    return text;
+  }
 }
 
 /**

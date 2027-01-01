@@ -133,6 +133,25 @@ describeUseCases("what the model step writes", (w) => {
     expect(JSON.parse(runner.asked[0]?.material ?? "")).toMatchObject({ recorded: [held] });
   });
 
+  test("a fact keeps its contact, and what the model is asked has none", async () => {
+    const runner = scripted({});
+    const server = serverWith(w, runner);
+    const claims = [
+      "The vendor desk answers weekdays on +1 415 555 2671 or desk.vendor@corp.io",
+      "On weekdays the vendor desk answers on +1 415 555 2671 or desk.vendor@corp.io",
+    ];
+    for (const claim of claims)
+      await server.call("publish_fact", { claim, citations: "notes.md:1" });
+    await server.end(FOUND);
+    await server.drain();
+    const asked = runner.askedFor("digest.judge");
+    expect(asked).toHaveLength(1);
+    expect(asked[0]?.material).toContain("[redacted:phone]");
+    expect(runner.asked.map((chore) => chore.material).join("\n")).not.toMatch(/555|desk\.vendor/);
+    const facts = await w.store.facts.list(w.scope, { project: server.project, limit: 10 });
+    expect(facts.map((fact) => fact.claim).sort()).toEqual([...claims].sort());
+  });
+
   test("a model's fact is scanned like any write", async () => {
     const runner = scripted({
       extract: () => ({

@@ -21,7 +21,7 @@ import {
 import { groupsWorld } from "./groups-world.ts";
 import { HIDDEN_QUOTE } from "../../core/src/facts/seen.ts";
 import { expect, test } from "vitest";
-import { sharedWorld } from "./sharing-world.ts";
+import { sharedWorld, TESTIMONY } from "./sharing-world.ts";
 import { describeUseCases } from "./use-case-world.ts";
 
 const P = (name: string): string => `github.com/acme/show-${name}`;
@@ -94,15 +94,25 @@ describeUseCases("what a person told their agent is shown when they say so", (w)
       `fact: ${sentence}\nproject: ${project} · project shared; each fact says who can see it`,
     );
 
+    // A fact that rests on a document that needs sign-in is theirs to show too, and is told so.
     const elsewhere = await ann("publish_fact", {
       claim: "The vendor portal needs a VPN",
       citations: [{ kind: "document", title: "the vendor's portal (needs sign-in)" }],
     });
     expect(elsewhere.private_because).toBe(
+      `This project is shared with ${EVERYONE}, but only your person can see this fact, because it rests on a file or a document that only they can open. They can show it to ${EVERYONE} from the fact's page on the dashboard. You cannot do it for them.`,
+    );
+    expect(await annSees(elsewhere.id)).toMatchObject({ state: "offer", kind: "fact" });
+
+    // What nobody can open and nobody said is held without a way out.
+    const hunch = await ann("publish_fact", {
+      claim: "The vendor portal feels slow",
+      citations: [TESTIMONY],
+    });
+    expect(hunch.private_because).toBe(
       `This project is shared with ${EVERYONE}, but only your person can see this fact, because nobody else can open what it cites. If a file, a commit or a public page says the same, add it as a citation and ${EVERYONE} can see the fact.`,
     );
-    // Nothing offers a person that fact: nothing they told is in it.
-    expect(await annSees(elsewhere.id)).toBeUndefined();
+    expect(await annSees(hunch.id)).toBeUndefined();
   });
 
   test("the agreement is to the text on the screen: a fact that changed since it was read is not shown", async () => {

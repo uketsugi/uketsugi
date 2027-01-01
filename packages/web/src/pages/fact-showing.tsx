@@ -103,8 +103,16 @@ export function TakeBack({ fact, showing, refusal }: ShowingProps) {
 }
 
 /** What the person has done with the fact, said beside it: why only they see it, or when and to whom they showed it. */
-export function ShowNote({ showing }: { showing: Showing | undefined }) {
+export function ShowNote({
+  showing,
+  because,
+}: {
+  showing: Showing | undefined;
+  /** Why only the person sees the fact, where the page says it beside the marks: not said twice. */
+  because?: string;
+}) {
   if (showing === undefined) return null;
+  if (showing.state === "offer" && because === "has_contact") return null;
   if (showing.state === "shown") {
     return (
       <p className="text-ink-muted">
@@ -122,7 +130,7 @@ export function ShowNote({ showing }: { showing: Showing | undefined }) {
   return (
     <p className="text-ink-muted">
       {showing.kind === "fact"
-        ? "This fact rests on what you told your agent, so nobody else sees it until you show it."
+        ? "This fact rests on what you told your agent, or on a file or a document only you can open, so nobody else sees it until you show it."
         : "The words you quoted from a person are hidden from everyone else until you show them."}
     </p>
   );

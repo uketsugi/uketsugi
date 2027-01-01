@@ -59,7 +59,7 @@ describe("the write path over /mcp: the scan, duplicates, corrections and redact
     }, 10);
   }
 
-  test("a secret in a claim is replaced before anything is stored, and the result says so", async () => {
+  test("a secret in a claim is replaced before anything is stored, and the result says so; a contact in the detail is kept", async () => {
     const published = await call("publish_fact", {
       claim: `The deploy job authenticates with ${TOKEN_IN_CLAIM}`,
       detail: "Ask alice.smith@corp.io before rotating it.",
@@ -69,7 +69,6 @@ describe("the write path over /mcp: the scan, duplicates, corrections and redact
       created: true,
       redacted: [
         { field: "claim", rule: "github-token" },
-        { field: "detail", rule: "email" },
         { field: "citations[0].url", rule: "github-token" },
       ],
     });
@@ -83,7 +82,8 @@ describe("the write path over /mcp: the scan, duplicates, corrections and redact
     const held = await everything();
     expect(held).toContain("[redacted:github-token]");
     expect(held).not.toContain(TOKEN_IN_CLAIM);
-    expect(held).not.toContain("alice.smith");
+    // A contact is kept for its person, and replaced only where it would be sent on (contacts.test.ts).
+    expect(held).toContain("alice.smith@corp.io");
   });
 
   test("a duplicate merges into the better fact under a ruling, and the ruling reverts", async () => {

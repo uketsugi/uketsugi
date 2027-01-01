@@ -89,7 +89,10 @@ export const HOLDERS = [
   ["project_names", "person"],
 ] as const;
 
-/** The projects of `keys` that nothing names any more lose their record: no row of `HOLDERS` holds it. */
+/**
+ * The projects of `keys` that nothing names any more lose their record: no row of `HOLDERS` holds
+ * it. A group's project is held by its group, so one person's deleting what they hold in it leaves it.
+ */
 export async function dropIfUnheld(db: Db, orgId: string, keys: readonly string[]): Promise<void> {
   if (keys.length === 0) return;
   const held = HOLDERS.map(
@@ -97,7 +100,7 @@ export async function dropIfUnheld(db: Db, orgId: string, keys: readonly string[
       sql<boolean>`not exists (select 1 from ${sql.table(table)} h where h.org_id = p.org_id and h.project = p.key)`,
   );
   await sql`delete from projects p where p.org_id = ${orgId} and p.key = any(${keys}::text[])
-    and ${sql.join(held, sql` and `)}`.execute(db);
+    and p.group_id is null and ${sql.join(held, sql` and `)}`.execute(db);
 }
 
 /**

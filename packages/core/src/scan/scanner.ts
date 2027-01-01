@@ -4,6 +4,7 @@
  * the rule, deletes text no reader can see, and says which rules replaced something, never what
  * they matched. It is pattern-based, so a secret in a novel format passes.
  */
+import { mapStrings } from "../text/map-strings.ts";
 import { findHiddenText, shadowOf, type Span } from "./hidden.ts";
 import { RULES, VENDORED_AS } from "./rules.ts";
 import { findTokens, type Finding } from "./token-rules.ts";
@@ -12,8 +13,11 @@ import { findTokens, type Finding } from "./token-rules.ts";
 const HIDDEN_TEXT = "hidden-text";
 
 export interface ScanOptions {
-  /** Leave addresses and phone numbers as written: the text is a path or a URL, not prose. */
-  readonly secretsOnly?: boolean;
+  /**
+   * Leave addresses and phone numbers as written: the text is a path or a URL, not prose, or it
+   * is a fact's words, whose contacts are kept for their person and shown only as they choose.
+   */
+  readonly keepContacts?: boolean;
 }
 
 /** A text as it may be stored, and the rules that changed it, once each in the order they first matched. */
@@ -31,7 +35,7 @@ function placeholder(rule: string): string {
 type Ranked = Finding & { readonly personal: boolean };
 
 function findingsIn(text: string, options: ScanOptions): Ranked[] {
-  const ours = RULES.filter((rule) => !(options.secretsOnly === true && rule.personal === true));
+  const ours = RULES.filter((rule) => !(options.keepContacts === true && rule.personal === true));
   return [
     ...ours.flatMap((rule) =>
       rule.find(text).map((span) => ({ ...span, rule: rule.id, personal: rule.personal === true })),
@@ -94,11 +98,16 @@ function runsOf(findings: readonly Finding[]): Run[] {
   return runs;
 }
 
-/** Scans one text. The same text scanned twice comes out the same. */
-export function scanText(text: string, options: ScanOptions = {}): Scanned {
+/** What a reader of a text sees of it, and the shadow of that which the rules read as well. */
+function readable(text: string) {
   const hidden = findHiddenText(text);
   const visible = hidden.length === 0 ? text : without(text, hidden);
-  const shadow = shadowOf(visible);
+  return { hidden, visible, shadow: shadowOf(visible) };
+}
+
+/** Scans one text. The same text scanned twice comes out the same. */
+export function scanText(text: string, options: ScanOptions = {}): Scanned {
+  const { hidden, visible, shadow } = readable(text);
   const findings = [
     ...findingsIn(visible, options),
     ...(shadow === null
@@ -116,6 +125,25 @@ export function scanText(text: string, options: ScanOptions = {}): Scanned {
   }
   if (hidden.length > 0) rules.add(HIDDEN_TEXT);
   return { text: stored + visible.slice(cursor), rules: [...rules] };
+}
+
+/**
+ * Whether a text holds a phone number or an e-mail address, found as the scanner finds one, by the
+ * contact rules alone: what a move of a person's facts asks for each of them.
+ */
+export function hasContact(text: string): boolean {
+  return contactsIn(text).length > 0;
+}
+
+/** The contacts of a text, as the scanner finds them: each with its rule and what it matched. */
+export function contactsIn(text: string): { rule: string; text: string }[] {
+  const { visible, shadow } = readable(text);
+  const contacts = RULES.filter((rule) => rule.personal === true);
+  return [visible, ...(shadow === null ? [] : [shadow.text])].flatMap((read) =>
+    contacts.flatMap((rule) =>
+      rule.find(read).map((span) => ({ rule: rule.id, text: read.slice(span.start, span.end) })),
+    ),
+  );
 }
 
 /** One thing the scanner changed in a write: the field and the rule, never the text. */
@@ -146,4 +174,12 @@ export function scanFields<K extends string>(
     replaced.push(...result.rules.map((rule) => ({ field, rule })));
   }
   return { fields: scanned, replaced };
+}
+
+/**
+ * A chore's material, a JSON text, with every text in it scanned in full: contacts included, which
+ * a fact keeps for its person and no language model is given.
+ */
+export function scanMaterial(material: string): string {
+  return JSON.stringify(mapStrings(JSON.parse(material), (text) => scanText(text).text));
 }

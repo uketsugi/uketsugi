@@ -40,7 +40,10 @@ const EMBED_BUDGET_MS = 1500;
  */
 export const SOURCE_CHECK: Actor = { kind: "job", job: "check_sources", runner: "rules" };
 
-/** Scans the texts of a call's citations. A path or a URL is a reference: only secrets leave it. */
+/**
+ * Scans the texts of a call's citations. A path or a URL is a reference: only secrets leave it. A
+ * quote is a person's or a page's words, which keep their contacts like a fact's own.
+ */
 export function scanCitations(citations: readonly Citation[]): {
   citations: Citation[];
   replaced: Replacement[];
@@ -48,7 +51,7 @@ export function scanCitations(citations: readonly Citation[]): {
   const replaced: Replacement[] = [];
   const scanned = citations.map((citation, index) =>
     mapCitationText(citation, (field, value, isReference) => {
-      const result = scanText(value, { secretsOnly: isReference });
+      const result = scanText(value, { keepContacts: isReference || field === "quote" });
       const where = `citations[${index}].${field}`;
       replaced.push(...result.rules.map((rule) => ({ field: where, rule })));
       return result.text;
@@ -261,6 +264,25 @@ export function requireAuthor(
 }
 
 /**
+ * A fact's own words, scanned: secrets, card numbers and social security numbers are replaced and
+ * contacts are kept, for their person to show (`heldBack`). A question is a wording of what the
+ * fact answers, and is scanned in full.
+ */
+export function scanWords(fields: {
+  readonly claim?: string | null;
+  readonly detail?: string | null;
+  readonly question?: string | null;
+}) {
+  const { claim, detail, question } = fields;
+  const kept = scanFields({ claim, detail }, { keepContacts: true });
+  const asked = scanFields({ question });
+  return {
+    fields: { ...kept.fields, ...asked.fields },
+    replaced: [...kept.replaced, ...asked.replaced],
+  };
+}
+
+/**
  * A fact's claim and detail as a call words them, scanned like any write: what the call names
  * replaces the fact's, what it leaves out stays. `replaced` is what the scan took out.
  */
@@ -268,7 +290,7 @@ export function reworded(
   fact: Pick<LiveFact, "claim" | "detail">,
   input: { readonly claim?: string; readonly detail?: string | null },
 ) {
-  const text = scanFields({ claim: input.claim, detail: input.detail });
+  const text = scanWords({ claim: input.claim, detail: input.detail });
   return {
     claim: text.fields.claim ?? fact.claim,
     detail: input.detail === undefined ? fact.detail : text.fields.detail,

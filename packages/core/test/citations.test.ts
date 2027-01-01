@@ -106,6 +106,29 @@ describe("citations", () => {
     expect(() => parseCitations(["[]"], repository)).toThrow(ToolFailure);
   });
 
+  test.each<[string, unknown]>([
+    ["a string", "lease.pdf:3"],
+    ["a string with a folder", "contracts/lease.pdf:3"],
+    ["an object", { kind: "file", path: "lease.pdf", lines: "3" }],
+  ])(
+    "a file cited outside a repository is testimony, a file only you have, written as %s",
+    (_, raw) => {
+      for (const project of [named, { kind: "path" as const, key: "file://box/home/ann/flat" }]) {
+        expect(classOf(raw, project)).toMatchObject({
+          class: "testimony",
+          reason: "a file only you have",
+          citation: { kind: "file" },
+        });
+      }
+      expect(classOf(raw, repository).class).toBe("checkable");
+    },
+  );
+
+  test("a file of another repository, named by the call, is checkable wherever it is cited from", () => {
+    const other = { kind: "file", repo: "github.com/acme/web", path: "src/a.ts" };
+    expect(classOf(other, named).class).toBe("checkable");
+  });
+
   test("what cannot be opened by the audience is testimony, with the reason", () => {
     expect(classOf("ran the test suite twice")).toMatchObject({
       class: "testimony",
@@ -250,10 +273,18 @@ describe("citations", () => {
     });
   });
 
-  test("a person's words are scanned like every other text, and the replacement is reported", () => {
-    const sent = { kind: "person", who: "Priya", quote: "Mail ask.me@corp.io about it" };
+  test("a person's words are scanned like every other text but for their contacts, which are kept", () => {
+    const key = `ghp_${"a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8"}`;
+    const sent = { kind: "person", who: "Priya", quote: `Mail ask.me@corp.io, key ${key}` };
     const { citations, replaced } = scanCitations([parseCitation(sent, repository, 0)]);
-    expect(citations[0]).toMatchObject({ quote: "Mail [redacted:email] about it" });
-    expect(replaced).toEqual([{ field: "citations[0].quote", rule: "email" }]);
+    expect(citations[0]).toMatchObject({
+      quote: "Mail ask.me@corp.io, key [redacted:github-token]",
+    });
+    expect(replaced).toEqual([{ field: "citations[0].quote", rule: "github-token" }]);
+    // Any other text of a citation is scanned in full.
+    const who = { kind: "person", who: "Priya ask.me@corp.io" };
+    expect(scanCitations([parseCitation(who, repository, 0)]).replaced).toEqual([
+      { field: "citations[0].who", rule: "email" },
+    ]);
   });
 });

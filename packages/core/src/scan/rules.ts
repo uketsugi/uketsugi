@@ -6,7 +6,7 @@
  * is RE2 syntax run by re2js, so no text, however long, makes a rule slow.
  */
 import { findPhoneNumbersInText } from "libphonenumber-js/min";
-import { UUID_SHAPE } from "../facts/citations.ts";
+import { UUID_SHAPE } from "../text/uuid-shape.ts";
 import type { Span } from "./hidden.ts";
 import { type Leading, LEADING_DIGITS, judge, leadingOf } from "./card-networks.ts";
 import { re2, shannonEntropy } from "./token-rules.ts";
@@ -138,6 +138,21 @@ function isIssuableSsn(ssn: string): boolean {
   return group !== "00" && serial !== "0000" && !INVALID_SSNS.has(ssn);
 }
 
+/**
+ * What a file or a package ends in and no domain does: `logo@2x.png` and `pkg@next.js` name an
+ * image and a package version, and `png` and `js` are no top-level domain, so nothing before them
+ * is an address. Each entry was checked against IANA's root zone list of top-level domains
+ * (data.iana.org/TLD/tlds-alpha-by-domain.txt, version 2026123000) and is not in it. An ending that
+ * is both a file's and a domain's (`sh`, `md`, `py`, `rs`, `cc`, `zip`, `java`, `map`) is
+ * deliberately left out: `ana@firma.md` is an address, here and wherever a text is redacted or sent
+ * to a model. Only a citation's path, repository or package is read more loosely, by its own rule.
+ */
+const NOT_A_DOMAIN = new Set(
+  `png jpg jpeg gif svg webp avif ico bmp tiff css scss sass less js mjs cjs jsx ts tsx mts cts json
+   mdx txt yml yaml toml xml html htm bash c h cpp hpp cs go rb kt swift php lock log csv pdf tar tgz
+   gz wasm vue svelte sql env ini cfg conf`.split(/\s+/),
+);
+
 const EXAMPLE_DOMAINS = new Set(["example.com", "example.org", "example.net"]);
 
 /** `git@github.com:acme/api.git` is a remote, not an address; `user@host:22` is an address and a port. */
@@ -159,7 +174,15 @@ function isUrlLogin(match: Match, text: string): boolean {
 
 function isPersonalAddress(match: Match, text: string): boolean {
   const domain = match.matched.slice(match.matched.lastIndexOf("@") + 1).toLowerCase();
-  return !EXAMPLE_DOMAINS.has(domain) && !isRemote(match, text) && !isUrlLogin(match, text);
+  const ending = domain.slice(domain.lastIndexOf(".") + 1);
+  // `app@1.2.3.js.map`: a version after the `@`, whatever follows it. No domain opens with a dotted number.
+  if (/^\d+\.\d+(?:\.|$)/.test(domain)) return false;
+  return (
+    !EXAMPLE_DOMAINS.has(domain) &&
+    !NOT_A_DOMAIN.has(ending) &&
+    !isRemote(match, text) &&
+    !isUrlLogin(match, text)
+  );
 }
 
 /** A bare run of digits is an order id as often as a phone number, so a match needs a separator, a bracket or a leading plus. */

@@ -15,7 +15,7 @@ import type { ProjectJoin, ProjectJoined } from "@uketsugi/contracts";
 import type { Caller } from "../domain.ts";
 import { invalidInput, ToolFailure } from "../failure.ts";
 import type { CorePorts } from "../ports.ts";
-import { moveInto, ownProject, parseProject, resolveProject } from "../project.ts";
+import { moveInto, OWN, ownProject, parseProject, resolveProject } from "../project.ts";
 
 type Ports = Pick<CorePorts, "store" | "clock" | "ids" | "embedder">;
 
@@ -43,6 +43,18 @@ export async function joinProjects(
     throw invalidInput(
       `${from} cannot be joined into itself.`,
       "Choose a different project to join it into.",
+    );
+  }
+  if ((await ports.store.projects.find(caller.orgId, from))?.groupId != null) {
+    throw invalidInput(
+      `${from} belongs to a group, and cannot be joined into another project.`,
+      "Join a folder, or a project of your own, into it instead.",
+    );
+  }
+  if (into.groupId !== null && from === OWN) {
+    throw invalidInput(
+      "`me` is your own memory and cannot be joined into a group's project.",
+      "Join a folder, or one of your own named projects (`me/<name>`), into it.",
     );
   }
   const joined = await moveInto(ports, caller, from, into.key, true);

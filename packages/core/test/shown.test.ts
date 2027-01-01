@@ -8,6 +8,7 @@ import { mayHearQuote } from "../src/facts/citations.ts";
 import { sentenceOf } from "../src/facts/seen.ts";
 import { renderSearch } from "../src/facts/views.ts";
 import { heldBack } from "../src/sharing.ts";
+import { mergedWords, offerOf, toShow } from "../src/facts/showing.ts";
 
 const word = (quote?: string): ClassedCitation => ({
   citation: { kind: "person", who: "Ann", ...(quote === undefined ? {} : { quote }) },
@@ -22,6 +23,12 @@ const document: ClassedCitation = {
   citation: { kind: "document", title: "the portal" },
   class: "testimony",
   reason: "needs sign-in",
+};
+
+const onlyMine: ClassedCitation = {
+  citation: { kind: "file", repo: "me", path: "lease.pdf", lines: "3" },
+  class: "testimony",
+  reason: "a file only you have",
 };
 
 function fact(id: string, changes: Partial<Fact> = {}): Fact {
@@ -72,9 +79,20 @@ describe("what holds a fact back once its person agreed to show it", () => {
     expect(await heldBack(agreed("f"), [], none, "another-group")).toBe("no_source");
   });
 
-  test("an agreement shows only what a person said: a fact whose other citation is no one's word stays held", async () => {
-    const elsewhere = agreed("f", { citations: [document] });
-    expect(await heldBack(elsewhere, [], none, G)).toBe("no_source");
+  test("a fact on a file only its person has, or a document that needs sign-in, is shown as their word is", async () => {
+    for (const citations of [[document], [onlyMine]]) {
+      expect(await heldBack(fact("f", { citations }), [], none, G)).toBe("no_source");
+      expect(await heldBack(agreed("f", { citations }), [], none, G)).toBeNull();
+    }
+  });
+
+  test("an agreement shows only what a person has: a fact whose only citation is a hunch stays held", async () => {
+    const hunch: ClassedCitation = {
+      citation: { kind: "observation", text: "looked right" },
+      class: "testimony",
+      reason: "a local observation",
+    };
+    expect(await heldBack(agreed("f", { citations: [hunch] }), [], none, G)).toBe("no_source");
   });
 
   test("a model's fact stays held until it is checked, whatever its person agreed to, and then waits to be shown", async () => {
@@ -110,6 +128,95 @@ describe("what holds a fact back once its person agreed to show it", () => {
     expect(
       await heldBack(fact("f", { citations: [file, word("quoted")] }), [], none, G),
     ).toBeNull();
+  });
+});
+
+describe("what holds a fact back for the contact it holds", () => {
+  const phoned = (id: string, changes: Partial<Fact> = {}) =>
+    fact(id, { claim: "Call the plumber on +1 415 555 2671", citations: [file], ...changes });
+
+  const agreedPhone = (id: string) => phoned(id, { shownHash: `hash-${id}`, shownTo: G });
+
+  test("a fact another source backs is held while it holds a phone number or an e-mail address, and released once its person agreed", async () => {
+    expect(await heldBack(phoned("f"), [], none, G)).toBe("has_contact");
+    expect(await heldBack(phoned("f", { claim: "Mail joe@corp.io" }), [], none, G)).toBe(
+      "has_contact",
+    );
+    expect(await heldBack(agreedPhone("f"), [], none, G)).toBeNull();
+  });
+
+  test("a contact in the detail or in a quote holds a fact as one in the claim does", async () => {
+    expect(
+      await heldBack(fact("f", { citations: [file], detail: "at 415-555-2671" }), [], none, G),
+    ).toBe("has_contact");
+    const quoted = fact("f", { citations: [file, word("ask joe@corp.io")] });
+    expect(await heldBack(quoted, [], none, G)).toBe("has_contact");
+  });
+
+  test("an address on a documentation domain, and a fact with no contact, are not held", async () => {
+    expect(
+      await heldBack(fact("f", { claim: "Mail joe@example.com", citations: [file] }), [], none, G),
+    ).toBeNull();
+    expect(await heldBack(fact("f", { citations: [file] }), [], none, G)).toBeNull();
+  });
+
+  test("an agreement to other words, or to another group, counts for nothing", async () => {
+    expect(
+      await heldBack(phoned("f", { shownHash: "hash-of-old-words", shownTo: G }), [], none, G),
+    ).toBe("has_contact");
+    expect(
+      await heldBack(phoned("f", { shownHash: "hash-f", shownTo: "other" }), [], none, G),
+    ).toBe("has_contact");
+  });
+
+  test("a duplicate with a contact that is merged into a fact is held with it until it is agreed to as well", async () => {
+    const head = fact("h", { citations: [file] });
+    const duplicate = phoned("d");
+    expect(await heldBack(head, [duplicate], none, G)).toBe("has_contact");
+    expect(await heldBack(head, [agreedPhone("d")], none, G)).toBeNull();
+  });
+
+  test.each([
+    ["an address in a URL", { kind: "web", url: "https://crm.corp.io/find?email=joe@corp.io" }],
+    [
+      "an encoded address in a URL",
+      { kind: "web", url: "https://crm.corp.io/find?email=joe%40corp.io" },
+    ],
+    [
+      "an encoded number in a URL",
+      { kind: "web", url: "https://crm.corp.io/find?tel=%2B14155552671" },
+    ],
+    [
+      "a mailto link in a path",
+      { kind: "file", repo: "github.com/acme/api", path: "mailto:joe@corp.io" },
+    ],
+  ] as const)(
+    "a contact in a citation's reference holds the fact back too: %s",
+    async (_, citation) => {
+      const cited = fact("f", { citations: [{ citation, class: "checkable" }] });
+      expect(await heldBack(cited, [], none, G)).toBe("has_contact");
+      expect(await heldBack({ ...cited, shownHash: "hash-f", shownTo: G }, [], none, G)).toBeNull();
+    },
+  );
+
+  test("the duplicates shown with a fact are those that rest on a word alone or hold a contact, and showing the fact records them all", async () => {
+    const head = fact("h", { citations: [file] });
+    const phone = fact("d", { claim: "Call 415-555-2671", citations: [file] });
+    const clean = fact("c", { citations: [file] });
+    expect(mergedWords([phone, clean]).map((one) => one.id)).toEqual(["d"]);
+    expect(toShow(head, [phone, clean])).toEqual(["h", "d"]);
+    const offer = await offerOf(head, [phone], none, false, G);
+    expect(offer).toMatchObject({ state: "offer", kind: "fact" });
+    expect(offer?.merged.map((words) => words.claim)).toEqual(["Call 415-555-2671"]);
+  });
+
+  test("a model's fact waits for its check before anything else, and a fact on a person's word that holds a contact needs the one agreement", async () => {
+    expect(await heldBack(phoned("f", { digestSession: "s1" }), [], none, G)).toBe(
+      "model_unchecked",
+    );
+    const told = fact("f", { claim: "Call 415-555-2671" });
+    expect(await heldBack(told, [], none, G)).toBe("no_source");
+    expect(await heldBack({ ...told, shownHash: "hash-f", shownTo: G }, [], none, G)).toBeNull();
   });
 });
 

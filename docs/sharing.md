@@ -32,6 +32,11 @@ Nothing, until a person shares a project on the dashboard's Projects page. Other
 person's facts there that have a source they can look up, and their tasks that are not steps of a plan.
 The page says exactly what before anything is shared.
 
+A fact that rests on what the person told their agent, on a file only they have or on a document that
+needs sign-in is theirs alone until they show it. So is a fact that holds a phone number or an e-mail
+address, whatever it cites. The person shows such a fact from its page on the dashboard, which says
+exactly what the group would then read, and can take it back.
+
 Everyone is in the group `everyone`. To let a project be shared with fewer people, the person who runs
 the server makes a smaller group on the Groups page.
 
@@ -39,6 +44,13 @@ Whoever runs the server can read all of it, shared or not. Tell the people you i
 that with [the Claude Code plugin](agents.md#the-claude-code-plugin) the last message of each turn is
 sent to your server, from every folder they work in. One who does not want that adds the server
 with `claude mcp add` instead.
+
+## A project for a group
+
+A group's people can make a project of their own on the Projects page, for work no repository names
+(see [projects](projects.md)). Nobody outside the group can name it or tell that it exists. Each
+person chooses whether what they write there is shown to the group, and what is held back in a
+repository's project is held back there too. It can be shared with its group alone.
 
 ## Reaching it from other machines
 

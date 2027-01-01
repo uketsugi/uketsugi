@@ -27,7 +27,7 @@ import {
   type Task,
   type Treatment,
 } from "./domain.ts";
-import { citedBy, hasSource, isShown, restsOnWord } from "./facts/citations.ts";
+import { citedBy, hasSource, holdsContact, isShown, restsOnWord } from "./facts/citations.ts";
 import { forbidden, notFound, unsupported } from "./failure.ts";
 import type { CorePorts } from "./ports.ts";
 import type { Unit, UnitWrites } from "./store-port.ts";
@@ -308,6 +308,8 @@ export async function ownFacts(
  * nobody has checked it. A stored fact is one, and so is the content of a fact about to be stored.
  */
 export type Cited = {
+  readonly claim?: string | null;
+  readonly detail?: string | null;
   readonly citations: readonly ClassedCitation[];
   /** The hashes a stored fact has: what its author agreed to show is counted only while they are one. */
   readonly contentHash?: string;
@@ -326,7 +328,9 @@ export type Cited = {
  * - `cites_private`: it cites a fact of its author's that others cannot see, so they could not
  *   follow it;
  * - `merged_word`: a duplicate merged into it rests on somebody's word alone, and a chain moves
- *   whole, so sharing the fact would show that duplicate too.
+ *   whole, so sharing the fact would show that duplicate too;
+ * - `has_contact`: it, or a duplicate merged into it, holds a phone number or an e-mail address,
+ *   which is kept for its person and goes no further until they show it.
  */
 export type HeldBack = Exclude<PrivateBecause, "project">;
 
@@ -374,6 +378,9 @@ export async function heldBack(
   const within = new Set(behind.map((member) => member.id));
   const cited = citedBy(fact.citations).filter((id) => !within.has(id));
   if (cited.length > 0 && (await ownAlone(cited)).length > 0) return "cites_private";
+  // A contact is shown by its person, to this group, in the words it has now; a duplicate's too.
+  const contacts = [fact, ...behind].filter(holdsContact);
+  if (!contacts.every((one) => agreedTo(one, to))) return "has_contact";
   // What a duplicate merged into it rests on is shown with it, so it needs the same agreement.
   const words = behind.filter((member) => member.claim !== null && !hasSource(member));
   return words.every(told) && (words.length === 0 || agreedTo(fact, to)) ? null : "merged_word";

@@ -138,7 +138,7 @@ describe("the scanner", () => {
 
   test("a reference keeps an address that prose would lose, and never a secret", () => {
     const url = `https://wiki.corp.io/~alice.smith@corp.io/retries?token=${GITHUB}`;
-    const scanned = scanText(url, { secretsOnly: true });
+    const scanned = scanText(url, { keepContacts: true });
     expect(scanned.text).toBe(
       "https://wiki.corp.io/~alice.smith@corp.io/retries?token=[redacted:github-token]",
     );

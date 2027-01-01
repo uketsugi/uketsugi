@@ -13,6 +13,7 @@ import {
 } from "@uketsugi/contracts";
 import { Ajv, type ErrorObject, type ValidateFunction } from "ajv";
 import { invalidInput, overLong, type ToolFailure } from "./failure.ts";
+import { mapStrings } from "./text/map-strings.ts";
 
 type Checks<Shapes> = { [N in keyof Shapes]: ValidateFunction<Shapes[N]> };
 
@@ -45,12 +46,7 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
  * is not valid text, the databases refuse it, and a call is not worth losing to it.
  */
 function wellFormed(value: unknown): unknown {
-  if (typeof value === "string") return value.toWellFormed();
-  if (Array.isArray(value)) return value.map(wellFormed);
-  if (isRecord(value)) {
-    return Object.fromEntries(Object.entries(value).map(([key, one]) => [key, wellFormed(one)]));
-  }
-  return value;
+  return mapStrings(value, (text) => text.toWellFormed());
 }
 
 /**

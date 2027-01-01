@@ -708,7 +708,7 @@
       },
       "NewProjectRequest": {
         "type": "object",
-        "description": "`POST /api/projects`: a named project of the person's own, `me/<slug>`.",
+        "description": "`POST /api/projects`: a named project of the person's own, `me/<slug>`; or, with `group`, a project of a group they are in, `<owner>/<slug>`, whose owner part the server makes from the group's name the first time and keeps.",
         "properties": {
           "slug": {
             "type": "string",
@@ -720,6 +720,25 @@
             "type": "string",
             "maxLength": 120,
             "description": "The display name."
+          },
+          "group": {
+            "type": "string",
+            "maxLength": 120,
+            "description": "The name of a group the person is in, which then owns the project: its people name it and see that it exists, and nobody else does."
+          },
+          "about": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "One line on the work, for a group's project: what the people who see it are told it is for. A single line, with no secret in it."
+          },
+          "shown_to_group": {
+            "type": "boolean",
+            "description": "Said by the form for a group's project: everybody in the group sees the name and the line, so a phone number or an e-mail address typed there is meant. Without it a contact in either is refused."
+          },
+          "owner": {
+            "type": "string",
+            "maxLength": 40,
+            "description": "The short name of the group in its projects' keys, for the group's first project, when its name has no letters or digits of the Latin alphabet to make one from. Ignored once the group has a project."
           }
         },
         "required": ["slug"],
@@ -1528,6 +1547,19 @@
           "sharing": {
             "type": "boolean",
             "description": "Whether this server has other people, so that a project can be shared with them."
+          },
+          "owners": {
+            "type": "array",
+            "description": "For each group of the person's but `everyone`: the first part of the key its next project will have (the one its projects already have, or the one the first will be given), null where its name has nothing to make one from and the person gives it.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "group": { "type": "string" },
+                "owner": { "type": ["string", "null"] }
+              },
+              "required": ["group", "owner"],
+              "additionalProperties": false
+            }
           }
         },
         "required": ["projects", "sharing"]
@@ -2907,8 +2939,15 @@
     },
     "privateBecause": {
       "type": "string",
-      "enum": ["project", "model_unchecked", "no_source", "cites_private", "merged_word"],
-      "description": "Why a fact is its author's alone on a server with several people. `project`: its project is private. In a project its person shares: `model_unchecked`, a model wrote it and nobody has checked it; `no_source`, none of its citations is checkable; `cites_private`, it cites a fact of its author's that others cannot see; `merged_word`, a duplicate merged into it has no checkable citation and would be shown with it."
+      "enum": [
+        "project",
+        "model_unchecked",
+        "no_source",
+        "cites_private",
+        "merged_word",
+        "has_contact"
+      ],
+      "description": "Why a fact is its author's alone on a server with several people. `project`: its project is private. In a project its person shares: `model_unchecked`, a model wrote it and nobody has checked it; `no_source`, none of its citations is checkable; `cites_private`, it cites a fact of its author's that others cannot see; `merged_word`, a duplicate merged into it has no checkable citation and would be shown with it; `has_contact`, it holds a phone number or an e-mail address, which its person shows or does not."
     },
     "showing": {
       "type": "object",
@@ -3600,7 +3639,7 @@
         },
         "name": {
           "type": ["string", "null"],
-          "description": "A named project's display name."
+          "description": "A named project's display name; for a group's project, the group's name for it."
         },
         "names": {
           "type": "array",
@@ -3625,6 +3664,14 @@
         "group": {
           "type": "string",
           "description": "The group it is shared with, when one other than `everyone`."
+        },
+        "owned_by": {
+          "type": "string",
+          "description": "The group that owns the project, for one made for a group: only its people see that it exists, and it can be shared with that group alone."
+        },
+        "about": {
+          "type": "string",
+          "description": "One line on the work, for a group's project."
         }
       },
       "required": ["key", "kind", "name", "names", "facts", "treatment", "chosen"]

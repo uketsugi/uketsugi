@@ -17,7 +17,7 @@ function chosen(treatment: "private" | "shared"): ProjectList {
   const [repository, named] = projects.projects;
   if (repository === undefined || named === undefined)
     throw new Error("the fixture has two projects");
-  return { projects: [{ ...repository, treatment, chosen: true }, named], sharing: true };
+  return { ...projects, projects: [{ ...repository, treatment, chosen: true }, named] };
 }
 
 const FERRY: ApiProject = {
@@ -31,7 +31,7 @@ const FERRY: ApiProject = {
 };
 
 /** What is said after a share of the facts that stay private. */
-const SUFFIX = " A fact of yours that others cannot check stays yours alone; open it to see why.";
+const SUFFIX = " A fact of yours that something holds back stays yours alone; open it to see why.";
 
 /** The line a person puts in a directory's instruction file, for a project. */
 function lineFor(key: string): string {
@@ -52,7 +52,7 @@ const refusedSlug: ApiError = {
 /** The section a person makes a named project in. */
 async function naming() {
   return within(
-    await screen.findByRole("region", { name: "A project for a directory with no origin remote" }),
+    await screen.findByRole("region", { name: "A project for work that no repository names" }),
   );
 }
 
@@ -67,7 +67,7 @@ describe("Projects", () => {
     expect(
       within(repository as HTMLElement).getByRole("button", { name: `Share ${PROJECT}…` }),
     ).toBeTruthy();
-    expect(within(named as HTMLElement).getByText("Q4 expenses (me/q4-expenses)")).toBeTruthy();
+    expect((named as HTMLElement).textContent).toContain("Q4 expenses (me/q4-expenses)");
     expect(within(named as HTMLElement).getByText("yours alone")).toBeTruthy();
     expect(
       within(named as HTMLElement)
@@ -93,10 +93,10 @@ describe("Projects", () => {
     const row = within(table.getAllByRole("row")[1] as HTMLElement);
     expect(row.getByText("box")).toBeTruthy();
     expect(row.getByText("/home/ann/Work Dir")).toBeTruthy();
-    expect(row.getByText("git remote add origin").tagName).toBe("CODE");
-    expect(row.getByText(/Cannot be shared: this folder has no origin\./).textContent).toBe(
-      "Cannot be shared: this folder has no origin. Run git remote add origin in it, then join this project into the repository’s.",
+    expect(row.getByText(/Cannot be shared: a folder is yours alone\./).textContent).toBe(
+      "Cannot be shared: a folder is yours alone. To share its work, join it into a repository’s project or into a project of a group you are in.",
     );
+    expect(document.body.textContent).not.toContain("git remote add origin");
     expect(row.queryByText(/file:\/\//)).toBeNull();
     expect(row.getByRole("button", { name: `Delete ${folder.key}…` })).toBeTruthy();
     expect(await violations()).toEqual([]);
@@ -125,7 +125,7 @@ describe("Projects", () => {
     // It says what the rule does, in the words the fact page uses, and where to read which case holds.
     expect(said.textContent).toContain("Your facts here with a citation that can be looked up");
     expect(said.textContent).toContain(
-      "A fact stays yours alone while it has no such citation, while a duplicate merged into it has none, or while it cites a fact of yours that others cannot see; open the fact and it says which.",
+      "A fact stays yours alone while a model wrote it and nobody has checked it, while it has no citation that can be looked up, while a duplicate merged into it has none, while it cites a fact of yours that others cannot see, or while it holds a phone number or an e-mail address; open the fact and it says which. What you told your agents, a file or a document only you can open, and a fact with a phone number or an e-mail address are shown to the group only when you choose to: open the fact and show it.",
     );
     expect(document.body.textContent).not.toMatch(/checkable/);
     expect(screen.getByText(/a fact that stays private says why when you open it/)).toBeTruthy();
@@ -226,12 +226,12 @@ describe("Projects", () => {
     await screen.findByRole("table", { name: /Your projects/ });
     expect(
       section.getByText(
-        /Most people never need this\. .* or, where there is none, by this machine’s name and the directory it started in, and it uses memory there with nothing typed\. A name of your own is for work you want kept under a name and not a path\./,
+        /Most people never need this\. .* or, where there is none, by this machine’s name and the directory it started in, and it uses memory there with nothing typed\. A name of your own is for work you want kept under a name and not a path: a household, a trip, a client, a research group’s reading\./,
       ),
     ).toBeTruthy();
     expect(
       section.getByText(/once the project is made, this page shows the line/).textContent,
-    ).toContain("A named project is yours alone and stays private.");
+    ).toContain("A project of your own is yours alone and stays private.");
     expect(section.getByRole<HTMLInputElement>("textbox", { name: "Slug" }).maxLength).toBe(63);
     expect(section.queryByRole("heading", { name: "Tell your agent" })).toBeNull();
     expect(document.body.textContent).not.toContain("The uketsugi project for this directory");
@@ -299,7 +299,7 @@ describe("Projects", () => {
     expect(sent).toEqual([{ slug: "ferry-notes", name: "Ferry notes" }]);
     expect(name.value).toBe("");
     const table = within(screen.getByRole("table", { name: /Your projects/ }));
-    expect(table.getByText("Ferry notes (me/ferry-notes)")).toBeTruthy();
+    expect(table.getByRole("row", { name: /Ferry notes \(me\/ferry-notes\)/ })).toBeTruthy();
     expect(await violations()).toEqual([]);
   });
 
@@ -404,7 +404,9 @@ describe("Projects", () => {
       await screen.findByRole("alertdialog", { name: "Join this project into another?" }),
     );
     expect(
-      dialog.getByText(/Everything of yours here \(facts, tasks and sessions\) moves/),
+      dialog.getByText(
+        /Everything of yours here moves to the project you name: facts, tasks and sessions, and facts restated here from other folders\./,
+      ),
     ).toBeTruthy();
     expect(dialog.getByText(/does not merge them\. A join cannot be undone\./)).toBeTruthy();
     expect(await violations()).toEqual([]);
@@ -422,6 +424,8 @@ describe("Projects", () => {
     expect(
       await within(await screen.findByRole("table", { name: /Your projects/ })).findByText(renamed),
     ).toBeTruthy();
-    expect(screen.getByText(`${PROJECT}, github.com/acme/older`)).toBeTruthy();
+    expect(screen.getByText(/^Also called/).textContent).toBe(
+      `Also called ${PROJECT}, github.com/acme/older`,
+    );
   });
 });
