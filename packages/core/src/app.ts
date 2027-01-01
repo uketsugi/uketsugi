@@ -21,7 +21,7 @@ import { sessionBrief } from "./brief-sources.ts";
 import type { ComposedBrief } from "./brief.ts";
 import { servedByModel, type CallContext } from "./context.ts";
 import type { Caller, Session } from "./domain.ts";
-import { OrganizationChanged, ToolFailure, internal } from "./failure.ts";
+import { OrganizationChanged, ServerStopping, ToolFailure, internal } from "./failure.ts";
 import type { CorePorts, Identity } from "./ports.ts";
 import { isPersonal, parseProject, keepFolder, projectNamed, resolveProject } from "./project.ts";
 import { projectRefusal } from "./project-refusal.ts";
@@ -163,7 +163,7 @@ async function briefOf(ports: CorePorts, ctx: CallContext): Promise<ComposedBrie
 /**
  * Runs the call that owes its session's brief and attaches the brief to its result. A call that
  * fails gives the brief back, so the session's next result carries it. A brief that cannot be
- * composed never fails the call it would have ridden on.
+ * composed never fails the call it would have ridden on, nor does giving it back.
  */
 async function withBrief(
   ports: CorePorts,
@@ -182,8 +182,12 @@ async function withBrief(
     const { brief, text } = await briefOf(ports, ctx);
     return { result: { ...rendered.result, brief }, text: `${rendered.text}\n\n${text}` };
   } catch (error) {
-    pipeline.onError(error);
-    await pipeline.sessions.releaseBrief(ctx.session);
+    // A brief the stop kept from being read is no fault, and neither is the stop's refusal to give it back.
+    const tell = (fault: unknown): void => {
+      if (!(fault instanceof ServerStopping)) pipeline.onError(fault);
+    };
+    tell(error);
+    await pipeline.sessions.releaseBrief(ctx.session).catch(tell);
     return rendered;
   }
 }

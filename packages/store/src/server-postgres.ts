@@ -15,7 +15,7 @@ import { setTimeout as wait } from "node:timers/promises";
 import type { Store } from "@uketsugi/core";
 import { PostgresDialect, sql, type Kysely } from "kysely";
 import pg from "pg";
-import { connect, type Db } from "./codec.ts";
+import { closeDb, connect, type Db } from "./codec.ts";
 import { StoreInUseError } from "./data-dir.ts";
 import { migrateExtension, type StoreExtension } from "./extension.ts";
 import { migrate } from "./migrations.ts";
@@ -311,7 +311,7 @@ async function openHeld(
   const { release, holds } = await holdDatabase(connectionString);
   const db = connectPool(connectionString);
   const close = async (): Promise<void> => {
-    await db.destroy();
+    await closeDb(db);
     await release();
   };
   extension?.held?.(holds);
@@ -363,7 +363,7 @@ async function openAlongside(
   const db = connectPool(connectionString);
   return readied(
     db,
-    () => db.destroy(),
+    () => closeDb(db),
     async () => {
       await checkRelease(db as Kysely<unknown>, extension);
       extension?.opened(db as Kysely<unknown>);

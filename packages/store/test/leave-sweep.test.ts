@@ -218,6 +218,7 @@ const SWEEP: Record<string, { outcome: Outcome; call?: (c: Ctx) => Promise<unkno
       "servedByModel",
       "MemoryMoved",
       "OrganizationChanged",
+      "ServerStopping",
       "ToolFailure",
       "validateRequest",
       "createWorker",

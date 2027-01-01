@@ -23,7 +23,7 @@ export { createApp, failedResult, UnknownToolError } from "./app.ts";
 export type { App, AppPorts, ToolCallResult } from "./app.ts";
 export { eventBy, scopeOf, servedByModel } from "./context.ts";
 export { SOURCE_CHECK } from "./usecases/facts/write.ts";
-export { MemoryMoved, OrganizationChanged, ToolFailure } from "./failure.ts";
+export { MemoryMoved, OrganizationChanged, ServerStopping, ToolFailure } from "./failure.ts";
 export { validateRequest } from "./validate.ts";
 export { createWorker } from "./jobs/worker.ts";
 export { armDigest } from "./digest/arm.ts";

@@ -428,18 +428,35 @@ export interface Stopping {
 }
 
 /**
- * Ends the process on Ctrl-C or a termination signal, whenever it comes. What is open is closed
- * first: the server once it has started, the store once it is open, so that the store is left
- * clean. A stop while a recovery is still going on, before the store is open, ends the process at
- * once: the recovery is redone at the next start. The data directory's lock library has a
- * listener of its own on these signals and re-raises one only when it is the only listener, so
- * this one ends the process itself.
+ * How long a stop may take before the process ends whatever is left, in ms: what the hosted machine
+ * gives a container to stop. The connections are cut at half of it and the store's uses at 5 s
+ * more, so this is reached only by a stop that something else holds, a pass of the worker on a
+ * database that does not answer, say.
  */
-export function endOnSignal(): Stopping {
+const STOP_BOUND_MS = 20_000;
+
+/**
+ * Ends the process on Ctrl-C or a termination signal, whenever it comes, with exit code 0. What is
+ * open is closed first: the server once it has started, the store once it is open, so that the
+ * store is left clean. A close that fails or does not end within `bound` is said in the log, and
+ * the process ends all the same. A stop while a recovery is still going on, before the store is
+ * open, ends the process at once: the recovery is redone at the next start. The data directory's
+ * lock library has a listener of its own on these signals and re-raises one only when it is the
+ * only listener, so this one ends the process itself.
+ */
+export function endOnSignal(bound = STOP_BOUND_MS): Stopping {
   let closer: (() => Promise<void>) | undefined;
   const stop = (): void => {
     if (closer === undefined) process.exit(0);
-    void closer().finally(() => process.exit(0));
+    setTimeout(() => {
+      console.error(
+        `uketsugi was stopped and did not finish closing within ${bound / 1000} s: it ended with what it was doing cut off.`,
+      );
+      process.exit(0);
+    }, bound);
+    closer()
+      .catch((error: unknown) => console.error("uketsugi did not close cleanly:", error))
+      .finally(() => process.exit(0));
   };
   process.once("SIGINT", stop);
   process.once("SIGTERM", stop);

@@ -18,6 +18,7 @@ import {
   type RawBuilder,
 } from "kysely";
 import type { Database } from "./schema.ts";
+import { gated, type Gate } from "./stopping.ts";
 
 /** A database or an open transaction: every statement runs on one of these. */
 export type Db = Kysely<Database>;
@@ -28,7 +29,21 @@ export type Db = Kysely<Database>;
  * sent as written, in the database's names.
  */
 export function connect(dialect: Dialect, plugins: readonly KyselyPlugin[] = []): Db {
-  return new Kysely<Database>({ dialect, plugins: [storeNames(), ...plugins] });
+  const counted = gated(dialect);
+  const db = new Kysely<Database>({
+    dialect: counted.dialect,
+    plugins: [storeNames(), ...plugins],
+  });
+  gates.set(db, counted.gate);
+  return db;
+}
+
+/** What closes each connection's uses (`stopping.ts`), kept beside the connection it belongs to. */
+const gates = new WeakMap<Db, Gate>();
+
+/** Closes `db`: what would use it from now on is refused, what is using it is waited for, and then its driver is closed. */
+export async function closeDb(db: Db): Promise<void> {
+  await gates.get(db)?.close();
 }
 
 const storeNames = () => new CamelCasePlugin({ maintainNestedObjectKeys: true });

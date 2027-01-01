@@ -16,6 +16,14 @@ export interface DrainTimes {
  */
 export const DRAIN: DrainTimes = { quiet: 1000, bound: 10_000 };
 
+/** What the log says of calls a stop cut off after the bound. */
+const tellCut =
+  (bound: number) =>
+  (answering: number): void =>
+    console.error(
+      `uketsugi was stopped while ${answering} call${answering === 1 ? " was" : "s were"} still being answered after ${bound / 1000} s: ${answering === 1 ? "it was" : "they were"} cut off.`,
+    );
+
 interface Watch {
   /** The requests of the connection whose answer has not ended. */
   answering: Set<IncomingMessage>;
@@ -33,6 +41,7 @@ interface Watch {
 export function watchConnections(
   node: Server,
   times: DrainTimes = DRAIN,
+  onCut: (answering: number) => void = tellCut(times.bound),
 ): { close(): Promise<void> } {
   const watches = new Map<Socket, Watch>();
   node.on("connection", (socket) => {
@@ -56,7 +65,12 @@ export function watchConnections(
           watch.since = now;
           watch.read = socket.bytesRead;
         }
-        const cut = setTimeout(() => node.closeAllConnections(), times.bound);
+        const cut = setTimeout(() => {
+          let answering = 0;
+          for (const watch of watches.values()) answering += watch.answering.size;
+          if (answering > 0) onCut(answering);
+          node.closeAllConnections();
+        }, times.bound);
         const sweep = setInterval(
           () => {
             const at = Date.now();

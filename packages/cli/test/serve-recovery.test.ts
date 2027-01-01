@@ -301,4 +301,17 @@ describe("ukt serve on a killed store", () => {
     expect(code).toBe(0);
     expect(control.readUInt32LE(16)).toBe(1);
   });
+
+  test("a stop whose close never ends is cut at the bound: said on the error output, and the exit code is 0", async () => {
+    const driver = join(import.meta.dirname, "stop-hung.ts");
+    const child = spawn(process.execPath, ["--conditions=@uketsugi/source", driver], {
+      stdio: ["ignore", "ignore", "pipe"],
+    });
+    let said = "";
+    child.stderr.on("data", (chunk) => (said += String(chunk)));
+    const [code] = (await once(child, "exit")) as [number | null];
+
+    expect(code).toBe(0);
+    expect(said).toContain("did not finish closing within 0.3 s");
+  });
 });

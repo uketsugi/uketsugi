@@ -22,7 +22,7 @@ import { vector } from "@electric-sql/pglite-pgvector";
 import type { Store } from "@uketsugi/core";
 import { PGliteDialect, PGliteDriver, type Dialect, type Kysely, type KyselyPlugin } from "kysely";
 import type { Migration } from "kysely/migration";
-import { connect, type Db } from "./codec.ts";
+import { closeDb, connect, type Db } from "./codec.ts";
 import {
   ENGINE_DIR,
   keepUpgradeSnapshot,
@@ -201,7 +201,7 @@ export async function startEngine(
     db,
     snapshot: () => pglite.dumpDataDir("gzip"),
     async close() {
-      await db.destroy();
+      await closeDb(db);
       if (!pglite.closed) await pglite.close();
     },
   };

@@ -1,7 +1,7 @@
 import http from "node:http";
 import net from "node:net";
 import { closedAfterEach } from "@uketsugi/testkit";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { watchConnections } from "../src/draining.ts";
 import { listenStarting } from "../src/index.ts";
 
@@ -193,4 +193,20 @@ test("the server keeps an idle connection longer than its clients and a proxy do
   const seconds = Number(/timeout=(\d+)/.exec(answer.headers.get("keep-alive") ?? "")?.[1]);
   expect(seconds).toBeGreaterThan(120);
   expect(seconds).toBeLessThanOrEqual(300);
+});
+
+test("what a stop cuts at the bound is told in the log, with how many", async () => {
+  const node = http.createServer(() => undefined);
+  await new Promise<void>((done) => node.listen(0, "127.0.0.1", done));
+  const cut = vi.fn();
+  const watching = watchConnections(node, { quiet: 100, bound: 300 }, cut);
+  const call = fetch(`http://127.0.0.1:${(node.address() as net.AddressInfo).port}/`).catch(
+    () => "cut",
+  );
+  await new Promise((done) => setTimeout(done, 50));
+
+  await watching.close();
+
+  expect(await call).toBe("cut");
+  expect(cut).toHaveBeenCalledExactlyOnceWith(1);
 });

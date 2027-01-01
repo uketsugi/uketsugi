@@ -167,6 +167,22 @@ export class MemoryMoved extends ToolFailure {
   }
 }
 
+/**
+ * The refusal of a call that reached a server which has been told to stop: it began no work, or
+ * ended the work it had begun at a unit that was whole, and is good as it was when sent again to
+ * the server that takes over.
+ */
+export class ServerStopping extends ToolFailure {
+  constructor() {
+    super("unavailable", {
+      what: "The server is stopping.",
+      meaning: "It was told to stop before it could finish this call.",
+      next: "Try the call again in a few seconds.",
+    });
+    this.name = "ServerStopping";
+  }
+}
+
 export function forbidden(what: string, next: string): ToolFailure {
   return new ToolFailure("forbidden", { what, meaning: "Nothing was changed.", next });
 }
