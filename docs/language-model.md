@@ -3,9 +3,14 @@
 The server needs no language model, and has none until you name one. With one, it reads each session
 once the session is over, and does three things:
 
-- It writes down what the agent established and did not record. Each such fact is marked as written by
-  a model, has to cite a source the session named, and is shown to nobody else until you or your agent
-  has confirmed it.
+- It writes down what the agent established and did not record and, with
+  [`capture`](#reading-whole-conversations) on, the rules you gave, what you said of yourself and what
+  the agent recommended or made for you. Each such fact is marked as written by a model, has to cite a
+  source the session named or the words of one of you, and is shown to nobody else until you or your
+  agent has confirmed it. What is about anybody's private life, yours or that of somebody you
+  tell of, is kept in your own memory, `me`, which no group reads; what is about the work stays with
+  the project. Words you pass on are cited by the name their line begins with; the second
+  line of somebody's message, and a talk in which no two names come twice, are taken for your own words.
 - It merges facts that say the same thing in other words, and flags two that cannot both be true.
 - It chooses what the next session is shown first, in a project with many facts.
 
@@ -35,7 +40,7 @@ it answers.
 
 - What the session's agent said: its last message, or, with `capture` on, what you asked and the final
   answer of every turn.
-- The claims of facts you recorded in that project, private ones included.
+- The claims of facts you recorded in that project and in your own memory, private ones included.
 
 Never your files, what your tools printed, or another person's facts and sessions. On a shared server
 only the sessions of the person who runs it are read.
@@ -49,7 +54,8 @@ last day cost, and the dashboard's Activity page what each session did.
 ## Reading whole conversations
 
 By default the plugin sends the agent's last message of each turn, and the model reads the last one of
-the session. This has it send what you ask and the final answer of every turn as well:
+the session and nothing else: what you said is not in it. That is so on every server, the hosted
+edition's included. This has it send what you ask and the final answer of every turn as well:
 
 ```sh
 printf '{"capture":"true"}' | claude plugin configure uketsugi@uketsugi --values-stdin
@@ -60,4 +66,4 @@ reached. A server with no model keeps none of it, but the plugin still sends it:
 another machine, what you type crosses the network.
 
 **A password you type into a prompt is sent too**, and goes on to the provider unless it has a shape the
-server knows. Leave `capture` off where that could happen.
+server knows. It can also stay in a fact: a fact quotes the whole sentence it rests on. Leave `capture` off where that could happen.

@@ -157,7 +157,7 @@ describeUseCases("what the model step may spend", (w) => {
     const { runner } = metered(scripted({}), dense);
     // Four pieces of three turns; the whole plan by the estimate, with the reserve, is the day.
     const used = await w.store.sessions.spentSince(new Date(clock.now().getTime() - day));
-    runner.dailyTokens = used + 4 * (estimate(47_700) + 2_000) + RESERVE_TOKENS + 6_000;
+    runner.dailyTokens = used + 4 * (estimate(47_700) + 2_000) + RESERVE_TOKENS + 9_000;
     const server = serverWith(w, runner);
     await server.call("search_facts", { query: "how are webhooks retried" });
     const { orgId, id } = await server.session();

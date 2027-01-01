@@ -8,7 +8,7 @@ import {
   judgeChore,
   verdictsIn,
 } from "../src/digest/chores.ts";
-import { bornOut, bornOutTold, piecesOf, saidIn, textOf, type Said } from "../src/digest/record.ts";
+import { bornOut, piecesOf, saidIn, textOf, type Said } from "../src/digest/record.ts";
 import type { Citation, Turn } from "../src/domain.ts";
 import { ModelError } from "../src/ports.ts";
 
@@ -19,21 +19,6 @@ const LONG = "The queue retries a failed delivery five times, see src/queue/retr
 function turn(n: number, answer: string | null, request: string | null = "What next?"): Turn {
   return { id: `turn-${n}`, request, answer, at: later(n) };
 }
-
-describe("the person's words a model cites", () => {
-  const requests = "Why is it slow?  Also,\nfrom now on always use UTC in job logs.";
-
-  test("are kept when a request holds them, whitespace aside, and not otherwise", () => {
-    expect(bornOutTold(requests, "from now on always use UTC in job logs.")).toBe(
-      "from now on always use UTC in job logs.",
-    );
-    expect(bornOutTold(requests, "Also, from now on always use UTC")).toBe(
-      "Also, from now on always use UTC",
-    );
-    expect(bornOutTold(requests, "always use local time in job logs")).toBeNull();
-    expect(bornOutTold(requests, "   ")).toBeNull();
-  });
-});
 
 describe("what a model reads of a session", () => {
   const note = { text: LONG, final: true, at: later(30) };
@@ -172,18 +157,51 @@ describe("what a session's record bears out of a citation", () => {
 });
 
 describe("how a model's answer is read", () => {
-  const fact = { claim: "c", question: "", citations: ["a.ts"], told: "", detail: "" };
+  const fact = {
+    claim: "c",
+    question: "",
+    about: "work",
+    citations: ["a.ts"],
+    told: "",
+    said_by: "",
+    answered: "",
+    detail: "",
+  };
 
   test("candidates that are not one are counted and left out, and the rest are kept", () => {
-    const answer = { facts: [fact, { claim: "no citations" }, "text", { ...fact, extra: 1 }] };
-    expect(candidatesIn(answer)).toEqual({ candidates: [fact], malformed: 3 });
+    const others = [{ question: "no claim" }, "text", null, [fact], { ...fact, detail: 1 }];
+    expect(candidatesIn({ facts: [fact, ...others] })).toEqual({
+      candidates: [fact],
+      malformed: 5,
+    });
+    expect(candidatesIn({ facts: [{ ...fact, about: "team" }] }).malformed).toBe(1);
     expect(candidatesIn({ facts: Array.from({ length: 50 }, () => fact) }).candidates).toHaveLength(
       20,
     );
   });
 
+  test("what a model adds to the shape is left out, and the fact is kept", () => {
+    expect(candidatesIn({ facts: [{ ...fact, "}": "", extra: 1 }] })).toEqual({
+      candidates: [fact],
+      malformed: 0,
+    });
+  });
+
+  test("a candidate that leaves out what is empty is read as saying so, and one that leaves out whose life it is about as private", () => {
+    const bare = { claim: "Images are pinned by digest", told: "pin every image by digest" };
+    expect(candidatesIn({ facts: [bare] })).toEqual({
+      candidates: [{ ...fact, ...bare, citations: [], about: "person" }],
+      malformed: 0,
+    });
+  });
+
+  test("an answer that is the list itself is read as that list", () => {
+    expect(candidatesIn([fact])).toEqual({ candidates: [fact], malformed: 0 });
+    expect([...verdictsIn([{ n: 1, verdict: "same" }])]).toEqual([[1, "same"]]);
+  });
+
   test("an answer without its list is a failure asking again would not mend", () => {
-    for (const answer of [null, "facts", [], { fact: [] }, { facts: "none" }]) {
+    for (const answer of [null, "facts", { fact: [] }, { facts: "none" }]) {
       expect(() => candidatesIn(answer)).toThrow(ModelError);
     }
     const failure = (() => {

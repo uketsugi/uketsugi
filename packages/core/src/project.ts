@@ -125,6 +125,12 @@ type ProjectPorts = Pick<CorePorts, "store" | "clock">;
 /** What a search needs to know of a project: its key and whether it is a repository, a folder or named. */
 type Placed = Pick<Project, "key" | "kind">;
 
+/** The caller's own memory, `me`, as a project: it exists once it is named. */
+export function ownMemory(ports: Pick<CorePorts, "store">, caller: Caller): Promise<Project> {
+  const ref = { kind: "named", key: OWN } as const;
+  return ports.store.projects.ensure(caller.orgId, caller.principalId, ref);
+}
+
 /**
  * The project's record, or null when a named project is unknown to the caller. A repository
  * exists once it is named, and so does a folder's, as a record; a folder's becomes its caller's
@@ -145,7 +151,7 @@ export async function resolveProject(
   if (joined !== null) return projects.find(caller.orgId, joined);
   if (ref.kind === "repository") return projects.ensure(caller.orgId, caller.principalId, ref);
   if (ref.kind === "path") return sameFolder(ports, caller, ref);
-  if (ref.key === OWN) return projects.ensure(caller.orgId, caller.principalId, ref);
+  if (ref.key === OWN) return ownMemory(ports, caller);
   const made = await projects.choice(caller.orgId, caller.principalId, ref.key);
   return made === null ? null : projects.find(caller.orgId, ref.key);
 }

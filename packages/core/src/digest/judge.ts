@@ -25,6 +25,8 @@ const MOST_PAIRS = 60;
 /** A statement to judge: a candidate's claim, or a stored fact's. */
 export interface Subject {
   readonly claim: string;
+  /** Where it is kept, or would be: the session's project, or its person's own memory. */
+  readonly place: Reading;
   /** The stored fact the statement is, when it is one: it is never compared with itself. */
   readonly fact: LiveFact | null;
 }
@@ -37,12 +39,13 @@ export interface Comparison extends Pair {
 }
 
 /**
- * The person's own live facts near a statement: those a search for it ranks first on the evidence
- * that makes a search result confident, the share of its words they hold or their closeness in
- * meaning. Facts that merely share an identifier are not near.
+ * The person's own live facts near a statement in one place: those a search for it ranks first on
+ * the evidence that makes a search result confident, the share of its words they hold or their
+ * closeness in meaning. Facts that merely share an identifier are not near.
  */
-async function nearOwn(ports: CorePorts, reading: Reading, subject: Subject): Promise<LiveFact[]> {
-  const ranking = await rankFacts(ports, reading, subject.claim, searchProfileOf(ports).passLimit);
+async function nearIn(ports: CorePorts, place: Reading, subject: Subject): Promise<LiveFact[]> {
+  const { claim } = subject;
+  const ranking = await rankFacts(ports, place, claim, searchProfileOf(ports).passLimit);
   const strong = new Set(
     ranking.ranked
       .filter((candidate) => strongMatch(candidate, ranking.profile) !== "none")
@@ -52,10 +55,21 @@ async function nearOwn(ports: CorePorts, reading: Reading, subject: Subject): Pr
     (fact): fact is LiveFact =>
       isLive(fact) &&
       strong.has(fact.id) &&
-      fact.author === reading.caller.principalId &&
+      fact.author === place.caller.principalId &&
       fact.id !== subject.fact?.id,
   );
   return own.slice(0, NEAR);
+}
+
+/**
+ * The person's own facts near a statement, where it is kept and in the session's project: an agent
+ * may have recorded there what a reading would keep in the person's own memory.
+ */
+async function nearOwn(ports: CorePorts, reading: Reading, subject: Subject): Promise<LiveFact[]> {
+  const there = await nearIn(ports, subject.place, subject);
+  if (subject.place.project.key === reading.project.key) return there;
+  const here = await nearIn(ports, reading, subject);
+  return [...there, ...here.filter((fact) => !there.some((other) => other.id === fact.id))];
 }
 
 /**

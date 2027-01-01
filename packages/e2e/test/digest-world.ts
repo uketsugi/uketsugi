@@ -41,7 +41,7 @@ export function scripted(script: Script, serves?: FakeRunner["serves"]): FakeRun
   return new FakeRunner(answer, serves);
 }
 
-/** A candidate as a model proposes it. */
+/** A candidate about the work as a model proposes it. */
 export function candidate(
   claim: string,
   citations: string[],
@@ -49,7 +49,7 @@ export function candidate(
   detail = "",
   told = "",
 ) {
-  return { claim, question, citations, told, detail };
+  return { claim, question, about: "work", citations, told, said_by: "", answered: "", detail };
 }
 
 /** An agent's last message that names what it found and where. */

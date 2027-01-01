@@ -109,7 +109,7 @@ describeUseCases("what the model step writes", (w) => {
           candidate("The dashboard is at an internal address", ["http://10.0.0.7/queue"]),
           candidate("deliveries are deduplicated on the event id.", ["src/queue/dedupe.ts"]),
           candidate("x".repeat(2001), ["src/queue/retry.ts"]),
-          { claim: "No citations field at all" },
+          { claim: "No citations field at all" }, // read as one that cites nothing
           candidate("The retry cap was raised from 10 seconds in one commit", ["4f2a9c1d"]),
         ],
       }),
@@ -121,7 +121,7 @@ describeUseCases("what the model step writes", (w) => {
 
     expect(server.reports[0]).toMatchObject({
       written: 1,
-      refused: { uncited: 4, repeat: 1, invalid: 2 },
+      refused: { uncited: 5, repeat: 1, invalid: 1 },
     });
     const facts = await w.store.facts.list(w.scope, { project: server.project, limit: 50 });
     expect(facts.map((fact) => fact.claim).sort()).toEqual([

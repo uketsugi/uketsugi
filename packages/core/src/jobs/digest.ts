@@ -5,9 +5,10 @@
  *
  * One reading of a session does three things, each a question to the model (`digest/chores.ts`):
  * 1. It turns what the session's agent said into facts, where the agent published few or none.
- *    Every fact passes what a publish passes and must cite a source the session's own record
- *    names (`digest/candidates.ts`); it is written as its person's, by this job, and names the
- *    session it came from.
+ *    Every fact passes what a publish passes and must cite what the session's own record holds
+ *    (`digest/candidates.ts`); it is written as its person's, by this job, and names the session it
+ *    came from. What is about the person goes to their own memory, never to the project, which a
+ *    group may read.
  * 2. It judges what a rule cannot: whether one of those facts, or one the agent published in the
  *    session, says the same as a fact already held or contradicts it (`digest/judge.ts`).
  * 3. Where the project holds more facts than a brief shows, it chooses what the person's next
@@ -38,8 +39,8 @@ import {
   WAIT_MS,
   type DayLimit,
 } from "../digest/budget.ts";
-import type { Actor, ClaimedJob, FactContent, ModelTokens, Session, Turn } from "../domain.ts";
-import { draftOf, type Reading, type Refusal } from "../digest/candidates.ts";
+import type { Actor, ClaimedJob, ModelTokens, Session, Turn } from "../domain.ts";
+import { draftOf, type Drafted, type Reading, type Refusal } from "../digest/candidates.ts";
 import { candidatesIn, extractChore, judgeChore, verdictsIn } from "../digest/chores.ts";
 import {
   comparisonsOf,
@@ -157,7 +158,7 @@ type Refused = Record<Refusal, number>;
 
 /** What an extraction came to: its drafts, how many pieces were read, and what stopped it if not the end. */
 interface Extracted {
-  drafts: FactContent[];
+  drafts: Drafted[];
   read: number;
   /** `session`: the session's limit, so the rest is dropped. `day`: the day's budget, `provider`: its failure, so the rest waits. */
   stoppedBy: "session" | "day" | "provider" | null;
@@ -181,10 +182,10 @@ async function extract(
   room: { session: number; day: number },
   refused: Refused,
 ): Promise<Extracted> {
-  const drafts: FactContent[] = [];
+  const drafts: Drafted[] = [];
   let read = 0;
   for (const piece of pieces) {
-    const known = [...recorded, ...drafts.map((draft) => draft.claim)]
+    const known = [...recorded, ...drafts.map((draft) => draft.content.claim)]
       .slice(-MOST_RECORDED)
       .map((claim) => headOf(claim, RECORDED_CHARS));
     const chore = extractChore(piece, known);
@@ -199,7 +200,8 @@ async function extract(
     for (const candidate of candidates) {
       const draft = await draftOf(run.ports, run.reading, piece, candidate);
       if (typeof draft === "string") refused[draft] += 1;
-      else if (drafts.some((other) => other.claimHash === draft.claimHash)) refused.repeat += 1;
+      else if (drafts.some(({ content }) => content.claimHash === draft.content.claimHash))
+        refused.repeat += 1;
       else drafts.push(draft);
     }
   }
@@ -239,14 +241,14 @@ interface Written {
  */
 async function judgeAndWrite(
   run: Run,
-  drafts: readonly FactContent[],
+  drafts: readonly Drafted[],
   published: readonly LiveFact[],
   refused: Refused,
 ): Promise<Written> {
   const { ports, reading, by } = run;
   const subjects: Subject[] = [
-    ...drafts.map((draft) => ({ claim: draft.claim, fact: null })),
-    ...published.map((fact) => ({ claim: fact.claim, fact })),
+    ...drafts.map(({ place, content }) => ({ claim: content.claim, place, fact: null })),
+    ...published.map((fact) => ({ claim: fact.claim, place: reading, fact })),
   ];
   const comparisons = await comparisonsOf(ports, reading, subjects);
   const pairs = comparisons.map(({ n, a, b }) => ({ n, a, b }));
@@ -265,22 +267,23 @@ async function judgeAndWrite(
   };
   const writer = {
     caller: reading.caller,
-    project: reading.project.key,
     actor: by,
     session: reading.session.id,
     digested: true,
   };
-  for (const [index, content] of drafts.entries()) {
+  for (const [index, { place, content }] of drafts.entries()) {
     const draft = { id: ports.ids.uuid(), content, vector: await embedInline(ports, content) };
     // Asked for each draft: a draft that adds takes room from the next, so a reading stops where the room ends.
     const full = await fullFor(ports, reading.caller);
     const stored =
       near(index, "same").length > 0
         ? null
-        : await writeFact(ports, { ...writer, full }, draft).catch((error: unknown) => {
-            if (error === full) return "full" as const;
-            throw error;
-          });
+        : await writeFact(ports, { ...writer, project: place.project.key, full }, draft).catch(
+            (error: unknown) => {
+              if (error === full) return "full" as const;
+              throw error;
+            },
+          );
     if (stored === "full") {
       refused.full += 1;
       continue;

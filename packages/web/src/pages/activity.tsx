@@ -91,10 +91,11 @@ function ReadByModel({ sessions }: { sessions: ActivitySession[] }) {
     <Card label="Sessions a language model read">
       <h2 className="px-4 pt-4 font-semibold">Sessions a language model read</h2>
       <p className="px-4 pb-2 text-ink-muted">
-        Once a session is over, the model this server was given reads what its agent said and writes
-        down what the agent did not. The facts it wrote say so on the Facts page. Where the provider
-        failed or refused the call (a key or an account it refuses), the reading waits, is tried
-        again, and is given up after twelve hours: the provider's words are shown beside it.
+        Once a session is over, the model this server was given reads the last thing its agent said
+        and writes down what the agent did not. It reads the whole conversation only where your
+        plugin&rsquo;s capture option is on. The facts it wrote say so on the Facts page. Where the
+        provider failed or refused the call (a key or an account it refuses), the reading waits, is
+        tried again, and is given up after twelve hours: the provider's words are shown beside it.
       </p>
       <DataTable table={table} caption="Your recent sessions a language model read" />
     </Card>

@@ -101,9 +101,9 @@ export function textOf(said: readonly Said[]): string {
   return said.flatMap((each) => [each.request ?? "", each.answer ?? ""]).join("\n");
 }
 
-/** What the person wrote in the record, as one text: what the person's words are held against. */
-export function requestsOf(said: readonly Said[]): string {
-  return said.map((each) => each.request ?? "").join("\n");
+/** What one side wrote in the record, message by message: what that side's words are held against. */
+export function messagesOf(said: readonly Said[], side: "request" | "answer"): string[] {
+  return said.map((each) => each[side] ?? "");
 }
 
 /** Characters a path or an address is made of: a name found between two of these is part of a longer name. */
@@ -172,14 +172,4 @@ export function bornOut(record: string, citation: Citation): Citation | null {
     default:
       return null;
   }
-}
-
-/**
- * The person's words as the record bears them out: `told` copied from a request, whitespace
- * aside. A model that cites the person with words they never wrote makes the person say it.
- */
-export function bornOutTold(requests: string, told: string): string | null {
-  const squeeze = (text: string): string => text.replace(/\s+/g, " ").trim();
-  const words = squeeze(told);
-  return words !== "" && squeeze(requests).includes(words) ? words : null;
 }
