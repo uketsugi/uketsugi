@@ -11,7 +11,10 @@ import { re2 } from "../src/scan/token-rules.ts";
  * 20,000. Work is counted where it can be: the card validator's calls do not depend on the clock.
  * The rest is CPU time, which other work on the machine stretches little, against a bound of 3 s:
  * the slowest text below takes 0.1 to 0.9 s alone (a margin of three-fold or more), and
- * the texts that fail on the old code took 2.9 to 19 s.
+ * the texts that fail on the old code took 2.9 to 19 s. The scan runs on the event loop, so a text
+ * of thousands of short runs of digits, where the phone rule reads each in every country, would
+ * stall everyone else on the server: the rule reads only the first 3,000 digits in every country,
+ * and those texts take 0.1 to 0.8 s, as they did (0.1 to 0.4 s) before the countries.
  */
 const LONGEST = 64_000;
 const BOUND_MS = 3000;
@@ -71,6 +74,10 @@ describe("the scan of a long text", () => {
     ["digits joined by dots", repeated("1.")],
     ["dates", repeated("2026-12-26 ")],
     ["telephone numbers", repeated("(415) 555-2671 ")],
+    [
+      "dates, figures and thousands between commas",
+      repeated("2026-12-31, 12 34 56 78, 1 234 567 890, "),
+    ],
     ["every keyword of the vendored rules", keywordText()],
     ["random single digits joined by dashes", random(digits, 1, "-")],
     ["random single digits joined by dashes or spaces", random(digits, 1, "- ")],
@@ -83,6 +90,16 @@ describe("the scan of a long text", () => {
     ["the keywords in another order, with random runs", shuffledKeywordText()],
   ])("is quick for %s", (_name, text) => {
     expect(cpuMs(() => scanText(text))).toBeLessThan(BOUND_MS);
+  });
+
+  // The phone rule reads each run of digits in every country, which on the event loop would hold
+  // everybody else up: these took 1.4 to 2.1 s when it read all of them, and take 0.5 to 0.8 s.
+  test.each([
+    ["telephone numbers of another country, a line each", repeated("07400 123456\n")],
+    ["groups of digits a line each, in the way of no country", repeated("4821 4821 4821\n")],
+    ["telephone numbers of eight digits, labelled", repeated("tel 1234 5678\n")],
+  ])("a phone number is looked for in %s in well under the bound", (_name, text) => {
+    expect(cpuMs(() => scanText(text))).toBeLessThan(1200);
   });
 
   test("asks the card validator a number of times that does not grow with a random text", () => {

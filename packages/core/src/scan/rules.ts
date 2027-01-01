@@ -5,7 +5,7 @@
  * findings are the vendored rule's, reported under the id `VENDORED_AS` gives it. Every pattern
  * is RE2 syntax run by re2js, so no text, however long, makes a rule slow.
  */
-import { findPhoneNumbersInText } from "libphonenumber-js/min";
+import { findPhoneNumbers } from "./phones.ts";
 import { UUID_SHAPE } from "../text/uuid-shape.ts";
 import type { Span } from "./hidden.ts";
 import { type Leading, LEADING_DIGITS, judge, leadingOf } from "./card-networks.ts";
@@ -183,21 +183,6 @@ function isPersonalAddress(match: Match, text: string): boolean {
     !isRemote(match, text) &&
     !isUrlLogin(match, text)
   );
-}
-
-/** A bare run of digits is an order id as often as a phone number, so a match needs a separator, a bracket or a leading plus. */
-function findPhoneNumbers(text: string): Span[] {
-  // The library rejects each candidate that is not a number by throwing, and a throw takes a
-  // stack trace, which was half the cost of a text of short digit groups. Nothing here reads one.
-  const traced = Error.stackTraceLimit;
-  Error.stackTraceLimit = 0;
-  try {
-    return findPhoneNumbersInText(text, "US")
-      .map((found) => ({ start: found.startsAt, end: found.endsAt }))
-      .filter((span) => /^\+|[ .\-(]/.test(text.slice(span.start, span.end)));
-  } finally {
-    Error.stackTraceLimit = traced;
-  }
 }
 
 const KEY_BLOCK = "[A-Z0-9 ]{0,40}PRIVATE KEY(?: BLOCK)?-----";
