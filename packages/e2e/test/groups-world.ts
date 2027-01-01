@@ -5,6 +5,7 @@
 import {
   addToGroup,
   chooseTreatment,
+  createNamedProject,
   createTokenIdentity,
   invitePerson,
   makeGroup,
@@ -33,6 +34,8 @@ export interface Groups {
     group?: string,
   ) => ReturnType<typeof chooseTreatment>;
   readonly claimsOf: (who: Caller, project: string) => Promise<string[]>;
+  /** A group of Ann and Bob, and the project `<owner>/<slug>` Ann made for it; both read as the store knows them now. */
+  readonly flat: (name: string, slug: string) => Promise<{ ann: Caller; bob: Caller; key: string }>;
 }
 
 export function groupsWorld(w: World): Groups {
@@ -62,6 +65,15 @@ export function groupsWorld(w: World): Groups {
         },
         ADD_PERSON,
       ),
+    async flat(name, slug) {
+      await makeGroup(shared.ports, world.ann, { name });
+      for (const person of [world.ann, world.bob]) {
+        await addToGroup(shared.ports, world.ann, name, { person: person.principalId });
+      }
+      const [ann, bob] = [await again(world.ann), await again(world.bob)];
+      const { key } = await createNamedProject(shared.ports, ann, { slug, group: name });
+      return { ann, bob, key };
+    },
     async claimsOf(who, project) {
       const found = await shared.calls(who, project)("search_facts", { query: "ledger table" });
       return found.facts.map((fact) => fact.claim);

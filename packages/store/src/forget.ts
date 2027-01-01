@@ -19,6 +19,37 @@ import { sql } from "kysely";
 import { anyUuid, live, scoped, type Db } from "./codec.ts";
 
 /**
+ * Deletes the facts and tasks of a project that the unit's audience holds, with what hangs off
+ * them. With `onlyBy`, only what that person wrote and the group's work has not taken up: their
+ * facts, and their tasks that are not done, that nobody else holds by a live claim and that
+ * nobody else has written a note on. Returns the facts and tasks that went.
+ */
+async function deleteIn(db: Db, target: UnitTarget, project: string, onlyBy?: string) {
+  const { orgId } = target;
+  const here = sql<boolean>`${scoped({ orgId, audienceIds: [target.audienceId] })} and project = ${project}`;
+  const idsIn = (table: "facts" | "tasks") => db.selectFrom(table).select("id").where(here);
+  const facts = await idsIn("facts")
+    .$if(onlyBy !== undefined, (query) => query.where("author", "=", onlyBy ?? ""))
+    .execute();
+  const tasks = await idsIn("tasks")
+    .$if(onlyBy !== undefined, (query) =>
+      query
+        .where("publisher", "=", onlyBy ?? "")
+        .where("state", "<>", "done")
+        .where(
+          sql<boolean>`(lease_holder is null or lease_holder = ${onlyBy} or lease_expires_at <= ${target.at})`,
+        )
+        .where(
+          sql<boolean>`not exists (select 1 from task_notes n
+            where n.org_id = tasks.org_id and n.task_id = tasks.id and n.author <> ${onlyBy})`,
+        ),
+    )
+    .execute();
+  await deleteRecords(db, orgId, facts, tasks);
+  return { facts, tasks };
+}
+
+/**
  * Deletes what a person holds in a project in the unit's own audience: its facts and tasks with
  * everything that hangs off them, what any log holds about those records, their sessions there
  * and their choice for it, and then the project's own record unless a session or a choice of
@@ -32,20 +63,7 @@ export async function forgetProject(
   project: string,
 ): Promise<ForgottenProject> {
   const { orgId } = target;
-  const own = { orgId, audienceIds: [target.audienceId] };
-  const facts = await db
-    .selectFrom("facts")
-    .select(["id", sql<boolean>`${live()}`.as("live")])
-    .where(scoped(own))
-    .where("project", "=", project)
-    .execute();
-  const tasks = await db
-    .selectFrom("tasks")
-    .select("id")
-    .where(scoped(own))
-    .where("project", "=", project)
-    .execute();
-  await deleteRecords(db, orgId, facts, tasks);
+  const { facts, tasks } = await deleteIn(db, target, project);
   const sessions = await deleteSessions(db, orgId, person, project);
   // The person's choice for the project.
   await sql`delete from project_choices
@@ -156,32 +174,8 @@ export async function forgetWritten(
   person: string,
   project: string,
 ): Promise<{ facts: number; tasks: number }> {
-  const { orgId } = target;
-  const own = { orgId, audienceIds: [target.audienceId] };
-  const facts = await db
-    .selectFrom("facts")
-    .select("id")
-    .where(scoped(own))
-    .where("project", "=", project)
-    .where("author", "=", person)
-    .execute();
-  const tasks = await db
-    .selectFrom("tasks")
-    .select("id")
-    .where(scoped(own))
-    .where("project", "=", project)
-    .where("publisher", "=", person)
-    .where("state", "<>", "done")
-    .where(
-      sql<boolean>`(lease_holder is null or lease_holder = ${person} or lease_expires_at <= ${target.at})`,
-    )
-    .where(
-      sql<boolean>`not exists (select 1 from task_notes n
-        where n.org_id = tasks.org_id and n.task_id = tasks.id and n.author <> ${person})`,
-    )
-    .execute();
-  await deleteRecords(db, orgId, facts, tasks);
-  await dropIfUnheld(db, orgId, [project]);
+  const { facts, tasks } = await deleteIn(db, target, project, person);
+  await dropIfUnheld(db, target.orgId, [project]);
   return { facts: facts.length, tasks: tasks.length };
 }
 

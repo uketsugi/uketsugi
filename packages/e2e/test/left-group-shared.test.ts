@@ -4,15 +4,12 @@
  * a task only while nobody else has written in it; nothing that others wrote reaches them.
  */
 import {
-  addToGroup,
-  createNamedProject,
   factDetail,
   deleteProject,
   exportMine,
   listFacts,
   listProjects,
   listTasks,
-  makeGroup,
   projectContents,
   removeFromGroup,
   showFact,
@@ -29,13 +26,8 @@ describeUseCases("a person taken out of a group, after writing in its audience",
   async function leaver() {
     made += 1;
     const name = `Shared flat ${made}`;
-    await makeGroup(s.ports, s.ann, { name });
-    for (const person of [s.ann, s.bob]) {
-      await addToGroup(s.ports, s.ann, name, { person: person.principalId });
-    }
-    const ann = await s.again(s.ann);
-    let bob = await s.again(s.bob);
-    const { key } = await createNamedProject(s.ports, ann, { slug: "bins", group: name });
+    const { ann, key, ...people } = await s.flat(name, "bins");
+    let { bob } = people;
     await s.choose(bob, key);
     await s.choose(ann, key);
     const said = s.calls(bob, key);

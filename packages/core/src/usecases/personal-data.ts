@@ -29,7 +29,7 @@ import type { CorePorts } from "../ports.ts";
 import type { LeftTeam } from "../store-port.ts";
 import { listProjects } from "../project.ts";
 import { allFacts, factSection } from "./facts/export.ts";
-import { flagCiting } from "./facts/write.ts";
+import { flagWhatCited } from "../left-group-records.ts";
 
 type Ports = Pick<CorePorts, "store" | "clock" | "ids" | "embedder">;
 
@@ -254,13 +254,7 @@ async function flagWhatCitedTheirGroups(ports: Ports, caller: Caller): Promise<v
   ];
   for (const orgId of teams) {
     for (const group of await ports.store.directory.groups(orgId)) {
-      const scope = { orgId, audienceIds: [group.id] };
-      const written = await allFacts(ports, scope, { author: caller.principalId });
-      if (written.length === 0) continue;
-      const target = { orgId, audienceId: group.id, at: ports.clock.now() };
-      await ports.store.unit(target, async (unit) => {
-        for (const fact of written) await flagCiting(ports, unit, null, fact.id);
-      });
+      await flagWhatCited(ports, { orgId, principalId: caller.principalId }, group.id);
     }
   }
 }

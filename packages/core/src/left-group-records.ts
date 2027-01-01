@@ -10,6 +10,7 @@ import type { Caller } from "./domain.ts";
 import { apiFacts } from "./facts/views.ts";
 import { leftIn, type LeftGroup } from "./left-group.ts";
 import type { CorePorts } from "./ports.ts";
+import type { Unit } from "./store-port.ts";
 import { allFacts } from "./usecases/facts/export.ts";
 import { flagCiting } from "./usecases/facts/write.ts";
 import { apiTask } from "./tasks/views.ts";
@@ -96,13 +97,33 @@ export async function leftTasks(
   return { tasks: tasks.map((task) => ({ ...task, can_close: false })), matched: tasks.length };
 }
 
-/** Deletes what they wrote in the project, in the group's audience and their own; the facts that cited it are flagged first, as when a project is deleted. */
-export async function deleteLeft(ports: Ports, caller: Caller, left: LeftGroup): Promise<void> {
-  const person = caller.principalId;
-  const written = await allFacts(ports, left.reach, { project: left.key, author: person });
-  const target = { orgId: caller.orgId, audienceId: left.groupId, at: ports.clock.now() };
+/**
+ * Flags the facts that cite what the person wrote in a group's audience (in one project, or in
+ * all), as doubt travels one step when what they wrote is deleted. `alongside` runs in the same
+ * unit, which is opened even where they wrote no fact. Returns how many facts they wrote there.
+ */
+export async function flagWhatCited(
+  ports: Ports,
+  person: { orgId: string; principalId: string },
+  groupId: string,
+  options: { project?: string; alongside?: (unit: Unit) => Promise<void> } = {},
+): Promise<number> {
+  const { orgId, principalId } = person;
+  const scope = { orgId, audienceIds: [groupId] };
+  const written = await allFacts(ports, scope, { author: principalId, project: options.project });
+  if (written.length === 0 && options.alongside === undefined) return 0;
+  const target = { orgId, audienceId: groupId, at: ports.clock.now() };
   await ports.store.unit(target, async (unit) => {
     for (const fact of written) await flagCiting(ports, unit, null, fact.id);
-    await unit.forgetWritten(person, left.key);
+    await options.alongside?.(unit);
+  });
+  return written.length;
+}
+
+/** Deletes what they wrote in the project, in the group's audience and their own; the facts that cited it are flagged first, as when a project is deleted. */
+export async function deleteLeft(ports: Ports, caller: Caller, left: LeftGroup): Promise<void> {
+  await flagWhatCited(ports, caller, left.groupId, {
+    project: left.key,
+    alongside: (unit) => unit.forgetWritten(caller.principalId, left.key).then(() => undefined),
   });
 }

@@ -29,10 +29,12 @@ describe("every failure the server answers with has the one error shape", () => 
     local = await openLocalPorts({ requireToken: true });
     await acceptToken(local.ports, local.owner, TOKEN, "test");
     // A store whose projects cannot be listed stands in for any fault inside the server.
-    const projects = {
-      ...local.ports.store.projects,
+    // It stands on the real one, whose methods live on its prototype and so are not copied by a spread:
+    // every other call works, and the one that fails is the one named.
+    const real = local.ports.store.projects;
+    const projects = Object.assign(Object.create(real) as typeof real, {
       listOf: () => Promise.reject(new Error("no disk")),
-    };
+    });
     const ports = { ...local.ports, store: { ...local.ports.store, projects } };
     server = composeServer({ ports, onError: (error) => reported.push(error) });
     ({ url } = await server.listen({ port: 0 }));

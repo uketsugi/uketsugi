@@ -5,12 +5,10 @@
  */
 import {
   addToGroup,
-  createNamedProject,
   deleteProject,
   exportMine,
   listFacts,
   listProjects,
-  makeGroup,
   projectContents,
   removeFromGroup,
   type Caller,
@@ -28,13 +26,8 @@ describeUseCases("a person taken out of a group", (w) => {
   async function leaver() {
     made += 1;
     const name = `Flat ${made}`;
-    await makeGroup(s.ports, s.ann, { name });
-    for (const person of [s.ann, s.bob]) {
-      await addToGroup(s.ports, s.ann, name, { person: person.principalId });
-    }
-    const ann = await s.again(s.ann);
-    let bob = await s.again(s.bob);
-    const { key } = await createNamedProject(s.ports, ann, { slug: "bins", group: name });
+    const { ann, key, ...people } = await s.flat(name, "bins");
+    let { bob } = people;
     const said = { kind: "person", who: "Bob", quote: "the bins go out on Thursday night" };
     const kept = await s.calls(bob, key)("publish_fact", {
       claim: "The bins go out on Thursday night",

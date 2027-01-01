@@ -25,15 +25,20 @@ import { bringHome } from "./sharing.ts";
 
 type Ports = Pick<CorePorts, "store" | "clock" | "ids" | "embedder">;
 
+/** The project the request names, and the group it belongs to when the person was taken out of it. */
+async function openProject(ports: Ports, caller: Caller, params: ProjectNamed) {
+  const project = await ownProject(ports, caller, params.project);
+  return { project, left: await leftIn(ports, caller, project) };
+}
+
 /** What the person holds in a project, which is what deleting it takes, and what of other people's stays. */
 export async function projectContents(
   ports: Ports,
   caller: Caller,
   params: ProjectNamed,
 ): Promise<ProjectContents> {
-  const project = await ownProject(ports, caller, params.project);
+  const { project, left } = await openProject(ports, caller, params);
   // Of a group's project they are out of, what they wrote in the group's audience too, and nothing of what others hold.
-  const left = await leftIn(ports, caller, project);
   const scope = left?.reach ?? scopeOf(caller);
   const held = await ports.store.projects.holdings(scope, caller.principalId, project);
   const { othersFacts, othersTasks, ...mine } = held;
@@ -50,8 +55,7 @@ export async function deleteProject(
   caller: Caller,
   params: ProjectNamed,
 ): Promise<ProjectDeleted> {
-  const project = await ownProject(ports, caller, params.project);
-  const left = await leftIn(ports, caller, project);
+  const { project, left } = await openProject(ports, caller, params);
   if (left !== null) await deleteLeft(ports, caller, left);
   const who = { caller, project, at: ports.clock.now() };
   const gone = await asPerson(ports, who, async (place) => {
