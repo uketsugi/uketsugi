@@ -18,6 +18,8 @@ export interface Heard {
 export interface Answer {
   readonly status?: number;
   readonly body?: object | string;
+  /** Headers of the answer beside its content type. */
+  readonly headers?: Record<string, string>;
 }
 
 export interface FakeServer {
@@ -49,8 +51,8 @@ export async function startFakeServer(
         body: Buffer.concat(chunks).toString("utf8"),
       };
       received.push(heard);
-      void Promise.resolve(answering(heard)).then(({ status = 200, body = {} }) => {
-        response.writeHead(status, { "content-type": "application/json" });
+      void Promise.resolve(answering(heard)).then(({ status = 200, body = {}, headers = {} }) => {
+        response.writeHead(status, { "content-type": "application/json", ...headers });
         response.end(typeof body === "string" ? body : JSON.stringify(body));
       });
     });

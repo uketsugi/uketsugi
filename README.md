@@ -207,7 +207,7 @@ back.
 - [Using it on a Mac](docs/macos.md): what it needs, what has been tried, the service
 - [Your data](docs/your-data.md): where it is, what leaves your machine, secrets, backups
 - [Sharing a server](docs/sharing.md) with other people or other machines
-- [Giving the server a language model](docs/language-model.md), which it does not need
+- [Giving the server a language model](docs/language-model.md), which it does not need; with one, what you type is sent to it and read once, and can be turned off
 
 ## From source
 

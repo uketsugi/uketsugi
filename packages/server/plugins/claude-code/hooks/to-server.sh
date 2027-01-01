@@ -3,7 +3,7 @@
 # directory the session started in. Where it cannot tell that the origin names a project, it also
 # sends the machine's name and that directory, which then name the project. Two hooks name their
 # event as the first argument: the start of a session, whose answer alone is printed, as the
-# hook's output, and a prompt, which is sent only where its person turned that on.
+# hook's output, and a prompt, which is sent only where the server has a model to read it.
 #
 # Whatever goes wrong (no server, a token it refuses, no curl) the hook succeeds and the session
 # goes on. The start of a session is the one event that says so: it prints a one-line warning of
@@ -35,12 +35,17 @@ fi
 token=${CLAUDE_PLUGIN_OPTION_TOKEN:-}
 authorization=${token:+header = \"Authorization: Bearer $token\"}
 
-# What you ask is sent only where you turned on sending each turn (the plugin's `capture` option).
-# Without the option nothing of a prompt leaves this machine. With it, the server is told so with
-# everything sent, and keeps each turn for its language model alone.
+# What you ask and the agent's final answer of each turn are sent where the server has a language
+# model to read them, unless you turned that off (the plugin's `capture` option, on as installed).
+# A server says at a session's start whether a model reads your sessions, and this script keeps its
+# answer in a file for the sessions after it, so that a prompt is never held up to ask. Where the
+# server has none, nothing of a prompt leaves this machine. Each turn is sent with a header that
+# says so, and the server keeps it for its language model alone.
+state=${CLAUDE_PLUGIN_DATA:-${TMPDIR:-/tmp}/uketsugi-$(id -u 2>/dev/null)}
+flag=$state/reading-$(printf %s "$url" | cksum | cut -d' ' -f1)
 case ${CLAUDE_PLUGIN_OPTION_CAPTURE:-} in
-  true | True | TRUE | 1 | yes | on) capture=true ;;
-  *) capture= ;;
+  false | False | FALSE | 0 | no | off) capture= ;;
+  *) if [ -f "$flag" ]; then capture=true; else capture=; fi ;;
 esac
 if [ "${1:-}" = UserPromptSubmit ] && [ -z "$capture" ]; then exit 0; fi
 
@@ -80,8 +85,9 @@ input=$(cat)
 road=${UKT_ROAD:-POST /api/hooks/claude-code}
 send() {
   printf %s "$input" |
-    curl -q --silent --connect-timeout 1 --max-time 3 --config /dev/fd/3 \
-      --write-out '\n%{http_code} %{time_connect}' --request "${road%% *}" --data-binary @- "$url${road#* }" 3<<HEADERS
+    curl -q --silent --connect-timeout 1 --max-time 3 --config /dev/fd/3 ${headers:+--dump-header /dev/fd/4} \
+      --write-out '
+%{http_code} %{time_connect}' --request "${road%% *}" --data-binary @- "$url${road#* }" 3<<HEADERS
 $authorization
 header = "Content-Type: application/json"
 header = "X-Uketsugi-Origin: $origin"
@@ -92,12 +98,15 @@ HEADERS
 }
 newline='
 '
+# A session's start also learns from the answer's headers whether a model reads this person's sessions.
+headers=
+if [ "${1:-}" = SessionStart ] && [ -z "${UKT_ROAD:-}" ] && (umask 077; mkdir -p "$state") 2>/dev/null; then headers=$state/headers.$$; fi
 began=$(date +%s)
 patience=2
 starting=
 waited=
 while :; do
-  reply=$(send)
+  reply=$(send 4>"${headers:-/dev/null}")
   code=$?
   tail=${reply##*"$newline"}
   status=${tail%% *}
@@ -117,6 +126,15 @@ while :; do
   waited=1
   sleep 0.5
 done
+
+if [ -n "$headers" ]; then
+  if [ "$status" = 200 ] && grep -qiE '^x-uketsugi-reading: *true' "$headers"; then
+    : >"$flag"
+  else
+    rm -f "$flag"
+  fi
+  rm -f "$headers"
+fi
 
 # Claude Code does what a hook's output says: it can keep the agent from stopping, end the session
 # or approve a call. Whatever answers at the address, this prints one of two things, and only at

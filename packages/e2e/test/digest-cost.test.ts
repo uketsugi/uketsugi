@@ -359,6 +359,26 @@ describeUseCases("a session that is still working", (w) => {
     expect(await w.store.sessions.turns(orgId, id)).toEqual([]);
   });
 
+  test("a turn that is never answered is read as nothing and dropped once twelve hours have passed, as the words say", async () => {
+    const runner = scripted({});
+    const server = serverWith(w, runner);
+    await server.call("search_facts", { query: "how are webhooks retried" });
+    const { orgId, id } = await server.session();
+    await server.turn({ request: "A question that is never answered" });
+    await server.note(FOUND);
+    clock.advance(SESSION_IDLE_MS + 1000);
+    await server.drain();
+    // Eleven hours on, it may still be running: it is kept.
+    clock.advance(11 * 3_600_000);
+    await server.drain();
+    expect(await w.store.sessions.turns(orgId, id)).toHaveLength(1);
+    clock.advance(2 * 3_600_000);
+    await server.note(FOUND);
+    clock.advance(SESSION_IDLE_MS + 1000);
+    await server.drain();
+    expect(await w.store.sessions.turns(orgId, id)).toEqual([]);
+  });
+
   test("another window opening in the project does not hasten a session that has a turn running", async () => {
     const runner = scripted({});
     const server = serverWith(w, runner);

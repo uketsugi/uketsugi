@@ -111,8 +111,10 @@ function ReadByModel({ report, more }: { report: ActivityReport; more: (() => vo
       <h2 className="px-4 pt-4 font-semibold">Sessions a language model read</h2>
       <p className="px-4 pb-2 text-ink-muted">
         Once a session is over, the model this server was given reads the last thing its agent said
-        and writes down what the agent did not. It reads the whole conversation only where your
-        plugin&rsquo;s capture option is on. The facts it wrote say so on the Facts page. Where the
+        and writes down what the agent did not. Where the Claude Code plugin sends them, it also
+        reads what you typed and the agent&rsquo;s final answer of every turn, and the text is
+        deleted once read; a password typed into a prompt goes too. Set the plugin&rsquo;s capture
+        option to false to send none of it. The facts it wrote say so on the Facts page. Where the
         provider failed or refused the call (a key or an account it refuses), the provider&rsquo;s
         words are shown beside it. How long a reading waits is on{" "}
         <Link to="/your-data" className="rounded-sm font-medium underline">

@@ -26,6 +26,7 @@ const MANIFEST = "plugin.json";
  */
 const RELEASED: Record<string, string> = {
   "1": "sha256:7340266f7e2870fed081a45cd3328be1856ada2fb35f377c0bdecf65829bf387",
+  "2": "sha256:a559cb9bf588b025082d8e9ebda4400aed23db018d905bbfefd493ed9689179b",
 };
 
 /** Each file of a folder by its path from there. */

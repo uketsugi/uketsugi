@@ -4,7 +4,7 @@ The server needs no language model, and has none until you name one. With one, i
 once the session is over, and does three things:
 
 - It writes down what the agent established and did not record and, with
-  [`capture`](#reading-whole-conversations) on, the rules you gave, what you said of yourself and what
+  [what you type](#reading-whole-conversations), the rules you gave, what you said of yourself and what
   the agent recommended or made for you. Each such fact is marked as written by a model, has to cite a
   source the session named or the words of one of you, and is shown to nobody else until you or your
   agent has confirmed it. What is about anybody's private life, yours or that of somebody you
@@ -38,8 +38,8 @@ it answers.
 
 ## What is sent to the provider
 
-- What the session's agent said: its last message, or, with `capture` on, what you asked and the final
-  answer of every turn.
+- What you type and the agent's final answer of every turn, where [the Claude Code plugin](agents.md#the-claude-code-plugin)
+  sends them, and the agent's last message of the session from any plugin. The text is deleted once read.
 - The claims of facts you recorded in that project and in your own memory, private ones included.
 
 Never your files, what your tools printed, or another person's facts and sessions. On a shared server
@@ -48,23 +48,28 @@ only the sessions of the person who runs it are read.
 ## What it costs
 
 The server stops at 1,000,000 tokens in any 24 hours, in and out together, and reads the rest when
-there is room again. `--llm-budget <tokens>` on `ukt setup` changes that. `ukt doctor` shows what the
-last day cost, and the dashboard's Activity page what each session did.
+there is room again. A reading of a whole session cost about 11,700 tokens in the measurements (about
+8,900 in and 2,800 out, a model of the Haiku class), so the limit covers about 85 such sessions a day;
+a long session costs more, and no one session may cost more than 150,000. `--llm-budget <tokens>` on
+`ukt setup` changes the limit. `ukt doctor` shows what the last day cost, and the dashboard's Activity
+page what each session did.
 
 ## Reading whole conversations
 
-By default the plugin sends the agent's last message of each turn, and the model reads the last one of
-the session and nothing else: what you said is not in it. That is so on every server, the hosted
-edition's included. This has it send what you ask and the final answer of every turn as well:
-
-```sh
-printf '{"capture":"true"}' | claude plugin configure uketsugi@uketsugi --values-stdin
-```
-
-The server deletes the text once the model has read it. How long a reading waits for the model, and what happens when it cannot be done, is in [Your data](your-data.md), under Closing notes.
-
-A server with no model keeps none of the turns, but the plugin still sends them: if the server is on
-another machine, what you type crosses the network.
+Where the server has a model, the Claude Code plugin sends it what you type and the agent's final
+answer of every turn, with nothing for you to turn on. The server keeps the text for the model alone
+and deletes it once the model has read it. How long a reading waits for the model, and what happens
+when it cannot be done, is in [Your data](your-data.md), under Closing notes.
 
 **A password you type into a prompt is sent too**, and goes on to the provider unless it has a shape the
-server knows. It can also stay in a fact: a fact quotes the whole sentence it rests on. Leave `capture` off where that could happen.
+server knows. It can also stay in a fact: a fact quotes the whole sentence it rests on.
+
+A server with no model is sent none of it: the plugin learns at the start of each session whether
+the server has one, and sends what you type only if it does. To send none of it even so, turn the
+plugin's `capture` option off:
+
+```sh
+printf '{"capture":"false"}' | claude plugin configure uketsugi@uketsugi --values-stdin
+```
+
+The agent's last message of each turn is still sent, and the model reads the last one of the session.

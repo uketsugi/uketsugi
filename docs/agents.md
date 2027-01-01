@@ -39,8 +39,11 @@ it stopped. A session's closing note is its agent's last message, kept until you
 memory, as each turn ends and when the session ends. The hook passes on to your server what Claude
 Code hands it, which includes the agent's last message, and the repository's origin remote without
 any password in it. Where the remote is not a plain `owner/name` one, it also sends the machine's
-name and the folder. What you type is not sent, unless you turn on
-[`capture`](language-model.md#reading-whole-conversations). All of it goes to your server and nowhere
+name and the folder. Where your server has a language model it also sends what you type, and the
+agent's final answer of every turn, for the model to read once the session is over; the text is
+deleted once read, and a password you type into a prompt goes too. To send none of it, turn the
+plugin's [`capture` option](language-model.md#reading-whole-conversations) off. A server with no
+model is sent none of it. All of it goes to your server and nowhere
 else, which matters if [the server is another person's](sharing.md).
 
 To take it out: `claude plugin marketplace remove uketsugi`.
@@ -59,7 +62,7 @@ Codex takes a plugin only from a folder or a Git repository, never from an addre
 
 An upgrade of the server that does not change this plugin leaves its files as they were, so Codex does not ask again. When the plugin does change, run `codex plugin add uketsugi@uketsugi` again to bring the new files in (if you took it from the public repository, run `codex plugin marketplace upgrade uketsugi` first: without it `add` installs what Codex already has); Codex then asks once more, because any change to a plugin's files drops the trust. A note is left only by a session that has called the server at least once.
 
-**What it sends.** When a turn ends, Codex hands the hook the session's id and the agent's last message, and the hook passes both to your own server over the connection Codex already has to it. The whole message goes; the server keeps the start of a very long one. Nothing else is sent: not what you typed, not the repository, not the folder. A session's closing note is its agent's last message, kept until you remove it. The next session in the project is shown it. You can read it, and so can whoever runs this server and the company behind the agent you use next. [What is kept, and who can read it.](your-data.md)
+**What it sends.** When a turn ends, Codex hands the hook the session's id and the agent's last message, and the hook passes both to your own server over the connection Codex already has to it. The whole message goes; the server keeps the start of a very long one. Nothing else is sent: not what you typed, not the repository, not the folder. What you type is not sent for a model to read, as it is with the Claude Code plugin, because Codex's hook cannot learn whether the server has a model or be switched off, and Antigravity's hooks are given the prompt but not the agent's final answer, only the path of a transcript file, and its plugin carries no server address to send them to. A session's closing note is its agent's last message, kept until you remove it. The next session in the project is shown it. You can read it, and so can whoever runs this server and the company behind the agent you use next. [What is kept, and who can read it.](your-data.md)
 
 **"Hook failed".** Where Codex has no uketsugi tools, its hook has no server to call, and Codex prints "Hook failed" under the answer at the end of the turn (seen with the token's variable not set, and with no sign-in to a server that asks for one: "failed to get client"). The session goes on and nothing is lost but the note. At its terminal Codex also says why, in a warning under the prompt that f2 opens: that the variable is not set, or that the server is not logged in and `codex mcp login uketsugi` signs it in. `codex exec` prints neither. Where the server is down, start it (`ukt doctor` says what is wrong); where the variable is not set, export the token variable the Connect page names and start Codex again.
 

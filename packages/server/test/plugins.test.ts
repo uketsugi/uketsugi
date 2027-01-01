@@ -92,18 +92,23 @@ describe("the plugins' files", () => {
     const options = (plugin as unknown as { userConfig: Record<string, { type: string }> })
       .userConfig;
     expect(options["capture"]).toMatchObject({ type: "boolean" });
-    expect(options["capture"]).not.toHaveProperty("default");
+    // On as installed: a person who does nothing is read.
+    expect(options["capture"]).toMatchObject({ default: true });
   });
 });
 
 describe("the script a hook runs", () => {
-  let answer = { status: 200, body: "{}" };
+  let answer: { status: number; body: string; headers?: Record<string, string> } = {
+    status: 200,
+    body: "{}",
+  };
   const current = () => answer;
   let stand: FakeServer;
   let received: Heard[] = [];
   let url = "";
   let work = "";
   let home = "";
+  let data = "";
 
   /**
    * Runs the script as Claude Code runs a hook: its input on standard input, the plugin's options
@@ -117,6 +122,8 @@ describe("the script a hook runs", () => {
       token?: string;
       capture?: string;
       path?: string;
+      /** Where the script keeps what a server told it; each test has its own unless it says. */
+      data?: string;
     } = {},
   ) {
     return new Promise<{ code: number | null; out: string }>((resolve, reject) => {
@@ -127,6 +134,7 @@ describe("the script a hook runs", () => {
           env: {
             PATH: options.path ?? process.env["PATH"],
             HOME: home,
+            CLAUDE_PLUGIN_DATA: options.data ?? data,
             CLAUDE_PROJECT_DIR: work,
             CLAUDE_PLUGIN_OPTION_URL: options.url ?? `${url}/`,
             CLAUDE_PLUGIN_OPTION_TOKEN: options.token ?? TOKEN,
@@ -147,6 +155,18 @@ describe("the script a hook runs", () => {
       child.stdin.end(input);
     });
   }
+  /** A session's start, answered as a server with (or without) a model answers it. */
+  const start = async (reads: boolean, capture?: string) => {
+    answer = {
+      status: 200,
+      body: context("The block."),
+      headers: reads ? { "X-Uketsugi-Reading": "true" } : {},
+    };
+    await hook('{"hook_event_name":"SessionStart","session_id":"c-1"}', {
+      event: "SessionStart",
+      capture,
+    });
+  };
   const context = (text: string) =>
     JSON.stringify({
       hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: text },
@@ -161,6 +181,7 @@ describe("the script a hook runs", () => {
     // The person's own settings for curl, which would have it print the answer's headers too.
     home = join(work, "home");
     await mkdir(home);
+    data = join(work, "data");
     await writeFile(join(home, ".curlrc"), '--include\n-w "status %{http_code}"\n');
     stand = await startFakeServer(current);
     ({ url, received } = stand);
@@ -197,36 +218,59 @@ describe("the script a hook runs", () => {
     });
   });
 
-  test("sends what the person asked only where they turned that on, and then says so with everything it sends", async () => {
+  test("sends what the person asked where the server said at the session's start that a model reads, unless the person turned it off, and then says so with everything it sends", async () => {
     const prompt = JSON.stringify({
       hook_event_name: "UserPromptSubmit",
       session_id: "c-1",
       prompt: "Why do webhooks arrive twice?",
     });
     const stop = JSON.stringify({ hook_event_name: "Stop", session_id: "c-1" });
+    const sent = () => received.length;
     answer = { status: 200, body: "{}" };
-    const before = received.length;
-    for (const capture of [undefined, "false", ""]) {
+
+    // A server with no model: the prompt does not leave, and nothing of turns is said.
+    await start(false);
+    let before = sent();
+    for (const capture of [undefined, "true"]) {
       expect(await hook(prompt, { event: "UserPromptSubmit", capture })).toEqual({
         code: 0,
         out: "",
       });
     }
-    expect(received).toHaveLength(before);
-    // Every other event is sent as before, and says nothing of turns.
+    expect(sent()).toBe(before);
     await hook(stop);
     expect(received.at(-1)?.headers["x-uketsugi-capture"] ?? "").toBe("");
 
-    await hook(prompt, { event: "UserPromptSubmit", capture: "true" });
+    // A server with one, and nothing touched: the prompt and the answer are sent, with the header.
+    await start(true);
+    await hook(prompt, { event: "UserPromptSubmit" });
     expect(received.at(-1)).toMatchObject({
       body: prompt,
       headers: { "x-uketsugi-capture": "true" },
     });
-    await hook(stop, { capture: "true" });
+    await hook(stop);
     expect(received.at(-1)).toMatchObject({
       body: stop,
       headers: { "x-uketsugi-capture": "true" },
     });
+
+    // The one switch: with it off the prompt is not sent and the header is not.
+    before = sent();
+    for (const capture of ["false", "False", "0", "no", "off"]) {
+      expect(await hook(prompt, { event: "UserPromptSubmit", capture })).toEqual({
+        code: 0,
+        out: "",
+      });
+    }
+    expect(sent()).toBe(before);
+    await hook(stop, { capture: "false" });
+    expect(received.at(-1)?.headers["x-uketsugi-capture"] ?? "").toBe("");
+
+    // A model taken away is known at the next session's start.
+    await start(false);
+    before = sent();
+    await hook(prompt, { event: "UserPromptSubmit" });
+    expect(sent()).toBe(before);
   });
 
   test("prints nothing a harness would obey: only a session's start, and only a context", async () => {

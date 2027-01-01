@@ -156,7 +156,15 @@ describe("ukt setup on a machine with a service manager", () => {
     const before = machine.changes.length;
 
     const plan = await setup(io(), { ...options, plan: true, llm: "google/gemini-3.8-flash" }, env);
-    expect(plan.lines.join("\n")).toContain("is sent what your sessions' agents said");
+    // Before the model is saved, the person is told what it is sent, that a password goes too, and how to stop it.
+    for (const said of [
+      "is sent what your sessions' agents said",
+      "what you type and the agent's final answer of every turn",
+      "deleted once read",
+      "a password you type into a prompt goes too",
+      "set the plugin's capture option to false",
+    ])
+      expect(plan.lines.join("\n")).toContain(said);
     expect(machine.changes).toHaveLength(before);
 
     const told = { ...options, yes: true, llm: "google/gemini-3.8-flash" };

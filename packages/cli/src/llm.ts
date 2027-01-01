@@ -214,7 +214,7 @@ export async function rememberModel(
  * is a change here.
  */
 export function sentLine(name: string): string {
-  return `${name} is sent what your sessions' agents said once a session is over (the closing note; with the plugin's capture option, every turn's request and answer), the claims of the facts you published in it and of your own facts near what it reads, and up to 60 more of your claims in the project, private ones included. Known kinds of secret are removed first; a password with no known form is not.`;
+  return `${name} is sent what your sessions' agents said once a session is over (the closing note, and what you type and the agent's final answer of every turn where the Claude Code plugin sends them; the text is deleted once read, and a password you type into a prompt goes too; set the plugin's capture option to false to send none of it), the claims of the facts you published in it and of your own facts near what it reads, and up to 60 more of your claims in the project, private ones included. Known kinds of secret are removed first; a password with no known form is not.`;
 }
 
 /** Whether a run was given a budget, which has no use without a model. */

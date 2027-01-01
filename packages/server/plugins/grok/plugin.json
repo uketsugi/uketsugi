@@ -1,6 +1,6 @@
 {
   "name": "uketsugi",
-  "version": "1",
+  "version": "2",
   "description": "Leaves the uketsugi server your session's last message when each turn ends, so that the next session's brief shows where this one stopped, and tells you when a session starts and the server cannot be reached.",
   "homepage": "https://github.com/uketsugi/uketsugi"
 }

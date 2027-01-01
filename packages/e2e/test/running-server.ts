@@ -6,7 +6,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { request, type IncomingHttpHeaders } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { acceptToken, ensureOwner } from "@uketsugi/core";
+import { acceptToken, ensureOwner, type ModelRunner } from "@uketsugi/core";
 import { composeServer, openLocalPorts } from "@uketsugi/server";
 import { connectMcp, FakeClock, type McpTestClient } from "@uketsugi/testkit";
 import { asHost, HOST_KEY, signInLinkOn, signInOnHost } from "./local-hosts.ts";
@@ -65,14 +65,14 @@ export interface RunningServer {
   close(): Promise<void>;
 }
 
-export async function startServer(): Promise<RunningServer> {
+export async function startServer(runner?: ModelRunner): Promise<RunningServer> {
   const clock = new FakeClock(new Date("2026-11-13T09:00:00.000Z"));
   const webDir = await mkdtemp(join(tmpdir(), "uketsugi-web-"));
   await mkdir(join(webDir, "assets"));
   await writeFile(join(webDir, "index.html"), "<!doctype html><title>uketsugi</title>");
   await writeFile(join(webDir, "assets", "app-1a2b.js"), "export {};");
   const local = await openLocalPorts({});
-  const ports = { ...local.ports, clock };
+  const ports = { ...local.ports, clock, ...(runner ? { runner } : {}) };
   await acceptToken(ports, local.owner, TOKEN, "test");
   const operator = {
     principalId: local.owner.principalId,

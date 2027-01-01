@@ -19,7 +19,7 @@ import {
 } from "@uketsugi/contracts";
 import { sessionBrief } from "./brief-sources.ts";
 import type { ComposedBrief } from "./brief.ts";
-import type { CallContext } from "./context.ts";
+import { servedByModel, type CallContext } from "./context.ts";
 import type { Caller, Session } from "./domain.ts";
 import { OrganizationChanged, ToolFailure, internal } from "./failure.ts";
 import type { CorePorts, Identity } from "./ports.ts";
@@ -94,6 +94,8 @@ export interface App extends Pick<Identity, "challenge" | "authenticate" | "sign
    * sessions. False where no model reads them, or the side holds nothing to keep.
    */
   keepTurn(caller: Caller, of: Conversation, side: TurnSide): Promise<boolean>;
+  /** Whether a model reads this person's sessions, so that the turns they would send are kept. */
+  readsTurns(caller: Caller): Promise<boolean>;
   /** Ends a conversation's session: what it last said is its last word. Null where it has none to end. */
   endSession(caller: Caller, of: Conversation): Promise<Session | null>;
 }
@@ -241,6 +243,7 @@ export function createApp(ports: AppPorts, options: AppOptions = {}): App {
     noteLabelledSession: (caller, label, message) =>
       noteLabelledSession(words, caller, label, message),
     keepTurn: (caller, of, side) => keepTurn(words, caller, of, side),
+    readsTurns: (caller) => servedByModel(words, caller),
     endSession: (caller, of) => endSession(words, caller, of),
     async callTool(caller, name, args, client) {
       if (!isToolName(name)) throw new UnknownToolError(name);

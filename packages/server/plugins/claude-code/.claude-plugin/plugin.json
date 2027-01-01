@@ -20,7 +20,8 @@
     "capture": {
       "type": "boolean",
       "title": "Send each turn",
-      "description": "Also send what you ask and the agent's final answer of every turn, for the server's language model to read once the session is over. Off unless you turn it on. A server with no language model keeps none of it."
+      "default": true,
+      "description": "Where your server has a language model, send it what you type and the agent's final answer of every turn, for the model to read once the session is over. The text is deleted once read. A password you type into a prompt goes too. Turn this off to send none of it. A server with no language model is sent nothing."
     }
   },
   "mcpServers": {

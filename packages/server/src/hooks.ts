@@ -62,6 +62,13 @@ export const CAPTURE_HEADER = "x-uketsugi-capture";
 export const SESSION_HEADER = "x-uketsugi-session";
 const SESSION_LABEL = /^s-[0-9a-f]{4}$/;
 
+/**
+ * The header a session's start is answered with, `true` where a model reads this person's
+ * sessions. The script sends what its person types only where it says so, and only in a session
+ * that began after the server did: a server with no model is sent no turn.
+ */
+export const READING_HEADER = "X-Uketsugi-Reading";
+
 /** What the script sent beside the hook's own input. */
 export interface HookHeaders {
   readonly origin: string | undefined;
@@ -238,5 +245,14 @@ export function answerHookRequest(
     CLAUDE_CODE,
     hook,
     sent,
-  );
+  ).then(async (output) => {
+    if (hook.hook_event_name !== "SessionStart") return output;
+    // A lookup that fails leaves the header out, which reads as no model: the start is answered.
+    const reads = await deps.app.readsTurns(c.get("caller")).catch((error: unknown) => {
+      deps.onError(error);
+      return false;
+    });
+    if (reads) c.header(READING_HEADER, "true");
+    return output;
+  });
 }

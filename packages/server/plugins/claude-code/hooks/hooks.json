@@ -1,5 +1,5 @@
 {
-  "description": "Tells the uketsugi server when a session starts, which session each of its calls belongs to, and where each turn ended. Only the start is answered with anything: the session's brief. Where you turned on sending each turn, it is also told what you asked.",
+  "description": "Tells the uketsugi server when a session starts, which session each of its calls belongs to, and where each turn ended. Only the start is answered with anything: the session's brief. Where the server has a language model and you have not turned sending each turn off, it is also told what you asked.",
   "hooks": {
     "SessionStart": [
       {
