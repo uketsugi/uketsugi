@@ -82,6 +82,10 @@ const SWEEP: Record<string, { outcome: Outcome; call?: (c: Ctx) => Promise<unkno
     outcome: "moved",
     call: (c) => c.s.app.noteSession(c.s.bob, CONVERSATION, "A late note in src/x.ts:1."),
   },
+  "app.noteLabelledSession": {
+    outcome: "moved",
+    call: (c) => c.s.app.noteLabelledSession(c.s.bob, "s-0000", "A late note in src/x.ts:1."),
+  },
   "app.keepTurn": {
     outcome: "moved",
     call: (c) => c.s.app.keepTurn(c.s.bob, CONVERSATION, { request: "late" }),
