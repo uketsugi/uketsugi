@@ -22,6 +22,7 @@ import {
 import {
   accountContents,
   activityReport,
+  listNotes,
   checkModel,
   chooseTreatment,
   closeTask,
@@ -46,6 +47,7 @@ import {
   namePerson,
   projectContents,
   removeFromGroup,
+  removeAllNotes,
   removeNote,
   removePerson,
   replaceTokens,
@@ -203,6 +205,11 @@ function inPersonRoutes(api: Hono<AuthEnv>, { ports, signIn, edition }: ApiDeps)
     onRecord((caller, id) => closeTask(ports, caller, id)),
   );
   api.delete(
+    "/notes",
+    inPerson,
+    onRecord((caller) => removeAllNotes(ports, caller)),
+  );
+  api.delete(
     "/sessions/:id/note",
     inPerson,
     onRecord((caller, id) => removeNote(ports, caller, id)),
@@ -274,12 +281,8 @@ function operatorRoutes(api: Hono<AuthEnv>, deps: ApiDeps): void {
   );
 }
 
-/**
- * What the dashboard and an agent's token both reach, as whoever the request acts as: every read,
- * and what a harness's hooks send of its own session.
- */
-function personRoutes(api: Hono<AuthEnv>, deps: ApiDeps): void {
-  const { ports } = deps;
+/** `/connect`: the lines that add the server, by where the request came from. */
+function connectRoute(api: Hono<AuthEnv>, deps: ApiDeps): void {
   api.get("/connect", async (c) => {
     // The lines depend on whether a harness added from where this request came needs a token.
     const words = deps.edition.dashboard;
@@ -296,6 +299,15 @@ function personRoutes(api: Hono<AuthEnv>, deps: ApiDeps): void {
     if (harnessesSignIn(words)) return c.json(withoutToken(info));
     return c.json({ ...info, token_command: words.token_command });
   });
+}
+
+/**
+ * What the dashboard and an agent's token both reach, as whoever the request acts as: every read,
+ * and what a harness's hooks send of its own session.
+ */
+function personRoutes(api: Hono<AuthEnv>, deps: ApiDeps): void {
+  const { ports } = deps;
+  connectRoute(api, deps);
   api.get(
     "/facts",
     ...onQuery("FactListParams", (caller, _id, said) => listFacts(ports, caller, said)),
@@ -316,6 +328,10 @@ function personRoutes(api: Hono<AuthEnv>, deps: ApiDeps): void {
   api.get(
     "/activity",
     ...onQuery("ActivityParams", (caller, _id, said) => activityReport(ports, caller, said)),
+  );
+  api.get(
+    "/notes",
+    ...onQuery("NoteListParams", (caller, _id, said) => listNotes(ports, caller, said)),
   );
   api.get("/projects", async (c) => c.json(await listProjects(ports, c.get("caller"))));
   api.get("/groups", async (c) => c.json(await listGroups(ports, c.get("caller"))));

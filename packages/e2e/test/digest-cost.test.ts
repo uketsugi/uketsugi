@@ -293,6 +293,28 @@ describeUseCases("what the model step may spend", (w) => {
   });
 });
 
+describeUseCases("a reading that waits for the day's budget", (w) => {
+  test("is not given up after twelve hours, as the words say: it waits for room without a limit of time", async () => {
+    const runner = scripted({});
+    const server = serverWith(w, runner);
+    await server.call("search_facts", { query: "how are webhooks retried" });
+    const { orgId, id } = await server.session();
+    await server.turn({ request: "Why do webhooks arrive twice?" });
+    await server.turn({ answer: FOUND });
+    const used = await w.store.sessions.spentSince(new Date(w.clock.now().getTime() - 86_400_000));
+    runner.dailyTokens = used + 100;
+    await server.end(FOUND);
+    // Thirteen hours in half-hours' steps, past what a failing provider is given: the budget has no room, and nothing is dropped.
+    for (let half = 0; half < 26; half += 1) {
+      w.clock.advance(30 * 60_000);
+      await server.drain();
+    }
+    expect(server.failures).toEqual([]);
+    expect(await w.store.sessions.turns(orgId, id)).toHaveLength(1);
+    expect(await w.store.jobs.counts(w.clock.now())).toMatchObject({ waiting: 1, dead: 0 });
+  });
+});
+
 describeUseCases("a reading whose session is gone", (w) => {
   test("is nothing to do: it is retired without a call or a failure", async () => {
     const runner = scripted({});

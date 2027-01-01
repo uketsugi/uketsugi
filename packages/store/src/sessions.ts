@@ -8,6 +8,7 @@ import {
   type AnsweredTurn,
   MOST_TURNS_KEPT,
   type ActivityRow,
+  type KeptWords,
   type DigestFailure,
   type ModelTokens,
   type Session,
@@ -31,8 +32,8 @@ function isForeignKeyViolation(error: unknown): boolean {
 
 export class SqlSessions extends ExtendedRepo implements SessionsRepo {
   /** One person's sessions, with no column chosen yet. */
-  private mine(orgId: string, principalId: string) {
-    return this.db
+  private mine(orgId: string, principalId: string, db: Db = this.db) {
+    return db
       .selectFrom("sessions")
       .where("orgId", "=", orgId)
       .where("principalId", "=", principalId);
@@ -203,14 +204,55 @@ export class SqlSessions extends ExtendedRepo implements SessionsRepo {
     );
   }
 
-  async recent(orgId: string, principalId: string, limit: number): Promise<Session[]> {
+  async recent(
+    orgId: string,
+    principalId: string,
+    limit: number,
+    since?: Date,
+  ): Promise<Session[]> {
     const rows = await this.of(orgId, principalId)
       .where(didSomething("sessions"))
+      .where("lastCallAt", ">=", since ?? new Date(0))
       .orderBy("lastCallAt", "desc")
       .orderBy("id", "desc")
       .limit(limit)
       .execute();
     return rows.map(toSession);
+  }
+
+  async noted(orgId: string, principalId: string, limit?: number): Promise<Session[]> {
+    const rows = await this.of(orgId, principalId)
+      .where("noteText", "<>", "")
+      .orderBy("noteAt", "desc")
+      .orderBy("id", "desc")
+      .$if(limit !== undefined, (query) => query.limit(limit ?? 0))
+      .execute();
+    return rows.map(toSession);
+  }
+
+  async kept(orgId: string, principalId: string, db: Db = this.db): Promise<KeptWords> {
+    const { rows } = await sql<KeptWords>`
+      select
+        (select count(*)::int from sessions
+          where org_id = ${orgId} and principal_id = ${principalId} and note_text <> '') as notes,
+        (select count(*)::int from session_turns where org_id = ${orgId} and session_id in (
+          select id from sessions where org_id = ${orgId} and principal_id = ${principalId})) as turns`.execute(
+      db,
+    );
+    return rows[0] ?? { notes: 0, turns: 0 };
+  }
+
+  async clearNotes(orgId: string, principalId: string): Promise<KeptWords> {
+    return this.db.transaction().execute(async (trx) => {
+      const was = await this.kept(orgId, principalId, trx);
+      await sql`delete from session_turns where org_id = ${orgId} and session_id in (
+        select id from sessions where org_id = ${orgId} and principal_id = ${principalId})`.execute(
+        trx,
+      );
+      await sql`update sessions set note_text = null, note_final = null, note_at = null
+        where org_id = ${orgId} and principal_id = ${principalId}`.execute(trx);
+      return was;
+    });
   }
 
   async byIds(orgId: string, ids: readonly string[]): Promise<Session[]> {

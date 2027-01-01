@@ -7,6 +7,7 @@
  */
 import type {
   ActivityReport,
+  NoteList,
   ClaudeCodeHookOutput,
   FactDetail,
   FactPage,
@@ -125,6 +126,17 @@ describeOnEachEngine("a person's own corrections", (open) => {
       });
       expect(refused.status, path).toBe(403);
     }
+
+    // Removing every note is the person's alone: the agent's token and a request with no sign-in are refused, and the note stays.
+    const asToken = await fetch(`${url}/api/notes`, {
+      method: "DELETE",
+      headers: { authorization: `Bearer ${TOKEN}` },
+    });
+    expect(asToken.status).toBe(403);
+    expect((await fetch(`${url}/api/notes`, { method: "DELETE" })).status).toBe(401);
+    expect((await read<NoteList>("/api/notes")).notes.map((entry) => entry.note?.text)).toEqual([
+      NOTE,
+    ]);
 
     const corrected = await browser.post(`/api/facts/${factId}/correct`, { claim: CORRECTED });
     expect(await corrected.json()).toEqual({ id: factId, changed: true });

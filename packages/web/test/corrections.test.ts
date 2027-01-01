@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { API_CSRF_HEADER } from "@uketsugi/contracts";
+import { API_CSRF_HEADER, NOTE_SHORT } from "@uketsugi/contracts";
 import { screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
@@ -11,7 +11,7 @@ import {
   retriesDetail,
   session,
 } from "./fixtures.ts";
-import { activity, readByModel } from "./activity-fixtures.ts";
+import { readByModel } from "./activity-fixtures.ts";
 import { answer, api, mockApi, open, typeCorrection, violations } from "./support.ts";
 
 /** A session that left a note, which its person reads on Activity and can remove. */
@@ -32,10 +32,10 @@ describe("what a person does to what is stored", () => {
   it("removes a session's note after the person confirms, with the CSRF value, and the note leaves the page", async () => {
     const sent: (string | null)[] = [];
     api.use(
-      answer("/api/activity", { ...activity, recent: [...activity.recent, noted] }),
+      answer("/api/notes", { notes: [noted], total: 1, turns: 0 }),
       http.delete(`*/api/sessions/${noted.id}/note`, ({ request }) => {
         sent.push(request.headers.get(API_CSRF_HEADER));
-        api.use(answer("/api/activity", activity));
+        api.use(answer("/api/notes", { notes: [], total: 0, turns: 0 }));
         return HttpResponse.json({ session: noted.session });
       }),
     );
@@ -52,6 +52,68 @@ describe("what a person does to what is stored", () => {
     await user.click(await screen.findByRole("button", { name: "Remove the note" }));
     await waitFor(() => expect(screen.queryByText(noted.note?.text ?? "")).toBeNull());
     expect(sent).toEqual([session.csrf]);
+  });
+
+  it("removes every note in one act that says how many there are, and what waits for a model, and what stays", async () => {
+    const sent: (string | null)[] = [];
+    const older = { ...noted, id: "0192f3a1-0000-7000-8000-00000000aaaa", session: "s-aaaa" };
+    api.use(
+      answer("/api/notes", { notes: [noted, older], total: 2, turns: 3 }),
+      http.delete("*/api/notes", ({ request }) => {
+        sent.push(request.headers.get(API_CSRF_HEADER));
+        api.use(answer("/api/notes", { notes: [], total: 0, turns: 0 }));
+        return HttpResponse.json({ removed: 2, turns: 3 });
+      }),
+    );
+    const user = open("/activity");
+    expect(await screen.findByText(NOTE_SHORT)).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Notes your sessions left (2)" })).toBeTruthy();
+    await user.click(await screen.findByRole("button", { name: "Remove all…" }));
+    const question = within(
+      await screen.findByRole("alertdialog", {
+        name: "Remove 2 notes and 3 turns waiting for a model?",
+      }),
+    );
+    expect(question.getByText(/Your facts and tasks stay/)).toBeTruthy();
+    expect(question.getByText(/already under way may still write facts/)).toBeTruthy();
+    expect(sent).toEqual([]);
+    await user.click(question.getByRole("button", { name: "Remove them all" }));
+    await waitFor(() => expect(screen.queryByText(noted.note?.text ?? "")).toBeNull());
+    expect(sent).toEqual([session.csrf]);
+  });
+
+  it("offers to remove what waits for a model even where no session has a note", async () => {
+    api.use(answer("/api/notes", { notes: [], total: 0, turns: 2 }));
+    open("/activity");
+    expect(await screen.findByRole("button", { name: "Remove all…" })).toBeTruthy();
+  });
+
+  it("lists notes in parts, says how many there are in all, and opens a long one whole", async () => {
+    const long = {
+      ...noted,
+      note: {
+        ...noted.note,
+        text: `Long ${"words ".repeat(80)}`,
+        final: false,
+        at: noted.note?.at ?? "",
+      },
+    };
+    const asked: (string | null)[] = [];
+    api.use(
+      http.get("*/api/notes", ({ request }) => {
+        const limit = new URL(request.url).searchParams.get("limit");
+        asked.push(limit);
+        return HttpResponse.json({ notes: [long], total: 45, turns: 0 });
+      }),
+    );
+    const user = open("/activity");
+    expect(await screen.findByText("The newest 1 of 45.")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Show the whole note" }));
+    expect(screen.getByRole("button", { name: "Show less" }).getAttribute("aria-expanded")).toBe(
+      "true",
+    );
+    await user.click(screen.getByRole("button", { name: "Show 20 more" }));
+    await waitFor(() => expect(asked).toEqual(["20", "40"]));
   });
 
   it("corrects a fact of the person's own with the words typed, and shows the corrected fact", async () => {

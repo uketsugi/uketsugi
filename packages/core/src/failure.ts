@@ -104,10 +104,10 @@ const NOT_FOUND = {
     meaning: "The name is wrong, or the project was deleted already.",
     next: "Choose one of your projects from the list.",
   },
-  "listed session": {
-    what: (id: string) => `No session ${id} is among your recent sessions.`,
-    meaning: "The id is wrong, or the session is older than the list shows.",
-    next: "Open Activity and remove the note from the session's own entry.",
+  "session with a note": {
+    what: (id: string) => `No session ${id} of yours has a note.`,
+    meaning: "The id is wrong, or the note was removed already.",
+    next: "Open Activity and remove the note from its own entry.",
   },
   "listed ruling": {
     what: (id: string) => `No ruling ${id} is visible here.`,

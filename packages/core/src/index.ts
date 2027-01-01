@@ -67,7 +67,7 @@ export { DEFAULT_TASK_LEASE_MS } from "./tasks/lease.ts";
 export { createNamedProject, hookProject, listProjects } from "./project.ts";
 export { listRulings, revertRuling } from "./facts/rulings.ts";
 export { isUuid } from "./facts/citations.ts";
-export { activityReport, removeNote } from "./usecases/activity.ts";
+export { activityReport, listNotes, removeAllNotes, removeNote } from "./usecases/activity.ts";
 export { checkModel } from "./usecases/model-check.ts";
 export { exportMarkdown } from "./usecases/facts/export.ts";
 export { factDetail, listFacts } from "./usecases/facts/list.ts";

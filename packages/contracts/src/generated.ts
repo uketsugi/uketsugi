@@ -279,6 +279,7 @@ export interface ContractTypes {
   FactListParams?: FactListParams;
   TaskListParams?: TaskListParams;
   ActivityParams?: ActivityParams;
+  NoteListParams?: NoteListParams;
   ExportParams?: ExportParams;
   HostProofParams?: HostProofParams;
   NewProjectRequest?: NewProjectRequest;
@@ -339,6 +340,8 @@ export interface ContractTypes {
   FactConfirmed?: FactConfirmed;
   TaskClosed?: TaskClosed;
   NoteRemoved?: NoteRemoved;
+  NoteList?: NoteList;
+  NotesRemoved?: NotesRemoved;
   ProjectContents?: ProjectContents;
   ProjectJoined?: ProjectJoined;
   ProjectDeleted?: ProjectDeleted;
@@ -906,6 +909,19 @@ export interface ActivityParams {
    * How far back to count, in days.
    */
   days: number;
+  /**
+   * How many of the days' sessions `recent` lists, newest first; 20 when not given.
+   */
+  limit?: number;
+}
+/**
+ * `GET /api/notes` query.
+ */
+export interface NoteListParams {
+  /**
+   * How many notes to list, newest first; 20 when not given.
+   */
+  limit?: number;
 }
 /**
  * `GET /api/export` query. The answer is one Markdown document, sent as a download.
@@ -1802,7 +1818,7 @@ export interface ActivityReport {
   since: string;
   clients: ActivityClient[];
   /**
-   * The person's own sessions, newest first, at most 20.
+   * The person's own sessions that made a call in the days asked for, newest first, at most `limit`. `clients` counts all of them.
    */
   recent: ActivitySession[];
 }
@@ -2569,6 +2585,33 @@ export interface NoteRemoved {
   session: string;
 }
 /**
+ * `GET /api/notes`: the sessions of the person that hold a note, in every project, newest note first, the newest `limit` of them.
+ */
+export interface NoteList {
+  notes: ActivitySession[];
+  /**
+   * How many notes the person has in all.
+   */
+  total: number;
+  /**
+   * How many turns of the person's sessions wait for a language model to read them.
+   */
+  turns: number;
+}
+/**
+ * `DELETE /api/notes`: every note of the person's, and every turn waiting for the model, are gone; their facts and tasks are not touched.
+ */
+export interface NotesRemoved {
+  /**
+   * How many notes there were.
+   */
+  removed: number;
+  /**
+   * How many turns were waiting.
+   */
+  turns: number;
+}
+/**
  * `GET /api/projects/contents`: what deleting the project takes, and what of other people's stays.
  */
 export interface ProjectContents {
@@ -2801,6 +2844,7 @@ export interface ApiRequests {
   FactListParams: FactListParams;
   TaskListParams: TaskListParams;
   ActivityParams: ActivityParams;
+  NoteListParams: NoteListParams;
   ExportParams: ExportParams;
   HostProofParams: HostProofParams;
   NewProjectRequest: NewProjectRequest;

@@ -124,6 +124,15 @@ describe("every failure the server answers with has the one error shape", () => 
 
   test("a query or a body its contract refuses, and a route that does not exist", async () => {
     expect(await refusal(await send("/api/facts?limit=many"), "invalid_input")).toBe(422);
+    // A count the store cannot take is refused as 0 and -1 are, not met with a fault.
+    for (const path of ["/api/notes", "/api/activity"]) {
+      for (const limit of ["0", "-1", "9223372036854775807", "2147483648"]) {
+        expect(
+          await refusal(await send(`${path}?limit=${limit}`), "invalid_input"),
+          `${path} ${limit}`,
+        ).toBe(422);
+      }
+    }
     const noSession = await send("/api/hooks/claude-code", {
       method: "POST",
       body: "{}",

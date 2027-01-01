@@ -479,6 +479,12 @@ export interface SessionNote {
  */
 export type SessionMark = "search" | "publish" | "other" | "refused";
 
+/** What a person has of the words of their sessions: notes, and turns kept for the model step to read. */
+export interface KeptWords {
+  readonly notes: number;
+  readonly turns: number;
+}
+
 /** Activity for one client name and version: how many sessions did what. */
 export interface ActivityRow {
   readonly clientName: string;

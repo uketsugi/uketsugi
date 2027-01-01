@@ -151,12 +151,14 @@ const SWEEP: Record<string, { outcome: Outcome; call?: (c: Ctx) => Promise<unkno
   closeTask: { outcome: "refused", call: (c) => core.closeTask(ports(c), c.s.bob, c.task) },
   revertRuling: { outcome: "refused", call: (c) => core.revertRuling(ports(c), c.s.bob, c.ruling) },
   removeNote: { outcome: "refused", call: (c) => core.removeNote(ports(c), c.s.bob, c.note) },
+  removeAllNotes: { outcome: "refused", call: (c) => core.removeAllNotes(ports(c), c.s.bob) },
   // Pages: they show, and may show the old place for the instant.
   listFacts: { outcome: "shows", call: (c) => core.listFacts(ports(c), c.s.bob, { limit: 20 }) },
   listTasks: {
     outcome: "shows",
     call: (c) => core.listTasks(ports(c), c.s.bob, { status: "open", limit: 20 }),
   },
+  listNotes: { outcome: "shows", call: (c) => core.listNotes(ports(c), c.s.bob, {}) },
   listRulings: { outcome: "shows", call: (c) => core.listRulings(ports(c), c.s.bob) },
   activityReport: {
     outcome: "shows",

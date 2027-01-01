@@ -35,7 +35,9 @@ import {
   type JoinResult,
   type PersonName,
   type NewProjectRequest,
+  type NoteList,
   type NoteRemoved,
+  type NotesRemoved,
   type ProjectChoice,
   type ProjectChoiceRequest,
   type ProjectContents,
@@ -191,12 +193,25 @@ export function taskQuery(id: string) {
 }
 
 /** Activity over the last `days`. `refresh` re-reads it on that interval, in milliseconds. */
-export function activityQuery(days: number, refresh?: number) {
+export function activityQuery(days: number, refresh?: number, limit?: number) {
   return queryOptions({
-    queryKey: ["activity", days],
-    queryFn: () => request<ActivityReport>("/api/activity", { days }),
+    queryKey: ["activity", days, limit],
+    queryFn: () => request<ActivityReport>("/api/activity", { days, limit }),
     refetchInterval: refresh,
   });
+}
+
+/** The newest `limit` notes the person's sessions left, however old, and how many there are. */
+export function notesQuery(limit: number) {
+  return queryOptions({
+    queryKey: ["notes", limit],
+    queryFn: () => request<NoteList>("/api/notes", { limit }),
+  });
+}
+
+/** Removes every note of the person's. */
+export function removeAllNotes(csrf: string): Promise<NotesRemoved> {
+  return request<NotesRemoved>("/api/notes", {}, { method: "DELETE", csrf });
 }
 
 export function redactFact(id: string, csrf: string): Promise<RedactResult> {

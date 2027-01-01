@@ -1,3 +1,5 @@
+import { NOTE_WORDS, WAIT_WORDS } from "./closing-note.ts";
+
 /**
  * What is kept of a person's data and for how long, in the words the dashboard's Your data page
  * shows. A test holds the page to these lines (`web/test/your-data.test.ts`), and the store's tests
@@ -27,11 +29,11 @@ export const RETENTION = [
   },
   {
     what: "A session's note",
-    kept: "Kept until you remove it, or delete its project or your account.",
+    kept: `${NOTE_WORDS} It also goes when you delete its project or your account.`,
   },
   {
     what: "What you and an agent said in a turn, kept for a language model to read, where your harness sends turns",
-    kept: "Deleted once the model has read it, or when you remove the session's note.",
+    kept: `Deleted once the model has read it, or when you remove the session's note. ${WAIT_WORDS}`,
   },
   {
     what: "The log of who did what",

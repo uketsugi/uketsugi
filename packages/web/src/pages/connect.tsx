@@ -9,6 +9,7 @@ import { Collapsible } from "@base-ui/react/collapsible";
 import { Tabs } from "@base-ui/react/tabs";
 import {
   harnessesSignIn,
+  NOTE_WORDS,
   type CapabilityDescriptor,
   type ConnectHarness,
   type ConnectInfo,
@@ -242,6 +243,7 @@ function WithPlugin({ harness, info }: { harness: ConnectHarness; info: ConnectI
           <CodeBlock text={plugin.install} label={label} />
         </>
       )}
+      <p>{NOTE_WORDS}</p>
       {plugin.update === undefined ? null : (
         <p className="text-ink-muted">
           To bring it up to date: <code className={INLINE_CODE}>{plugin.update}</code>.

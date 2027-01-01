@@ -61,8 +61,9 @@ edition's included. This has it send what you ask and the final answer of every 
 printf '{"capture":"true"}' | claude plugin configure uketsugi@uketsugi --values-stdin
 ```
 
-The server deletes the text once the model has read it, or after twelve hours if the model cannot be
-reached. A server with no model keeps none of it, but the plugin still sends it: if the server is on
+The server deletes the text once the model has read it. How long a reading waits for the model, and what happens when it cannot be done, is in [Your data](your-data.md), under Closing notes.
+
+A server with no model keeps none of the turns, but the plugin still sends them: if the server is on
 another machine, what you type crosses the network.
 
 **A password you type into a prompt is sent too**, and goes on to the provider unless it has a shape the

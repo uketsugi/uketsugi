@@ -114,11 +114,7 @@ async function exportHere(ports: Ports, caller: Caller): Promise<MyData> {
     const named = (await store.directory.groups(team.orgId)).map(({ id, name }) => ({ id, name }));
     return writtenIn(ports, as, scope, named);
   });
-  const sessions = await store.sessions.recent(
-    caller.orgId,
-    caller.principalId,
-    Number.MAX_SAFE_INTEGER,
-  );
+  const sessions = await store.sessions.noted(caller.orgId, caller.principalId);
   return {
     version: 1,
     exported_at: ports.clock.now().toISOString(),

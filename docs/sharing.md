@@ -43,7 +43,7 @@ the server makes a smaller group on the Groups page.
 Whoever runs the server can read all of it, shared or not. Tell the people you invite, and tell them
 that with [the Claude Code plugin](agents.md#the-claude-code-plugin) the last message of each turn is
 sent to your server, from every folder they work in. One who does not want that adds the server
-with `claude mcp add` instead.
+with `claude mcp add` instead. A session's closing note is its agent's last message, kept until you remove it. The next session in the project is shown it. You can read it, and so can whoever runs this server and the company behind the agent you use next. [Who can read it.](your-data.md)
 
 ## A project for a group
 

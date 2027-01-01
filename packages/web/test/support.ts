@@ -35,6 +35,7 @@ export const api = setupServer(
   answer("/api/tasks", fixtures.tasks),
   answer(`/api/tasks/${fixtures.handedOff.id}`, fixtures.handedOffDetail),
   answer("/api/activity", activity),
+  answer("/api/notes", { notes: [], total: 0, turns: 0 }),
   answer("/api/rulings", fixtures.rulings),
   answer("/api/messages", []),
 );

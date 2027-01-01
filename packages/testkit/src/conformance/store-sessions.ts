@@ -117,4 +117,58 @@ export function sessionCases(fixture: SessionFixture): void {
     const known = await sessions.byIds(person.orgId, [session.id, ids.uuid()]);
     expect(known.map((entry) => entry.clientName)).toEqual(["claude-code"]);
   });
+
+  test("every note is listed and removed, however old and however many sessions there are, and only the person's own", async () => {
+    const person = fixture.person();
+    const { sessions } = fixture.store();
+    const DAY = 86_400_000;
+    const start = clock.now();
+    // The person may hold notes from the cases before.
+    const held = (await sessions.noted(person.orgId, person.principalId)).length;
+    // Twenty-five sessions, one a day, each with a note and a turn kept for the model step.
+    const opened: string[] = [];
+    for (let day = 0; day < 25; day += 1) {
+      const at = new Date(start.getTime() + day * DAY);
+      const id = ids.uuid();
+      opened.push(id);
+      await sessions.open({
+        orgId: person.orgId,
+        principalId: person.principalId,
+        clientName: "claude-code",
+        conversationId: `old-${day}`,
+        project: PROJECT,
+        id,
+        displayId: `s-${String(day).padStart(4, "0")}`,
+        clientVersion: null,
+        firstCallAt: at,
+        lastCallAt: at,
+        lastSearchAt: null,
+        lastPublishAt: null,
+        refusedCalls: 0,
+        calls: 1,
+        briefedAt: null,
+        note: { text: `Note ${day}`, final: false, at },
+        ...UNREAD,
+      });
+      await sessions.addTurn(person.orgId, id, { id: ids.uuid(), at, request: "q", answer: "a" });
+    }
+    clock.advance(25 * DAY);
+    const mine = [person.orgId, person.principalId] as const;
+    // The twenty a page shows are the newest; the list of notes is all of them.
+    expect(await sessions.recent(...mine, 20)).toHaveLength(20);
+    expect(await sessions.recent(...mine, 100, start)).toHaveLength(25);
+    expect((await sessions.noted(...mine)).map((entry) => entry.id).slice(0, 25)).toEqual(
+      [...opened].reverse(),
+    );
+    const week = new Date(start.getTime() + 18 * DAY);
+    expect(await sessions.recent(...mine, 100, week)).toHaveLength(7);
+    expect(await sessions.kept(...mine)).toEqual({ notes: 25 + held, turns: 25 });
+    expect((await sessions.noted(...mine, 4)).map((entry) => entry.id)).toEqual(
+      [...opened].reverse().slice(0, 4),
+    );
+    expect(await sessions.clearNotes(...mine)).toEqual({ notes: 25 + held, turns: 25 });
+    expect(await sessions.noted(...mine)).toEqual([]);
+    for (const id of opened) expect(await sessions.turns(person.orgId, id)).toEqual([]);
+    expect(await sessions.clearNotes(...mine)).toEqual({ notes: 0, turns: 0 });
+  });
 }

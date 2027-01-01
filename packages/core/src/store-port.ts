@@ -22,6 +22,7 @@
  */
 import type {
   ActivityRow,
+  KeptWords,
   Caller,
   Choice,
   ClaimedJob,
@@ -564,8 +565,17 @@ export interface SessionsRepo {
     clientName: string,
     conversationId: string,
   ): Promise<Session | null>;
-  /** The person's sessions, most recent call first, those that only began left out. */
-  recent(orgId: string, principalId: string, limit: number): Promise<Session[]>;
+  /**
+   * The person's sessions, most recent call first, those that only began left out, at most
+   * `limit`; where `since` is given, only those that made a call from then on.
+   */
+  recent(orgId: string, principalId: string, limit: number, since?: Date): Promise<Session[]>;
+  /** The sessions of the person that hold a note, however old, newest note first: all of them, or the newest `limit`. */
+  noted(orgId: string, principalId: string, limit?: number): Promise<Session[]>;
+  /** How many notes the person has, and how many turns wait for the model step to read them. */
+  kept(orgId: string, principalId: string): Promise<KeptWords>;
+  /** Takes every note of the person's and every turn kept for the model step; returns what there was. */
+  clearNotes(orgId: string, principalId: string): Promise<KeptWords>;
   /** The sessions found among `ids`: where a task's lease, note or step reads its client's name. */
   byIds(orgId: string, ids: readonly string[]): Promise<Session[]>;
   /** Keeps a turn of a session until the model step has read it, or drops it where the session already holds `MOST_TURNS_KEPT`. */

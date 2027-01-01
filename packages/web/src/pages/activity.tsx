@@ -3,12 +3,18 @@
  * model read, where the server has one, and the recent rulings. A session is counted once in each
  * column it earned: it searched, it published, it had a call refused for a missing project.
  */
-import type { ActivityClient, ActivityReport, ActivitySession } from "@uketsugi/contracts";
+import {
+  NOTE_SHORT,
+  type ActivityClient,
+  type ActivityReport,
+  type ActivitySession,
+} from "@uketsugi/contracts";
 import { getRouteApi, Link } from "@tanstack/react-router";
+import { useState } from "react";
 import { useTable } from "@tanstack/react-table";
 import { useQuery } from "@tanstack/react-query";
 import { ConnectAnAgent } from "../agent-absent.tsx";
-import { activityQuery, removeNote } from "../api.ts";
+import { activityQuery, notesQuery, removeAllNotes, removeNote } from "../api.ts";
 import { Page, useChange } from "../shell.tsx";
 import { columnsFor, DataTable, features } from "../table.tsx";
 import { dayOf } from "../time.ts";
@@ -79,14 +85,20 @@ const readColumns = readColumn.columns([
   }),
 ]);
 
+/** How many sessions a press of "Show more" adds to a list. */
+const PART = 20;
+
 /**
- * The person's recent sessions that the server's language model read once they were over, with
- * what each reading cost. On a server with no such model there are none, and nothing is shown.
+ * The person's sessions of the days chosen that the server's language model read once they were
+ * over, newest first, with what each reading cost. On a server with no such model there are none,
+ * and nothing is shown. The list comes in parts: it says how many of the days' sessions it covers,
+ * and a button asks for more.
  */
-function ReadByModel({ sessions }: { sessions: ActivitySession[] }) {
-  const read = sessions.filter((session): session is ReadSession => session.digest !== null);
+function ReadByModel({ report, more }: { report: ActivityReport; more: (() => void) | undefined }) {
+  const read = report.recent.filter((session): session is ReadSession => session.digest !== null);
   const table = useTable({ features, columns: readColumns, data: read });
   if (read.length === 0) return null;
+  const total = report.clients.reduce((sum, client) => sum + client.sessions, 0);
   return (
     <Card label="Sessions a language model read">
       <h2 className="px-4 pt-4 font-semibold">Sessions a language model read</h2>
@@ -94,10 +106,24 @@ function ReadByModel({ sessions }: { sessions: ActivitySession[] }) {
         Once a session is over, the model this server was given reads the last thing its agent said
         and writes down what the agent did not. It reads the whole conversation only where your
         plugin&rsquo;s capture option is on. The facts it wrote say so on the Facts page. Where the
-        provider failed or refused the call (a key or an account it refuses), the reading waits, is
-        tried again, and is given up after twelve hours: the provider's words are shown beside it.
+        provider failed or refused the call (a key or an account it refuses), the provider&rsquo;s
+        words are shown beside it. How long a reading waits is on{" "}
+        <Link to="/your-data" className="rounded-sm font-medium underline">
+          Your data
+        </Link>
+        .
       </p>
       <DataTable table={table} caption="Your recent sessions a language model read" />
+      {more === undefined ? null : (
+        <div className="space-y-2 px-4 py-3">
+          <p className="text-ink-muted">
+            The newest {report.recent.length} of these {total} sessions.
+          </p>
+          <Button size="sm" onClick={more}>
+            Show {PART} more
+          </Button>
+        </div>
+      )}
     </Card>
   );
 }
@@ -106,7 +132,7 @@ function ReadByModel({ sessions }: { sessions: ActivitySession[] }) {
 function RemoveNote({ id, session }: { id: string; session: string }) {
   const removed = useChange(
     (csrf) => removeNote(id, csrf),
-    (client) => client.invalidateQueries({ queryKey: ["activity"] }),
+    (client) => client.invalidateQueries({ queryKey: ["notes"] }),
   );
   return (
     <ChangeDialog
@@ -143,30 +169,88 @@ function Marked({ text }: { text: string }) {
   );
 }
 
-/** What the person's recent sessions left as their notes, which the next session's brief tells of. */
-function Notes({ sessions }: { sessions: ActivitySession[] }) {
-  const noted = sessions.filter((session) => session.note !== null);
-  if (noted.length === 0) return null;
+/** Removes every note and every turn waiting for the model at once, after saying how many there are and what stays. */
+function RemoveAllNotes({ notes, turns }: { notes: number; turns: number }) {
+  const removed = useChange(
+    (csrf) => removeAllNotes(csrf),
+    (client) => client.invalidateQueries({ queryKey: ["notes"] }),
+  );
+  const said = [
+    ...(notes === 0 ? [] : [notes === 1 ? "1 note" : `${notes} notes`]),
+    ...(turns === 0
+      ? []
+      : [turns === 1 ? "1 turn waiting for a model" : `${turns} turns waiting for a model`]),
+  ].join(" and ");
+  return (
+    <ChangeDialog
+      mutation={removed}
+      trigger={<Button size="sm" tone="danger" />}
+      triggerText="Remove all…"
+      title={`Remove ${said}?`}
+      keep="Keep them"
+      text="Remove them all"
+    >
+      {`${said}, in every project, will be deleted. The next briefs say their sessions left no note. Your facts and tasks stay, and so do the facts a model already wrote; a reading already under way may still write facts from what it read. Nobody else's notes are touched.`}
+    </ChangeDialog>
+  );
+}
+
+/** One note: a few lines of it, and a way to open it whole. */
+function Note({ session }: { session: ActivitySession }) {
+  const [whole, setWhole] = useState(false);
+  const { id, session: name, project, note } = session;
+  if (note === null) return null;
+  return (
+    <li className="space-y-1.5 p-4">
+      <p className="text-ink-muted">
+        {name} · {project ?? "no project"} · <Ago at={note.at} />
+      </p>
+      <p className={`break-words whitespace-pre-wrap ${whole ? "" : "line-clamp-4"}`}>
+        <Marked text={note.text} />
+      </p>
+      <div className="flex gap-2">
+        {note.text.length > 240 ? (
+          <Button size="sm" onClick={() => setWhole(!whole)} aria-expanded={whole}>
+            {whole ? "Show less" : "Show the whole note"}
+          </Button>
+        ) : null}
+        <RemoveNote id={id} session={name} />
+      </div>
+    </li>
+  );
+}
+
+/** Every note the person's sessions left, however old, newest first and in parts, which the next session's brief tells of. */
+function Notes() {
+  const [limit, setLimit] = useState(PART);
+  const notes = useQuery(notesQuery(limit));
+  if (notes.data === undefined) return null;
+  const { total, turns } = notes.data;
+  if (total === 0 && turns === 0) return null;
   return (
     <Card label="Notes your sessions left">
-      <h2 className="px-4 pt-4 font-semibold">Notes your sessions left</h2>
-      <p className="px-4 pb-2 text-ink-muted">
-        A session’s note is its agent’s last message. The brief your next session in the project
-        starts with tells of it. Only you see it.
-      </p>
+      <h2 className="px-4 pt-4 font-semibold">
+        Notes your sessions left{total === 0 ? "" : ` (${total})`}
+      </h2>
+      <p className="px-4 pb-2 text-ink-muted">{NOTE_SHORT}</p>
+      <div className="px-4 pb-2">
+        <RemoveAllNotes notes={total} turns={turns} />
+      </div>
       <ul className="divide-y divide-line">
-        {noted.map(({ id, session, project, note }) => (
-          <li key={session} className="space-y-1.5 p-4">
-            <p className="text-ink-muted">
-              {session} · {project ?? "no project"} · {note === null ? null : <Ago at={note.at} />}
-            </p>
-            <p className="break-words whitespace-pre-wrap">
-              <Marked text={note?.text ?? ""} />
-            </p>
-            <RemoveNote id={id} session={session} />
-          </li>
+        {notes.data.notes.map((session) => (
+          <Note key={session.id} session={session} />
         ))}
       </ul>
+      {total > notes.data.notes.length ? (
+        <div className="space-y-2 p-4">
+          <p className="text-ink-muted">
+            The newest {notes.data.notes.length} of {total}.
+          </p>
+          <Button size="sm" onClick={() => setLimit(limit + PART)}>
+            Show {PART} more
+          </Button>
+        </div>
+      ) : null}
     </Card>
   );
 }
@@ -191,7 +275,8 @@ function Periods() {
 
 export function ActivityPage() {
   const { days = DEFAULT_PERIOD } = route.useSearch();
-  const activity = useQuery(activityQuery(days));
+  const [limit, setLimit] = useState(PART);
+  const activity = useQuery(activityQuery(days, undefined, limit));
   return (
     <Page
       title="Activity"
@@ -204,8 +289,17 @@ export function ActivityPage() {
           {(data) => <Clients report={data} days={days} />}
         </QueryState>
       </Card>
-      {activity.data === undefined ? null : <Notes sessions={activity.data.recent} />}
-      {activity.data === undefined ? null : <ReadByModel sessions={activity.data.recent} />}
+      <Notes />
+      {activity.data === undefined ? null : (
+        <ReadByModel
+          report={activity.data}
+          more={
+            activity.data.recent.length < activity.data.clients.reduce((n, c) => n + c.sessions, 0)
+              ? () => setLimit(limit + PART)
+              : undefined
+          }
+        />
+      )}
       <Rulings />
     </Page>
   );

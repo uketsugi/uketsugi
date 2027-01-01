@@ -44,6 +44,10 @@ Markdown.
 **How long it is kept.** Facts and tasks stay until you delete them, or their project on the Projects
 page. The Your data page says how long each other kind of record is kept.
 
+**Closing notes.** A session's closing note is the last message its agent wrote, the first 4,000 characters of it, kept until you remove it: no timer deletes it. You can read it, and so can whoever runs the server. The next session in the project is shown it in its brief, which goes to the vendor of that session's agent, who may not be the one that wrote it. You remove one note, or all of them, on the Activity page.
+
+Where the server has a language model, it reads a session's note once the session is over, which sends the note to the model's provider. If the provider fails, the reading is tried again every 30 minutes and given up after twelve hours. If the day's token budget is spent, it waits for room with no limit of time, and the note stays until it is read or you remove it. A turn that was never answered is dropped after twelve hours.
+
 **Having everything of yours deleted.** This server has no "delete my account"; only the hosted
 edition has one.
 

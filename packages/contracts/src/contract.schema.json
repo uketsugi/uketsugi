@@ -677,6 +677,25 @@
             "maximum": 90,
             "default": 7,
             "description": "How far back to count, in days."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647,
+            "description": "How many of the days' sessions `recent` lists, newest first; 20 when not given."
+          }
+        },
+        "additionalProperties": false
+      },
+      "NoteListParams": {
+        "type": "object",
+        "description": "`GET /api/notes` query.",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647,
+            "description": "How many notes to list, newest first; 20 when not given."
           }
         },
         "additionalProperties": false
@@ -1529,7 +1548,7 @@
             "items": {
               "$ref": "#/$defs/activitySession"
             },
-            "description": "The person's own sessions, newest first, at most 20."
+            "description": "The person's own sessions that made a call in the days asked for, newest first, at most `limit`. `clients` counts all of them."
           }
         },
         "required": ["since", "clients", "recent"]
@@ -2345,6 +2364,42 @@
           }
         },
         "required": ["session"]
+      },
+      "NoteList": {
+        "type": "object",
+        "description": "`GET /api/notes`: the sessions of the person that hold a note, in every project, newest note first, the newest `limit` of them.",
+        "properties": {
+          "notes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/activitySession"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "description": "How many notes the person has in all."
+          },
+          "turns": {
+            "type": "integer",
+            "description": "How many turns of the person's sessions wait for a language model to read them."
+          }
+        },
+        "required": ["notes", "total", "turns"]
+      },
+      "NotesRemoved": {
+        "type": "object",
+        "description": "`DELETE /api/notes`: every note of the person's, and every turn waiting for the model, are gone; their facts and tasks are not touched.",
+        "properties": {
+          "removed": {
+            "type": "integer",
+            "description": "How many notes there were."
+          },
+          "turns": {
+            "type": "integer",
+            "description": "How many turns were waiting."
+          }
+        },
+        "required": ["removed", "turns"]
       },
       "ProjectContents": {
         "type": "object",

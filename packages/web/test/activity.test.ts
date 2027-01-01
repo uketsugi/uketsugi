@@ -49,6 +49,24 @@ describe("Activity", () => {
     expect(await violations()).toEqual([]);
   });
 
+  it("says how many of the days' sessions the list of read ones covers, and asks for more of them", async () => {
+    const asked: (string | null)[] = [];
+    api.use(
+      http.get("*/api/activity", ({ request }) => {
+        asked.push(new URL(request.url).searchParams.get("limit"));
+        return HttpResponse.json({
+          ...activity,
+          recent: Array.from({ length: 20 }, () => readByModel),
+        });
+      }),
+    );
+    const user = open("/activity");
+    // The two clients count 42 sessions; twenty are listed.
+    expect(await screen.findByText("The newest 20 of these 42 sessions.")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Show 20 more" }));
+    await waitFor(() => expect(asked).toContain("40"));
+  });
+
   it("sorts by a column from the keyboard and says which way", async () => {
     const user = open("/activity");
     const table = await clients();
@@ -125,12 +143,7 @@ describe("Activity", () => {
       final: false,
       at: "2026-11-13T11:00:00Z",
     };
-    api.use(
-      answer("/api/activity", {
-        ...activity,
-        recent: [...activity.recent, { ...readByModel, note }],
-      }),
-    );
+    api.use(answer("/api/notes", { notes: [{ ...readByModel, note }], total: 1, turns: 0 }));
     open("/activity");
     expect((await screen.findByText("the retry job")).tagName).toBe("STRONG");
     expect(screen.getByText("pnpm test").tagName).toBe("CODE");

@@ -183,6 +183,13 @@ onEachHost("leaving", (open) => {
       events: (before.events ?? 0) + 1,
       flags: 1,
     });
+    // So a note is not left behind in a team the person has left: it is listed, and removed, where they are now.
+    const noted = (orgId: string) =>
+      host.store.sessions
+        .noted(orgId, bob.principalId)
+        .then((rows) => rows.map((r) => r.note?.text));
+    expect(await noted(bob.orgId)).toEqual([]);
+    expect(await noted(now.orgId)).toEqual(["Where bob stopped"]);
     // The others are untouched.
     expect(await holding(host, ann.orgId, [ann.privateAudienceId, cy.privateAudienceId])).toEqual(
       annBefore,

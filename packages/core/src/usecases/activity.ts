@@ -9,15 +9,16 @@ import type {
   ActivityParams,
   ActivityReport,
   ActivitySession,
+  NoteList,
+  NoteListParams,
   NoteRemoved,
+  NotesRemoved,
 } from "@uketsugi/contracts";
 import { DAY_MS } from "@uketsugi/contracts";
 import type { Caller, Session } from "../domain.ts";
 import { notFound } from "../failure.ts";
+import { stillHere } from "../identity.ts";
 import type { CorePorts } from "../ports.ts";
-
-/** How many of the person's sessions "recent sessions" lists. */
-const RECENT_SESSIONS = 20;
 
 function sessionRow(session: Session): ActivitySession {
   const { digestedAt, modelTokens, digestFailure, digestWaiting } = session;
@@ -74,7 +75,7 @@ export async function activityReport(
   const { sessions } = ports.store;
   const [rows, recent] = await Promise.all([
     sessions.activity(caller.orgId, caller.principalId, since),
-    sessions.recent(caller.orgId, caller.principalId, RECENT_SESSIONS),
+    sessions.recent(caller.orgId, caller.principalId, params.limit ?? 20, since),
   ]);
   return {
     since: since.toISOString(),
@@ -90,11 +91,26 @@ export async function activityReport(
   };
 }
 
+/** The newest `limit` notes of the person's, in every project and however old, and how many there are in all, which the page that speaks of them shows. */
+export async function listNotes(
+  ports: Pick<CorePorts, "store">,
+  caller: Caller,
+  params: NoteListParams,
+): Promise<NoteList> {
+  const { sessions } = ports.store;
+  const { orgId, principalId } = caller;
+  const [noted, kept] = await Promise.all([
+    sessions.noted(orgId, principalId, params.limit ?? 20),
+    sessions.kept(orgId, principalId),
+  ]);
+  return { notes: noted.map(sessionRow), total: kept.notes, turns: kept.turns };
+}
+
 /**
- * Removes the note of one of the person's recent sessions, the ones Activity lists, by its whole
- * id (the display id is the last four characters of it, and two can be alike), with the turns kept for the model step. A session is one person's. What a model already
- * wrote from the note stays as the facts it wrote, which the person corrects or redacts as any
- * other fact.
+ * Removes the note of one of the person's sessions, any of the ones `listNotes` gives, by its
+ * whole id (the display id is the last four characters of it, and two can be alike), with the
+ * turns kept for the model step. A session is one person's. What a model already wrote from the
+ * note stays as the facts it wrote, which the person corrects or redacts as any other fact.
  */
 export async function removeNote(
   ports: Pick<CorePorts, "store">,
@@ -102,9 +118,21 @@ export async function removeNote(
   id: string,
 ): Promise<NoteRemoved> {
   const { sessions } = ports.store;
-  const recent = await sessions.recent(caller.orgId, caller.principalId, RECENT_SESSIONS);
-  const session = recent.find((entry) => entry.id === id);
-  if (session === undefined) throw notFound("listed session", id);
+  const session = (await sessions.noted(caller.orgId, caller.principalId)).find(
+    (entry) => entry.id === id,
+  );
+  if (session === undefined) throw notFound("session with a note", id);
   await sessions.clearNote(caller.orgId, session.id);
   return { session: session.displayId };
+}
+
+/** Removes every note of the person's, and the turns kept for the model step. Facts and tasks stay; nobody else's is touched. */
+export async function removeAllNotes(
+  ports: Pick<CorePorts, "store">,
+  caller: Caller,
+): Promise<NotesRemoved> {
+  // Where the person has moved on, their notes are with them there: not "none removed" from the old place.
+  await stillHere(ports, caller);
+  const { notes, turns } = await ports.store.sessions.clearNotes(caller.orgId, caller.principalId);
+  return { removed: notes, turns };
 }

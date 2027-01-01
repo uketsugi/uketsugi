@@ -25,6 +25,8 @@
  * | GET    | `/api/rulings`            | cookie or token    | none                   | `RulingList`           |
  * | POST   | `/api/rulings/:id/revert` | cookie             | none                   | `RevertResult`         |
  * | GET    | `/api/activity`           | cookie or token    | `ActivityParams`       | `ActivityReport`       |
+ * | GET    | `/api/notes`              | cookie or token    | none                   | `NoteList`             |
+ * | DELETE | `/api/notes`              | cookie             | none                   | `NotesRemoved`         |
  * | DELETE | `/api/sessions/:id/note`   | cookie             | none                   | `NoteRemoved`          |
  * | GET    | `/api/projects`           | cookie or token    | none                   | `ProjectList`          |
  * | POST   | `/api/projects`           | cookie             | `NewProjectRequest`    | `ApiProject`           |
