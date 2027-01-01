@@ -302,7 +302,7 @@ export const HARNESSES: readonly Harness[] = [
       onceSays:
         "This command lets Codex use this server's tools without asking, for that run, and nothing else: other servers and shell commands are asked about as before.",
     },
-    // The plugin holds one hook, `Stop`, and neither the block nor the server: Codex drops the person's
+    // The plugin holds hooks, and neither the block nor the server: Codex drops the person's
     // trust in a plugin whose folder changes, and a session that has lost it must still reach the memory.
     plugin: {
       source: "local",

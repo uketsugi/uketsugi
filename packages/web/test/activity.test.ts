@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { API_CSRF_HEADER } from "@uketsugi/contracts";
+import { API_CSRF_HEADER, TURN_OFF, TURN_SENT } from "@uketsugi/contracts";
 import { screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
@@ -191,6 +191,9 @@ describe("Activity", () => {
       "",
     ]);
     expect(cells[3]).toMatch(/ ago$/);
+    // What is sent of every turn, for each harness that sends it, and how to turn it off, in the one set of words.
+    expect(screen.getByText(new RegExp(TURN_SENT.slice(0, 60)))).toBeTruthy();
+    expect(document.body.textContent).toContain(TURN_OFF);
     expect(await violations()).toEqual([]);
   });
 

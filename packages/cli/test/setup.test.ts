@@ -162,7 +162,8 @@ describe("ukt setup on a machine with a service manager", () => {
       "what you type and the agent's final answer of every turn",
       "deleted once read",
       "a password you type into a prompt goes too",
-      "set the plugin's capture option to false",
+      "Claude Code, Codex or Grok plugin sends them",
+      "set the Claude Code plugin's capture option to false, or start Codex or Grok with UKT_TURNS=false",
     ])
       expect(plan.lines.join("\n")).toContain(said);
     expect(machine.changes).toHaveLength(before);

@@ -48,7 +48,7 @@ page. The Your data page says how long each other kind of record is kept.
 
 Where the server has a language model, it reads a session's note once the session is over, which sends the note to the model's provider. If the provider fails, the reading is tried again every 30 minutes and given up after twelve hours. If the day's token budget is spent, it waits for room with no limit of time, and the note stays until it is read or you remove it. A turn that was never answered is dropped after twelve hours.
 
-With the Claude Code plugin the model is also sent what you type and the agent's final answer of every turn, with no option to turn on. The text is deleted once read, or when it is given up by the limits above. A password you type into a prompt goes too. The plugin's `capture` option, set to false, sends none of it; a server with no model is sent none of it. [What is sent.](language-model.md#reading-whole-conversations)
+Nothing is turned on for this: where a server has a model it is sent the turns. The text is deleted once read, or when it is given up by the limits above. Where the Claude Code, Codex or Grok plugin sends them, the model is also sent what you type and the agent's final answer of every turn; the text is deleted once read, and a password you type into a prompt goes too. To send none of it, set the Claude Code plugin's capture option to false, or start Codex or Grok with UKT_TURNS=false in its environment; a server with no model is sent none of it. [What is sent.](language-model.md#reading-whole-conversations)
 
 **Having everything of yours deleted.** This server has no "delete my account"; only the hosted
 edition has one.

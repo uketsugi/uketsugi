@@ -13,7 +13,7 @@
  *   where the person turned on sending each turn, and says so in a header with everything it sends.
  * - `Stop`, as each turn ends: the agent's last message, as the session's note, and, where each
  *   turn is sent, as the turn's answer. Where the script names the session by its display id
- *   (`SESSION_HEADER`, Grok's), the note goes on that session and nothing is sent as a turn.
+ *   (`SESSION_HEADER`, Grok's), the note, and the turn's request and answer, go on that session.
  * - `SessionEnd`: that note is the session's last word.
  *
  * A server its harnesses sign in to has no token for a script to send: its plugin's hooks call the
@@ -30,11 +30,12 @@
  * machine's name and the directory, and `hookProject` makes the project's name of them.
  */
 import type { ClaudeCodeHook, ClaudeCodeHookOutput } from "@uketsugi/contracts";
-import { hookProject, ToolFailure, type App, type Caller } from "@uketsugi/core";
+import { hookProject, ToolFailure, type App, type Caller, type TurnSide } from "@uketsugi/core";
 import type { Context } from "hono";
 import type { AuthEnv } from "./auth.ts";
 import { blockOf, CLAUDE_CODE } from "./connect.ts";
 import type { Edition } from "./compose.ts";
+import { harnessOfClient } from "./harnesses.ts";
 import type { ToolUses } from "./tool-uses.ts";
 
 /** The header the script names the session's project in: the directory's origin remote. */
@@ -61,6 +62,13 @@ export const CAPTURE_HEADER = "x-uketsugi-capture";
  */
 export const SESSION_HEADER = "x-uketsugi-session";
 const SESSION_LABEL = /^s-[0-9a-f]{4}$/;
+
+/**
+ * The header a harness's script names itself in where its hooks are sent over this route but are
+ * not Claude Code's (Codex's): its MCP client's name, which keys its sessions. Only the name of a
+ * harness the server knows is taken; any other is Claude Code's.
+ */
+export const CLIENT_HEADER = "x-uketsugi-client";
 
 /**
  * The header a session's start is answered with, `true` where a model reads this person's
@@ -114,6 +122,11 @@ export async function answerHookOf(
 ): Promise<ClaudeCodeHookOutput> {
   const project = hookProject(origin, decoded(machine), decoded(directory));
   const conversation = { client, id: hook.session_id, project };
+  /** A turn's side goes on the session its hook names: by its harness's id, or by the display id where that is all it has. */
+  const keep = (side: TurnSide) =>
+    session === undefined
+      ? app.keepTurn(caller, conversation, side)
+      : app.keepLabelledTurn(caller, session, side);
   switch (hook.hook_event_name) {
     case "SessionStart": {
       const started = { name: client, version: null, conversationId: hook.session_id };
@@ -141,16 +154,15 @@ export async function answerHookOf(
       return {};
     case "UserPromptSubmit":
       if (capture && hook.prompt !== undefined) {
-        await app.keepTurn(caller, conversation, { request: hook.prompt });
+        await keep({ request: hook.prompt });
       }
       return {};
     case "Stop":
-      if (hook.last_assistant_message !== undefined && session !== undefined) {
-        await app.noteLabelledSession(caller, session, hook.last_assistant_message);
-      } else if (hook.last_assistant_message !== undefined) {
+      if (hook.last_assistant_message !== undefined) {
         const answer = hook.last_assistant_message;
-        await app.noteSession(caller, conversation, answer);
-        if (capture) await app.keepTurn(caller, conversation, { answer });
+        if (session === undefined) await app.noteSession(caller, conversation, answer);
+        else await app.noteLabelledSession(caller, session, answer);
+        if (capture) await keep({ answer });
       }
       return {};
     case "SessionEnd":
@@ -231,6 +243,7 @@ export function answerHookRequest(
   hook: ClaudeCodeHook,
 ): Promise<ClaudeCodeHookOutput> {
   const label = c.req.header(SESSION_HEADER);
+  const named = c.req.header(CLIENT_HEADER);
   const sent = {
     ...(label !== undefined && SESSION_LABEL.test(label) ? { session: label } : {}),
     origin: c.req.header(ORIGIN_HEADER),
@@ -242,17 +255,27 @@ export function answerHookRequest(
   return answerHook(
     deps,
     { caller: c.get("caller"), refused: c.get("refused"), bytes, at: performance.now() },
-    CLAUDE_CODE,
+    named !== undefined && harnessOfClient(named) !== undefined ? named : CLAUDE_CODE,
     hook,
     sent,
   ).then(async (output) => {
-    if (hook.hook_event_name !== "SessionStart") return output;
-    // A lookup that fails leaves the header out, which reads as no model: the start is answered.
-    const reads = await deps.app.readsTurns(c.get("caller")).catch((error: unknown) => {
-      deps.onError(error);
-      return false;
-    });
-    if (reads) c.header(READING_HEADER, "true");
+    if (hook.hook_event_name === "SessionStart") await markReading(deps, c);
     return output;
   });
+}
+
+/**
+ * Says in `READING_HEADER`, on the answer to a session's start (or to a plugin's ask whether the
+ * server answers), that a model reads this person's sessions. A lookup that fails leaves the
+ * header out, which reads as no model: the start is answered, and the fault is reported.
+ */
+export async function markReading(
+  { app, onError }: Pick<HookDeps, "app" | "onError">,
+  c: Context<AuthEnv>,
+): Promise<void> {
+  const reads = await app.readsTurns(c.get("caller")).catch((error: unknown) => {
+    onError(error);
+    return false;
+  });
+  if (reads) c.header(READING_HEADER, "true");
 }

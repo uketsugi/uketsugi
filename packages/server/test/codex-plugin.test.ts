@@ -1,5 +1,5 @@
 /**
- * Codex's plugin holds the `Stop` hook and nothing else, and what a person has said yes to is kept
+ * Codex's plugin holds a start hook, a prompt hook and two turn's-end hooks, and what a person has said yes to is kept
  * across our upgrades: Codex drops its trust in a plugin when anything in the plugin's folder
  * changes, the version included (seen, 0.172.0), so the folder changes only when its content does,
  * and then it says so in a version of its own.
@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { SERVER_NAME } from "@uketsugi/contracts";
 import { describe, expect, test } from "vitest";
+import { generatedCodexScript } from "../scripts/generate-plugins.ts";
 import { digestOf, filesOf } from "./support/plugin-folder.ts";
 import { PLUGIN_NAME } from "../src/connect.ts";
 import { CODEX_PLUGIN_FOLDER, HARNESSES } from "../src/harnesses.ts";
@@ -25,31 +26,52 @@ const MANIFEST = ".codex-plugin/plugin.json";
  */
 const RELEASED: Record<string, string> = {
   "1": "sha256:afc3e6a399dc94fd6269db84b231780680e8e32dcd3867d5f534d2f09214caf2",
+  "2": "sha256:93bb98a862dd70df40083ffdd30999e80512f3520d50f593055873d6c5d491e2",
 };
 
 const manifest = () =>
   JSON.parse(readFileSync(join(FOLDER, MANIFEST), "utf8")) as { version: string };
 
 describe("Codex's plugin", () => {
-  test("holds the Stop hook and nothing else: no block, address, token or server", () => {
+  test("holds a start, a prompt and a turn's end, whose script is the one Claude Code's plugin sends with, and no block, address, token or server", () => {
     const files = filesOf(FOLDER);
-    expect(Object.keys(files).toSorted()).toEqual([MANIFEST, "hooks/hooks.json"]);
+    expect(Object.keys(files).toSorted()).toEqual([
+      MANIFEST,
+      "hooks/from-codex.sh",
+      "hooks/hooks.json",
+      "hooks/to-server.sh",
+    ]);
     const { hooks } = JSON.parse(files["hooks/hooks.json"] ?? "{}") as {
       hooks: Record<string, { hooks: Record<string, unknown>[] }[]>;
     };
-    expect(Object.keys(hooks)).toEqual(["Stop"]);
-    expect(hooks["Stop"]).toHaveLength(1);
-    const [hook, ...more] = hooks["Stop"]?.[0]?.hooks ?? [];
-    expect(more).toEqual([]);
-    expect(hook).toMatchObject({ type: "mcp_tool", server: SERVER_NAME, tool: "hook" });
-    expect(hook?.["input"]).toEqual({
+    expect(Object.keys(hooks).toSorted()).toEqual(["SessionStart", "Stop", "UserPromptSubmit"]);
+    // The closing note goes over the connection Codex has to the server, as it did, which serves a server Codex signs in to.
+    const [note, ...more] = (hooks["Stop"] ?? []).flatMap((group) => group.hooks);
+    expect(more).toHaveLength(1);
+    expect(note).toMatchObject({ type: "mcp_tool", server: SERVER_NAME, tool: "hook" });
+    expect(note?.["input"]).toEqual({
       hook_event_name: "Stop",
       session_id: "${session_id}",
       last_assistant_message: "${last_assistant_message}",
     });
-    const all = Object.values(files).join("\n");
-    expect(all).not.toMatch(
-      /mcpServers|https?:\/\/(?!github\.com)|token|Authorization|uketsugi:start/i,
+    // Every other hook runs the one script, by the plugin's own folder.
+    for (const [event, groups] of Object.entries(hooks)) {
+      const commands = groups
+        .flatMap((group) => group.hooks)
+        .filter(({ type }) => type === "command");
+      expect(commands, event).toMatchObject([
+        { command: `sh "$PLUGIN_ROOT/hooks/from-codex.sh" ${event}` },
+      ]);
+    }
+    const { path, text } = generatedCodexScript();
+    expect(readFileSync(path, "utf8"), "run `pnpm generate`").toBe(text);
+    expect(path).toBe(join(FOLDER, "hooks/to-server.sh"));
+    // None of it names an address or holds a token: both are the person's, read from Codex.
+    const own = [files["hooks/hooks.json"], files["hooks/from-codex.sh"], files[MANIFEST]].join(
+      "\n",
+    );
+    expect(own).not.toMatch(
+      /mcpServers|https?:\/\/(?!github\.com)|ukt_[0-9a-f]{12}|Authorization|uketsugi:start/i,
     );
     expect(JSON.parse(files[MANIFEST] ?? "{}")).toMatchObject({ name: PLUGIN_NAME });
   });

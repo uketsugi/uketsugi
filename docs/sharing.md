@@ -53,7 +53,7 @@ the server makes a smaller group on the Groups page.
 
 Whoever runs the server can read all of it, shared or not. Tell the people you invite, and tell them
 that with [the Claude Code plugin](agents.md#the-claude-code-plugin) the last message of each turn is
-sent to your server, and what they type too if the server has a language model, from every folder they work in. One who does not want that adds the server
+sent to your server, from every folder they work in. Where the Claude Code, Codex or Grok plugin sends them, the model is also sent what you type and the agent's final answer of every turn; the text is deleted once read, and a password you type into a prompt goes too. To send none of it, set the Claude Code plugin's capture option to false, or start Codex or Grok with UKT_TURNS=false in its environment; a server with no model is sent none of it. One who does not want the rest of that adds the server
 with `claude mcp add` instead. A session's closing note is its agent's last message, kept until you remove it. The next session in the project is shown it. You can read it, and so can whoever runs this server and the company behind the agent you use next. [Who can read it.](your-data.md)
 
 ## A project for a group

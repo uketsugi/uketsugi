@@ -109,7 +109,7 @@ server, where the block goes, and the one line to paste so that `codex exec` and
 the memory with nobody there to answer; [With nobody at the terminal](docs/agents.md#with-nobody-at-the-terminal) has them too.
 
 Codex can also leave your session's last message for the next session as a closing note, with a
-plugin that holds that one hook and nothing else; [The Codex plugin](docs/agents.md#the-codex-plugin)
+plugin that holds no block, address or token; [The Codex plugin](docs/agents.md#the-codex-plugin)
 has the install line and what it asks of you. Grok has the same, and also tries to warn you at the start of
 a session when the server cannot be reached: [The Grok plugin](docs/agents.md#the-grok-plugin).
 

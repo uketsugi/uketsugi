@@ -148,18 +148,26 @@ export async function noteLabelledSession(
   label: string,
   message: string,
 ): Promise<Session | null> {
-  return noteOn(ports, caller, message, async () => {
-    const now = ports.clock.now();
-    const recent = await ports.store.sessions.recent(
-      caller.orgId,
-      caller.principalId,
-      LABELLED_SEARCH,
-    );
-    const [only, ...others] = recent.filter(
-      (session) => session.displayId === label && sessionState(session, now) !== "closed",
-    );
-    return only === undefined || others.length > 0 ? null : only;
-  });
+  const named = () => labelledSession(ports, caller, label);
+  return noteOn(ports, caller, message, named);
+}
+
+/** The one session of the person's, not closed, whose display id is `label`; null where none or several fit. */
+async function labelledSession(
+  ports: NotePorts,
+  caller: Caller,
+  label: string,
+): Promise<Session | null> {
+  const now = ports.clock.now();
+  const recent = await ports.store.sessions.recent(
+    caller.orgId,
+    caller.principalId,
+    LABELLED_SEARCH,
+  );
+  const [only, ...others] = recent.filter(
+    (session) => session.displayId === label && sessionState(session, now) !== "closed",
+  );
+  return only === undefined || others.length > 0 ? null : only;
 }
 
 /**
@@ -195,6 +203,28 @@ export async function keepTurn(
   of: Conversation,
   side: TurnSide,
 ): Promise<boolean> {
+  return keepTurnOn(ports, caller, side, () => sessionOf(ports, caller, of, true));
+}
+
+/**
+ * Keeps one side of a turn as `keepTurn` does, on the session a display id names, for a harness
+ * whose hooks name no conversation (`noteLabelledSession`).
+ */
+export function keepLabelledTurn(
+  ports: NotePorts,
+  caller: Caller,
+  label: string,
+  side: TurnSide,
+): Promise<boolean> {
+  return keepTurnOn(ports, caller, side, () => labelledSession(ports, caller, label));
+}
+
+async function keepTurnOn(
+  ports: NotePorts,
+  caller: Caller,
+  side: TurnSide,
+  find: () => Promise<Session | null>,
+): Promise<boolean> {
   // Said before anything else: a turn dropped as if kept is the one thing a caller cannot tell.
   await stillHere(ports, caller);
   if (!(await servedByModel(ports, caller))) return false;
@@ -203,7 +233,7 @@ export async function keepTurn(
       ? keptOf(side.request, LIMITS.turn_request_chars)
       : keptOf(side.answer, LIMITS.turn_answer_chars);
   if (text === "") return false;
-  const session = await sessionOf(ports, caller, of, true);
+  const session = await find();
   if (session === null) return false;
   const { sessions } = ports.store;
   const turn = { id: ports.ids.uuid(), at: ports.clock.now() };

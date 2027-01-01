@@ -90,6 +90,11 @@ const SWEEP: Record<string, { outcome: Outcome; call?: (c: Ctx) => Promise<unkno
     outcome: "moved",
     call: (c) => c.s.app.keepTurn(c.s.bob, CONVERSATION, { request: "late" }),
   },
+  "app.keepLabelledTurn": {
+    outcome: "moved",
+    call: (c) => c.s.app.keepLabelledTurn(c.s.bob, "s-0000", { request: "late" }),
+  },
+  "app.readsTurns": { outcome: "pure" },
   "app.endSession": { outcome: "moved", call: (c) => c.s.app.endSession(c.s.bob, CONVERSATION) },
   "app.callTool": {
     outcome: "moved",

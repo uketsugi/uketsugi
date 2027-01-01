@@ -56,6 +56,9 @@ case $(printf '%s\n' "$listed" | sed -n 2p) in
   'Bearer '?*) token=$(printf '%s\n' "$listed" | sed -n '2s/^Bearer //p') ;;
 esac
 export CLAUDE_PLUGIN_OPTION_URL=$url CLAUDE_PLUGIN_OPTION_TOKEN=$token
+# Grok gives a plugin no options: the one switch of Claude Code's plugin, `capture`, is the variable UKT_TURNS
+# in the terminal the session was started from; `false` sends no turn.
+export CLAUDE_PLUGIN_OPTION_CAPTURE=${UKT_TURNS:-}
 # With the variable set, `grok mcp list --json` prints the token in its place (seen, 1.0.77), so the name is
 # known only where the variable was empty; the fix is the same either way, and names it where it can.
 if [ -n "$variable" ]; then
@@ -67,16 +70,22 @@ fix="Run \`ukt token\` where the server runs and put it in $where, in the file y
 export UKT_REFUSED="Uketsugi refused the token Grok sends, so this session has no memory. $fix"
 export UKT_UNREACHABLE='Uketsugi could not be reached, so this session has no memory. If you only just started the server, start a new session in a moment; if not, start it with `ukt serve`. `ukt doctor` says what is wrong, and `grok mcp list` shows the address Grok has for it.'
 
+# A prompt comes before the session has made a call that names it: the script holds it until the turn ends.
+sid=$(printf '%s\n' "$input" | sed -n 's/.*"session_id":"\([A-Za-z0-9_-]*\)".*/\1/p' | head -n 1)
+export UKT_HOLD_ID=$sid
+
 case $event in
   SessionStart) export UKT_ROAD='GET /api/connect' ;;
   Stop)
-    # The turn's end that comes with no message is Grok shutting down.
-    case $input in *'"last_assistant_message"'*) ;; *) exit 0 ;; esac
+    # What was typed this turn is deleted wherever the turn ends without being sent: the end that comes
+    # with no message is Grok shutting down, and a session with no label cannot be told to the server.
+    drop() { printf '%s\n' "$input" | UKT_UNSENT=1 sh "$(dirname "$0")/to-server.sh" "$@"; exit 0; }
+    case $input in *'"last_assistant_message"'*) ;; *) drop "$@" ;; esac
     transcript=$(printf '%s\n' "$input" | sed -n 's/.*"transcript_path":"\([^"\\]*\)".*/\1/p')
     # Whole token only: `s-abcdef` is no label, and neither is `xsession: s-abcd`.
     label=$(grep -oE '(^|[^A-Za-z0-9]|\\n)session: s-[0-9a-f]{4}([^0-9a-f]|$)' "$transcript" 2>/dev/null |
       tail -n 1 | sed 's/.*session: \(s-[0-9a-f]\{4\}\).*/\1/')
-    if [ -z "$label" ]; then exit 0; fi
+    if [ -z "$label" ]; then drop "$@"; fi
     export UKT_SESSION=$label
     ;;
 esac

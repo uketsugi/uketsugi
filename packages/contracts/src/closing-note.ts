@@ -16,3 +16,11 @@ export const NOTE_WORDS = `A session's closing note is the last message its agen
 /** How long a turn waits for the language model, where the server has one. */
 export const WAIT_WORDS =
   "Where the server has a language model, it reads a session's note once the session is over, which sends the note to the model's provider. If the provider fails, the reading is tried again every 30 minutes and given up after twelve hours. If the day's token budget is spent, it waits for room with no limit of time, and the note stays until it is read or you remove it. A turn that was never answered is dropped after twelve hours.";
+
+/** What is sent of every turn, and where: said once, as set-up, the Activity page and the documents say it. */
+export const TURN_SENT =
+  "Where the Claude Code, Codex or Grok plugin sends them, the model is also sent what you type and the agent's final answer of every turn; the text is deleted once read, and a password you type into a prompt goes too.";
+
+/** How a person sends none of it: the plugin's one switch for each harness. */
+export const TURN_OFF =
+  "To send none of it, set the Claude Code plugin's capture option to false, or start Codex or Grok with UKT_TURNS=false in its environment; a server with no model is sent none of it.";

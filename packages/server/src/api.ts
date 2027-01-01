@@ -80,7 +80,7 @@ import { signInRoutes } from "./session-routes.ts";
 import { wordsOf } from "./dashboard-words.ts";
 import { errorHandler, failed, noSnapshot, notFound, personOnly, tooLarge } from "./errors.ts";
 import { LOOPBACK_ADDRESSES } from "./guard.ts";
-import { answerHookRequest } from "./hooks.ts";
+import { answerHookRequest, markReading } from "./hooks.ts";
 import { originOf, pluginsFrom } from "./plugins.ts";
 import { MAX_BODY_BYTES } from "./body-read.ts";
 import { counted } from "./counted.ts";
@@ -290,6 +290,8 @@ function operatorRoutes(api: Hono<AuthEnv>, deps: ApiDeps): void {
 /** `/connect`: the lines that add the server, by where the request came from. */
 function connectRoute(api: Hono<AuthEnv>, deps: ApiDeps): void {
   api.get("/connect", async (c) => {
+    // A plugin's start hook asks this, and reads from the answer whether a model reads its person's sessions.
+    await markReading(deps, c);
     // The lines depend on whether a harness added from where this request came needs a token.
     const words = deps.edition.dashboard;
     const signedIn = words !== undefined && harnessesSignIn(words);

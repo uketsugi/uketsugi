@@ -30,6 +30,7 @@ import { standingOf } from "./sharing.ts";
 import { TOOL_TABLE, type Tool } from "./tools.ts";
 import {
   endSession,
+  keepLabelledTurn,
   keepTurn,
   noteLabelledSession,
   noteSession,
@@ -94,6 +95,8 @@ export interface App extends Pick<Identity, "challenge" | "authenticate" | "sign
    * sessions. False where no model reads them, or the side holds nothing to keep.
    */
   keepTurn(caller: Caller, of: Conversation, side: TurnSide): Promise<boolean>;
+  /** The same for a harness whose hooks name only the session's display id. */
+  keepLabelledTurn(caller: Caller, label: string, side: TurnSide): Promise<boolean>;
   /** Whether a model reads this person's sessions, so that the turns they would send are kept. */
   readsTurns(caller: Caller): Promise<boolean>;
   /** Ends a conversation's session: what it last said is its last word. Null where it has none to end. */
@@ -243,6 +246,7 @@ export function createApp(ports: AppPorts, options: AppOptions = {}): App {
     noteLabelledSession: (caller, label, message) =>
       noteLabelledSession(words, caller, label, message),
     keepTurn: (caller, of, side) => keepTurn(words, caller, of, side),
+    keepLabelledTurn: (caller, label, side) => keepLabelledTurn(words, caller, label, side),
     readsTurns: (caller) => servedByModel(words, caller),
     endSession: (caller, of) => endSession(words, caller, of),
     async callTool(caller, name, args, client) {

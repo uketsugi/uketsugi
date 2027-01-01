@@ -12,9 +12,12 @@
 # ten seconds, because a session's start is the one chance to hand it the block and the brief;
 # any other failure to get an answer is waited for two. Every other event waits three seconds at most.
 #
-# Grok's plugin runs this script too, by `plugins/grok/hooks/from-grok.sh`, from a copy of this file that a test holds equal, which gives it the address
-# and token that Claude Code gives as the plugin's options, and what differs for Grok in these:
+# Grok's plugin runs this script too, by `plugins/grok/hooks/from-grok.sh`, from a copy of this file
+# that `pnpm generate` writes (Grok copies a plugin's folder alone) and a test holds equal, which gives
+# it the address and token that Claude Code gives as the plugin's options, and what differs for Grok in these:
 # UKT_SESSION, the display id of the session the hook speaks for, sent in a header of its own;
+# UKT_CLIENT, the MCP client name of a harness that is not Claude Code, which keys its sessions (Codex's plugin, `plugins/codex/hooks/from-codex.sh`, runs this script from a copy too);
+# UKT_HOLD_ID, Grok's own session id, which has a prompt held until the turn's end, when UKT_SESSION is known, and UKT_UNSENT, which says the turn ends where nothing is sent, so the held prompt is deleted;
 # UKT_ROAD, `GET /api/connect` for a start, which only asks whether the server answers, because Grok
 # hands nothing a start prints to its model; UKT_REFUSED and UKT_UNREACHABLE, the warnings
 # where the token is refused and the server cannot be reached, which tell Grok's person what to do.
@@ -24,7 +27,7 @@ if [ -z "$url" ]; then exit 0; fi
 # Grok also runs Claude Code's plugin, with its own session's id. Only a start is of use there: any
 # other event would open a session of Claude Code's for Grok's id and leave a second note on it,
 # beside the one Grok's plugin leaves on the session itself. Grok's plugin sets one of the two.
-if [ -n "${GROK_SESSION_ID:-}" ] && [ -z "${UKT_ROAD:-}${UKT_SESSION:-}" ] && [ "${1:-}" != SessionStart ]; then exit 0; fi
+if [ -n "${GROK_SESSION_ID:-}" ] && [ -z "${UKT_ROAD:-}${UKT_SESSION:-}${UKT_HOLD_ID:-}" ] && [ "${1:-}" != SessionStart ]; then exit 0; fi
 if ! command -v curl >/dev/null 2>&1; then
   if [ "${1:-}" = SessionStart ]; then
     echo '{"systemMessage":"The Uketsugi plugin needs `curl` and does not find it, so this session has no memory. Install curl, then start a new session."}'
@@ -48,6 +51,24 @@ case ${CLAUDE_PLUGIN_OPTION_CAPTURE:-} in
   *) if [ -f "$flag" ]; then capture=true; else capture=; fi ;;
 esac
 if [ "${1:-}" = UserPromptSubmit ] && [ -z "$capture" ]; then exit 0; fi
+# A harness that cannot name the session at a prompt (Grok's, which names it by what the session's
+# own results said) has the prompt held until the turn's end, when the session is known: it sets
+# UKT_HOLD_ID to the id of its own session, and the Stop that follows sends the held prompt first.
+held=
+if [ -n "${UKT_HOLD_ID:-}" ]; then held=$state/held-$UKT_HOLD_ID; fi
+# A turn that ends where nothing can be sent (no session label, or a shutdown) drops its prompt, and a
+# start clears what a session that died left: a hold older than the twelve hours a turn may run.
+if [ -n "${UKT_UNSENT:-}" ]; then
+  if [ -n "$held" ]; then rm -f "$held"; fi
+  exit 0
+fi
+if [ "${1:-}" = SessionStart ] && [ -d "$state" ]; then
+  find "$state" -name 'held-*' -type f -mmin +720 -exec rm -f {} + 2>/dev/null
+fi
+if [ "${1:-}" = UserPromptSubmit ] && [ -n "$held" ]; then
+  (umask 077; mkdir -p "$state" && cat >"$held") 2>/dev/null
+  exit 0
+fi
 
 # The remote names the project, as `git remote get-url origin` does for the agent. A password
 # written into it stays here, and so does what a header cannot hold.
@@ -84,29 +105,33 @@ fi
 input=$(cat)
 road=${UKT_ROAD:-POST /api/hooks/claude-code}
 send() {
-  printf %s "$input" |
+  printf %s "$1" |
     curl -q --silent --connect-timeout 1 --max-time 3 --config /dev/fd/3 ${headers:+--dump-header /dev/fd/4} \
-      --write-out '
-%{http_code} %{time_connect}' --request "${road%% *}" --data-binary @- "$url${road#* }" 3<<HEADERS
+      --write-out '\n%{http_code} %{time_connect}' --request "${road%% *}" --data-binary @- "$url${road#* }" 3<<HEADERS
 $authorization
 header = "Content-Type: application/json"
 header = "X-Uketsugi-Origin: $origin"
 $place
 header = "X-Uketsugi-Capture: $capture"
 header = "X-Uketsugi-Session: ${UKT_SESSION:-}"
+header = "X-Uketsugi-Client: ${UKT_CLIENT:-}"
 HEADERS
 }
 newline='
 '
 # A session's start also learns from the answer's headers whether a model reads this person's sessions.
 headers=
-if [ "${1:-}" = SessionStart ] && [ -z "${UKT_ROAD:-}" ] && (umask 077; mkdir -p "$state") 2>/dev/null; then headers=$state/headers.$$; fi
+if [ "${1:-}" = SessionStart ] && (umask 077; mkdir -p "$state") 2>/dev/null && [ -w "$state" ]; then headers=$state/headers.$$; fi
+if [ -n "$held" ] && [ -f "$held" ]; then
+  if [ -n "$capture" ]; then send "$(cat "$held")" 4>/dev/null >/dev/null; fi
+  rm -f "$held"
+fi
 began=$(date +%s)
 patience=2
 starting=
 waited=
 while :; do
-  reply=$(send 4>"${headers:-/dev/null}")
+  reply=$(send "$input" 4>"${headers:-/dev/null}")
   code=$?
   tail=${reply##*"$newline"}
   status=${tail%% *}

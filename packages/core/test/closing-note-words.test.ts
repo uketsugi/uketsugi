@@ -3,7 +3,15 @@
  * are the code's own: a document that has drifted, or a wait that was changed in one place, fails here.
  */
 import { readFileSync } from "node:fs";
-import { LIMITS, NOTE_SHORT, NOTE_WORDS, RETENTION, WAIT_WORDS } from "@uketsugi/contracts";
+import {
+  LIMITS,
+  NOTE_SHORT,
+  NOTE_WORDS,
+  RETENTION,
+  TURN_OFF,
+  TURN_SENT,
+  WAIT_WORDS,
+} from "@uketsugi/contracts";
 import { expect, test } from "vitest";
 import { WAIT_MS } from "../src/digest/budget.ts";
 import { RUNNING_TURN_MS } from "../src/digest/record.ts";
@@ -15,6 +23,11 @@ test("the documents that speak of a closing note say the same words: a short sen
   for (const name of ["agents.md", "sharing.md"]) expect(doc(name), name).toContain(NOTE_SHORT);
   expect(doc("your-data.md")).toContain(NOTE_WORDS);
   expect(doc("your-data.md")).toContain(WAIT_WORDS);
+  // What is sent of every turn, and how to send none of it, is said the same in each place that tells a person.
+  for (const name of ["your-data.md", "sharing.md"]) {
+    expect(doc(name), name).toContain(TURN_SENT);
+    expect(doc(name), name).toContain(TURN_OFF);
+  }
   // The wait is said once: the other document points to it.
   expect(doc("language-model.md")).not.toContain("every 30 minutes");
   const lines = RETENTION.map((row) => row.kept);

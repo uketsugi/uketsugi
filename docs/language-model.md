@@ -14,8 +14,8 @@ once the session is over, and does three things:
 - It merges facts that say the same thing in other words, and flags two that cannot both be true.
 - It chooses what the next session is shown first, in a project with many facts.
 
-It can only read what an agent said where [the Claude Code plugin](agents.md#the-claude-code-plugin)
-sends it. For other sessions it compares the facts they recorded.
+It can only read what an agent said where a plugin ([Claude Code's](agents.md#the-claude-code-plugin),
+[Codex's](agents.md#the-codex-plugin) or [Grok's](agents.md#the-grok-plugin)) sends it. For other sessions it compares the facts they recorded.
 
 ## Naming one
 
@@ -38,7 +38,7 @@ it answers.
 
 ## What is sent to the provider
 
-- What you type and the agent's final answer of every turn, where [the Claude Code plugin](agents.md#the-claude-code-plugin)
+- What you type and the agent's final answer of every turn, where the Claude Code, Codex or Grok plugin
   sends them, and the agent's last message of the session from any plugin. The text is deleted once read.
 - The claims of facts you recorded in that project and in your own memory, private ones included.
 
@@ -56,7 +56,7 @@ page what each session did.
 
 ## Reading whole conversations
 
-Where the server has a model, the Claude Code plugin sends it what you type and the agent's final
+Where the server has a model, the plugins of Claude Code, Codex and Grok send it what you type and the agent's final
 answer of every turn, with nothing for you to turn on. The server keeps the text for the model alone
 and deletes it once the model has read it. How long a reading waits for the model, and what happens
 when it cannot be done, is in [Your data](your-data.md), under Closing notes.
@@ -71,5 +71,7 @@ plugin's `capture` option off:
 ```sh
 printf '{"capture":"false"}' | claude plugin configure uketsugi@uketsugi --values-stdin
 ```
+
+Codex and Grok give a plugin no options: start either with `UKT_TURNS=false` in its environment to send none of it.
 
 The agent's last message of each turn is still sent, and the model reads the last one of the session.

@@ -3,20 +3,28 @@
  * or server, which it reads from the one the person added to Grok. Its script is the one Claude Code's
  * plugin sends with, and what it adds is tested here with a `grok` and a server of the test's own.
  */
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { startFakeServer, type Answer, type Heard } from "@uketsugi/testkit";
-import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
+import { generatedGrokScript } from "../scripts/generate-plugins.ts";
+import {
+  bin,
+  FOLDER,
+  listing,
+  root,
+  run,
+  stopOf,
+  TOKEN,
+  useGrokStandIns,
+} from "./support/grok-script.ts";
 import { digestOf, filesOf } from "./support/plugin-folder.ts";
 import { PLUGIN_NAME } from "../src/connect.ts";
 import { GROK_PLUGIN_FOLDER, HARNESSES } from "../src/harnesses.ts";
 
 const PLUGINS = fileURLToPath(new URL("../plugins", import.meta.url));
-const FOLDER = join(PLUGINS, "grok");
 const MANIFEST = "plugin.json";
 
 /**
@@ -25,9 +33,10 @@ const MANIFEST = "plugin.json";
  * new line here, and a new line takes a change to the folder.
  */
 const RELEASED: Record<string, string> = {
-  "1": "sha256:7340266f7e2870fed081a45cd3328be1856ada2fb35f377c0bdecf65829bf387",
-  "2": "sha256:a559cb9bf588b025082d8e9ebda4400aed23db018d905bbfefd493ed9689179b",
+  "1": "sha256:5cf9dcd94a42f4c48284cd850f820a34d7e90d06630e663a1074aaa118c40655",
 };
+
+useGrokStandIns();
 
 describe("Grok's plugin", () => {
   test("holds a start hook and a turn's end hook, both running its one script, and no address, token or server", () => {
@@ -41,7 +50,7 @@ describe("Grok's plugin", () => {
     const { hooks } = JSON.parse(files["hooks/hooks.json"] ?? "{}") as {
       hooks: Record<string, { hooks: { type: string; command: string; args: string[] }[] }[]>;
     };
-    expect(Object.keys(hooks).toSorted()).toEqual(["SessionStart", "Stop"]);
+    expect(Object.keys(hooks).toSorted()).toEqual(["SessionStart", "Stop", "UserPromptSubmit"]);
     for (const [event, groups] of Object.entries(hooks)) {
       expect(groups).toHaveLength(1);
       expect(groups[0]?.hooks).toEqual([
@@ -57,10 +66,10 @@ describe("Grok's plugin", () => {
     expect(JSON.parse(files[MANIFEST] ?? "{}")).toMatchObject({ name: PLUGIN_NAME });
   });
 
-  test("sends with the very script Claude Code's plugin does: Grok copies a plugin's folder alone, so the copy is held equal", () => {
-    expect(readFileSync(join(FOLDER, "hooks/to-server.sh"), "utf8")).toBe(
-      readFileSync(join(PLUGINS, "claude-code/hooks/to-server.sh"), "utf8"),
-    );
+  test("sends with the very script Claude Code's plugin does: Grok copies a plugin's folder alone, so the copy is generated and held equal", () => {
+    const { path, text } = generatedGrokScript();
+    expect(readFileSync(path, "utf8"), "run `pnpm generate`").toBe(text);
+    expect(path).toBe(join(FOLDER, "hooks/to-server.sh"));
   });
 
   test("is listed by the marketplace file of the folder of plugins and by the public repository's own at its root, which name the same plugin", () => {
@@ -95,107 +104,6 @@ describe("Grok's plugin", () => {
     expect(new Set(digests).size).toBe(digests.length);
   });
 });
-
-/** What the script did in one run: what it printed, and what the server heard. */
-interface Ran {
-  readonly out: string;
-  readonly heard: Heard[];
-  /** Every argument curl was started with. */
-  readonly curlArguments: string;
-}
-
-const SCRIPT = join(FOLDER, "hooks/from-grok.sh");
-const TOKEN = "ukt_test_secret_token_of_the_person";
-let root = "";
-let bin = "";
-beforeAll(async () => {
-  root = await mkdtemp(join(tmpdir(), "grok-plugin-"));
-  bin = join(root, "bin");
-  // Two stand-ins on the path: `grok`, which prints what the file `list.json` holds, and a `curl` that notes its arguments and is then the real one.
-  await writeFile(join(root, "list.json"), "[]");
-  const real = execFileSync("sh", ["-c", "command -v curl"], { encoding: "utf8" }).trim();
-  await mkdir(bin);
-  await writeFile(join(bin, "grok"), `#!/bin/sh\ncat '${join(root, "list.json")}'\n`);
-  await writeFile(
-    join(bin, "curl"),
-    `#!/bin/sh\nprintf '%s\\n' "$*" >> '${join(root, "curl.log")}'\nexec '${real}' "$@"\n`,
-  );
-  await chmod(join(bin, "grok"), 0o755);
-  await chmod(join(bin, "curl"), 0o755);
-});
-afterAll(() => rm(root, { recursive: true, force: true }));
-
-/** The list `grok mcp list --json` prints for a server of that address, added with that header. */
-const listing = (url: string | null, authorization?: string) =>
-  JSON.stringify(
-    url === null
-      ? []
-      : [
-          {
-            url: `${url}/mcp`,
-            ...(authorization === undefined ? {} : { headers: { Authorization: authorization } }),
-            enabled: true,
-            name: "uketsugi",
-            scope: "user",
-          },
-        ],
-    null,
-    2,
-  );
-
-async function run(
-  event: "SessionStart" | "Stop",
-  input: object,
-  list: string,
-  answer: (heard: Heard) => Answer = () => ({}),
-  environment: Record<string, string> = {},
-): Promise<Ran> {
-  const stand = await startFakeServer(answer);
-  try {
-    await writeFile(join(root, "list.json"), list.replaceAll("STAND", stand.url));
-    await rm(join(root, "curl.log"), { force: true });
-    const child = spawn("sh", [SCRIPT, event], {
-      cwd: root,
-      env: {
-        PATH: `${bin}:${process.env.PATH ?? ""}`,
-        HOME: root,
-        GROK_SESSION_ID: "01a2cb64-4303-7ae2-8053-3a71a3fcec86",
-        CLAUDE_PROJECT_DIR: root,
-        ...environment,
-      },
-      stdio: ["pipe", "pipe", "ignore"],
-    });
-    let out = "";
-    child.stdout.on("data", (chunk: Buffer) => (out += chunk.toString("utf8")));
-    const done = new Promise((resolve) => child.on("close", resolve));
-    child.stdin.end(JSON.stringify(input));
-    await done;
-    const log = await readFile(join(root, "curl.log"), "utf8").catch(() => "");
-    return { out, heard: [...stand.received], curlArguments: log };
-  } finally {
-    await stand.close();
-  }
-}
-
-/** A transcript of a session whose results told it was `s-1a2b`, and a turn's end that points at it. */
-async function stopOf(label: string | null, message: string | null) {
-  const transcript = join(root, "updates.jsonl");
-  await writeFile(
-    transcript,
-    [
-      '{"type":"tool_call","toolName":"use_tool"}',
-      label === null
-        ? '{"text":"another session of yours here (s-9999) is still open"}'
-        : `{"text":"project: example.test/x · used here, private\\nsession: ${label}\\ndegraded: no_model"}`,
-    ].join("\n"),
-  );
-  return {
-    hook_event_name: "Stop",
-    session_id: "01a2cb64-4303-7ae2-8053-3a71a3fcec86",
-    transcript_path: transcript,
-    ...(message === null ? {} : { last_assistant_message: message }),
-  };
-}
 
 describe("what Grok's script sends", () => {
   test("a turn's end leaves its message on the session its transcript says it is, with the token from the variable the server was added with and never on a command line", async () => {
