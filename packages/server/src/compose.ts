@@ -281,6 +281,16 @@ function nameAddress(names: Set<string>, address: string): void {
   if (loopbackOfEvery(address) === null) names.add(hostnameOf(address));
 }
 
+/**
+ * How long a connection may wait for its next call, in ms (Node adds a second of its own). A call
+ * sent while the server is closing the connection is lost, so the client has to be the one that
+ * closes it. Go's clients do so after 90 s, Antigravity's among them, and Caddy in front of a
+ * server after 2 min (`keepalive` of its `reverse_proxy`); this is above both. With Node's 5 s, 6
+ * of 21 Antigravity sessions lost a call. A client that never closes an idle connection, such as
+ * Python's http.client, can still lose one here, after three minutes instead of six seconds.
+ */
+const IDLE_CONNECTION_MS = 180_000;
+
 /** Listens on `host` and serves `first`. */
 function listen(first: Handler, host: string, port: number): Promise<Bound> {
   let handler = first;
@@ -310,6 +320,7 @@ function listen(first: Handler, host: string, port: number): Promise<Bound> {
         },
       });
     });
+    (server as NodeServer).keepAliveTimeout = IDLE_CONNECTION_MS;
     server.once("error", reject);
     const watching = watchConnections(server as NodeServer);
   });

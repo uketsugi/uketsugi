@@ -173,3 +173,24 @@ test("a connection that was answered and then began another request, and stalled
 
   expect(Date.now() - began).toBeLessThan(1500);
 });
+
+/**
+ * A client that reuses a connection the server has just closed loses the call (Go's transport
+ * reuses one until its own 90 s are up, Python's http.client until it fails), so the server holds
+ * an idle connection longer than the clients do. Node says how long in the `Keep-Alive` header,
+ * which the test reads instead of waiting out the time.
+ */
+test("the server keeps an idle connection longer than its clients and a proxy do (90 s and 120 s), and for a bounded time", async () => {
+  const listener = await listenStarting({
+    port: 0,
+    hostKey: "k",
+    state: () => ({ status: "starting" }),
+  });
+  closing.push(() => listener.close().catch(() => undefined));
+  listener.serveWith(async () => new Response("done"));
+
+  const answer = await fetch(`${listener.url}/x`, { method: "POST", body: "{}" });
+  const seconds = Number(/timeout=(\d+)/.exec(answer.headers.get("keep-alive") ?? "")?.[1]);
+  expect(seconds).toBeGreaterThan(120);
+  expect(seconds).toBeLessThanOrEqual(300);
+});
