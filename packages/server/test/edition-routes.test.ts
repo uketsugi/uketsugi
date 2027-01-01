@@ -350,8 +350,12 @@ describe("the Connect page's lines, by edition and by caller", () => {
         "In Antigravity, type `/mcp`, choose `uketsugi_uketsugi` (the list shows it so), then choose Authenticate. Your browser opens so that you can sign in; where none opens, it prints the address to open anywhere. When you have signed in, a page of Antigravity's shows a code: paste it where Antigravity asks for it.",
       );
       expect(byId.antigravity?.known).toMatch(/Antigravity 1\.5\.11 signed in .*pasted back/);
+      expect(byId.codex?.sign_in).toMatch(
+        /^The line above starts the sign-in itself.*codex mcp login/,
+      );
+      expect(byId.codex?.known).toMatch(/Codex 0\.172\.0 added the address .* signed in/);
       for (const harness of info.harnesses.filter(
-        ({ id }) => id !== "claude-code" && id !== "antigravity",
+        ({ id }) => id !== "claude-code" && id !== "antigravity" && id !== "codex",
       )) {
         expect(harness.sign_in).toBe("We have not tried signing in from this harness yet.");
         expect(harness.known).toBeUndefined();

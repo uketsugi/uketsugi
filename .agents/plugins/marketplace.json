@@ -1,0 +1,12 @@
+{
+  "name": "uketsugi",
+  "interface": { "displayName": "uketsugi" },
+  "plugins": [
+    {
+      "name": "uketsugi",
+      "source": { "source": "local", "path": "./packages/server/plugins/codex" },
+      "policy": { "installation": "AVAILABLE", "authentication": "ON_USE" },
+      "category": "Productivity"
+    }
+  ]
+}

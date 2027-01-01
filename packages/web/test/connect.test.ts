@@ -224,6 +224,36 @@ describe("Connect", () => {
     expect(await violations()).toEqual([]);
   });
 
+  it("keeps the steps of a server that is signed in to for a harness whose plugin adds no server, and offers that plugin as an extra", async () => {
+    const closingNote = {
+      install:
+        "codex plugin marketplace add uketsugi/uketsugi && codex plugin add uketsugi@uketsugi",
+      update: "codex plugin marketplace upgrade uketsugi && codex plugin add uketsugi@uketsugi",
+      remove: "codex plugin remove uketsugi@uketsugi",
+      adds_server: false,
+      only: "It leaves a closing note and does no more.",
+    };
+    const info: ConnectInfo = {
+      ...connectSignIn,
+      harnesses: connectSignIn.harnesses.map((harness) =>
+        harness.id === "codex"
+          ? { ...harness, sign_in: "Run `codex mcp login uketsugi`.", plugin: closingNote }
+          : harness,
+      ),
+    };
+    api.use(answer("/api/connect", info), answer("/api/capabilities", signInCapabilities));
+    const user = open("/connect");
+    await user.click(await screen.findByRole("tab", { name: "Codex" }));
+    const panel = within(screen.getByRole("tabpanel"));
+    expect(panel.getByRole("heading", { name: "Add the server to Codex" })).toBeTruthy();
+    expect(panel.getByRole("heading", { name: "Sign in from Codex" })).toBeTruthy();
+    expect(panel.queryByRole("heading", { name: "Install the plugin in Codex" })).toBeNull();
+    await user.click(panel.getByRole("button", { name: "With the plugin as well" }));
+    expect(panel.getByText(codeOf(closingNote.install))).toBeTruthy();
+    expect(panel.getByText(closingNote.only)).toBeTruthy();
+    expect(panel.getByText(codeOf(closingNote.update))).toBeTruthy();
+  });
+
   it("offers the plugin as an extra, behind a disclosure, with the way to type set-up for every session", async () => {
     const user = open("/connect");
     const [claude] = connect.harnesses;

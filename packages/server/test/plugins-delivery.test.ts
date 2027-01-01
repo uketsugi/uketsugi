@@ -11,6 +11,7 @@ import { acceptToken } from "@uketsugi/core";
 import { strFromU8, unzipSync } from "fflate";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { connectInfo, PLUGIN_NAME } from "../src/connect.ts";
+import { CODEX_PLUGIN_FOLDER } from "../src/harnesses.ts";
 import { composeServer, openLocalPorts, type UketsugiServer } from "../src/index.ts";
 
 const PLUGINS = fileURLToPath(new URL("../plugins", import.meta.url));
@@ -110,7 +111,9 @@ describe("how a person gets the plugins", () => {
     });
     expect(here["codex"]?.plugin?.only).toContain("closing note");
     expect(here["other"]?.plugin).toBeUndefined();
+  });
 
+  test("the Connect page gives anyone else the zips of the server's address, and Codex's plugin from the public repository", async () => {
     const away = await harnessesAt("memory.example.com", true);
     expect(away["claude-code"]?.plugin?.install).toContain(
       "claude plugin install uketsugi --marketplace https://memory.example.com/plugins/marketplace.json --config url=https://memory.example.com\n",
@@ -118,8 +121,14 @@ describe("how a person gets the plugins", () => {
     expect(away["antigravity"]?.plugin?.install).toBe(
       "curl -fsSL https://memory.example.com/plugins/antigravity.zip -o uketsugi-antigravity.zip\nunzip -o uketsugi-antigravity.zip -d uketsugi-antigravity\nagy plugin install uketsugi-antigravity",
     );
-    // Codex adds a marketplace from a folder or a Git repository and not from an address.
-    expect(away["codex"]?.plugin).toBeUndefined();
+    // Codex adds a marketplace from a folder or a Git repository and not from an address, and its plugin holds no address: a machine with no folder of ours takes it from our public repository.
+    expect(away["codex"]?.plugin).toMatchObject({
+      install: `codex plugin marketplace add uketsugi/uketsugi --sparse .agents --sparse ${CODEX_PLUGIN_FOLDER} && codex plugin add uketsugi@uketsugi`,
+      update: "codex plugin marketplace upgrade uketsugi && codex plugin add uketsugi@uketsugi",
+      remove: "codex plugin remove uketsugi@uketsugi && codex plugin marketplace remove uketsugi",
+      adds_server: false,
+    });
+    expect(away["codex"]?.plugin?.install).not.toContain("memory.example.com");
     // Claude Code fetches a plugin from a server over TLS only: without it, the person adds the server by its URL.
     const plain = await harnessesAt("memory.example.com");
     expect(plain["claude-code"]?.plugin).toBeUndefined();

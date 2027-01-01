@@ -97,6 +97,18 @@ function sourceOf(
   return { source: folder, fetch };
 }
 
+/** A `local` plugin's install for a machine with no folder of the server's: from the public repository, where the row has a line for it; else none. */
+function fromRepository(row: PluginRow, slots: Slots): Plugin | null {
+  if (row.fromRepository === undefined) return null;
+  return {
+    install: filled(row.fromRepository.install, slots),
+    update: filled(row.fromRepository.update, slots),
+    remove: filled(row.remove, slots),
+    adds_server: row.addsServer,
+    ...(row.only === undefined ? {} : { only: filled(row.only, slots) }),
+  };
+}
+
 /**
  * How the person installs a plugin for the server at `origin`, with the step that gives it a token
  * only where the server needs one; null where the harness cannot fetch it from where the person
@@ -109,11 +121,8 @@ function pluginOf(
   from: PluginsFrom,
   needsToken: boolean,
 ): Plugin | null {
-  if (
-    "url" in from &&
-    (row.source === "local" || (row.httpsOnly && !from.url.startsWith("https://")))
-  )
-    return null;
+  if ("url" in from && row.source === "local") return fromRepository(row, slots);
+  if ("url" in from && row.httpsOnly && !from.url.startsWith("https://")) return null;
   const { source, fetch } = sourceOf(id, row, from);
   const line = (text: string) => filled(text, { ...slots, source });
   const give = needsToken && row.giveToken !== undefined ? [line(row.giveToken)] : [];
@@ -281,6 +290,37 @@ export function connectInfo(
 const SIGN_IN_NOT_TRIED = "We have not tried signing in from this harness yet.";
 
 /**
+ * A harness's plugin for a server whose harnesses sign in to it, and how the plugin has its person
+ * sign in where that differs from the row's own; null where the harness would not fetch it. One
+ * that adds neither server nor block is the same for every server: the repository's, which needs
+ * no address of ours.
+ */
+function signedInPlugin(
+  row: PluginRow,
+  origin: string,
+  slots: Slots,
+): { plugin: Plugin; signIn?: string } | null {
+  if (row.signedIn === undefined) {
+    const plugin = row.source === "local" ? fromRepository(row, slots) : null;
+    return plugin === null ? null : { plugin };
+  }
+  if (row.httpsOnly && !origin.startsWith("https://")) return null;
+  const { install, update, remove, replaces, takeOut, ifStuck, signIn } = row.signedIn;
+  return {
+    plugin: {
+      install: filled(install, slots),
+      update: filled(update ?? install, slots),
+      remove: filled(remove, slots),
+      replaces: filled(replaces, slots),
+      take_out: filled(takeOut, slots),
+      if_stuck: filled(ifStuck, slots),
+      adds_server: true,
+    },
+    ...(signIn === undefined ? {} : { signIn: filled(signIn, slots) }),
+  };
+}
+
+/**
  * The answer for an edition whose harnesses sign in themselves: it names no variable and no
  * command for a token, and each harness says how its person signs in. What a row's `known` cites
  * was run against a server that asked for no sign-in, so it is left out, and the row says how its
@@ -304,20 +344,10 @@ export function withoutToken(info: ConnectInfo): ConnectInfo {
     };
     delete signing.known;
     delete signing.plugin;
-    const plugin = row?.plugin;
-    // The plugin of the server's own address, and none where the harness would not fetch it from there.
-    if (plugin?.signedIn !== undefined && !(plugin.httpsOnly && !origin.startsWith("https://"))) {
-      const { install, update, remove, replaces, takeOut, ifStuck, signIn } = plugin.signedIn;
-      if (signIn !== undefined) signing.sign_in = filled(signIn, slots);
-      signing.plugin = {
-        install: filled(install, slots),
-        update: filled(update ?? install, slots),
-        remove: filled(remove, slots),
-        replaces: filled(replaces, slots),
-        take_out: filled(takeOut, slots),
-        if_stuck: filled(ifStuck, slots),
-        adds_server: true,
-      };
+    const own = row?.plugin === undefined ? null : signedInPlugin(row.plugin, origin, slots);
+    if (own !== null) {
+      signing.plugin = own.plugin;
+      if (own.signIn !== undefined) signing.sign_in = own.signIn;
     }
     if (row?.signInKnown !== undefined) signing.known = row.signInKnown;
     return signing;

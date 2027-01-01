@@ -5,6 +5,9 @@
  */
 import { CLAUDE_CODE_TELLING, type Telling } from "./telling.ts";
 
+/** Where Codex's plugin is in the public repository: the one place the install line and the repository's marketplace file (`.agents/plugins/marketplace.json`) both name. */
+export const CODEX_PLUGIN_FOLDER = "packages/server/plugins/codex";
+
 /** Claude Code, as its MCP client names itself: the harness whose hooks the server answers. */
 export const CLAUDE_CODE = "claude-code";
 
@@ -23,6 +26,13 @@ export interface PluginRow {
    */
   readonly source: "marketplace" | "folder" | "local";
   readonly install: string;
+  /**
+   * For a `local` plugin, the line that installs it on a machine that has no folder of the server's:
+   * from our public repository, which holds a marketplace file of its own at its root for it
+   * (`.agents/plugins/marketplace.json`, beside the plugin's folder, which it names), and the line
+   * that updates it, which needs the marketplace upgraded first: an add alone installs the copy Codex holds.
+   */
+  readonly fromRepository?: { readonly install: string; readonly update: string };
   /** The line that gives it the token, added where the server needs one. */
   readonly giveToken?: string;
   readonly remove: string;
@@ -252,8 +262,9 @@ export const HARNESSES: readonly Harness[] = [
     addWithToken: "codex mcp add {name} --url {url} --bearer-token-env-var {tokenVar}",
     addKind: "command",
     // What it stores is the variable's name, not the token (seen, 0.172.0): a terminal where the variable is not set has no tools.
+    // Seen at its terminal: a warning under the prompt, which `f2` opens. `codex exec` says nothing.
     tokenNote:
-      "Codex stores the name of the variable, not the token, and reads the token from it each time it starts: a new terminal, or a restart, where {tokenVar} is not set has no uketsugi tools. Put the export line in your shell's startup file. After `ukt token --rotate` it needs only the new token in the variable.",
+      "Codex stores the name of the variable, not the token, and reads the token from it each time it starts: a new terminal, or a restart, where {tokenVar} is not set has no uketsugi tools. At its terminal Codex says so in a warning under the prompt (f2 opens it: \"Environment variable {tokenVar} for MCP server '{name}' is not set\"); `codex exec` says nothing. Put the export line in your shell's startup file. After `ukt token --rotate` it needs only the new token in the variable.",
     remove: "codex mcp remove {name}",
     // Codex lists none of a server's prompts as commands (seen in its interactive form, 0.172.0), so
     // nothing is typed: the block is put in the file by hand. It reads that file at the start of a session.
@@ -275,11 +286,21 @@ export const HARNESSES: readonly Harness[] = [
     plugin: {
       source: "local",
       install: "codex plugin marketplace add {source} && codex plugin add {plugin}@{plugin}",
+      // Codex takes a marketplace only from a folder or a Git repository (seen, 0.172.0), and the sparse paths keep it to the marketplace file and the plugin's folder.
+      fromRepository: {
+        install: `codex plugin marketplace add uketsugi/uketsugi --sparse .agents --sparse ${CODEX_PLUGIN_FOLDER} && codex plugin add {plugin}@{plugin}`,
+        update: "codex plugin marketplace upgrade {plugin} && codex plugin add {plugin}@{plugin}",
+      },
       remove: "codex plugin remove {plugin}@{plugin} && codex plugin marketplace remove {plugin}",
       addsServer: false,
       httpsOnly: false,
-      only: "It leaves the server your session's last message at the end of each turn as a closing note, which the next session in the project is shown, and does no more: add the server and put the block in place first, and keep the server named {name}. Codex asks once whether to trust the plugin's hook, at its next start or in `/hooks`; until you say yes, sessions still use the memory and only the note is missing. docs/agents.md, under The Codex plugin, has the rest.",
+      only: "It leaves the server your session's last message at the end of each turn as a closing note, which the next session in the project is shown, and does no more: add the server and put the block in place first, and keep the server named {name}. Codex asks once whether to trust the plugin's hook, at its next start or in `/hooks`; until you say yes, sessions still use the memory and only the note is missing. From the public repository the line works once the repository holds the marketplace file for it: where Codex answers \"marketplace root does not contain a supported manifest\", it does not yet, and nothing else depends on the plugin. docs/agents.md, under The Codex plugin, has the rest.",
     },
+    // `codex mcp add` finds that the server asks for a sign-in and starts it (seen, 0.172.0, against a stand-in provider).
+    signIn:
+      'The line above starts the sign-in itself: Codex prints an address, you open it in your browser and sign in there, and Codex says "Successfully logged in". Where no browser opens on that machine (a remote machine, a container), run `codex mcp login --no-browser {name}` instead: open the address it prints in a browser on any machine and sign in; the browser then ends at a page that cannot be reached, which is expected; copy the whole address from the browser\'s address bar and paste it where Codex asks for it. Codex renews the sign-in by itself. To sign in again, run `codex mcp login {name}`; under its prompt Codex warns that the server is not logged in, and gives that line, when it is needed. To sign out, run `codex mcp logout {name}`: on a machine with no keyring (a container, say) that fails with "failed to delete OAuth tokens from keyring", and the way out is to put `mcp_oauth_credentials_store = "file"` at the top of config.toml first.',
+    signInKnown:
+      "run here: Codex 0.172.0 added the address of a server of this kind and signed in with the provider's page (by itself, and with --no-browser and the address pasted back), a session then called the server's tools, Codex renewed the sign-in by itself when the token had run out and in a later process, `codex mcp logout` signed it out with the file store and failed without a keyring, its terminal form said \"not logged in\" where there was no sign-in, and the plugin installed from a Git repository sent its Stop hook to the server over the sign-in. Not run: a machine with a keyring, and a browser that Codex opens itself",
     known:
       "run here: Codex 0.172.0 stores the address with `codex mcp add`, sessions (interactive and `codex exec`) then called the server's tools, read the block from $CODEX_HOME/AGENTS.md, and used facts that Claude Code, Antigravity and Codex had recorded, and took up and closed tasks that Claude Code had recorded; its interactive form offers no server command to type, and asks before the first call of each tool",
   },

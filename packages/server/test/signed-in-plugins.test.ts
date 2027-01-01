@@ -191,11 +191,28 @@ describe("a server its harnesses sign in to", () => {
     expect(rows["antigravity"]?.plugin?.replaces).not.toMatch(/beside|hides|choose/);
     expect(rows["antigravity"]?.plugin?.if_stuck).toContain("uketsugi_uketsugi");
     // The harnesses with no plugin keep today's steps.
-    for (const id of ["codex", "grok", "vscode", "cursor", "other"]) {
+    for (const id of ["grok", "vscode", "cursor", "other"]) {
       expect(rows[id]?.plugin, id).toBeUndefined();
       expect(rows[id]?.add, id).toContain(PUBLIC);
     }
     expect(JSON.stringify(info)).not.toMatch(/UKT_TOKEN|configure|--config/);
+  });
+
+  test("the Connect page gives Codex its sign-in and its plugin, which is the repository's and holds none of this server's address", async () => {
+    const { rows } = await rowsOf();
+    expect(rows["codex"]?.sign_in).toContain("codex mcp login uketsugi");
+    expect(rows["codex"]?.sign_in).toContain("codex mcp login --no-browser uketsugi");
+    expect(rows["codex"]?.sign_in).not.toMatch(/not tried|UKT_TOKEN/);
+    expect(rows["codex"]?.known).toMatch(/^run here: Codex 0\.172\.0 added the address/);
+    expect(rows["codex"]?.plugin).toMatchObject({
+      install: expect.stringContaining("codex plugin marketplace add uketsugi/uketsugi") as string,
+      adds_server: false,
+    });
+    expect(rows["codex"]?.plugin?.install).not.toContain(PUBLIC);
+    expect(rows["codex"]?.plugin?.update).toBe(
+      "codex plugin marketplace upgrade uketsugi && codex plugin add uketsugi@uketsugi",
+    );
+    expect(rows["codex"]?.plugin?.replaces).toBeUndefined();
   });
 });
 

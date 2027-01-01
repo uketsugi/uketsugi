@@ -30,9 +30,14 @@ describe("every harness with a plugin", () => {
       const row = (info: ReturnType<typeof connectInfo>) =>
         info.harnesses.find((harness) => harness.id === id)?.plugin;
       const from = row(connectInfo(ORIGIN, { url: `${ORIGIN}${PLUGINS_PATH}` }, false));
-      // A plugin the harness reads only from a folder has no lines from an address.
-      if (withPlugin.find((harness) => harness.id === id)?.plugin?.source === "local")
+      // A plugin the harness reads only from a folder has no lines from an address, unless the row has a line from the public repository.
+      const own = withPlugin.find((harness) => harness.id === id)?.plugin;
+      if (own?.source === "local" && own.fromRepository === undefined)
         expect(from, "no lines from an address").toBeUndefined();
+      else if (own?.source === "local")
+        expect(from?.install, "lines from the repository").toBe(
+          own.fromRepository?.install.replaceAll("{plugin}", "uketsugi"),
+        );
       else expect(from?.install, "lines from an address").toContain(`${ORIGIN}${PLUGINS_PATH}`);
       expect(
         row(connectInfo(ORIGIN, { folder: FOLDER }, false))?.install,

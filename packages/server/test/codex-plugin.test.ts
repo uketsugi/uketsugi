@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 import { SERVER_NAME } from "@uketsugi/contracts";
 import { describe, expect, test } from "vitest";
 import { PLUGIN_NAME } from "../src/connect.ts";
+import { CODEX_PLUGIN_FOLDER, HARNESSES } from "../src/harnesses.ts";
 
 const PLUGINS = fileURLToPath(new URL("../plugins", import.meta.url));
 const FOLDER = join(PLUGINS, "codex");
@@ -82,6 +83,19 @@ describe("Codex's plugin", () => {
       name: PLUGIN_NAME,
       plugins: [{ name: PLUGIN_NAME, source: { path: "./codex" } }],
     });
+  });
+
+  test("is listed by the public repository's own marketplace file at its root, which is what Codex reads where a person has no folder of ours, and names the same plugin", () => {
+    const root = fileURLToPath(new URL("../../..", import.meta.url));
+    const listed = JSON.parse(
+      readFileSync(join(root, ".agents/plugins/marketplace.json"), "utf8"),
+    ) as { name: string; plugins: { name: string; source: { path: string } }[] };
+    expect(listed).toMatchObject({ name: PLUGIN_NAME, plugins: [{ name: PLUGIN_NAME }] });
+    expect(join(root, listed.plugins[0]?.source.path ?? "")).toBe(FOLDER);
+    // The install line names the same folder, from the one constant.
+    expect(listed.plugins[0]?.source.path).toBe(`./${CODEX_PLUGIN_FOLDER}`);
+    const line = HARNESSES.find(({ id }) => id === "codex")?.plugin?.fromRepository?.install;
+    expect(line).toContain(`--sparse ${CODEX_PLUGIN_FOLDER} `);
   });
 
   test("changes its version when its files change and not otherwise, so that an upgrade of ours that changes nothing here leaves the person's trust standing", () => {

@@ -18,6 +18,7 @@ import { getRouteApi, Link } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
 import { createContext, use, useRef, type ReactNode } from "react";
 import { capabilitiesQuery, connectQuery } from "../api.ts";
+import { Approve } from "./approve.tsx";
 import { RecentSessions } from "./recent-sessions.tsx";
 import { Page } from "../shell.tsx";
 import { Card, CodeBlock, CopyButton, Fold, INLINE_CODE, QueryState, Said } from "../ui.tsx";
@@ -241,6 +242,11 @@ function WithPlugin({ harness, info }: { harness: ConnectHarness; info: ConnectI
           <CodeBlock text={plugin.install} label={label} />
         </>
       )}
+      {plugin.update === undefined ? null : (
+        <p className="text-ink-muted">
+          To bring it up to date: <code className={INLINE_CODE}>{plugin.update}</code>.
+        </p>
+      )}
       <p className="text-ink-muted">
         To take it out again: <code className={INLINE_CODE}>{plugin.remove}</code>.
       </p>
@@ -305,37 +311,12 @@ function PluginSteps({
   );
 }
 
-/** What allows the server's tools beforehand, where the harness's add command has no option for it: what it allows, a command for one run, and the setting to write for good. */
-function Approve({ harness }: { harness: ConnectHarness }) {
-  const { approve } = harness;
-  if (approve === undefined) return null;
-  return (
-    <Fold title={`Allow the tools beforehand in ${harness.name}`} panel="space-y-3 pt-3">
-      <p className="font-medium">For one run with nobody at the terminal, paste this:</p>
-      <CodeBlock
-        text={approve.once}
-        label={`what allows the server's tools for one run of ${harness.name}`}
-      />
-      <p>
-        <Said text={approve.once_says} />
-      </p>
-      <p className="font-medium">To keep it for every run:</p>
-      <p>
-        <Said text={approve.file} /> <Said text={approve.says} />
-      </p>
-      <CodeBlock
-        text={approve.setting}
-        label={`what to write to allow the server's tools in ${harness.name}`}
-      />
-    </Fold>
-  );
-}
-
 function Steps({ harness, info }: { harness: ConnectHarness; info: ConnectInfo }) {
-  const signedInPlugin = harnessesSignIn(useWords()) ? harness.plugin : undefined;
+  const way =
+    harnessesSignIn(useWords()) && harness.plugin?.adds_server ? harness.plugin : undefined;
   return (
     <div className="space-y-5 p-5">
-      {signedInPlugin === undefined ? (
+      {way === undefined ? (
         <>
           <ol className="list-decimal space-y-5 pl-5 marker:font-semibold">
             <AddServer harness={harness} info={info} />
@@ -348,7 +329,7 @@ function Steps({ harness, info }: { harness: ConnectHarness; info: ConnectInfo }
           <WithPlugin harness={harness} info={info} />
         </>
       ) : (
-        <PluginSteps harness={harness} plugin={signedInPlugin} />
+        <PluginSteps harness={harness} plugin={way} />
       )}
       <Approve harness={harness} />
       {harness.note === undefined ? null : (

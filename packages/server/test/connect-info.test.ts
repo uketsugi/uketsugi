@@ -84,7 +84,8 @@ describe("what the Connect page is given", () => {
     }
     const away = ANSWERS.find(({ name }) => name === "https, no token")?.info;
     for (const harness of away?.harnesses ?? []) {
-      if (harness.plugin === undefined) continue;
+      // Codex's takes no address of ours: it comes from the public repository.
+      if (harness.plugin === undefined || harness.id === "codex") continue;
       expect(harness.plugin.install, harness.id).toMatch(
         /https:\/\/memory\.example\.com\/plugins\/(marketplace\.json|[\w-]+\.zip)/,
       );
