@@ -210,7 +210,7 @@ describe("What the dashboard shows when something is slow or fails", () => {
       [30, "No agent of yours has made a call in the last 30 days"],
       [1, "No agent of yours has made a call in the last day"],
     ])("names the %s days it was asked for", async (days, sentence) => {
-      api.use(answer("/api/activity", { ...activity, clients: [], recent: [] }));
+      api.use(answer("/api/activity", { ...activity, clients: [], recent: [], recent_total: 0 }));
       open(`/activity?days=${days}`);
       expect(await screen.findByText(sentence)).toBeTruthy();
     });

@@ -73,9 +73,10 @@ export async function activityReport(
 ): Promise<ActivityReport> {
   const since = new Date(ports.clock.now().getTime() - params.days * DAY_MS);
   const { sessions } = ports.store;
-  const [rows, recent] = await Promise.all([
+  const [rows, recent, recentTotal] = await Promise.all([
     sessions.activity(caller.orgId, caller.principalId, since),
     sessions.recent(caller.orgId, caller.principalId, params.limit ?? 20, since),
+    sessions.recentCount(caller.orgId, caller.principalId, since),
   ]);
   return {
     since: since.toISOString(),
@@ -88,6 +89,7 @@ export async function activityReport(
       refused: row.refused,
     })),
     recent: recent.map(sessionRow),
+    recent_total: recentTotal,
   };
 }
 

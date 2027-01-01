@@ -3,7 +3,7 @@
  * show for itself, and how a note's three columns and a model's reading are folded into a `Session`.
  */
 import type { Session, SessionNote } from "@uketsugi/core";
-import { sql, type Selectable } from "kysely";
+import { sql, type ExpressionBuilder, type Selectable } from "kysely";
 import type { Database } from "./schema.ts";
 
 /**
@@ -16,6 +16,21 @@ export function didSomething(table: "sessions" | "s") {
   const of = sql.raw(table);
   return sql<boolean>`(${of}.calls > 0 or ${of}.refused_calls > 0 or ${of}.note_text is not null)`;
 }
+
+/**
+ * The sessions Activity lists: those that did something and made a call from `since` on, and those whose reading by
+ * the model step waits or failed, whatever their age. It is news to the person, and `recent` and
+ * its count are made by this one condition.
+ */
+export const listedSince = (since: Date) => (eb: ExpressionBuilder<Database, "sessions">) =>
+  eb.and([
+    didSomething("sessions"),
+    eb.or([
+      eb("lastCallAt", ">=", since),
+      eb("digestFailure", "is not", null),
+      eb("digestWaiting", "is not", null),
+    ]),
+  ]);
 
 /** A note as its three columns hold it; they are set together or not at all (`sessions_note_whole`). */
 export function noteColumns(note: SessionNote | null) {

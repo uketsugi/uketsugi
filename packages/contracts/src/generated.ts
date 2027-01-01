@@ -1818,9 +1818,13 @@ export interface ActivityReport {
   since: string;
   clients: ActivityClient[];
   /**
-   * The person's own sessions that made a call in the days asked for, newest first, at most `limit`. `clients` counts all of them.
+   * The person's own sessions that made a call in the days asked for, and those whose reading by the model waits or failed, however old: newest first, at most `limit`. `recent_total` is how many there are in all.
    */
   recent: ActivitySession[];
+  /**
+   * How many sessions `recent` is chosen from: all of them, with no `limit`. `clients` counts only those of the days asked for.
+   */
+  recent_total: number;
 }
 /**
  * What the sessions of one client name and version did.

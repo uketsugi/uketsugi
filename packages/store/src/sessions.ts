@@ -22,7 +22,8 @@ import {
 import { sql, type Kysely, type Selectable, type UpdateObject } from "kysely";
 import { ExtendedRepo, inByteOrder, uuidsOf, type Db } from "./codec.ts";
 import { codeOf, holding, refuseIfSessionMoved } from "./moved.ts";
-import { COLUMNS, didSomething, noteColumns, toSession } from "./session-rows.ts";
+import { clearNotesIn, keptIn } from "./notes.ts";
+import { COLUMNS, didSomething, listedSince, noteColumns, toSession } from "./session-rows.ts";
 import type { Database } from "./schema.ts";
 
 /** A violation of a foreign key: what a row for a session that moved away runs into. */
@@ -210,19 +211,21 @@ export class SqlSessions extends ExtendedRepo implements SessionsRepo {
     limit: number,
     since = new Date(0),
   ): Promise<Session[]> {
-    const rows = await this.of(orgId, principalId)
-      .where(didSomething("sessions"))
-      .where((eb) =>
-        eb.or([
-          eb("lastCallAt", ">=", since),
-          ...(["digestFailure", "digestWaiting"] as const).map((c) => eb(c, "is not", null)),
-        ]),
-      )
+    return this.of(orgId, principalId)
+      .where(listedSince(since))
       .orderBy("lastCallAt", "desc")
       .orderBy("id", "desc")
       .limit(limit)
-      .execute();
-    return rows.map(toSession);
+      .execute()
+      .then((rows) => rows.map(toSession));
+  }
+
+  async recentCount(orgId: string, principalId: string, since = new Date(0)): Promise<number> {
+    return this.mine(orgId, principalId)
+      .where(listedSince(since))
+      .select((eb) => eb.fn.countAll<number>().as("n"))
+      .executeTakeFirstOrThrow()
+      .then((row) => Number(row.n));
   }
 
   async noted(orgId: string, principalId: string, limit?: number): Promise<Session[]> {
@@ -235,29 +238,12 @@ export class SqlSessions extends ExtendedRepo implements SessionsRepo {
     return rows.map(toSession);
   }
 
-  async kept(orgId: string, principalId: string, db: Db = this.db): Promise<KeptWords> {
-    const { rows } = await sql<KeptWords>`
-      select
-        (select count(*)::int from sessions
-          where org_id = ${orgId} and principal_id = ${principalId} and note_text <> '') as notes,
-        (select count(*)::int from session_turns where org_id = ${orgId} and session_id in (
-          select id from sessions where org_id = ${orgId} and principal_id = ${principalId})) as turns`.execute(
-      db,
-    );
-    return rows[0] ?? { notes: 0, turns: 0 };
+  kept(orgId: string, principalId: string, db: Db = this.db): Promise<KeptWords> {
+    return keptIn(db, orgId, principalId);
   }
 
-  async clearNotes(orgId: string, principalId: string): Promise<KeptWords> {
-    return this.db.transaction().execute(async (trx) => {
-      const was = await this.kept(orgId, principalId, trx);
-      await sql`delete from session_turns where org_id = ${orgId} and session_id in (
-        select id from sessions where org_id = ${orgId} and principal_id = ${principalId})`.execute(
-        trx,
-      );
-      await sql`update sessions set note_text = null, note_final = null, note_at = null
-        where org_id = ${orgId} and principal_id = ${principalId}`.execute(trx);
-      return was;
-    });
+  clearNotes(orgId: string, principalId: string): Promise<KeptWords> {
+    return this.db.transaction().execute((trx) => clearNotesIn(trx, orgId, principalId));
   }
 
   async byIds(orgId: string, ids: readonly string[]): Promise<Session[]> {

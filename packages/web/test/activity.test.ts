@@ -57,12 +57,13 @@ describe("Activity", () => {
         return HttpResponse.json({
           ...activity,
           recent: Array.from({ length: 20 }, () => readByModel),
+          recent_total: 45,
         });
       }),
     );
     const user = open("/activity");
-    // The two clients count 42 sessions; twenty are listed.
-    expect(await screen.findByText("The newest 20 of these 42 sessions.")).toBeTruthy();
+    // The list is chosen from 45 sessions, 3 more than the clients count (older ones whose reading waits); twenty are listed.
+    expect(await screen.findByText("The newest 20 of these 45 sessions.")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Show 20 more" }));
     await waitFor(() => expect(asked).toContain("40"));
   });
@@ -98,7 +99,7 @@ describe("Activity", () => {
 
   it("with no session and no ruling yet, says so and offers Connect", async () => {
     api.use(
-      answer("/api/activity", { ...activity, clients: [], recent: [] }),
+      answer("/api/activity", { ...activity, clients: [], recent: [], recent_total: 0 }),
       answer("/api/rulings", { rulings: [] }),
     );
     const user = open("/activity");
@@ -110,6 +111,24 @@ describe("Activity", () => {
     expect(await screen.findByRole("heading", { name: "Connect an agent" })).toBeTruthy();
   });
 
+  it("with only older sessions whose reading waits, lists them and does not say that nothing is there", async () => {
+    const waiting = {
+      ...readByModel,
+      digest: { ...readByModel.digest!, at: null, waiting: "Waiting: a limit is used up" },
+    };
+    api.use(
+      answer("/api/activity", { ...activity, clients: [], recent: [waiting], recent_total: 1 }),
+      answer("/api/rulings", { rulings: [] }),
+    );
+    open("/activity");
+    expect(await screen.findByText(/The sessions below are older ones whose reading/)).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Connect an agent" })).toBeNull();
+    expect(
+      await screen.findByRole("table", { name: "Your recent sessions a language model read" }),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Show 20 more" })).toBeNull();
+  });
+
   it("says nothing of a language model where none read a session", async () => {
     open("/activity");
     await clients();
@@ -118,7 +137,13 @@ describe("Activity", () => {
   });
 
   it("lists the sessions a language model read, with what each reading cost", async () => {
-    api.use(answer("/api/activity", { ...activity, recent: [...activity.recent, readByModel] }));
+    api.use(
+      answer("/api/activity", {
+        ...activity,
+        recent: [...activity.recent, readByModel],
+        recent_total: 2,
+      }),
+    );
     open("/activity");
     const table = await screen.findByRole("table", {
       name: "Your recent sessions a language model read",
@@ -161,7 +186,13 @@ describe("Activity", () => {
         failure: { at: "2026-11-13T10:41:00Z", reason },
       },
     };
-    api.use(answer("/api/activity", { ...activity, recent: [...activity.recent, failed] }));
+    api.use(
+      answer("/api/activity", {
+        ...activity,
+        recent: [...activity.recent, failed],
+        recent_total: 2,
+      }),
+    );
     open("/activity");
     const table = await screen.findByRole("table", {
       name: "Your recent sessions a language model read",

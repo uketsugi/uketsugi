@@ -46,7 +46,15 @@ const columns = column.columns([
 function Clients({ report, days }: { report: ActivityReport; days: number }) {
   const table = useTable({ features, columns, data: report.clients });
   if (report.clients.length === 0) {
-    return <ConnectAnAgent days={days} />;
+    // Older sessions whose reading waits are listed below: the page does not say that nothing is there.
+    return report.recent.length === 0 ? (
+      <ConnectAnAgent days={days} />
+    ) : (
+      <p className="text-ink-muted">
+        No agent of yours has made a call in the last {days === 1 ? "day" : `${days} days`}. The
+        sessions below are older ones whose reading by a language model waits or failed.
+      </p>
+    );
   }
   const since = dayOf(report.since);
   return <DataTable table={table} caption={`Sessions by client since ${since}`} />;
@@ -98,7 +106,6 @@ function ReadByModel({ report, more }: { report: ActivityReport; more: (() => vo
   const read = report.recent.filter((session): session is ReadSession => session.digest !== null);
   const table = useTable({ features, columns: readColumns, data: read });
   if (read.length === 0) return null;
-  const total = report.clients.reduce((sum, client) => sum + client.sessions, 0);
   return (
     <Card label="Sessions a language model read">
       <h2 className="px-4 pt-4 font-semibold">Sessions a language model read</h2>
@@ -117,7 +124,7 @@ function ReadByModel({ report, more }: { report: ActivityReport; more: (() => vo
       {more === undefined ? null : (
         <div className="space-y-2 px-4 py-3">
           <p className="text-ink-muted">
-            The newest {report.recent.length} of these {total} sessions.
+            The newest {report.recent.length} of these {report.recent_total} sessions.
           </p>
           <Button size="sm" onClick={more}>
             Show {PART} more
@@ -294,7 +301,7 @@ export function ActivityPage() {
         <ReadByModel
           report={activity.data}
           more={
-            activity.data.recent.length < activity.data.clients.reduce((n, c) => n + c.sessions, 0)
+            activity.data.recent.length < activity.data.recent_total
               ? () => setLimit(limit + PART)
               : undefined
           }

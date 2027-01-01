@@ -56,6 +56,9 @@ describeUseCases("the closing notes of a person", (w) => {
     // The days' sessions come in parts of the size asked for, and the clients' counts are of all of them.
     const part = await activityReport(s.ports, s.ann, { days: 90, limit: 3 });
     expect(part.recent).toHaveLength(3);
+    // The list says how many it is chosen from, whatever its part: the page asks for more by it.
+    expect(part.recent_total).toBeGreaterThan(3);
+    expect(report.recent_total).toBe(report.recent.length);
     expect(part.clients.reduce((sum, client) => sum + client.sessions, 0)).toBeGreaterThan(3);
   });
 

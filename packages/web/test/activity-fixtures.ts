@@ -31,6 +31,7 @@ export const activity: ActivityReport = {
       digest: null,
     },
   ],
+  recent_total: 1,
 };
 
 /** A session a language model read once it was over, and what the reading cost. */

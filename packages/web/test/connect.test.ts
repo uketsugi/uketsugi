@@ -408,7 +408,7 @@ describe("Connect", () => {
 
   it("waits for the first session and shows it when it arrives, with what it did", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    api.use(answer("/api/activity", { ...activity, recent: [] }));
+    api.use(answer("/api/activity", { ...activity, recent: [], recent_total: 0 }));
     open("/connect");
     expect(await screen.findByText(/Waiting for the first session/)).toBeTruthy();
 

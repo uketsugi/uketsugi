@@ -232,7 +232,7 @@ describe("Tasks", () => {
   it("with no task and no agent that has made a call, leads with the button that connects one", async () => {
     api.use(
       answer("/api/tasks", { tasks: [], matched: 0 }),
-      answer("/api/activity", { ...activity, clients: [], recent: [] }),
+      answer("/api/activity", { ...activity, clients: [], recent: [], recent_total: 0 }),
     );
     const user = open("/tasks");
     expect(

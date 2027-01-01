@@ -210,5 +210,8 @@ export function sessionCases(fixture: SessionFixture): void {
     const listed = (await sessions.recent(...mine, 100, since)).map((entry) => entry.id);
     expect(listed).toEqual(expect.arrayContaining([waiting, failed]));
     expect(listed).not.toContain(plain);
+    // What the list is chosen from is counted by the same condition, before the limit cuts it.
+    expect(await sessions.recentCount(...mine, since)).toBe(listed.length);
+    expect(await sessions.recent(...mine, 1, since)).toHaveLength(1);
   });
 }

@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { connectMcp } from "@uketsugi/testkit";
 import { describe, expect, test } from "vitest";
-import { checkCalls, standing, startFailureFinding } from "../src/doctor-upgrade.ts";
+import { checkCalls, lastUse, standing, startFailureFinding } from "../src/doctor-upgrade.ts";
 import { resolveHome } from "../src/home.ts";
 import { token } from "../src/host-verbs.ts";
 import { serve } from "../src/serve.ts";
@@ -39,6 +39,20 @@ describe("ukt doctor says whether a harness reached the server lately", () => {
     } finally {
       await serving.close();
     }
+  });
+});
+
+describe("the use doctor reads from the sessions Activity lists", () => {
+  test("an older session listed for its waiting reading is no use of the last days, and the newest call of each agent is", () => {
+    const now = new Date("2026-12-31T12:00:00Z");
+    const at = (days: number) => new Date(now.getTime() - days * 86_400_000).toISOString();
+    const listed = [
+      { client: "claude-code", last_call_at: at(1) },
+      { client: "claude-code", last_call_at: at(2) },
+      { client: "codex", last_call_at: at(30) },
+    ];
+    expect([...lastUse(listed, now)]).toEqual([["claude-code", at(1)]]);
+    expect(lastUse([listed[2] as (typeof listed)[number]], now).size).toBe(0);
   });
 });
 
