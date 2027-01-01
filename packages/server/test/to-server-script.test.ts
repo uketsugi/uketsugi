@@ -227,3 +227,35 @@ test.each(NAMING)("the server too reads %s as a project", (origin) => {
   const sent = origin.replace(/^([a-z+]+:\/\/)[^/@]*@/, "$1");
   expect(hookProject(sent, undefined, undefined)).toBe(sent);
 });
+
+test("a start waits for a server that needs five seconds for its one answer, as a busy machine makes it, and prints what it was given", async () => {
+  const context = JSON.stringify({
+    hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: "The block." },
+  });
+  const stand = await startFakeServer(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 5000));
+    return { body: context };
+  });
+  try {
+    const out = await new Promise<string>((resolve) => {
+      const child = spawn("sh", [SCRIPT, "SessionStart"], {
+        cwd: root,
+        env: {
+          PATH: process.env.PATH ?? "",
+          HOME: root,
+          CLAUDE_PLUGIN_OPTION_URL: stand.url,
+          CLAUDE_PROJECT_DIR: root,
+        },
+        stdio: ["pipe", "pipe", "ignore"],
+      });
+      let said = "";
+      child.stdout.on("data", (chunk: Buffer) => (said += chunk.toString("utf8")));
+      child.on("close", () => resolve(said));
+      child.stdin.end('{"hook_event_name":"SessionStart"}');
+    });
+    expect(out.trim()).toBe(context);
+    expect(stand.received).toHaveLength(1);
+  } finally {
+    await stand.close();
+  }
+}, 20_000);

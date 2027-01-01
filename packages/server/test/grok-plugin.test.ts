@@ -34,6 +34,7 @@ const MANIFEST = "plugin.json";
  */
 const RELEASED: Record<string, string> = {
   "1": "sha256:0baaf2fb63942935d55e307cebd06d6561e48f138e889f70e7b50039bef078ac",
+  "2": "sha256:9edcf72ce1035e7a30943199a6c002225701d65e8d5ca820577475d6a3ec64d4",
 };
 
 useGrokStandIns();

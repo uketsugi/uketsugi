@@ -12,7 +12,7 @@
               "session_id": "${session_id}",
               "last_assistant_message": "${last_assistant_message}"
             },
-            "timeout": 5
+            "timeout": 10
           }
         ]
       },
@@ -32,7 +32,7 @@
           {
             "type": "command",
             "command": "sh \"$PLUGIN_ROOT/hooks/from-codex.sh\" SessionStart",
-            "timeout": 5
+            "timeout": 20
           }
         ]
       }

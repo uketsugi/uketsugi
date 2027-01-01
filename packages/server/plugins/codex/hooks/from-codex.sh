@@ -12,32 +12,78 @@
 # (`hooks.json`) leaves the same note, and serves a server Codex signs in to, which this script cannot:
 # it has no token for one.
 #
+# A start waits for its answer, which it prints, and is given what time it needs. A prompt and a turn's
+# end need no answer, so their work is handed to a process of its own, which lives on after the hook
+# has ended (Codex lets it, in a terminal and in `codex exec`), and the hook ends at once: nobody waits
+# and nothing is shown however long the server stands still. Each such process asks for the server's address
+# every time, so that nothing goes to a server Codex no longer lists, and ends within about half a minute. A
+# turn's end waits its turn behind the prompt of its own turn, which the server needs first.
+#
 # Whatever goes wrong the hook succeeds and says nothing: the session goes on.
 
 input=$(cat)
 event=${1:-}
+state=${CLAUDE_PLUGIN_DATA:-${TMPDIR:-/tmp}/uketsugi-$(id -u 2>/dev/null)}
 
-output=$(codex mcp list --json 2>/dev/null)
-listed=$(printf '%s\n' "$output" | awk '
+# The server Codex was given, as `codex mcp list` says it: the address, then the name of the variable
+# the token is read from. That command asks the server about its sign-in, so it waits as long as the
+# server does, and it is stopped after `$1` seconds. Its output goes to a file, so that a `codex` that
+# runs a child does not hold this script until the child ends.
+listed() {
+  out=$(mktemp "${TMPDIR:-/tmp}/uketsugi-list.XXXXXX") || return 0
+  codex mcp list --json >"$out" 2>/dev/null &
+  job=$!
+  (
+    sleep "$1"
+    kill "$job"
+  ) >/dev/null 2>&1 &
+  timer=$!
+  wait "$job" 2>/dev/null
+  kill "$timer" 2>/dev/null
+  awk '
   /^  \{/ { url = ""; env = ""; name = ""; off = "" }
   /^    "name":/ { sub(/.*"name": *"/, ""); sub(/",?$/, ""); name = $0 }
   /^    "enabled": *false/ { off = 1 }
   /"url":/ { sub(/.*"url": *"/, ""); sub(/",?$/, ""); url = $0 }
   /"bearer_token_env_var":/ { sub(/.*"bearer_token_env_var": *"?/, ""); sub(/"?,?$/, ""); env = $0 }
-  /^  \}/ { if (name == "uketsugi" && off == "") { print url; print env; exit } }')
-url=$(printf '%s\n' "$listed" | sed -n '1s#/mcp/*$##p')
-if [ -z "$url" ]; then exit 0; fi
-variable=$(printf '%s\n' "$listed" | sed -n '2p')
-token=
-case $variable in
-  '' | null) ;;
-  *[!A-Za-z0-9_]*) exit 0 ;;
-  *) token=$(eval "printf %s \"\${$variable:-}\"") ;;
-esac
-export CLAUDE_PLUGIN_OPTION_URL=$url CLAUDE_PLUGIN_OPTION_TOKEN=$token
-export CLAUDE_PLUGIN_OPTION_CAPTURE=${UKT_TURNS:-}
-export UKT_CLIENT=codex-mcp-client
+  /^  \}/ { if (name == "uketsugi" && off == "") { print url; print env; exit } }' "$out"
+  rm -f "$out"
+}
 
-[ "$event" = SessionStart ] && export UKT_ROAD='GET /api/connect'
-printf '%s\n' "$input" | sh "$(dirname "$0")/to-server.sh" "$@" >/dev/null 2>&1
+send() {
+  listing=$(listed "$1")
+  url=$(printf '%s\n' "$listing" | sed -n '1s#/mcp/*$##p')
+  if [ -z "$url" ]; then return 0; fi
+  variable=$(printf '%s\n' "$listing" | sed -n '2p')
+  token=
+  case $variable in
+    '' | null) ;;
+    *[!A-Za-z0-9_]*) return 0 ;;
+    *) token=$(eval "printf %s \"\${$variable:-}\"") ;;
+  esac
+  export CLAUDE_PLUGIN_OPTION_URL=$url CLAUDE_PLUGIN_OPTION_TOKEN=$token
+  export CLAUDE_PLUGIN_OPTION_CAPTURE=${UKT_TURNS:-}
+  export UKT_CLIENT=codex-mcp-client
+  [ "$event" = SessionStart ] && export UKT_ROAD='GET /api/connect'
+  printf '%s\n' "$input" | sh "$(dirname "$0")/to-server.sh" "$event" 2>/dev/null
+}
+
+if [ "$event" = SessionStart ]; then
+  send 6
+  exit 0
+fi
+
+# Hands the work on. One at a time, in the order the events came: the lock is a folder, taken
+# before anything is asked, and one that is over a minute old is a dead one's.
+(
+  tries=0
+  until (umask 077; mkdir -p "$state" && mkdir "$state/sending") 2>/dev/null; do
+    if [ -n "$(find "$state/sending" -maxdepth 0 -mmin +1 2>/dev/null)" ]; then rmdir "$state/sending" 2>/dev/null; fi
+    tries=$((tries + 1))
+    [ "$tries" -lt 120 ] || break
+    sleep 0.1
+  done
+  send 10 >/dev/null 2>&1
+  rmdir "$state/sending" 2>/dev/null
+) >/dev/null 2>&1 </dev/null &
 exit 0

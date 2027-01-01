@@ -10,7 +10,7 @@
 # this script's own words, which Claude Code shows its person, since memory is otherwise off with
 # nobody told. A server that is still starting (it answers 503 meanwhile) is waited for, up to
 # ten seconds, because a session's start is the one chance to hand it the block and the brief;
-# any other failure to get an answer is waited for two. Every other event waits three seconds at most.
+# any other failure to get an answer is waited for two, and a try at the start is cut only when the ten seconds are used. Every other event waits three seconds at most.
 #
 # Grok's plugin runs this script too, by `plugins/grok/hooks/from-grok.sh`, from a copy of this file
 # that `pnpm generate` writes (Grok copies a plugin's folder alone) and a test holds equal, which gives
@@ -106,7 +106,7 @@ input=$(cat)
 road=${UKT_ROAD:-POST /api/hooks/claude-code}
 send() {
   printf %s "$1" |
-    curl -q --silent --connect-timeout 1 --max-time 3 --config /dev/fd/3 ${headers:+--dump-header /dev/fd/4} \
+    curl -q --silent --connect-timeout 1 --max-time ${limit:-3} --config /dev/fd/3 ${headers:+--dump-header /dev/fd/4} \
       --write-out '\n%{http_code} %{time_connect}' --request "${road%% *}" --data-binary @- "$url${road#* }" 3<<HEADERS
 $authorization
 header = "Content-Type: application/json"
@@ -131,6 +131,12 @@ patience=2
 starting=
 waited=
 while :; do
+  # A start uses the time it has: a server that is busy may need most of the ten seconds for its one answer,
+  # which a try cut at three would never get. Any other event is given three seconds, for the harness's limit is five.
+  if [ "${1:-}" = SessionStart ]; then
+    limit=$((10 - ($(date +%s) - began)))
+    [ "$limit" -ge 3 ] || limit=3
+  fi
   reply=$(send "$input" 4>"${headers:-/dev/null}")
   code=$?
   tail=${reply##*"$newline"}
