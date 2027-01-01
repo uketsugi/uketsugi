@@ -72,6 +72,11 @@ export interface CandidateRow {
 export interface SearchRepo {
   /** The keyword, identifier and vector passes in one scan, each pass's top `passLimit`. */
   passes(query: SearchQuery): Promise<PassRow[]>;
+  /**
+   * The vector pass with no cut-off, over every fact but those `except` names: the `passLimit`
+   * nearest, however far. Empty when the query has no vector.
+   */
+  nearest(query: SearchQuery, except: readonly string[]): Promise<PassRow[]>;
   /** The trigram pass over the facts `candidateIds` names, and only those. */
   trigram(query: SearchQuery, candidateIds: readonly string[]): Promise<PassRow[]>;
   /** What fusion and standing read of the facts the passes kept. */

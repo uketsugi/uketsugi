@@ -94,6 +94,23 @@ export class SqlSearch extends Repo implements SearchRepo {
     return found.rows;
   }
 
+  async nearest(query: SearchQuery, except: readonly string[]): Promise<PassRow[]> {
+    const found = await sql<PassRow>`
+      with q as (select ${vectorUnder(query.embedding)} as q_emb)
+      select fact_id, 'vector' as pass,
+             row_number() over (order by distance, updated_at desc, fact_id desc) as rank
+      from (
+        select f.id as fact_id, f.updated_at, f.vector <=> q.q_emb as distance
+        from facts f cross join q
+        where ${pool(query)} and f.id <> all(${uuidsOf(except)}::uuid[])
+        order by distance, f.updated_at desc, f.id desc
+        limit ${query.passLimit}
+      ) near
+      where distance is not null
+      order by rank`.execute(this.db);
+    return found.rows;
+  }
+
   async trigram(query: SearchQuery, candidateIds: readonly string[]): Promise<PassRow[]> {
     const ids = uuidsOf(candidateIds);
     if (ids.length === 0) return [];

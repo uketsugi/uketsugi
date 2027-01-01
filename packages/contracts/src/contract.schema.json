@@ -345,7 +345,7 @@
             },
             "shown": {
               "type": "integer",
-              "description": "How many of them this result shows."
+              "description": "How many facts this result shows. When fewer matched than were asked for, the nearest of the rest follow the matches, so it can be more than `matched`."
             },
             "confidence": {
               "$ref": "#/$defs/confidence"
@@ -358,7 +358,7 @@
             },
             "message": {
               "type": "string",
-              "description": "What the text leads with when no fact is shown, or when none shown is a confident match."
+              "description": "What the text leads with when no fact is shown, when none shown is a confident match, or when facts that did not match follow the ones that did."
             },
             "explain": {
               "type": "object",
@@ -2953,6 +2953,10 @@
       "properties": {
         "id": {
           "type": "string"
+        },
+        "matched": {
+          "const": false,
+          "description": "Present on a fact that a search shows after the ones that matched: it did not match the question and may be about something else."
         },
         "project": {
           "type": "string",

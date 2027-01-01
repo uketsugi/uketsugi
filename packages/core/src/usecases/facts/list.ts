@@ -30,7 +30,8 @@ function positionOf(cursor: string | undefined): { updatedAt: Date; id: string }
 
 /**
  * A search from the dashboard runs the agents' own ranking in the named project, so the person
- * sees what an agent would. It is nobody's session: nothing is stamped and nothing is counted.
+ * sees what matched for an agent, without the nearest of the rest that an agent is shown after it.
+ * It is nobody's session: nothing is stamped and nothing is counted.
  */
 async function searchPage(
   ports: CorePorts,

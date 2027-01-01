@@ -21,13 +21,13 @@ export type SearchFactsResult = Envelope & {
    */
   matched: number;
   /**
-   * How many of them this result shows.
+   * How many facts this result shows. When fewer matched than were asked for, the nearest of the rest follow the matches, so it can be more than `matched`.
    */
   shown: number;
   confidence: Confidence;
   facts: Fact[];
   /**
-   * What the text leads with when no fact is shown, or when none shown is a confident match.
+   * What the text leads with when no fact is shown, when none shown is a confident match, or when facts that did not match follow the ones that did.
    */
   message?: string;
   /**
@@ -739,6 +739,10 @@ export interface BriefFact {
  */
 export interface Fact {
   id: string;
+  /**
+   * Present on a fact that a search shows after the ones that matched: it did not match the question and may be about something else.
+   */
+  matched?: false;
   /**
    * Present when the fact is kept under another of the person's projects than the one searched.
    */

@@ -1,6 +1,7 @@
 import {
   factsMatchUnder,
   type Matching,
+  nearestFollow,
   noConfidentMatch,
   NOTHING_FOUND,
   type SearchFactsInput,
@@ -12,7 +13,7 @@ import { citesPerson } from "../../facts/citations.ts";
 import { factViews } from "../../facts/views.ts";
 import { invalidInput } from "../../failure.ts";
 import type { CorePorts, ModelVector } from "../../ports.ts";
-import type { SearchQuery } from "../../search-port.ts";
+import type { CandidateRow, PassRow, SearchQuery } from "../../search-port.ts";
 import {
   passValuesOf,
   ranksByFact,
@@ -131,6 +132,17 @@ export interface Ranking {
   readonly ranked: readonly RankedCandidate[];
 }
 
+/** The facts of some candidates, in the candidates' order. */
+async function factsOf(
+  ports: CorePorts,
+  scope: SearchQuery["scope"],
+  candidates: readonly RankedCandidate[],
+): Promise<Fact[]> {
+  const ids = candidates.map((candidate) => candidate.factId);
+  const stored = new Map((await ports.store.facts.getMany(scope, ids)).map((f) => [f.id, f]));
+  return ids.flatMap((id) => stored.get(id) ?? []);
+}
+
 /**
  * Ranks the facts the asker may see in one project, or in the `projects` given, for a query (flow F3). Four passes run in the
  * store under the asker's visible set; their ranks are fused, loose matches are dropped, and each
@@ -155,7 +167,7 @@ export async function rankFacts(
     embedding: vector,
     ...passValuesOf(profile),
   };
-  const { search, facts } = ports.store;
+  const { search } = ports.store;
   const kept = await search.passes(query);
   const ids = [...new Set(kept.map((row) => row.factId))];
   const [near, rows] = await Promise.all([
@@ -165,13 +177,8 @@ export async function rankFacts(
   const ranks = ranksByFact([...kept, ...near]);
   const ranked = rankCandidates(rows, ranks, ctx.caller.principalId, ports.clock.now(), profile);
   const head = ranked.slice(0, limit);
-  const stored = await facts.getMany(
-    scope,
-    head.map((candidate) => candidate.factId),
-  );
-  const inOrder = head.flatMap(({ factId }) => stored.filter((fact) => fact.id === factId));
   return {
-    facts: inOrder,
+    facts: await factsOf(ports, scope, head),
     matched: ranked.length,
     verdict: confidenceOf(head, profile),
     degraded,
@@ -190,25 +197,55 @@ async function toldBelow(ports: CorePorts, ctx: Asker, ranking: Ranking, limit: 
   const scope = scopeOf(ctx.caller);
   const told: Fact[] = [];
   for (let from = limit; from < ranking.ranked.length && told.length < TOLD_BELOW_LIMIT;) {
-    const ids = ranking.ranked.slice(from, (from += TOLD_READ_BATCH)).map((entry) => entry.factId);
-    const stored = new Map(
-      (await ports.store.facts.getMany(scope, ids)).map((fact) => [fact.id, fact]),
-    );
-    for (const id of ids) {
-      const fact = stored.get(id);
-      if (
-        fact !== undefined &&
-        citesPerson(fact, ctx.caller.principalId) &&
-        told.length < TOLD_BELOW_LIMIT
-      )
-        told.push(fact);
-    }
+    const batch = ranking.ranked.slice(from, (from += TOLD_READ_BATCH));
+    const facts = await factsOf(ports, scope, batch);
+    told.push(...facts.filter((fact) => citesPerson(fact, ctx.caller.principalId)));
   }
-  return told;
+  return told.slice(0, TOLD_BELOW_LIMIT);
+}
+
+/** The keyword pass over a handful of facts: the ones that hold a word of the query, the largest share first. */
+function rankedByWords(rows: readonly CandidateRow[]): PassRow[] {
+  return rows
+    .filter((row) => row.lexemeCoverage > 0)
+    .sort((a, b) => b.lexemeCoverage - a.lexemeCoverage || (b.cosine ?? 0) - (a.cosine ?? 0))
+    .map((row, index) => ({ factId: row.factId, pass: "keyword", rank: index + 1 }));
+}
+
+/**
+ * What fills the room a search left under its limit: the nearest of the facts that did not match,
+ * by meaning and by the words they hold, fused and weighed as the matches are. The values that
+ * admit a match decide how sure a result is of itself, and no value of them parts what an answer
+ * needs from what it does not: a question about two things matches the fact about one, and the
+ * other stands a few hundredths below. A search that matched nothing is not filled, so that it can
+ * say it found nothing.
+ */
+async function nearestUnmatched(
+  ports: CorePorts,
+  ctx: Asker,
+  { query, profile, ranked }: Ranking,
+  limit: number,
+): Promise<RankedCandidate[]> {
+  const room = limit - ranked.length;
+  if (ranked.length === 0 || room <= 0) return [];
+  const { search } = ports.store;
+  const matched = ranked.map((candidate) => candidate.factId);
+  const nearest = await search.nearest(query, matched);
+  const rows = await search.candidates(
+    query,
+    nearest.map((row) => row.factId),
+  );
+  const ranks = ranksByFact([...nearest, ...rankedByWords(rows)]);
+  const { principalId } = ctx.caller;
+  return rankCandidates(rows, ranks, principalId, ports.clock.now(), profile).slice(0, room);
 }
 
 /** The ranking's reasoning: how the query was read, what was skipped, and every candidate's place and why. */
-function explanation(ranking: Ranking, shown: ReadonlySet<string>): Record<string, unknown> {
+function explanation(
+  ranking: Ranking,
+  nearest: readonly RankedCandidate[],
+  shown: ReadonlySet<string>,
+): Record<string, unknown> {
   const { query, ranked, verdict, degraded, profile } = ranking;
   return {
     query: {
@@ -220,9 +257,10 @@ function explanation(ranking: Ranking, shown: ReadonlySet<string>): Record<strin
     skipped: degraded.map((reason) => ({ pass: "vector", reason })),
     confidence: verdict,
     profile,
-    candidates: ranked.slice(0, EXPLAIN_LIMIT).map((candidate, index) => ({
+    candidates: [...ranked, ...nearest].slice(0, EXPLAIN_LIMIT).map((candidate, index) => ({
       id: candidate.factId,
       position: index + 1,
+      matched: index < ranked.length,
       shown: shown.has(candidate.factId),
       ranks: candidate.ranks,
       relevance: candidate.relevance,
@@ -238,7 +276,8 @@ function explanation(ranking: Ranking, shown: ReadonlySet<string>): Record<strin
  * Searches the facts the caller may see in the call's project. The result says how many facts
  * matched and how many it shows. When nothing at the head of the order is strong evidence,
  * confidence is low and the result says so first: the weak matches it shows are there to be
- * checked. A result that shows nothing is the nothing-found reply.
+ * checked. When fewer matched than were asked for, the nearest of the rest follow them, and both
+ * the result and each of those facts say that they did not match. A result that shows nothing is the nothing-found reply.
  */
 export async function searchFacts(
   ports: CorePorts,
@@ -253,27 +292,35 @@ export async function searchFacts(
   const embedded = await embedQuery(ports, text);
   const pool = await searchedWith(ports, ctx.caller, ctx.project);
   const ranking = await rankFacts(ports, ctx, text, input.limit, embedded, pool);
-  const shownFacts = [...ranking.facts, ...(await toldBelow(ports, ctx, ranking, input.limit))];
-  const facts = await factViews(ports, ctx.caller, shownFacts, undefined, ctx.project.key);
+  const nearest = await nearestUnmatched(ports, ctx, ranking, input.limit);
+  const shownFacts = [
+    ...ranking.facts,
+    ...(await toldBelow(ports, ctx, ranking, input.limit)),
+    ...(await factsOf(ports, scopeOf(ctx.caller), nearest)),
+  ];
+  const views = await factViews(ports, ctx.caller, shownFacts, undefined, ctx.project.key);
+  const filled = new Set(nearest.map((candidate) => candidate.factId));
+  const facts = views.map(({ id, ...rest }) =>
+    filled.has(id) ? { id, matched: false as const, ...rest } : { id, ...rest },
+  );
+  const others = facts.filter((fact) => filled.has(fact.id)).length;
   const elsewhere = facts.length === 0 ? await whereFactsMatch(ports, ctx, text, embedded) : [];
   const { confidence } = ranking.verdict;
-  const lead =
-    facts.length === 0
-      ? elsewhere.length === 0
-        ? NOTHING_FOUND
-        : factsMatchUnder(elsewhere)
-      : confidence === "low"
-        ? noConfidentMatch(ranking.facts.length)
-        : undefined;
+  const nothing = elsewhere.length === 0 ? NOTHING_FOUND : factsMatchUnder(elsewhere);
+  const said = [
+    ...(confidence === "low" ? [noConfidentMatch(ranking.facts.length)] : []),
+    ...(others > 0 ? [nearestFollow(others)] : []),
+  ];
+  const lead = facts.length === 0 ? nothing : said.join(" · ");
   return {
     matched: ranking.matched,
     shown: facts.length,
     confidence,
     facts,
     degraded: ranking.degraded,
-    ...(lead === undefined ? {} : { message: lead }),
+    ...(lead === "" ? {} : { message: lead }),
     ...(input.explain === true
-      ? { explain: explanation(ranking, new Set(facts.map((fact) => fact.id))) }
+      ? { explain: explanation(ranking, nearest, new Set(facts.map((fact) => fact.id))) }
       : {}),
   };
 }

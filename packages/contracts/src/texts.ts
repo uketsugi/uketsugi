@@ -45,6 +45,20 @@ export function noConfidentMatch(shown: number): string {
   return `no confident match · ${check} · ${PUBLISH_IT}`;
 }
 
+/** What is true of a fact shown though it did not match. A near fact is easily taken for the answer: another client's terms, last year's date. */
+export const NOT_A_MATCH = "did not match the question and may be about something else";
+
+/**
+ * What a result says of the facts it shows after the ones that matched, when fewer matched than
+ * were asked for. In the structured result each of them says `matched: false` as well.
+ */
+export function nearestFollow(more: number): string {
+  return `the last ${more === 1 ? "fact" : `${more} facts`} ${NOT_A_MATCH}`;
+}
+
+/** The line the text puts between the facts that matched and those that did not. */
+export const MATCHES_END = `--- the facts below ${NOT_A_MATCH} ---`;
+
 /** What the server says of itself at `initialize` and `server/discover`. It describes; it never instructs. */
 export const SERVER_INSTRUCTIONS =
   "uketsugi holds the memory this person's agents share: facts with citations about any of their work, published by earlier sessions and other agents. It is private to the person until they share a project.";

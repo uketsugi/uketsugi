@@ -32,6 +32,7 @@ export interface SearchProfile {
 /**
  * The values this build searches with. The admission values and the strong cosine were fitted on the
  * team fact set with the pinned embedding model; another model needs them fitted again.
+ * They say what matched and how sure the result is, not how much is shown: that is the limit.
  */
 export const SEARCH_PROFILE: SearchProfile = {
   rankConstant: 60,

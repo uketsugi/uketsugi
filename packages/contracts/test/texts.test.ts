@@ -8,6 +8,7 @@ import { describe, expect, test } from "vitest";
 import {
   BLOCK_TEXT,
   FENCED_BLOCK,
+  NOT_A_MATCH,
   pathPrintedBy,
   PROJECT_REFUSAL,
   promptText,
@@ -62,6 +63,18 @@ describe("the measured texts", () => {
     expect(PROJECT_REFUSAL).toBe(
       "project is required. Pass this repository's origin remote as host/owner/name (run: git remote get-url origin). If this directory is not a repository, pass the project named in your instructions, or `me`, the person's own memory.",
     );
+  });
+});
+
+describe("what a result says of a fact that did not match", () => {
+  test("is said once, in texts.ts, and the schema's description of the field repeats it unchanged", () => {
+    const schema = readFileSync(join(import.meta.dirname, "../src/contract.schema.json"), "utf8");
+    const defs = (
+      JSON.parse(schema) as {
+        $defs: { fact: { properties: { matched: { description: string } } } };
+      }
+    ).$defs;
+    expect(defs.fact.properties.matched.description).toContain(NOT_A_MATCH);
   });
 });
 

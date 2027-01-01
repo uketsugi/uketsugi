@@ -51,6 +51,14 @@ export interface Miss {
   readonly control: number | null;
 }
 
+/**
+ * The facts of a result that matched, best first: the ones a pass admitted. Those after them only
+ * filled the room under the limit, so a needed fact among them was shut out.
+ */
+function matchesOf(found: SearchFactsResult): SearchFactsResult["facts"] {
+  return found.facts.slice(0, found.matched);
+}
+
 /** What a probe needs of the case to look into its miss. */
 export interface MissContext {
   readonly env: ReplayEnv;
@@ -154,7 +162,7 @@ function keptMiss(context: MissContext, kept: Kept, own: string, rest: Evidence)
   const row = kept.rows.get(own);
   const cosine = row?.cosine ?? null;
   const coverage = row?.lexemeCoverage ?? 0;
-  const shown = found.facts.findIndex((fact) => fact.id === own);
+  const shown = matchesOf(found).findIndex((fact) => fact.id === own);
   const floor = floorFails(ranks, cosine, coverage, profile);
   if (shown !== -1 && floor) {
     throw new Error("the keyword floor as restated here drops a fact the product shows");
@@ -187,12 +195,12 @@ export async function explainMiss(context: MissContext): Promise<Miss> {
   };
   const kept = await keptBy(context.env, base);
   const ids = [...context.targets.keys()];
+  const matches = matchesOf(context.found);
   const shownAt = ids
-    .map((id) => context.found.facts.findIndex((fact) => fact.id === id))
+    .map((id) => matches.findIndex((fact) => fact.id === id))
     .filter((index) => index !== -1)
     .sort((a, b) => a - b)[0];
-  const own =
-    shownAt === undefined ? ids.find((id) => kept.ranks.has(id)) : context.found.facts[shownAt]?.id;
+  const own = shownAt === undefined ? ids.find((id) => kept.ranks.has(id)) : matches[shownAt]?.id;
   if (own !== undefined) return keptMiss(context, kept, own, rest);
   const values = await shutOutBy(context, base);
   if (values.length > 0) return { ...NONE, ...rest, cause: "value", values };

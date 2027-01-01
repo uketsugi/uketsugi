@@ -5,6 +5,7 @@
  */
 import {
   EVERYONE_WORDS,
+  MATCHES_END,
   NOTHING_FOUND,
   type ApiFact,
   type Citation,
@@ -224,18 +225,22 @@ function seenLine(
 /**
  * A search result as the agent reads it. A result that shows nothing is the nothing-found reply.
  * One whose matches are all weak leads with a line that says so, and never with "nothing found":
- * the facts under it are there to be checked. Either way it states how many matched and are shown.
+ * the facts under it are there to be checked. Either way it states how many matched and are shown,
+ * and a line of its own parts the facts that matched from those that did not.
  */
 export function renderSearch(result: SearchFactsResult): string {
   const none = result.facts.length === 0;
   const lead = result.message ?? (none ? NOTHING_FOUND : undefined);
+  const others = result.facts.filter((fact) => fact.matched === false);
+  const matches = result.facts.filter((fact) => fact.matched !== false);
   const head = [
     ...(lead === undefined ? [] : [lead]),
     ...(none
       ? []
       : [
           `${result.matched} matched · ${result.shown} shown · confidence ${result.confidence}`,
-          ...result.facts.flatMap(factLines),
+          ...matches.flatMap(factLines),
+          ...(others.length === 0 ? [] : [MATCHES_END, ...others.flatMap(factLines)]),
         ]),
   ];
   return [...head, ...footer(result)].join("\n");
