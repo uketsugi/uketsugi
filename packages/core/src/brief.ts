@@ -348,6 +348,8 @@ export function composeBrief(given: BriefSources): ComposedBrief {
   const held = take(BRIEF_LINES.heldTasks, groups.held);
   const tasks = take(BRIEF_LINES.openTasks, groups.open);
   const lapsed = take(BRIEF_LINES.lapsedTasks, groups.lapsed);
+  const listsTasks = held.length + tasks.length + lapsed.length > 0;
+  if (listsTasks) lines.push(BRIEF_LINES.taskCalls);
   const previous = previousSection(sources, SHARES.previous);
   lines.push(...previous.lines);
   const listed = [...(previous.view?.published ?? []), ...(previous.view?.digested ?? [])];
@@ -359,6 +361,7 @@ export function composeBrief(given: BriefSources): ComposedBrief {
       held,
       tasks,
       lapsed,
+      ...(listsTasks ? { task_calls: BRIEF_LINES.taskCalls } : {}),
       ...(previous.view === undefined ? {} : { last_session: previous.view }),
       facts: facts.shown,
       fact_count: sources.factCount,

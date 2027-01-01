@@ -119,7 +119,15 @@ describe("tasks over /mcp on a real server: two clients hand one task over", () 
     expect(listed.text).toContain(
       `handoff note (you via claude-code, ${clock.now().toISOString()})`,
     );
-    expect(ok(await call(second, "search_tasks", {})).tasks).toEqual(ok(listed).tasks);
+    // A listing that shows tasks names the call that takes one and the one that finishes it.
+    const calls = ok(listed).task_calls;
+    expect(calls).toContain("claim_task");
+    expect(calls).toContain("update_task");
+    // The first result of a session carries the brief, which has the line too: the second listing
+    // is the one whose own text shows that the listing writes it.
+    const again = await call(second, "search_tasks", {});
+    expect(again.text.split("\n")).toContain(calls);
+    expect(ok(again).tasks).toEqual(ok(listed).tasks);
     // The brief lists what was handed off with the open work, and so does asking for the open tasks.
     expect(
       ok(await call(second, "search_tasks", { status: "open" })).tasks.map((task) => task.id),
@@ -213,9 +221,11 @@ describe("tasks over /mcp on a real server: two clients hand one task over", () 
       { event: "done", client: "antigravity", session: expect.stringMatching(/^s-/) as string },
     ]);
     expect(ok(await call(second, "search_tasks", {})).tasks).toMatchObject([{ id: runbookId }]);
-    expect(ok(await call(second, "search_tasks", { status: "done" })).tasks).toMatchObject([
-      { id: taskId },
-    ]);
+    const finished = await call(second, "search_tasks", { status: "done" });
+    expect(ok(finished).tasks).toMatchObject([{ id: taskId }]);
+    // A listing of finished work has nothing to take or finish, so it names no call.
+    expect(ok(finished)).not.toHaveProperty("task_calls");
+    expect(finished.text).not.toContain("claim_task");
   });
 
   test("a lease left alone expires and the task can be claimed; its old lease is then refused", async () => {

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import type { BriefFact } from "@uketsugi/contracts";
 import { describe, expect, test } from "vitest";
-import { BRIEF_FIXED_LINES } from "../src/brief-lines.ts";
+import { BRIEF_FIXED_LINES, BRIEF_LINES } from "../src/brief-lines.ts";
 import { BRIEF_CLAIM_CHARS, BRIEF_MAX_CHARS, composeBrief } from "../src/brief.ts";
 import {
   fact,
@@ -56,6 +56,7 @@ describe("the session brief", () => {
       `- ${id(3)} · Fix the flaky upload test · open · v1`,
       "Tasks whose lease lapsed (1):",
       `- ${id(4)} · Audit the webhook signatures · open · lease lapsed 2026-11-13T11:30:00.000Z (was held by you via claude-code) · v1`,
+      BRIEF_LINES.taskCalls,
       "Your previous session here (s-0800, claude-code) closed at 2026-11-13T08:05Z with this note:",
       '  "Stopped after the queue tests passed."',
       "Facts published while it ran:",
@@ -77,7 +78,31 @@ describe("the session brief", () => {
       },
       facts: [{ id: id(21), trust: "reviewed" }],
       fact_count: 14,
+      task_calls: BRIEF_LINES.taskCalls,
     });
+  });
+
+  test("names the call that takes a task and the one that finishes it, wherever a task is listed and nowhere else", () => {
+    expect(BRIEF_LINES.taskCalls).toContain("claim_task");
+    expect(BRIEF_LINES.taskCalls).toContain("update_task");
+    const open = composeBrief(sources({ tasks: [task(1, "Fix the flaky upload test")] }));
+    expect(open.brief.task_calls).toBe(BRIEF_LINES.taskCalls);
+    expect(open.text.split("\n")).toContain(BRIEF_LINES.taskCalls);
+    const lapsed = composeBrief(
+      sources({
+        tasks: [
+          task(4, "Audit the webhook signatures", {
+            state: "claimed",
+            lease: lease(ME, minutes(-30)),
+          }),
+        ],
+      }),
+    );
+    expect(lapsed.brief.lapsed).toHaveLength(1);
+    expect(lapsed.brief.task_calls).toBe(BRIEF_LINES.taskCalls);
+    const none = composeBrief(sources({ facts: [fact(21, "Uploads are chunked at 8 MB")] }));
+    expect(none.brief).not.toHaveProperty("task_calls");
+    expect(none.text).not.toContain("claim_task");
   });
 
   test("a fact a model wrote says so on its line, and under the session a model read", () => {

@@ -4,6 +4,7 @@ import type {
   TaskEvent,
   TaskNote as NoteView,
 } from "@uketsugi/contracts";
+import { BRIEF_LINES } from "../../brief-lines.ts";
 import type { Task, TaskNote, TaskState } from "../../domain.ts";
 import { isClaimable, leaseStanding, UNFINISHED } from "../../tasks/lease.ts";
 import { historyView, NO_TASKS, noteView, taskView, type Viewer } from "../../tasks/views.ts";
@@ -149,5 +150,9 @@ export async function searchTasks(
     shown: listed.length,
     tasks: listed.map(({ task, note }) => taskView(task, note, viewer, false)),
     ...(listed.length === 0 ? { message: NO_TASKS } : {}),
+    // Only a listing with a task still to take or finish says how; a listing of done tasks does not.
+    ...(listed.some(({ task }) => task.state !== "done")
+      ? { task_calls: BRIEF_LINES.taskCalls }
+      : {}),
   };
 }

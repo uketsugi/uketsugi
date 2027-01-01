@@ -154,6 +154,10 @@ export type SearchTasksResult = Envelope & {
    */
   history?: TaskEvent[];
   /**
+   * Present when tasks are shown: the call that takes a task and the one that finishes it.
+   */
+  task_calls?: string;
+  /**
    * The reply when no task is shown.
    */
   message?: string;
@@ -601,6 +605,10 @@ export interface Brief {
    * Claimed tasks whose lease ran out: nobody is working on them.
    */
   lapsed: Task[];
+  /**
+   * Present when tasks are listed: the call that takes a task and the one that finishes it.
+   */
+  task_calls?: string;
   /**
    * How the person's previous session in this project ended.
    */

@@ -523,6 +523,10 @@
                 "$ref": "#/$defs/taskEvent"
               }
             },
+            "task_calls": {
+              "type": "string",
+              "description": "Present when tasks are shown: the call that takes a task and the one that finishes it."
+            },
             "message": {
               "type": "string",
               "description": "The reply when no task is shown."
@@ -2643,6 +2647,10 @@
           "items": {
             "$ref": "#/$defs/task"
           }
+        },
+        "task_calls": {
+          "type": "string",
+          "description": "Present when tasks are listed: the call that takes a task and the one that finishes it."
         },
         "last_session": {
           "type": "object",

@@ -15,6 +15,9 @@ export const BRIEF_LINES = {
   published: "Facts published while it ran:",
   digested: "Facts a model wrote from what it left, which nobody has checked:",
   noFacts: "This project holds no facts yet.",
+  /** After the tasks a brief or a task listing shows: the calls an agent that has not met them needs. */
+  taskCalls:
+    "claim_task takes a task; update_task closes it (state done) once the work is finished.",
   /** The end of the facts heading, after its counts. */
   factsEnd: "search_facts finds the rest):",
 } as const;

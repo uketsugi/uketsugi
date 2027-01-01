@@ -216,7 +216,11 @@ export function renderSearchTasks(result: SearchTasksResult): string {
   const head =
     result.tasks.length === 0
       ? [result.message ?? NO_TASKS]
-      : [`${result.matched} matched · ${result.shown} shown`, ...lines];
+      : [
+          `${result.matched} matched · ${result.shown} shown`,
+          ...lines,
+          ...(result.task_calls === undefined ? [] : [result.task_calls]),
+        ];
   return [
     ...head,
     ...(notes.length === 0 ? [] : ["notes, oldest first:", ...notes.map(noteLine)]),
