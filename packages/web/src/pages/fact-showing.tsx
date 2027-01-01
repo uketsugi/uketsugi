@@ -66,23 +66,17 @@ export function Said({
   choosing?: Choosing;
   from?: string;
 }) {
+  const shown = {
+    ...(choosing === undefined ? {} : { choosing }),
+    ...(from === undefined ? {} : { from }),
+  };
   return (
     <div className="mt-2 space-y-2 rounded-md border border-line p-3">
-      <Words
-        words={showing.said}
-        at={0}
-        {...(choosing === undefined ? {} : { choosing })}
-        {...(from === undefined ? {} : { from })}
-      />
+      <Words words={showing.said} at={0} {...shown} />
       {showing.merged.map((words, index) => (
         <div key={`${index} ${words.claim}`} className="space-y-2 border-t border-line pt-2">
           <p className="text-ink-muted">A duplicate merged into it:</p>
-          <Words
-            words={words}
-            at={index + 1}
-            {...(choosing === undefined ? {} : { choosing })}
-            {...(from === undefined ? {} : { from })}
-          />
+          <Words words={words} at={index + 1} {...shown} />
         </div>
       ))}
     </div>

@@ -11,10 +11,11 @@
  * the pinned model, contradicting claims stood at 0.98. Whether two different wordings say the
  * same is a judgement for a model step, not for a cosine.
  */
-import { citedBy, hasSource } from "./citations.ts";
+import { hasSource } from "./citations.ts";
+import { citationsChange } from "./citations-change.ts";
 import { leaveEmbedJob } from "../context.ts";
 import type { ClassedCitation, Fact, ReadScope } from "../domain.ts";
-import { canonicalJson, contentHashOf, sha256Hex } from "../hash.ts";
+import { canonicalJson, sha256Hex } from "../hash.ts";
 import type { CorePorts } from "../ports.ts";
 import type { SearchQuery } from "../search-port.ts";
 import type { Store, UnitWrites } from "../store-port.ts";
@@ -191,10 +192,6 @@ export async function recite(
   citations: readonly ClassedCitation[],
   at: Date,
 ): Promise<void> {
-  await unit.facts.setCitations(fact.id, {
-    citations,
-    citedFacts: citedBy(citations),
-    contentHash: await contentHashOf({ ...fact, citations }),
-  });
+  await unit.facts.setCitations(fact.id, await citationsChange(fact, citations));
   await leaveEmbedJob(ports, unit, fact.id, at);
 }

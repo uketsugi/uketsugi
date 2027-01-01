@@ -4,12 +4,12 @@
  * changes, the version included (seen, 0.172.0), so the folder changes only when its content does,
  * and then it says so in a version of its own.
  */
-import { createHash } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { SERVER_NAME } from "@uketsugi/contracts";
 import { describe, expect, test } from "vitest";
+import { digestOf, filesOf } from "./support/plugin-folder.ts";
 import { PLUGIN_NAME } from "../src/connect.ts";
 import { CODEX_PLUGIN_FOLDER, HARNESSES } from "../src/harnesses.ts";
 
@@ -27,29 +27,8 @@ const RELEASED: Record<string, string> = {
   "1": "sha256:afc3e6a399dc94fd6269db84b231780680e8e32dcd3867d5f534d2f09214caf2",
 };
 
-/** Each file of a folder by its path from there. */
-function filesOf(folder: string, under = ""): Record<string, string> {
-  const files: Record<string, string> = {};
-  for (const entry of readdirSync(join(folder, under), { withFileTypes: true })) {
-    const path = under === "" ? entry.name : `${under}/${entry.name}`;
-    if (entry.isDirectory()) Object.assign(files, filesOf(folder, path));
-    else files[path] = readFileSync(join(folder, path), "utf8");
-  }
-  return files;
-}
-
 const manifest = () =>
   JSON.parse(readFileSync(join(FOLDER, MANIFEST), "utf8")) as { version: string };
-
-/** What the folder holds as a digest, the manifest's version not counted. */
-function digestOf(files: Record<string, string>): string {
-  const manifest = JSON.parse(files[MANIFEST] ?? "{}") as Record<string, unknown>;
-  delete manifest["version"];
-  const content: Record<string, string> = { ...files, [MANIFEST]: JSON.stringify(manifest) };
-  const hash = createHash("sha256");
-  for (const path of Object.keys(content).toSorted()) hash.update(`${path}\0${content[path]}\0`);
-  return `sha256:${hash.digest("hex")}`;
-}
 
 describe("Codex's plugin", () => {
   test("holds the Stop hook and nothing else: no block, address, token or server", () => {
@@ -101,7 +80,7 @@ describe("Codex's plugin", () => {
   test("changes its version when its files change and not otherwise, so that an upgrade of ours that changes nothing here leaves the person's trust standing", () => {
     const { version } = manifest();
     expect(RELEASED[version], `version ${version} has no line in RELEASED`).toBe(
-      digestOf(filesOf(FOLDER)),
+      digestOf(filesOf(FOLDER), MANIFEST),
     );
     // Two versions of one content would drop the trust for nothing.
     const digests = Object.values(RELEASED);

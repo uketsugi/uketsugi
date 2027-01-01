@@ -15,8 +15,7 @@ import type {
 } from "@uketsugi/contracts";
 import { ToolFailure, invalidInput, notFound, unsupported } from "../../failure.ts";
 import type { Caller, Fact, Group } from "../../domain.ts";
-import { citedBy } from "../../facts/citations.ts";
-import { contentHashOf } from "../../hash.ts";
+import { citationsChange } from "../../facts/citations-change.ts";
 import { releaseQuotes, mergedWords, toShow, offerOf, type Offer } from "../../facts/showing.ts";
 import type { UnitWrites } from "../../store-port.ts";
 import type { CorePorts } from "../../ports.ts";
@@ -128,11 +127,7 @@ async function releaseBeforeShowing(
     const own = choices.filter((choice) => choice.words === index);
     if (own.length === 0 && !reset) continue;
     const citations = releaseQuotes(fact.citations, own, reset);
-    await writes.facts.setCitations(fact.id, {
-      citations,
-      citedFacts: citedBy(citations),
-      contentHash: await contentHashOf({ ...fact, claim: fact.claim ?? "", citations }),
-    });
+    await writes.facts.setCitations(fact.id, await citationsChange(fact, citations));
   }
 }
 

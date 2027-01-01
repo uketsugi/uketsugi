@@ -155,14 +155,6 @@ describeUseCases("showing several facts at once", (w) => {
     ]);
   }
 
-  /** The words of a fact the person is offered, for the act that shows it. */
-  async function offeredOf(project: string, id: string) {
-    const { facts } = await listShowable(s.ports, s.ann, { project });
-    const offered = facts.find((fact) => fact.id === id);
-    if (offered === undefined) throw new Error("the fact is not offered");
-    return offered.showing;
-  }
-
   /** What the fact's own page offers its person now. */
   async function pageShowing(id: string) {
     return (await factDetail(s.ports, s.ann, id)).showing;
@@ -173,7 +165,7 @@ describeUseCases("showing several facts at once", (w) => {
     const project = P(name);
     const ann = await shared(project);
     const made = await ann("publish_fact", told("Tuesdays are kept free"));
-    return { project, made, showing: await offeredOf(project, made.id) };
+    return { project, made, showing: await s.offered(project, made.id) };
   }
 
   test("the roads do reach a quote that is released as it was: what a kept-back quote is missing from is not for want of looking", async () => {
@@ -214,7 +206,7 @@ describeUseCases("showing several facts at once", (w) => {
     const ann = await shared(project);
     const kept = "my brother is in hospital, so I leave early on Fridays";
     const made = await ann("publish_fact", told("Fridays are short", kept));
-    const showing = await offeredOf(project, made.id);
+    const showing = await s.offered(project, made.id);
     await showFacts(s.ports, s.ann, { facts: [{ id: made.id, token: showing.token }] });
 
     expect(await whatAnnHolds(project, made.id)).toContain(kept);
@@ -312,7 +304,7 @@ describeUseCases("showing several facts at once", (w) => {
     });
     await w.runJobs(s.ports);
     await s.choose(s.ann, project, "shared");
-    const showing = await offeredOf(project, second.id);
+    const showing = await s.offered(project, second.id);
     expect(showing.merged).toHaveLength(1);
 
     const result = await showFacts(s.ports, s.ann, {
@@ -333,14 +325,14 @@ describeUseCases("showing several facts at once", (w) => {
     expect(await whatBobCanReach(project, made.id)).toContain("chemotherapy");
 
     await takeBackFact(s.ports, s.ann, made.id);
-    const again = await offeredOf(project, made.id);
+    const again = await s.offered(project, made.id);
     expect(again.words).toBe("withheld");
     await showFacts(s.ports, s.ann, { facts: [{ id: made.id, token: again.token }] });
     expect(await whatBobCanReach(project, made.id)).not.toContain("chemotherapy");
 
     // A correction ends what was shown; shown again with no choice, it keeps the quote back.
     await takeBackFact(s.ports, s.ann, made.id);
-    const once = await offeredOf(project, made.id);
+    const once = await s.offered(project, made.id);
     await showFacts(s.ports, s.ann, {
       facts: [{ id: made.id, token: once.token, quotes: [{ words: 0, citation: 0 }] }],
     });
@@ -419,7 +411,7 @@ describeUseCases("showing several facts at once", (w) => {
     const ann = await shared(project);
     const mine = await ann("publish_fact", told("Tuesdays are kept free"));
     const bobs = await s.calls(s.bob, project)("publish_fact", told("The bins go out on Thursday"));
-    const showing = await offeredOf(project, mine.id);
+    const showing = await s.offered(project, mine.id);
     const nobody = "00000000-0000-7000-8000-00000000dead";
 
     const result = await showFacts(s.ports, s.ann, {

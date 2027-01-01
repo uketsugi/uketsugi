@@ -4,14 +4,14 @@
  * plugin sends with, and what it adds is tested here with a `grok` and a server of the test's own.
  */
 import { execFileSync, spawn } from "node:child_process";
-import { createHash } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { startFakeServer, type Answer, type Heard } from "@uketsugi/testkit";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { digestOf, filesOf } from "./support/plugin-folder.ts";
 import { PLUGIN_NAME } from "../src/connect.ts";
 import { GROK_PLUGIN_FOLDER, HARNESSES } from "../src/harnesses.ts";
 
@@ -28,26 +28,6 @@ const RELEASED: Record<string, string> = {
   "1": "sha256:7340266f7e2870fed081a45cd3328be1856ada2fb35f377c0bdecf65829bf387",
   "2": "sha256:a559cb9bf588b025082d8e9ebda4400aed23db018d905bbfefd493ed9689179b",
 };
-
-/** Each file of a folder by its path from there. */
-function filesOf(folder: string, under = ""): Record<string, string> {
-  const files: Record<string, string> = {};
-  for (const entry of readdirSync(join(folder, under), { withFileTypes: true })) {
-    const path = under === "" ? entry.name : `${under}/${entry.name}`;
-    if (entry.isDirectory()) Object.assign(files, filesOf(folder, path));
-    else files[path] = readFileSync(join(folder, path), "utf8");
-  }
-  return files;
-}
-
-function digestOf(files: Record<string, string>): string {
-  const manifest = JSON.parse(files[MANIFEST] ?? "{}") as Record<string, unknown>;
-  delete manifest["version"];
-  const content: Record<string, string> = { ...files, [MANIFEST]: JSON.stringify(manifest) };
-  const hash = createHash("sha256");
-  for (const path of Object.keys(content).toSorted()) hash.update(`${path}\0${content[path]}\0`);
-  return `sha256:${hash.digest("hex")}`;
-}
 
 describe("Grok's plugin", () => {
   test("holds a start hook and a turn's end hook, both running its one script, and no address, token or server", () => {
@@ -109,7 +89,7 @@ describe("Grok's plugin", () => {
       JSON.parse(readFileSync(join(FOLDER, MANIFEST), "utf8")) as { version: string }
     ).version;
     expect(RELEASED[version], `version ${version} has no line in RELEASED`).toBe(
-      digestOf(filesOf(FOLDER)),
+      digestOf(filesOf(FOLDER), MANIFEST),
     );
     const digests = Object.values(RELEASED);
     expect(new Set(digests).size).toBe(digests.length);

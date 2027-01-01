@@ -18,7 +18,7 @@ import {
   takeBackFact,
   type Caller,
 } from "@uketsugi/core";
-import { groupsWorld } from "./groups-world.ts";
+import { groupsWorld, type Groups } from "./groups-world.ts";
 import { HIDDEN_QUOTE } from "../../core/src/facts/seen.ts";
 import { expect, test } from "vitest";
 import { sharedWorld, TESTIMONY } from "./sharing-world.ts";
@@ -373,25 +373,25 @@ describeUseCases("what is shown to a named group", (w) => {
   });
 });
 
+/** Bob tells his agent something and shows it to `team` (everyone where there is none), whose members then read it. */
+async function bobShows(g: Groups, project: string, team?: string) {
+  await (team === undefined ? g.choose(g.bob, project) : g.choose(g.bob, project, team));
+  const made = await g.calls(g.bob, project)("publish_fact", told("Alerts page the on-call"));
+  const bob = await g.again(g.bob);
+  const { showing } = await factDetail(g.ports, bob, made.id);
+  await showFact(g.ports, bob, made.id, {
+    token: showing?.token ?? "",
+    quotes: [{ words: 0, citation: 0 }],
+  });
+  return made.id;
+}
+
 describeUseCases("what a person who leaves shows", (w) => {
   const g = groupsWorld(w);
 
-  /** Bob tells his agent something and shows it to `design`, whose members then read it. */
-  async function bobShows(project: string) {
-    await g.choose(g.bob, project, "design");
-    const made = await g.calls(g.bob, project)("publish_fact", told("Alerts page the on-call"));
-    const bob = await g.again(g.bob);
-    const { showing } = await factDetail(g.ports, bob, made.id);
-    await showFact(g.ports, bob, made.id, {
-      token: showing?.token ?? "",
-      quotes: [{ words: 0, citation: 0 }],
-    });
-    return made.id;
-  }
-
   test("what he showed stays with the team when he leaves, still his words and read by nobody else's name", async () => {
     const project = P("leaves");
-    const id = await bobShows(project);
+    const id = await bobShows(g, project, "design");
     await leaveTeam(g.ports, await g.again(g.bob));
     // Another person takes the name he had.
     const invitation = await makeInvitation(g.ports, await g.again(g.ann), {});
@@ -417,22 +417,9 @@ describeUseCases("what a person who leaves shows", (w) => {
 describeUseCases("what a person who deletes their account shows", (w) => {
   const g = groupsWorld(w);
 
-  /** Bob tells his agent something and shows it to everyone, whose members then read it. */
-  async function bobShows(project: string) {
-    await g.choose(g.bob, project);
-    const made = await g.calls(g.bob, project)("publish_fact", told("Alerts page the on-call"));
-    const bob = await g.again(g.bob);
-    const { showing } = await factDetail(g.ports, bob, made.id);
-    await showFact(g.ports, bob, made.id, {
-      token: showing?.token ?? "",
-      quotes: [{ words: 0, citation: 0 }],
-    });
-    return made.id;
-  }
-
   test("deleting the account takes it with everything else of his, quote and all", async () => {
     const project = P("deletes");
-    const id = await bobShows(project);
+    const id = await bobShows(g, project);
     await deleteAccount(g.ports, await g.again(g.bob), { confirm: DELETE_ACCOUNT_WORDS });
     const found = await g.calls(await g.again(g.ann), project)("search_facts", {
       query: "alerts page",

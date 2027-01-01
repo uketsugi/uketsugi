@@ -10,6 +10,7 @@ import {
   createTokenIdentity,
   invitePerson,
   issueToken,
+  listShowable,
   scopeOf,
   type Caller,
   type CorePorts,
@@ -18,6 +19,7 @@ import {
   type StoredEvent,
   type Treatment,
 } from "@uketsugi/core";
+import type { Showing } from "@uketsugi/contracts";
 import { everyoneOf, toolCaller, type ToolCaller } from "@uketsugi/testkit";
 import { beforeAll } from "vitest";
 import { CLIENT, type World } from "./use-case-world.ts";
@@ -45,6 +47,8 @@ export interface Shared {
   readonly seenBy: (who: Caller, id: string) => Promise<Fact | null>;
   /** What one audience's log holds about a record, oldest first. */
   readonly logged: (audienceId: string, subject: string) => Promise<StoredEvent[]>;
+  /** The words of a fact Ann is offered, for the act that shows it. */
+  readonly offered: (project: string, id: string) => Promise<Showing>;
   readonly everyone: () => ReadScope;
 }
 
@@ -87,6 +91,12 @@ export function sharedWorld(w: World): Shared {
       const scope = { orgId: now().ann.orgId, audienceIds: [audienceId] };
       const events = await now().ports.store.review.events(scope, audienceId, 0, 1000);
       return events.filter((event) => event.subject === subject);
+    },
+    async offered(project, id) {
+      const { facts } = await listShowable(now().ports, now().ann, { project });
+      const offered = facts.find((fact) => fact.id === id);
+      if (offered === undefined) throw new Error("the fact is not offered");
+      return offered.showing;
     },
     everyone: () => ({ orgId: now().ann.orgId, audienceIds: [everyoneOf(now().ann) ?? ""] }),
   };

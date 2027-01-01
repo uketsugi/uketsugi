@@ -99,6 +99,25 @@ async function sessionOf(
 }
 
 /**
+ * Puts what an agent's message holds on the session `find` names, for a caller who is still here:
+ * null where the message holds nothing to keep or there is no session. On a server with a model,
+ * the note is something for it to read once the session is over.
+ */
+async function noteOn(
+  ports: NotePorts,
+  caller: Caller,
+  message: string,
+  find: () => Promise<Session | null>,
+): Promise<Session | null> {
+  await stillHere(ports, caller);
+  const text = keptOf(message, LIMITS.closing_note_chars);
+  if (text === "") return null;
+  const session = await find();
+  if (session === null) return null;
+  return writeNote(ports, caller, session, { text, final: false, at: ports.clock.now() }, "quiet");
+}
+
+/**
  * Records where a conversation's session stands: the beginning of the agent's last message,
  * scanned like any write and kept private to the person. Returns the session it was put on; null
  * where the message holds nothing to keep or there is no session to put it on.
@@ -109,13 +128,7 @@ export async function noteSession(
   of: Conversation,
   message: string,
 ): Promise<Session | null> {
-  await stillHere(ports, caller);
-  const text = keptOf(message, LIMITS.closing_note_chars);
-  if (text === "") return null;
-  const session = await sessionOf(ports, caller, of, true);
-  if (session === null) return null;
-  // On a server with a model, the note is something for it to read once the session is over.
-  return writeNote(ports, caller, session, { text, final: false, at: ports.clock.now() }, "quiet");
+  return noteOn(ports, caller, message, () => sessionOf(ports, caller, of, true));
 }
 
 /** How many of a person's latest sessions a label is looked for among. */
@@ -135,17 +148,18 @@ export async function noteLabelledSession(
   label: string,
   message: string,
 ): Promise<Session | null> {
-  await stillHere(ports, caller);
-  const text = keptOf(message, LIMITS.closing_note_chars);
-  if (text === "") return null;
-  const { orgId, principalId } = caller;
-  const now = ports.clock.now();
-  const going = (await ports.store.sessions.recent(orgId, principalId, LABELLED_SEARCH)).filter(
-    (session) => session.displayId === label && sessionState(session, now) !== "closed",
-  );
-  const [only, ...others] = going;
-  if (only === undefined || others.length > 0) return null;
-  return writeNote(ports, caller, only, { text, final: false, at: now }, "quiet");
+  return noteOn(ports, caller, message, async () => {
+    const now = ports.clock.now();
+    const recent = await ports.store.sessions.recent(
+      caller.orgId,
+      caller.principalId,
+      LABELLED_SEARCH,
+    );
+    const [only, ...others] = recent.filter(
+      (session) => session.displayId === label && sessionState(session, now) !== "closed",
+    );
+    return only === undefined || others.length > 0 ? null : only;
+  });
 }
 
 /**
