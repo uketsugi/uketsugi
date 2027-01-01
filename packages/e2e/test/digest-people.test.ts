@@ -219,4 +219,19 @@ describeUseCases("the model step among several people", (w) => {
       "A fact that was written while the person moved",
     );
   });
+
+  test("a note, a question and an answer of a person whose memory moved while the call ran are told as kept: arming the model step alone was refused", async () => {
+    const server = served(scripted({}));
+    server.ports.store.jobs.armDigest = () => Promise.reject(new MemoryMoved());
+    const conversation = { client: CLIENT.name, id: "of-ann-moving", project };
+    expect(
+      await server.app.keepTurn(s.ann, conversation, { request: `What failed? ${FOUND}` }),
+    ).toBe(true);
+    expect(
+      await server.app.keepTurn(s.ann, conversation, { answer: `The delivery. ${FOUND}` }),
+    ).toBe(true);
+    await expect(server.app.noteSession(s.ann, conversation, FOUND)).resolves.not.toThrow();
+    const [mine] = await w.store.sessions.recent(s.ann.orgId, s.ann.principalId, 1);
+    expect(mine?.note).not.toBeNull();
+  });
 });

@@ -10,7 +10,7 @@ import type {
 } from "../../domain.ts";
 import { citationView, parseCitations } from "../../facts/citations.ts";
 import { isLive, nearFacts, takeCitations } from "../../facts/duplicates.ts";
-import { invalidInput, MemoryMoved, type ToolFailure } from "../../failure.ts";
+import { invalidInput, type ToolFailure } from "../../failure.ts";
 import { armDigest } from "../../digest/arm.ts";
 import type { CorePorts, ModelVector } from "../../ports.ts";
 import { seenBy } from "../../facts/seen.ts";
@@ -285,12 +285,7 @@ export async function publishFact(
   // repeat in the same session arms it again: a call that failed after the fact was stored is sent
   // again, and that arming is the step it would otherwise never take.
   if (stored.created || (await publishedHere(ports, ctx, stored.fact.id))) {
-    // A person who moved to another organization meanwhile has the fact there with the rest of
-    // their memory: that it could not be armed here does not make the call fail, which would say
-    // nothing was written. Their session is armed by the next write in its new place.
-    await armDigest(ports, ctx.session, "quiet").catch((error: unknown) => {
-      if (!(error instanceof MemoryMoved)) throw error;
-    });
+    await armDigest(ports, ctx.session, "quiet");
   }
 
   const fact = stored.fact;
