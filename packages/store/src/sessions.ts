@@ -5,6 +5,7 @@
  * writes no event.
  */
 import {
+  type AnsweredTurn,
   MOST_TURNS_KEPT,
   type ActivityRow,
   type DigestFailure,
@@ -243,13 +244,9 @@ export class SqlSessions extends ExtendedRepo implements SessionsRepo {
     );
   }
 
-  async answerTurn(
-    orgId: string,
-    sessionId: string,
-    answered: { id: string; answer: string; at: Date },
-  ): Promise<void> {
+  async answerTurn(orgId: string, sessionId: string, answered: AnsweredTurn): Promise<string> {
     const { id, answer, at } = answered;
-    await this.turnWrite(orgId, sessionId, () =>
+    return this.turnWrite(orgId, sessionId, () =>
       this.db.transaction().execute(async (trx) => {
         const open = await sql<{ id: string }>`
         update session_turns set answer = ${answer}, at = ${at}
@@ -258,8 +255,22 @@ export class SqlSessions extends ExtendedRepo implements SessionsRepo {
           where org_id = ${orgId} and session_id = ${sessionId} and answer is null
           order by at desc, id desc limit 1)
         returning id`.execute(trx);
-        if (open.rows.length > 0) return;
+        if (open.rows.length > 0) return sessionId;
+        // The session has no open question: the answer may be its question's, parted by a pause.
+        const parted = await sql<{ sessionId: string }>`
+        update session_turns set answer = ${answer}, at = ${at}
+        where org_id = ${orgId} and answer is null and (session_id, id) = (
+          select t.session_id, t.id from session_turns t
+          join sessions s on s.org_id = t.org_id and s.id = t.session_id
+          join sessions own on own.org_id = s.org_id and own.principal_id = s.principal_id
+            and own.client_name = s.client_name and own.conversation_id = s.conversation_id
+            and own.project = s.project
+          where own.org_id = ${orgId} and own.id = ${sessionId}
+          order by t.at desc, t.id desc limit 1)
+        returning session_id as "sessionId"`.execute(trx);
+        if (parted.rows[0] !== undefined) return parted.rows[0].sessionId;
         await this.keepTurn(trx, { orgId, sessionId, id, request: null, answer, at });
+        return sessionId;
       }),
     );
   }

@@ -98,6 +98,105 @@ export function describeModelStepConformance(name: string, harness: StoreHarness
       ]);
     });
 
+    /** A session of the same conversation as `of`, for a person and client, opened now. */
+    async function conversing(
+      of: Session,
+      who: Caller,
+      client: string,
+      { project = of.project!, conversationId = of.conversationId } = {},
+    ): Promise<Session> {
+      await store.projects.ensure(who.orgId, who.principalId, { kind: "repository", key: project });
+      const session = newSession(
+        {
+          orgId: who.orgId,
+          principalId: who.principalId,
+          clientName: client,
+          conversationId,
+          project,
+        },
+        ids.uuid(),
+        null,
+        clock.now(),
+      );
+      await store.sessions.open(session);
+      return session;
+    }
+
+    const ask = (on: Session, request: string) =>
+      store.sessions.addTurn(on.orgId, on.id, {
+        id: ids.uuid(),
+        request,
+        answer: null,
+        at: clock.now(),
+      });
+
+    const answer = (on: Session, text: string) =>
+      store.sessions.answerTurn(on.orgId, on.id, { id: ids.uuid(), answer: text, at: clock.now() });
+
+    test("an answer goes to the question a pause parted it from: the newest turn of its person's, client's conversation, if that has no answer", async () => {
+      const first = await open(alice);
+      await ask(first, "Why twice?");
+      clock.advance(5000);
+      const next = await conversing(first, alice, first.clientName);
+      expect(await answer(next, "Because of the retry.")).toBe(first.id);
+      expect(await store.sessions.turns(alice.orgId, first.id)).toMatchObject([
+        { request: "Why twice?", answer: "Because of the retry." },
+      ]);
+      expect(await store.sessions.turns(alice.orgId, next.id)).toEqual([]);
+      // Its question answered, the next answer is a turn of its own, in its own session.
+      expect(await answer(next, "And the cap is 30 s.")).toBe(next.id);
+      expect(await store.sessions.turns(alice.orgId, next.id)).toMatchObject([
+        { request: null, answer: "And the cap is 30 s." },
+      ]);
+    });
+
+    test("an answer is not put on another person's question, nor another client's, of a conversation with the same id", async () => {
+      const mine = await open(alice);
+      await ask(mine, "Mine?");
+      const other = await conversing(mine, alice, "codex");
+      expect(await answer(other, "Codex's answer")).toBe(other.id);
+      // Somebody else of the organization, with the conversation's id, is not the person.
+      const carol = await store.directory.ensurePrincipal({
+        subject: "test:carol",
+        displayName: "carol",
+        orgId: alice.orgId,
+        principalId: ids.uuid(),
+        audienceId: ids.uuid(),
+      });
+      const his = await conversing(mine, carol, mine.clientName);
+      expect(await answer(his, "His answer")).toBe(his.id);
+      expect(await store.sessions.turns(alice.orgId, mine.id)).toMatchObject([
+        { request: "Mine?", answer: null },
+      ]);
+    });
+
+    test("another conversation of the same person and client keeps its open question: a late answer is not put on it", async () => {
+      const mine = await open(alice);
+      await ask(mine, "Mine?");
+      const another = await conversing(mine, alice, mine.clientName, {
+        conversationId: ids.uuid(),
+      });
+      expect(await answer(another, "Not an answer to mine")).toBe(another.id);
+      expect(await store.sessions.turns(alice.orgId, mine.id)).toMatchObject([
+        { request: "Mine?", answer: null },
+      ]);
+    });
+
+    test("a late answer goes only to a question of its own project: it is not read into a project it was not given in", async () => {
+      const here = await open(alice);
+      await ask(here, "Asked in the first project?");
+      const there = await conversing(here, alice, here.clientName, {
+        project: "github.com/acme/web",
+      });
+      expect(await answer(there, "Said in the second project")).toBe(there.id);
+      expect(await store.sessions.turns(alice.orgId, here.id)).toMatchObject([
+        { request: "Asked in the first project?", answer: null },
+      ]);
+      expect(await store.sessions.turns(alice.orgId, there.id)).toMatchObject([
+        { request: null, answer: "Said in the second project" },
+      ]);
+    });
+
     test("a session has one job, about no audience, claimed when it is due and not before", async () => {
       const session = await open(alice);
       const due = later(10 * MINUTE);

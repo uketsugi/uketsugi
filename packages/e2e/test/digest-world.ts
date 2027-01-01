@@ -124,6 +124,8 @@ export function serverWith(
   };
   return {
     project,
+    app,
+    conversationId: conversation.id,
     ports: served,
     call,
     another,

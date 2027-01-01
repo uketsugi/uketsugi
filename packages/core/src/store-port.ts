@@ -62,6 +62,13 @@ import type { TaskListQuery } from "./tasks/list-query.ts";
 export type { TaskListQuery } from "./tasks/list-query.ts";
 
 /** A person's new name, and how to tell that another of the organization's people has it. */
+/** The agent's final answer of a turn, with the id it is kept under where it is a turn of its own. */
+export interface AnsweredTurn {
+  readonly id: string;
+  readonly answer: string;
+  readonly at: Date;
+}
+
 export interface NameChange {
   readonly orgId: string;
   readonly principalId: string;
@@ -559,14 +566,12 @@ export interface SessionsRepo {
   addTurn(orgId: string, sessionId: string, turn: Turn): Promise<void>;
   /**
    * Keeps the agent's final answer of a turn: on the session's newest turn that has a request and
-   * no answer yet, or, where there is none, as a turn of its own with `id`. A turn's hook sends
-   * the request when the turn begins and the answer when it ends.
+   * no answer yet; else, where the newest turn of the same person's, client's and conversation's
+   * sessions is a request with no answer, on that (a pause parted them into two sessions); else as
+   * a turn of its own with `id`. A turn's hook sends the request when the turn begins and the
+   * answer when it ends. Returns the session the answer was kept on.
    */
-  answerTurn(
-    orgId: string,
-    sessionId: string,
-    answered: { id: string; answer: string; at: Date },
-  ): Promise<void>;
+  answerTurn(orgId: string, sessionId: string, answered: AnsweredTurn): Promise<string>;
   /** The session's turns that wait to be read, oldest first. */
   turns(orgId: string, sessionId: string): Promise<Turn[]>;
   /** Deletes every turn the session has waiting: what a reading that is given up could not read. */

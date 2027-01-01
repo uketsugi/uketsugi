@@ -165,10 +165,13 @@ export async function keepTurn(
   const turn = { id: ports.ids.uuid(), at: ports.clock.now() };
   if ("request" in side) {
     await sessions.addTurn(caller.orgId, session.id, { ...turn, request: text, answer: null });
-  } else {
-    await sessions.answerTurn(caller.orgId, session.id, { ...turn, answer: text });
+    await armDigest(ports, session, "quiet");
+    return true;
   }
-  await armDigest(ports, session, "quiet");
+  const kept = await sessions.answerTurn(caller.orgId, session.id, { ...turn, answer: text });
+  // The answer may have gone to its question's session, from before a pause: that one is read.
+  const [answered] = kept === session.id ? [session] : await sessions.byIds(caller.orgId, [kept]);
+  await armDigest(ports, answered ?? session, "quiet");
   return true;
 }
 
