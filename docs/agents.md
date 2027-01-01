@@ -43,6 +43,8 @@ else, which matters if [the server is another person's](sharing.md).
 
 To take it out: `claude plugin marketplace remove uketsugi`.
 
+Codex and Grok cannot install this plugin from that folder: each says it found no plugin named `uketsugi`. Codex still keeps the folder listed as a marketplace in its `config.toml`; `codex plugin marketplace remove uketsugi` takes it out, and `grok plugin marketplace list` and `remove` do the same for Grok.
+
 ## With nobody at the terminal
 
 An agent run from a script cannot ask you to allow a tool, so it goes on without the memory unless
@@ -65,25 +67,49 @@ there.
 { "permissions": { "allow": ["mcp(uketsugi/*)"] } }
 ```
 
-**Codex** (`codex exec`): add the last line here to `~/.codex/config.toml`, under the heading that
-`codex mcp add` wrote.
+**Codex** (`codex exec`): add the server with `codex mcp add` first. For one run, name the setting in
+the command itself; it writes no file:
+
+```sh
+codex exec -c 'mcp_servers.uketsugi.default_tools_approval_mode="approve"' "Why does the first retry wait so long?"
+```
+
+To allow the server's tools in every run, put this line in `config.toml` (in `~/.codex`, or in the
+folder CODEX_HOME names) with your own editor, under the `[mcp_servers.uketsugi]` heading that
+`codex mcp add` wrote. Where the heading already has a `default_tools_approval_mode`, change its value
+and add no second one: a file with the key twice cannot be read.
 
 ```toml
-[mcp_servers.uketsugi]
 default_tools_approval_mode = "approve"
 ```
 
+Both allow this server's tools and nothing else: other servers and shell commands are asked about as
+before. `codex exec` also needs the folder to be a Git repository or one you have trusted: anywhere
+else it stops with "Not inside a trusted directory and --skip-git-repo-check was not specified".
+
 **Grok** (`grok -p`): a tool or a shell command that is not allowed ends the whole run, and nothing
-says more than "permission required ... was not run". This line lets Grok reach the memory:
+says more than "permission required ... was not run". For one run, name what it may use in the command
+itself; it writes no file:
 
 ```sh
-grok -p "Why does the first retry wait so long?" --allow 'MCPTool(uketsugi__*)' \
-  --allow 'Bash(git remote get-url*)' --allow 'Bash(uname*)' --allow 'Bash(pwd*)' --allow 'Bash(echo*)'
+grok -p "Why does the first retry wait so long?" --allow 'MCPTool(uketsugi__*)' --allow 'Bash(git remote get-url*)' --allow 'Bash(uname*)' --allow 'Bash(pwd*)' --allow 'Bash(echo*)'
 ```
 
-Each command the work itself needs (a test run, say) has to be allowed as well, or the run ends there,
-and so does a run whose agent words the block's first step with a part not named here. Where you are
-at the terminal, start in Grok's terminal form, which asks at each command instead of ending.
+This command allows this server's tools and four shell commands: `git remote get-url` and `uname`, which the block asks for, and `pwd` and `echo`, which Grok often puts on the same line. Grok ends the whole session at the first command that is not allowed, so add what your own task needs.
+
+To allow the server's tools in every run, put this in `config.toml` (in `~/.grok`, or in the folder
+GROK_HOME names) with your own editor. Where the file already has a `[permission]` section, add the
+rule to its `allow` list and no second heading: a file with the heading twice cannot be read.
+
+```toml
+[permission]
+allow = ["MCPTool(uketsugi__*)"]
+```
+
+The setting allows this server's tools and nothing else. Each command the work itself needs (a test run, say)
+has to be allowed as well, or the run ends there, and so does a run whose agent words the block's first
+step with a part not named here. Where you are at the terminal, start in Grok's terminal form, which
+asks at each command instead of ending.
 
 ## Other agents
 

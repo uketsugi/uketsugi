@@ -43,6 +43,13 @@ describe("every harness with a plugin", () => {
     );
   });
 
+  test("Codex and Grok each find a marketplace file of their own, which lists nothing: neither can install Claude Code's plugin from this folder", () => {
+    for (const file of [".agents/plugins/marketplace.json", ".grok-plugin/marketplace.json"]) {
+      expect(existsSync(join(FOLDER, file)), file).toBe(true);
+      expect(read(file), file).toMatchObject({ plugins: [] });
+    }
+  });
+
   test("names and addresses itself the same in the folder's manifest and the signed-in one", () => {
     const files = signedInPlugins(ORIGIN, "block");
     for (const { id } of withPlugin) {

@@ -208,3 +208,43 @@ test("a turn is kept only where the script says `true`, the one word it sends fo
     await local.close();
   }
 });
+
+test("what /api/hooks/claude-code sends is filed under Claude Code, the road every installed plugin of it uses", async () => {
+  const local = await openLocalPorts({});
+  await acceptToken(local.ports, local.owner, TOKEN, "test");
+  const server = composeServer({ ports: local.ports });
+  try {
+    const send = (body: object) =>
+      server.fetch(
+        new Request("http://127.0.0.1/api/hooks/claude-code", {
+          method: "POST",
+          headers: {
+            host: "127.0.0.1",
+            authorization: `Bearer ${TOKEN}`,
+            "content-type": "application/json",
+            "x-uketsugi-origin": "https://github.com/acme/billing-service.git",
+          },
+          body: JSON.stringify(body),
+        }),
+      );
+    await send({ hook_event_name: "SessionStart", session_id: "c-1" });
+    await send({
+      hook_event_name: "Stop",
+      session_id: "c-1",
+      last_assistant_message: "Left off at the retry job.",
+    });
+    const session = await local.ports.store.sessions.latest(
+      local.owner.orgId,
+      local.owner.principalId,
+      "github.com/acme/billing-service",
+    );
+    expect(session).toMatchObject({
+      clientName: "claude-code",
+      conversationId: "c-1",
+      note: { text: "Left off at the retry job." },
+    });
+  } finally {
+    await server.close();
+    await local.close();
+  }
+});

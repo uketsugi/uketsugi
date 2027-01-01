@@ -44,9 +44,8 @@ import {
 import type { Edition } from "./compose.ts";
 import {
   blockOf,
-  CLAUDE_CODE,
-  HARNESSES,
   CONVERSATION_ID_KEYS,
+  harnessOfClient,
   HOOK_TOOL,
   instructionFileOf,
   toolUseOf,
@@ -179,7 +178,7 @@ function servePrompts(server: Server, asked: Asked): void {
 }
 
 /**
- * A hook of the plugin's, which Claude Code sends as a call of `HOOK_TOOL` over the connection it
+ * A hook of the plugin's, which a harness's plugin sends as a call of `HOOK_TOOL` over the connection it
  * signed in. It is answered as a hook of `/api/hooks/claude-code` is, and never with an error for a
  * limit: the harness goes on and its person sees none. A hook that is not what the route takes
  * is the one thing told as a failure.
@@ -187,6 +186,7 @@ function servePrompts(server: Server, asked: Asked): void {
 async function hookCall(
   asked: Asked,
   ctx: ServerContext,
+  client: string,
   args: Record<string, unknown>,
 ): Promise<Partial<ToolCallResult> & Pick<ToolCallResult, "content" | "isError">> {
   const { hooks, arrived } = asked;
@@ -211,7 +211,7 @@ async function hookCall(
   };
   let answer: ClaudeCodeHookOutput;
   try {
-    answer = await answerHook(hooks, arrived, hook, sent);
+    answer = await answerHook(hooks, arrived, client, hook, sent);
   } catch (error) {
     if (!(error instanceof ToolFailure)) throw error;
     answer = turnedAway(blockOf(hooks.edition), hook, error);
@@ -219,8 +219,7 @@ async function hookCall(
   // Last, when the reply is otherwise ready: a hook that was turned away tells as well. One second
   // of the harness's wait is left for the way back.
   const waits = CLAUDE_CODE_TELLING.hookWaitsSeconds * 1000 - 1000;
-  const told =
-    hook.hook_event_name === "Stop" ? await tellingOf(asked, ctx, CLAUDE_CODE, waits) : null;
+  const told = hook.hook_event_name === "Stop" ? await tellingOf(asked, ctx, client, waits) : null;
   return said(told === null ? answer : { ...answer, systemMessage: told.you });
 }
 
@@ -243,10 +242,7 @@ async function tellingOf(
   if (request === undefined || tell === undefined) return null;
   let gaveUp = patience <= 0;
   const to = {
-    attended: isAttended(
-      HARNESSES.find((known) => known.id === client)?.telling,
-      request.headers.get("user-agent"),
-    ),
+    attended: isAttended(harnessOfClient(client)?.telling, request.headers.get("user-agent")),
     gone: () => gaveUp || request.signal.aborted,
   };
   const told = tell(caller, to).catch(onError);
@@ -304,7 +300,7 @@ function serverFor(app: App, asked: Asked): Server {
   });
   server.setRequestHandler("tools/call", async (request, ctx) => {
     const { name, arguments: args } = request.params;
-    if (name === HOOK_TOOL) return hookCall(asked, ctx, args ?? {});
+    if (name === HOOK_TOOL) return hookCall(asked, ctx, saidBy(server, ctx).name, args ?? {});
     try {
       const sent = args ?? {};
       const client = clientOf(server, ctx, asked, sent);

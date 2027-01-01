@@ -296,6 +296,24 @@ describe("Connect", () => {
     expect(await claude.findByText(/refuses every call until its tools are allowed/)).toBeTruthy();
   });
 
+  it("says what a harness's allowing line allows, beside the line to paste and copy", async () => {
+    const user = open("/connect?harness=codex");
+    const codex = within(await screen.findByRole("tabpanel"));
+    expect(codex.queryByText("echo approve-once")).toBeNull();
+    await user.click(codex.getByRole("button", { name: "Allow the tools beforehand in Codex" }));
+    expect(await codex.findByText(/and nothing else/)).toBeTruthy();
+    expect(codex.getByText("echo approve-once")).toBeTruthy();
+    expect(codex.getByText("approve-setting")).toBeTruthy();
+    expect(codex.getByText(/with your own editor/)).toBeTruthy();
+    expect(codex.getByText(/for that run only/)).toBeTruthy();
+    await user.click(screen.getByRole("tab", { name: "Cursor" }));
+    expect(
+      within(await screen.findByRole("tabpanel")).queryByRole("button", {
+        name: /Allow the tools beforehand/,
+      }),
+    ).toBeNull();
+  });
+
   it("gives a client that is neither its URL, and the block to place", async () => {
     open("/connect?harness=other");
     const panel = within(await screen.findByRole("tabpanel"));

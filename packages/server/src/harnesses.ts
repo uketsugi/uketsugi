@@ -56,8 +56,10 @@ export interface PluginRow {
 }
 
 export interface Harness {
-  /** The name its MCP client gives on a call, and its key on the Connect page. */
+  /** Its key on the Connect page, and the name its MCP client gives on a call unless `client` says another. */
   readonly id: string;
+  /** What its MCP client calls itself where that is not `id`: the name, or what every name begins with where it carries more (Grok's holds the name the server was added under). */
+  readonly client?: string | { readonly prefix: string };
   readonly name: string;
   /** What adds the server where it takes no token: a shell command, the URL itself, or the text of a file. Slots: `{name}`, `{url}`. */
   readonly add: string;
@@ -102,10 +104,35 @@ export interface Harness {
   /** Its plugin, where it has one. */
   readonly plugin?: PluginRow;
   /**
+   * How to allow this server's tools beforehand, for a harness whose add command has no option for
+   * it: `once`, a whole command for one run that touches no file, and `onceSays` what it allows;
+   * `file` and `setting`, what a person writes in the harness's settings file with their own editor
+   * to allow them for good, and `says` what that allows. No line of ours edits that file: a shell line cannot read TOML. Slots as `add`.
+   */
+  readonly approve?: {
+    readonly once: string;
+    /** Where the setting goes, and what to do where the file already has the heading or the setting. */
+    readonly file: string;
+    readonly setting: string;
+    readonly says: string;
+    /** What the command allows: said as it is, where it allows more than the server's tools. */
+    readonly onceSays: string;
+  };
+  /**
    * What the server needs to know to tell its person something at the end of a turn, for a harness
    * whose hook can (`telling.ts`).
    */
   readonly telling?: Telling;
+}
+
+/** The harness whose MCP client calls itself `clientName`; undefined for a client nobody knows. */
+export function harnessOfClient(clientName: string): Harness | undefined {
+  return HARNESSES.find((harness) => {
+    const client = harness.client ?? harness.id;
+    return typeof client === "string"
+      ? client === clientName
+      : clientName.startsWith(client.prefix);
+  });
 }
 
 /** How a person signs in from Antigravity; `listed` is how its `/mcp` list names the server. */
@@ -210,6 +237,9 @@ export const HARNESSES: readonly Harness[] = [
   },
   {
     id: "codex",
+    // Seen on the wire in 0.172.0: `clientInfo.name`, and `threadId` in the `_meta` of every call.
+    client: "codex-mcp-client",
+    conversationIdKey: "threadId",
     name: "Codex",
     add: "codex mcp add {name} --url {url}",
     // Codex is told the name of the variable and reads the token from it each time it starts.
@@ -225,14 +255,23 @@ export const HARNESSES: readonly Harness[] = [
     note: 'If CODEX_HOME is set, AGENTS.md and config.toml are in the folder it names. At the first call of each tool Codex asks "Allow the {name} MCP server to run tool": it asks once for each tool, so answer the third choice, "Always allow", which keeps the answer (it is saved in config.toml), and it does not ask again.',
     // `codex exec` asks nobody, so a tool with no saved answer is refused.
     more: '`codex exec` has nobody to ask, so it refuses every tool that has no saved answer until `default_tools_approval_mode = "approve"` stands under `[mcp_servers.{name}]` in config.toml (~/.codex/config.toml, or in the folder CODEX_HOME names).',
+    // `codex mcp add` has no option for it (0.172.0), nor has any other command of Codex's that writes config.toml.
+    approve: {
+      once: `codex exec -c 'mcp_servers.{name}.default_tools_approval_mode="approve"' "Why does the first retry wait so long?"`,
+      file: "In `config.toml` (in `~/.codex`, or in the folder CODEX_HOME names), under the `[mcp_servers.{name}]` heading that `codex mcp add` wrote, add this line with your own editor. Where the heading already has a `default_tools_approval_mode`, change its value and add no second one: a file with the key twice cannot be read.",
+      setting: 'default_tools_approval_mode = "approve"',
+      says: "It lets Codex use this server's tools without asking, in every run, so that a run with nobody at the terminal reaches the memory. It names this server's tools and nothing else: other servers and shell commands are asked about as before.",
+      onceSays:
+        "This command lets Codex use this server's tools without asking, for that run, and nothing else: other servers and shell commands are asked about as before.",
+    },
     known:
       "run here: Codex 0.172.0 stores the address with `codex mcp add`, sessions (interactive and `codex exec`) then called the server's tools, read the block from $CODEX_HOME/AGENTS.md, and used facts that Claude Code, Antigravity and Codex had recorded, and took up and closed tasks that Claude Code had recorded; its interactive form offers no server command to type, and asks before the first call of each tool",
   },
   {
     // Grok's MCP client names itself `grok-shell-<the name the server was added under>`, so, as
-    // Codex's, this id is not that name; nothing looks a Grok up by it (`instructionFileOf` is read
-    // only for the prompts Grok does not list, `toolUseOf` only for harnesses whose hooks speak).
+    // Codex's, this id is not that name. Its calls carry no id of conversation or call.
     id: "grok",
+    client: { prefix: "grok-shell-" },
     name: "Grok",
     add: "grok mcp add {name} {url}",
     // Grok keeps the text it is given and fills `${VAR}` in a header when it starts, so the single quotes keep the token out of its file.
@@ -246,6 +285,15 @@ export const HARNESSES: readonly Harness[] = [
     note: 'At the first call of a tool Grok asks "Allow (Uketsugi) Search Facts?": press ← on "Always allow: (Uketsugi) Search Facts", which then reads "Always allow: all tools from Uketsugi", and Enter. Grok keeps that answer for the folder and does not ask again. The first time it starts in a folder it asks "Do you trust the contents of this directory?", and with `grok -p`, which cannot ask, a folder not trusted gets none of the folder\'s own .grok/config.toml (the server, seen at project scope; whether trust holds back a server added at user scope was not tried) or AGENTS.md (the block), and nothing says so; that a Yes brings them is from Grok\'s documents and was not tried here.',
     // `grok -p` asks nobody, and what it is not allowed to run ends the whole run.
     more: "`grok -p` has nobody to ask, so a tool or a shell command that is not allowed ends the whole run, with exit 0 and the line \"permission required: ... was not run\" on its error output. This lets Grok reach the memory: --allow 'MCPTool({name}__*)' --allow 'Bash(git remote get-url*)' --allow 'Bash(uname*)' --allow 'Bash(pwd*)' --allow 'Bash(echo*)'. Each command the work itself needs has to be allowed as well, or the run ends there; a command joined of several parts needs each part allowed. At the terminal Grok asks instead of ending, so start there.",
+    // A rule of Grok's `[permission]` section (its guide, 22-permissions-and-safety.md), read by `grok inspect` as one rule loaded; no command of Grok's writes it.
+    approve: {
+      once: `grok -p "Why does the first retry wait so long?" --allow 'MCPTool({name}__*)' --allow 'Bash(git remote get-url*)' --allow 'Bash(uname*)' --allow 'Bash(pwd*)' --allow 'Bash(echo*)'`,
+      file: "In `config.toml` (in `~/.grok`, or in the folder GROK_HOME names), add this with your own editor. Where the file already has a `[permission]` section, add the rule to its `allow` list and no second heading: a file with the heading twice cannot be read.",
+      setting: '[permission]\nallow = ["MCPTool({name}__*)"]',
+      says: "It lets Grok use this server's tools without asking, in every run, so that a run with nobody at the terminal reaches the memory. It names this server's tools and nothing else: shell commands and other servers are asked about as before, and `grok -p` still ends a run at a command that is not allowed.",
+      onceSays:
+        "This command allows this server's tools and four shell commands: `git remote get-url` and `uname`, which the block asks for, and `pwd` and `echo`, which Grok often puts on the same line. Grok ends the whole session at the first command that is not allowed, so add what your own task needs.",
+    },
     known:
       "run here: Grok 1.0.77 (grok-4.7, SuperGrok) stores the address with `grok mcp add` (run in a Grok home of its own at the user scope it prints, and, for the sessions, at project scope), sessions (`grok -p` and the terminal) then called the server's tools, read the block from the project's AGENTS.md and from ~/.claude/CLAUDE.md, and used facts that Claude Code, Antigravity and Grok had recorded, and took up tasks that Claude Code and Grok had recorded, closing some; the folder was trusted by the environment and not by an answer, and ~/.grok/rules/uketsugi.md is from Grok's documents and was not run; its terminal form offers no server command to type, and asks before the first call of each tool",
   },

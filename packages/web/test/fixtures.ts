@@ -116,6 +116,22 @@ export const connect: ConnectInfo = {
       instruction_file: "~/.gemini/GEMINI.md",
     },
     {
+      id: "codex",
+      name: "Codex",
+      add: `codex mcp add uketsugi --url ${MCP_URL}`,
+      add_kind: "command",
+      remove: "codex mcp remove uketsugi",
+      approve: {
+        once: "echo approve-once",
+        file: "In `config.toml`, under the heading, add this with your own editor.",
+        setting: "approve-setting",
+        says: "It lets Codex use this server's tools without asking. It names `uketsugi` and nothing else.",
+        once_says: "This command allows `uketsugi` for that run only.",
+      },
+      known: "run here: Codex 0.172.0",
+      instruction_file: "~/.codex/AGENTS.md",
+    },
+    {
       id: "cursor",
       name: "Cursor",
       add: `"uketsugi": {"url": "${MCP_URL}"}`,

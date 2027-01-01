@@ -81,7 +81,9 @@ describe("the release, installed by its script into an empty home with no node",
     // So do the plugins, at the path a person gives their harness.
     const plugins = join(root, "home", ".local", "lib", "uketsugi", "plugins");
     expect((await readdir(plugins)).sort()).toEqual([
+      ".agents",
       ".claude-plugin",
+      ".grok-plugin",
       "antigravity",
       "claude-code",
     ]);

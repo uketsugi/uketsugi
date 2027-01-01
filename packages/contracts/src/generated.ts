@@ -1457,6 +1457,31 @@ export interface ConnectHarness {
    */
   note?: string;
   /**
+   * Where the harness takes a setting that allows this server's tools beforehand, so that nobody is asked and a run with nobody at the terminal can use them. No line of ours edits the settings file.
+   */
+  approve?: {
+    /**
+     * A whole command that allows them for that one run and touches no file.
+     */
+    once: string;
+    /**
+     * Where the setting goes, for a person to write with their own editor, and what to do where the file already has the heading or the setting.
+     */
+    file: string;
+    /**
+     * The text to write in that file.
+     */
+    setting: string;
+    /**
+     * What the setting allows: this server's tools and nothing else.
+     */
+    says: string;
+    /**
+     * What the command allows, as it is: where it allows more than this server's tools, it says what.
+     */
+    once_says: string;
+  };
+  /**
    * What most people never need, such as a way of running the harness few use: the page keeps it behind a heading of its own.
    */
   more?: string;

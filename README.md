@@ -86,6 +86,10 @@ agy plugin install ~/.local/lib/uketsugi/plugins/antigravity
 Antigravity asks the first time it calls each of the server's tools. The third choice, "Persist to
 settings.json", keeps your answer.
 
+For **Codex** and **Grok**, the Connect page (`ukt ui`) and `ukt doctor` give the line that adds the
+server, where the block goes, and the one line to paste so that `codex exec` and `grok -p` can use
+the memory with nobody there to answer; [With nobody at the terminal](docs/agents.md#with-nobody-at-the-terminal) has them too.
+
 **4. Try it.** Start a new session in one of your repositories and ask something about the code:
 
 > Why does the first retry wait so long?

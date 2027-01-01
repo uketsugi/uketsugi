@@ -25,9 +25,9 @@ import { JOB_KINDS, type App, type AppPorts } from "@uketsugi/core";
 import type { Edition } from "./compose.ts";
 import { OPEN_DASHBOARD_WORDS, wordsOf } from "./dashboard-words.ts";
 import { degradedBy } from "./degraded.ts";
-import { CLAUDE_CODE, HARNESSES, type PluginRow } from "./harnesses.ts";
+import { CLAUDE_CODE, HARNESSES, harnessOfClient, type PluginRow } from "./harnesses.ts";
 
-export { CLAUDE_CODE, HARNESSES };
+export { CLAUDE_CODE, HARNESSES, harnessOfClient };
 
 /**
  * The tool Claude Code's hooks call on a server it has signed in to, where a plugin cannot send a
@@ -143,7 +143,8 @@ export function toolUseOf(
   const ids = SPOKEN_FOR.map(({ key }) => meta[key]);
   const id = ids.find((value) => typeof value === "string" && value !== "");
   if (typeof id === "string") return id;
-  return SPOKEN_FOR.some((harness) => harness.id === clientName) ? null : undefined;
+  const harness = harnessOfClient(clientName);
+  return SPOKEN_FOR.some((spoken) => spoken.id === harness?.id) ? null : undefined;
 }
 
 /**
@@ -152,7 +153,7 @@ export function toolUseOf(
  * harness the server does not know.
  */
 export function instructionFileOf(clientName: string): string | null {
-  const harness = HARNESSES.find((known) => known.id === clientName);
+  const harness = harnessOfClient(clientName);
   if (harness?.instructionFileCommand !== undefined)
     return pathPrintedBy(harness.instructionFileCommand);
   return harness?.instructionFile ?? null;
@@ -260,6 +261,13 @@ export function connectInfo(
       known: harness.known,
       instruction_file: harness.instructionFile,
       instruction_file_command: harness.instructionFileCommand,
+      approve: harness.approve && {
+        once: filled(harness.approve.once, slots),
+        file: filled(harness.approve.file, slots),
+        setting: filled(harness.approve.setting, slots),
+        says: filled(harness.approve.says, slots),
+        once_says: filled(harness.approve.onceSays, slots),
+      },
     })),
   };
 }

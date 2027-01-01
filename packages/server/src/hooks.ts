@@ -81,21 +81,26 @@ function decoded(value: string | undefined): string | undefined {
   }
 }
 
-/** Answers one hook of Claude Code's, for the person its token belongs to. */
-export async function answerClaudeCode(
+/**
+ * Answers one hook, for the person its token belongs to. `client` is the name the harness's MCP
+ * client gives on a call: what its sessions are keyed by, so that the hook lands on the session
+ * the conversation's calls opened.
+ */
+export async function answerHookOf(
   { app, edition, toolUses, onError }: HookDeps,
   caller: Caller,
+  client: string,
   hook: ClaudeCodeHook,
   { origin, machine, directory, capture, tells }: HookHeaders,
 ): Promise<ClaudeCodeHookOutput> {
   const project = hookProject(origin, decoded(machine), decoded(directory));
-  const conversation = { client: CLAUDE_CODE, id: hook.session_id, project };
+  const conversation = { client, id: hook.session_id, project };
   switch (hook.hook_event_name) {
     case "SessionStart": {
-      const client = { name: CLAUDE_CODE, version: null, conversationId: hook.session_id };
+      const started = { name: client, version: null, conversationId: hook.session_id };
       // The block is what has the agent use memory at all: a brief that cannot be made is
       // reported and left out, and the session starts with the block alone.
-      const brief = await app.beginSession(caller, client, project).catch((error: unknown) => {
+      const brief = await app.beginSession(caller, started, project).catch((error: unknown) => {
         // A limit the edition holds the session to is told as its refusal is, not as an error.
         if (error instanceof ToolFailure) return error.toText();
         onError(error);
@@ -108,7 +113,7 @@ export async function answerClaudeCode(
     case "PreToolUse":
       if (hook.tool_use_id !== undefined) {
         const word = {
-          client: CLAUDE_CODE,
+          client,
           conversation: hook.session_id,
           ...(tells === undefined ? {} : { tells }),
         };
@@ -170,12 +175,13 @@ export interface HookArrived {
 }
 
 /**
- * One hook: what the edition's count said of it (it is turned away, as the harness is told in
- * `turnedAway`), or what Claude Code's hook is answered.
+ * One hook of the harness whose client is named `client`: what the edition's count said of it (it
+ * is turned away, as the harness is told in `turnedAway`), or what the hook is answered.
  */
 export async function answerHook(
   deps: HookDeps,
   { caller, refused, bytes }: HookArrived,
+  client: string,
   hook: ClaudeCodeHook,
   sent: HookHeaders,
 ): Promise<ClaudeCodeHookOutput> {
@@ -189,10 +195,15 @@ export async function answerHook(
       : refused;
   const refusal = slowed ?? (await metering?.held?.(caller, hook.hook_event_name)) ?? null;
   if (refusal !== null) return turnedAway(blockOf(deps.edition), hook, refusal);
-  return answerClaudeCode(deps, caller, hook, sent);
+  return answerHookOf(deps, caller, client, hook, sent);
 }
 
-/** One request of `/api/hooks/claude-code`, whose headers name the session's folder. */
+/**
+ * One request of `/api/hooks/claude-code`, whose headers name the session's folder. The route is
+ * Claude Code's plugin's: installed plugins call it, and it is in the contract, so it keeps its name
+ * and answers for the harness it is named after. Another harness's hook comes as a call of
+ * `HOOK_TOOL`, which says by its connection who sent it.
+ */
 export function answerHookRequest(
   deps: HookDeps,
   c: Context<AuthEnv>,
@@ -208,6 +219,7 @@ export function answerHookRequest(
   return answerHook(
     deps,
     { caller: c.get("caller"), refused: c.get("refused"), bytes, at: performance.now() },
+    CLAUDE_CODE,
     hook,
     sent,
   );

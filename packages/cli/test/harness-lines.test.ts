@@ -63,3 +63,16 @@ test("a server with no plugins to give leaves the block to be put in by hand", (
   );
   expect(lines).toContain("  then put the block in ~/.gemini/GEMINI.md: `ukt ui` shows it");
 });
+
+test("Codex's and Grok's lines give a command for one run and the setting for every run, from the row, and Claude Code's give neither", () => {
+  const info = connectInfo("http://127.0.0.1:7410", null, false);
+  const lines = connectLines(info, "export UKT_TOKEN=x");
+  for (const harness of info.harnesses.filter(({ id }) => ["codex", "grok"].includes(id))) {
+    const at = lines.indexOf(harness.name);
+    const own = lines.slice(at, at + 12);
+    expect(own, harness.name).toContain(`    ${harness.approve?.once}`);
+    expect(own, harness.name).toContain(`    ${harness.approve?.setting.split("\n")[0]}`);
+  }
+  const claude = lines.indexOf("Claude Code");
+  expect(lines.slice(claude, lines.indexOf("Antigravity")).join("\n")).not.toContain("nobody");
+});

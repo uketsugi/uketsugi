@@ -44,7 +44,22 @@ function harnessLines(harness: ConnectHarness): string[] {
             ...harness.plugin.install.split("\n"),
           ]
         : [block];
-  return [harness.name, ...how.flatMap(indented), ...then.flatMap(indented)];
+  // Where the add command has no option to allow the tools beforehand: a command for one run, and what to write for good (the Connect page says more).
+  const unattended =
+    harness.approve === undefined
+      ? []
+      : [
+          `to let one run with nobody at the terminal use the memory: ${harness.approve.once_says}`,
+          ...harness.approve.once.split("\n").map((line) => `${INDENT}${line}`),
+          `to allow them for every run: ${harness.approve.file} ${harness.approve.says}`,
+          ...harness.approve.setting.split("\n").map((line) => `${INDENT}${line}`),
+        ];
+  return [
+    harness.name,
+    ...how.flatMap(indented),
+    ...then.flatMap(indented),
+    ...unattended.flatMap(indented),
+  ];
 }
 
 /**
