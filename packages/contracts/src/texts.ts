@@ -27,13 +27,14 @@ export interface Matching {
 }
 
 /**
- * The reply to a search that shows no fact, where the person's facts under other projects match
- * the question: it does not say that nothing was found. The agent says the right name in every
- * later call, so that searches, claims and writes meet in one place.
+ * The reply to a search that shows no fact, where facts of the person's under a folder named like
+ * the repository match the question. That is a guess by name: the agent reads them, answers from
+ * them only if they are of this work, writes where its instructions say, and tells the person
+ * that Join brings them here.
  */
 export function factsMatchUnder(found: readonly Matching[]): string {
   const where = found.map((one) => `${String(one.matched)} under ${one.project}`).join(", ");
-  return `none of your facts in this project match, but others of yours do: ${where} · facts stay under the name their folder had when they were written: if one is this folder, search again with that name as \`project\` before you answer, and use it, in place of the one your instructions give, in every call from now on, so that they meet in one place; the person can join the two on the dashboard's Projects page`;
+  return `none of your facts in this project match, but others of yours do: ${where} · a folder of this repository's name may be this work from before it had this origin, which is a guess by name: search again with that name as \`project\` and read what you find, answer from it only where it is of this work, and go on writing under the project your instructions give; tell the person that those facts stand under the old name and that pressing Join on the old project on the dashboard's Projects page and typing this project's name brings them here`;
 }
 
 /** The lead of a search that shows facts none of which is a confident match: they are there to be checked. */

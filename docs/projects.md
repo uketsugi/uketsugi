@@ -112,7 +112,10 @@ repository.
 ## A repository that was renamed or moved
 
 A new origin remote is a new project, which starts empty. The same happens when a folder is first
-pushed somewhere. What was remembered is still there under the old name.
+pushed somewhere. What was remembered is still there under the old name. Where the folder has the
+repository's name (`git init` in `foo`, then an origin `x/foo`), a search in the new project that
+finds nothing says where the facts stand and what to do. Where the names differ, nothing is said:
+use Join.
 
 On the Projects page, choose Join on the old project and type the new name. Everything of yours moves
 to the new one, and an agent that still uses the old name, in an old clone say, reaches the new one
