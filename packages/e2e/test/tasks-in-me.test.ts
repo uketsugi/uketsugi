@@ -1,7 +1,7 @@
 /**
  * A task an agent filed under `me` (work that is the person's and not a folder's) is found from the
  * person's folders: in a listing, in the brief, and it can be taken up and closed from there. A
- * repository and a named project see their own tasks alone, and nobody's other folder is read.
+ * repository and a named project see their own tasks alone.
  */
 import { expect, test } from "vitest";
 import { groupsWorld } from "./groups-world.ts";
@@ -15,7 +15,7 @@ describeUseCases("a task left under me, found from a folder", (w) => {
   const titles = async (project: string, who = s.ann) =>
     (await s.calls(who, project)("search_tasks", {})).tasks.map((task) => task.title);
 
-  test("a listing from a folder shows me's open tasks, each saying where it is, and the folder's own say nothing", async () => {
+  test("a listing from a folder shows me's open tasks, each saying where it is, and the folder's own say nothing (another folder's say theirs)", async () => {
     const [here, elsewhere] = [folder(), folder()];
     await s.calls(s.ann, "me")("publish_task", { title: "Plan my mother's party" });
     await s.calls(s.ann, here)("publish_task", { title: "Tidy the folder's notes" });
@@ -27,7 +27,7 @@ describeUseCases("a task left under me, found from a folder", (w) => {
     expect(where.get("Plan my mother's party")).toBe("me");
     expect(where.has("Tidy the folder's notes")).toBe(true);
     expect(where.get("Tidy the folder's notes")).toBeUndefined();
-    expect(where.has("Another folder's chore")).toBe(false);
+    expect(where.get("Another folder's chore")).toBe(elsewhere);
     expect(listed.text).toContain("filed under me");
   });
 

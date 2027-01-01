@@ -13,7 +13,6 @@ import type {
 import { notFound, ToolFailure } from "../../failure.ts";
 import { sha256Hex, toHex } from "../../hash.ts";
 import type { CorePorts } from "../../ports.ts";
-import { tasksSeenFrom } from "../../project.ts";
 import { scanFields } from "../../scan/scanner.ts";
 import { holderOfTask, requireSharing, type Place } from "../../sharing.ts";
 import type { TaskStep, UnitWrites } from "../../store-port.ts";
@@ -29,17 +28,25 @@ export function personOf(ctx: CallContext, at: Date) {
  * The task a call names, found inside the caller's unit, with the writes of the audience that
  * holds it. A task the caller cannot see, or of another project, reads as absent; a shared one is
  * written only from a project the caller's person shares, as their choice stands in the unit.
+ * `seen` is the projects the call's project reads (`searchedWith`), read before the unit opens.
  */
 export async function taskIn(
   place: Place,
-  ctx: CallContext,
+  seen: readonly string[],
   id: string,
 ): Promise<{ writes: UnitWrites; task: Task }> {
   const held = await holderOfTask(place, idOf(id));
-  if (held === null || !tasksSeenFrom(ctx.project).includes(held.task.project))
-    throw notFound("task", id);
+  if (held === null || !seen.includes(held.task.project)) throw notFound("task", id);
   requireSharing(place, held.writes, `Task ${held.task.id}`);
   return held;
+}
+
+/** The tasks with the call's own first, in the order they were given otherwise: where the reader is comes before where else they left work. */
+export function ownFirst(tasks: readonly Task[], here: string): Task[] {
+  return [
+    ...tasks.filter((task) => task.project === here),
+    ...tasks.filter((task) => task.project !== here),
+  ];
 }
 
 /** When a lease taken or renewed at `at` ends. */

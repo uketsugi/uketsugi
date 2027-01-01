@@ -3,6 +3,7 @@ import {
   type Matching,
   nearestFollow,
   noConfidentMatch,
+  openTasksExist,
   NOTHING_FOUND,
   type SearchFactsInput,
   type SearchFactsResult,
@@ -23,6 +24,7 @@ import {
 import { confidenceOf, rankCandidates, type RankedCandidate } from "../../search/standing.ts";
 import { extractIdentifiers, normalizeText } from "../../text/analyze.ts";
 import { foldersToTry, searchedWith } from "../../project.ts";
+import { leaseStanding, UNFINISHED } from "../../tasks/lease.ts";
 import { factInProject } from "./write.ts";
 
 type SearchOutcome = Outcome<SearchFactsResult>;
@@ -90,6 +92,31 @@ async function whereFactsMatch(
     if (there.matched > 0) found.push({ project: key, matched: there.matched });
   }
   return found;
+}
+
+/** How many tasks of the caller's in the projects a search reads wait for someone to take them: not one that a lease holds now. */
+async function openTasks(ports: CorePorts, ctx: Asker, pool: readonly string[]): Promise<number> {
+  const now = ports.clock.now();
+  const read = await ports.store.tasks.list(scopeOf(ctx.caller), {
+    project: pool,
+    states: UNFINISHED,
+    limit: 50,
+  });
+  return read.filter((task) => leaseStanding(task, now) !== "claimed").length;
+}
+
+/** The lead of a search that found little with, after it, how many open tasks of the person's may be the work. */
+async function withTasksPointer(
+  ports: CorePorts,
+  ctx: Asker,
+  pool: readonly string[],
+  lead: string,
+  little: boolean,
+): Promise<string> {
+  const waiting = little ? await openTasks(ports, ctx, pool) : 0;
+  return waiting === 0
+    ? lead
+    : [lead, openTasksExist(waiting)].filter((part) => part !== "").join(" · ");
 }
 
 /** A query's vector, or none, and what was skipped. */
@@ -311,7 +338,14 @@ export async function searchFacts(
     ...(confidence === "low" ? [noConfidentMatch(ranking.facts.length)] : []),
     ...(others > 0 ? [nearestFollow(others)] : []),
   ];
-  const lead = facts.length === 0 ? nothing : said.join(" · ");
+  const first = facts.length === 0 ? nothing : said.join(" · ");
+  const lead = await withTasksPointer(
+    ports,
+    ctx,
+    pool,
+    first,
+    facts.length === 0 || confidence === "low",
+  );
   return {
     matched: ranking.matched,
     shown: facts.length,

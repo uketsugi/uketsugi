@@ -11,8 +11,8 @@ import { historyView, NO_TASKS, noteView, taskView, type Viewer } from "../../ta
 import { idOf, scopeOf, type CallContext, type Outcome } from "../../context.ts";
 import { notFound } from "../../failure.ts";
 import type { CorePorts } from "../../ports.ts";
-import { tasksSeenFrom } from "../../project.ts";
-import { viewerOf, type Reader } from "./shared.ts";
+import { searchedWith } from "../../project.ts";
+import { ownFirst, viewerOf, type Reader } from "./shared.ts";
 
 type ReadPorts = Pick<CorePorts, "store" | "clock">;
 
@@ -32,6 +32,8 @@ interface TaskFilter {
   readonly project?: string | readonly string[];
   /** Only tasks shown in this state; absent means every task that is not done. */
   readonly status?: TaskState;
+  /** The project the reader is in: its tasks come before the others. */
+  readonly here?: string;
   /** Only tasks the reader published or holds. */
   readonly mine?: boolean;
   readonly limit: number;
@@ -63,7 +65,8 @@ async function matching(
     if (status === "open") return standing === "lapsed" || isClaimable(standing);
     return standing === status;
   };
-  const tasks = wanted === undefined ? read : read.filter((task) => matches(task, wanted));
+  const found = wanted === undefined ? read : read.filter((task) => matches(task, wanted));
+  const tasks = filter.here === undefined ? found : ownFirst(found, filter.here);
   // Past the read limit only the store can count, and it cannot tell a lapsed lease from a live one.
   const beyond = read.length === READ_LIMIT ? await ports.store.tasks.count(scope, query) : 0;
   return { tasks, matched: Math.max(tasks.length, beyond) };
@@ -127,7 +130,7 @@ async function byId(
   id: string,
 ): Promise<Outcome<SearchTasksResult>> {
   const task = await ports.store.tasks.get(scopeOf(ctx.caller), idOf(id));
-  if (task === null || !tasksSeenFrom(ctx.project).includes(task.project))
+  if (task === null || !(await searchedWith(ports, ctx.caller, ctx.project)).includes(task.project))
     throw notFound("task", id);
   const { note, notes, history, viewer } = await readTask(ports, ctx, task);
   return { matched: 1, shown: 1, tasks: [taskView(task, note, viewer, true)], notes, history };
@@ -145,7 +148,8 @@ export async function searchTasks(
 ): Promise<Outcome<SearchTasksResult>> {
   if (input.id !== undefined && input.id.trim() !== "") return byId(ports, ctx, input.id);
   const { status, mine, limit } = input;
-  const filter = { project: tasksSeenFrom(ctx.project), status, mine, limit };
+  const project = await searchedWith(ports, ctx.caller, ctx.project);
+  const filter = { project, here: ctx.project.key, status, mine, limit };
   const { matched, listed, viewer } = await readTasks(ports, ctx, filter);
   return {
     matched,

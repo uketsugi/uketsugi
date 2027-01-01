@@ -17,9 +17,10 @@ the result's `project`:
 [from file://laptop/home/ann/clients/orchard] Payment terms are 45 days, not 30
 ```
 
-A fact is kept where it was told, so the brief and the Projects page stay as they were. So are tasks,
-but for one thing: a folder's tasks and its brief also show the open tasks left under `me`, each
-saying so, and they can be taken up and closed from the folder. To
+A fact is kept where it was told, so the brief and the Projects page stay as they were. Tasks are
+read the same way: a folder lists its own open tasks first, then those left in your other folders
+and under `me`, each saying where, and they can be taken up and closed from the folder. Its brief
+shows up to three of the other folders' tasks. To
 change or take back a fact seen from another folder, an agent names the project on its label in
 `update_fact`; asked with the folder it is in, it is told which project to name.
 

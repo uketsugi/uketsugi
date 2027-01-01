@@ -486,20 +486,11 @@ export async function listProjects(
   return { projects: listed, sharing: canShare(caller), owners };
 }
 
-/**
- * The projects whose tasks a session in `project` sees: its own, and a folder's also `me`, where
- * an agent files what is the person's own and not the folder's. A repository and a named project
- * see their own alone; nobody's other folder is read.
- */
-export function tasksSeenFrom(project: Placed): string[] {
-  return project.kind === "path" ? [project.key, OWN] : [project.key];
-}
-
 /** Whether a project is in the pool: a folder, or the person's own memory. A repository and a named project are walls. */
 const inPool = (project: Placed): boolean => project.kind === "path" || project.key === OWN;
 
 /**
- * The projects a search in `project` reads, the one place that decides it. A folder's search and
+ * The projects a search in `project` reads, for facts and for tasks, the one place that decides it. A folder's search and
  * `me`'s read all of the caller's folders and `me`; any other project reads itself alone, and is
  * read by no search from elsewhere. The folders are the caller's own list, so one person's pool
  * never holds another's.

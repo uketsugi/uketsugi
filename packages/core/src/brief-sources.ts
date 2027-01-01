@@ -12,8 +12,8 @@
 import type { BriefFact, Fact as FactView } from "@uketsugi/contracts";
 import { CITES_PERSON, composeBrief, type BriefSources, type ComposedBrief } from "./brief.ts";
 import { scopeOf, type CallContext } from "./context.ts";
-import { tasksSeenFrom } from "./project.ts";
-import type { Fact, ReadScope } from "./domain.ts";
+import { OWN, searchedWith } from "./project.ts";
+import type { Fact, ReadScope, Task } from "./domain.ts";
 import { UNFINISHED } from "./tasks/lease.ts";
 import { citesPerson } from "./facts/citations.ts";
 import { isLive, type LiveFact } from "./facts/duplicates.ts";
@@ -109,6 +109,32 @@ function toldFacts(
     .then((found) => found.filter(isLive));
 }
 
+/** The most open tasks left in the person's other folders that a brief shows: a pointer to work elsewhere, not a listing of it. */
+const FROM_ELSEWHERE = 3;
+
+/**
+ * The brief's tasks: those of the project and of `me`, then at most `FROM_ELSEWHERE` of the
+ * person's other folders'. They are read apart, so that however many stand elsewhere the project's
+ * own are not pushed out of the read.
+ */
+async function briefTasks(
+  ports: Pick<CorePorts, "store">,
+  ctx: Pick<CallContext, "caller" | "project">,
+): Promise<Task[]> {
+  const { caller, project } = ctx;
+  const scope = scopeOf(caller);
+  const own = [...new Set([project.key, OWN])];
+  const away = (await searchedWith(ports, caller, project)).filter((key) => !own.includes(key));
+  const { tasks } = ports.store;
+  const [here, elsewhere] = await Promise.all([
+    tasks.list(scope, { project: own, states: UNFINISHED, limit: 50 }),
+    away.length === 0
+      ? []
+      : tasks.list(scope, { project: away, states: UNFINISHED, limit: FROM_ELSEWHERE }),
+  ]);
+  return [...here, ...elsewhere];
+}
+
 /**
  * Reads what a brief is composed from, for the session of a call. `notice` is what the person has
  * yet to decide about the project, if anything.
@@ -124,11 +150,7 @@ export async function briefSources(
   const scope = scopeOf(caller);
   const now = ports.clock.now();
   const [tasks, factCount, previous, picks] = await Promise.all([
-    store.tasks.list(scope, {
-      project: tasksSeenFrom(ctx.project),
-      states: UNFINISHED,
-      limit: 50,
-    }),
+    briefTasks(ports, ctx),
     store.facts.count(scope, project),
     store.sessions.previous(caller.orgId, caller.principalId, project, session.id),
     store.sessions.picks(caller.orgId, caller.principalId, project),

@@ -5,6 +5,7 @@ import type { UnitWrites } from "../../store-port.ts";
 import { decideUpdate, isClosedBy, type UpdateAsk, type UpdateRefusal } from "../../tasks/lease.ts";
 import { idOf, scopeOf, type CallContext, type Outcome } from "../../context.ts";
 import type { CorePorts } from "../../ports.ts";
+import { searchedWith } from "../../project.ts";
 import { requireName } from "../../identity.ts";
 import { asPerson, canShare, holderOfTask, requireSharing } from "../../sharing.ts";
 import {
@@ -85,12 +86,13 @@ export async function updateTask(
     );
   }
   const at = ports.clock.now();
+  const seen = await searchedWith(ports, ctx.caller, ctx.project);
 
   const done = await asPerson(
     ports,
     personOf(ctx, at),
     async (place): Promise<{ task: Task; changed: boolean; refused?: UpdateRefusal }> => {
-      const { writes: unit, task } = await taskIn(place, ctx, input.id);
+      const { writes: unit, task } = await taskIn(place, seen, input.id);
       const decision = decideUpdate(task, ask, await unit.tasks.lastNote(task.id), at);
       switch (decision.kind) {
         case "apply": {

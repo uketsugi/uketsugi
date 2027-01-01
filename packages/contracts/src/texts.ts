@@ -38,6 +38,11 @@ export function factsMatchUnder(found: readonly Matching[]): string {
   return `none of your facts in this project match, but others of yours do: ${where} · a folder of this repository's name may be this work from before it had this origin, which is a guess by name: search again with that name as \`project\` and read what you find, answer from it only where it is of this work, and go on writing under the project your instructions give; tell the person that those facts stand under the old name and that pressing Join on the old project on the dashboard's Projects page and typing this project's name brings them here`;
 }
 
+/** Said after a search that found little, where open tasks of the person's wait: work is left as a task as often as a fact. */
+export function openTasksExist(count: number): string {
+  return `${count === 1 ? "1 open task" : `${count} open tasks`} of yours may be this work: search_tasks lists ${count === 1 ? "it" : "them"}`;
+}
+
 /** The lead of a search that shows facts none of which is a confident match: they are there to be checked. */
 export function noConfidentMatch(shown: number): string {
   const check =
