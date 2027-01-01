@@ -16,6 +16,7 @@ import {
   TOOLS,
   type ClaudeCodeHook,
   type ClaudeCodeHookOutput,
+  type ConnectInfo,
   type PromptName,
   type ToolName,
 } from "@uketsugi/contracts";
@@ -53,6 +54,7 @@ import {
   instructionFileOf,
   toolUseOf,
 } from "./connect.ts";
+import { pluginOffer } from "./connect-answer.ts";
 import { CLAUDE_CODE_TELLING, FIRST_ANSWER_PATIENCE_MS, isAttended } from "./telling.ts";
 import { asksPerson, roomOf } from "./harnesses.ts";
 import { instructionsFor, toldWish } from "./handshake.ts";
@@ -107,6 +109,8 @@ interface Asked {
   readonly arrived: HookArrived;
   readonly ports: CorePorts;
   readonly questions: Questions;
+  /** What the server says of connecting a harness from where this request came. */
+  readonly connect: () => Promise<ConnectInfo>;
 }
 
 /** A client, and whether a hook of ours has said which conversation its call belongs to: that hook tells the person at the end of the turn. */
@@ -177,13 +181,14 @@ function servePrompts(server: Server, asked: Asked): void {
       })),
     };
   });
-  server.setRequestHandler("prompts/get", (request, ctx) => {
+  server.setRequestHandler("prompts/get", async (request, ctx) => {
     const { name } = request.params;
     if (!isPromptName(name)) {
       throw new ProtocolError(ProtocolErrorCode.InvalidParams, `Unknown prompt: ${name}`);
     }
-    const file = instructionFileOf(clientOf(server, ctx, asked).name);
-    const text = promptText(name, file, blockOf(asked.hooks.edition));
+    const client = clientOf(server, ctx, asked).name;
+    const said = promptText(name, instructionFileOf(client), blockOf(asked.hooks.edition));
+    const text = name === "setup" ? said + pluginOffer(await asked.connect(), client) : said;
     return {
       description: PROMPT_DESCRIPTIONS[name],
       messages: [{ role: "user" as const, content: { type: "text" as const, text } }],
@@ -407,13 +412,17 @@ function serverFor(app: App, asked: Asked, instructions: string): Server {
   return server;
 }
 
+/** What goes with a request through the SDK, to the server built for it. */
+type Extra = Record<string, unknown> & Pick<Asked, "arrived" | "connect">;
+
 /** The MCP handler: `fetch(request, caller, refused)` serves one request for an authenticated caller, which the edition's count may have turned away (`refused`: told only to a hook). */
 export interface McpEndpoint {
   fetch(
     request: Request,
     caller: Caller,
-    refused?: ToolFailure,
-    method?: string,
+    refused: ToolFailure | undefined,
+    method: string | undefined,
+    connect: Asked["connect"],
   ): Promise<Response>;
   close(): Promise<void>;
 }
@@ -430,24 +439,37 @@ export function createMcpEndpoint(
   const questions = createQuestions();
   const handler: McpHttpHandler = createMcpHandler(
     async (ctx) => {
-      const arrived = ctx.authInfo?.extra?.arrived as HookArrived | undefined;
-      if (arrived === undefined)
+      const extra = ctx.authInfo?.extra as Extra | undefined;
+      if (extra === undefined)
         throw new Error("an MCP server was built for an unauthenticated request");
+      const { arrived, connect } = extra;
       const { caller } = arrived;
       const { metering } = edition;
       const instructions = await instructionsFor(ports, arrived, ctx, onError);
       return serverFor(
         app,
-        { caller, connections, toolUses, metering, onError, hooks, arrived, ports, questions },
+        {
+          caller,
+          connections,
+          toolUses,
+          metering,
+          onError,
+          hooks,
+          arrived,
+          ports,
+          questions,
+          connect,
+        },
         instructions,
       );
     },
     { legacy: "stateless", onerror: onError },
   );
   return {
-    fetch: (request, caller, refused, method) => {
+    fetch: (request, caller, refused, method, connect) => {
       const bytes = Number(request.headers.get("content-length") ?? Infinity);
-      const extra = { arrived: { caller, refused, bytes, at: performance.now(), method } };
+      const arrived = { caller, refused, bytes, at: performance.now(), method };
+      const extra: Extra = { arrived, connect };
       return handler.fetch(request, {
         authInfo: { token: "", clientId: caller.principalId, scopes: [], extra },
       });

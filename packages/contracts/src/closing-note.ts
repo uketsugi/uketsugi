@@ -1,8 +1,9 @@
 /**
- * What is said of a session's closing note, in one set of words. The Connect page, the Activity
- * page, the Your data page (through `RETENTION`) and the documents in `docs/` say these words and
- * no others, and a test holds each to them. What is said holds for the code: the length is the
- * contract's limit, and the waits are held to the model step's own constants.
+ * What is said of a session's closing note, and of the plugin that leaves it, in one set of words.
+ * The Connect page, the Activity page, the Your data page (through `RETENTION`) and the documents
+ * in `docs/` say these words and no others, and a test holds each to them. What is said holds for
+ * the code: the length is the contract's limit, and the waits are held to the model step's own
+ * constants.
  */
 import document from "./contract.schema.json" with { type: "json" };
 
@@ -24,3 +25,10 @@ export const TURN_SENT =
 /** What the plugin's one switch for each harness keeps back, and what can go whatever it says: the closing note. Who sends none is said on each harness's own page. */
 export const TURN_OFF =
   "To keep what you type to yourself, turn off the Claude Code plugin's capture option, or start Codex or Grok with UKT_TURNS=false in its environment. The agent's last message can still be sent, and the latest is kept as the session's closing note until you remove it.";
+
+/**
+ * What the Claude Code plugin does and what it sends, said before a person is asked whether to
+ * install it: by set-up at the terminal, by the agent that ran the `setup` command, and on the
+ * Connect page.
+ */
+export const PLUGIN_WORDS = `With the plugin, a session starts with its project's brief in front of the agent: what is open, how the last session there ended and what the memory holds. At the end of each turn it sends your uketsugi server the agent's last message, so that a session you quit still tells the next one where it stopped; a language model, where the server has one, reads the latest once the session is over. It also sends the origin remote of the folder you work in, without any password in it, or, where the remote is not a plain owner/name one, this machine's name and the folder as well. ${TURN_SENT} ${TURN_OFF}`;

@@ -3,7 +3,7 @@
  * it asks and what was seen of it. The page, `ukt doctor` and the prompts are all made from these
  * rows (`connect.ts`).
  */
-import { allTold, TURN_OFF, TURN_SENT } from "@uketsugi/contracts";
+import { allTold, PLUGIN_WORDS, TURN_OFF, TURN_SENT } from "@uketsugi/contracts";
 import { CLAUDE_CODE_TELLING, type Telling } from "./telling.ts";
 
 /** Where Codex's plugin is in the public repository: the one place the install line and the repository's marketplace file (`.agents/plugins/marketplace.json`) both name. */
@@ -52,6 +52,12 @@ export interface PluginRow {
   /** The line that gives it the token, added where the server needs one. */
   readonly giveToken?: string;
   readonly remove: string;
+  /**
+   * What its person is told and asked before it is installed, by set-up and by the `setup` prompt,
+   * and how to see that it is there already: the command that lists the harness's plugins, and
+   * what this one is called in the list.
+   */
+  readonly offer?: { readonly about: string; readonly list: string; readonly listedAs: string };
   /** Whether installing it adds the server too. */
   readonly addsServer: boolean;
   /**
@@ -245,6 +251,11 @@ export const HARNESSES: readonly Harness[] = [
       install: "claude plugin install {plugin} --marketplace {source} --config url={origin}",
       giveToken: `printf '{"token":"%s"}' "{token}" | claude plugin configure {plugin}@{plugin} --values-stdin`,
       remove: "claude plugin marketplace remove {plugin}",
+      offer: {
+        about: PLUGIN_WORDS,
+        list: "claude plugin list",
+        listedAs: "{plugin}@{plugin}",
+      },
       addsServer: true,
       httpsOnly: true,
       signedIn: {

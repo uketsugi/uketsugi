@@ -59,6 +59,7 @@ import type { Metering } from "./metering.ts";
 import { wordsOf, type DashboardWords } from "./dashboard-words.ts";
 import { createPending, type Pending, type PendingOptions } from "./pending.ts";
 import { blockOf, PLUGINS_PATH } from "./connect.ts";
+import { connectAnswer, type ConnectDeps } from "./connect-answer.ts";
 import { pluginRoutes, pluginsFolder, signedInPluginRoutes } from "./plugins.ts";
 import { startingApp, type Starting } from "./starting.ts";
 import { createToolUses } from "./tool-uses.ts";
@@ -442,7 +443,7 @@ function healthz(
 }
 
 /** `/mcp`: the request goes to the endpoint with the caller and the JSON-RPC method the body says, which is the one thing `initialize` is told apart by. */
-function mcpRoute(mcp: McpEndpoint): (c: Context<AuthEnv>) => Promise<Response> {
+function mcpRoute(mcp: McpEndpoint, deps: ConnectDeps): (c: Context<AuthEnv>) => Promise<Response> {
   return (c) => {
     const method = c.get("said")?.method;
     return mcp.fetch(
@@ -450,6 +451,7 @@ function mcpRoute(mcp: McpEndpoint): (c: Context<AuthEnv>) => Promise<Response> 
       c.get("caller"),
       c.get("refused"),
       typeof method === "string" ? method : undefined,
+      () => connectAnswer(deps, c),
     );
   };
 }
@@ -509,7 +511,7 @@ export function composeServer(options: ComposeOptions): UketsugiServer {
     mcpBody(),
     counted(edition.metering),
   );
-  http.all("/mcp", mcpRoute(mcp));
+  http.all("/mcp", mcpRoute(mcp, { app, edition, plugins, alone }));
   // A harness with no token asks here to sign in with OAuth: it is told what the server takes.
   http.all("/register", (c) => failed(c, edition.refusals.register()));
 

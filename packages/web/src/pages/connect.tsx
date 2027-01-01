@@ -10,8 +10,6 @@ import { Tabs } from "@base-ui/react/tabs";
 import {
   harnessesSignIn,
   NOTE_WORDS,
-  TURN_OFF,
-  TURN_SENT,
   type CapabilityDescriptor,
   type ConnectHarness,
   type ConnectInfo,
@@ -199,6 +197,11 @@ function WriteBlock({ harness, info }: { harness: ConnectHarness; info: ConnectI
             with nothing typed.
           </p>
         )}
+        {harness.plugin?.offer === undefined ? null : (
+          <p className="text-ink-muted">
+            The agent then tells you of the plugin and asks whether to install it. A no is a no.
+          </p>
+        )}
       </Step>
     );
   return (
@@ -218,7 +221,8 @@ function WriteBlock({ harness, info }: { harness: ConnectHarness; info: ConnectI
 
 /**
  * An extra, never needed: the harness's plugin. Where it also adds the server it is instead of
- * the steps above; where it does not, it comes after them.
+ * the steps above, or beside them; where it does not, it comes after them. What it does and sends
+ * is said before its lines.
  */
 function WithPlugin({ harness, info }: { harness: ConnectHarness; info: ConnectInfo }) {
   const { plugin } = harness;
@@ -229,11 +233,11 @@ function WithPlugin({ harness, info }: { harness: ConnectHarness; info: ConnectI
       {plugin.adds_server ? (
         <>
           <p>
-            The plugin adds the server itself: install it instead of adding the server above. Every
-            session then starts with its project&apos;s brief in front of the agent and uses memory
-            with nothing typed, and where a session stopped is kept as a note for the next one. It
-            tells the server the repository&apos;s origin remote. {TURN_SENT} {TURN_OFF}
+            The plugin brings the server and the block itself: install it instead of the steps
+            above, or beside them if you have done them. A session is then told the block twice, and
+            you can delete it from the file.
           </p>
+          <p>{plugin.offer?.about}</p>
           <ShellLines lines={plugin.install} label={label} info={info} />
         </>
       ) : (

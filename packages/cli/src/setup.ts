@@ -2,10 +2,10 @@
  * `ukt setup`: from an installed release to a server that keeps running, in one command that can
  * be run again. In the data directory it makes what `ukt serve` needs: the store, the token, the
  * settings and the embedding model. Beyond it, it installs the server as a service of the
- * person's own, the one file it writes there, which it shows first and asks about once. It
- * touches no harness: it ends by printing the server's address and, for each harness, what to
- * type. Run again, it changes nothing that is in place and repairs what is not. `ukt uninstall`
- * undoes it.
+ * person's own, the one file it writes there, which it shows first and asks about once. It ends
+ * by printing the server's address and, for each harness, what to type, and touches no harness but
+ * to install a plugin its person has just said yes to (`plugin-offer.ts`). Run again, it changes
+ * nothing that is in place and repairs what is not. `ukt uninstall` undoes it.
  */
 import { stat } from "node:fs/promises";
 import { TOKEN_ENV, tokenCommand, type ConnectInfo } from "@uketsugi/contracts";
@@ -32,6 +32,7 @@ import { CliFailure, type Io, type Report } from "./report.ts";
 import { llmOptions } from "./llm.ts";
 import { leaseMs, numberOf } from "./serve.ts";
 import { connectLines, knownHarnesses } from "./harness-lines.ts";
+import { offerPlugins, type Offered } from "./plugin-offer.ts";
 import {
   capabilities,
   connect,
@@ -128,7 +129,7 @@ function nextLines(
   served: "yes" | "no" | "refused",
   info: ConnectInfo | null,
   signsInThemselves: string | undefined,
-  oldSettings: boolean,
+  offered: Offered | null,
 ): string[] {
   const next = nextCommands(options);
   return [
@@ -136,13 +137,16 @@ function nextLines(
     ...(served === "no" ? [`Start the server:  ${next.serve}`, ""] : []),
     ...(served === "refused"
       ? []
-      : info === null || oldSettings
+      : info === null || offered === null
         ? [
-            `Once it runs${oldSettings ? " with the settings kept here" : ""}, \`ukt doctor${dirFlag(options)}\` prints what to type for each harness.`,
+            `Once it runs${info === null ? "" : " with the settings kept here"}, \`ukt doctor${dirFlag(options)}\` prints what to type for each harness.`,
           ]
         : [
+            ...offered.lines,
             "Add the server to each harness you use, then type its command in a session:",
-            ...connectLines(info, next.token, signsInThemselves).map((line) => `  ${line}`),
+            ...connectLines(info, next.token, signsInThemselves, offered.installed).map(
+              (line) => `  ${line}`,
+            ),
             "",
             "A session that is open now does not have it. Tell a new one something to remember, or ask it",
             `something it may have been told: it searches memory first. \`${next.ui}\` opens the dashboard.`,
@@ -420,6 +424,7 @@ export async function setup(
   const outside = parts.filter((part) => part.outside);
   // What a server says of itself is not given for one that is to start again with other settings.
   const ofServer = unused.length > 0 ? null : info;
+  const offered = ofServer && (await offerPlugins(io, env, home, options, ofServer));
   return {
     data: {
       data_dir: home.dataDir,
@@ -447,13 +452,7 @@ export async function setup(
         ...movedFrom(wasAt, origin, madeToken),
         ...unused,
       ]),
-      ...nextLines(
-        options,
-        serviceStanding(ended("service")),
-        info,
-        signsInThemselves,
-        unused.length > 0,
-      ),
+      ...nextLines(options, serviceStanding(ended("service")), info, signsInThemselves, offered),
     ],
     failure: [...parts.map((part) => ended(part.id).failure), checked.failure].find(
       (failure) => failure !== undefined,

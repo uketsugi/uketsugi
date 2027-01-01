@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   BLOCK_TEXT,
+  PLUGIN_WORDS,
   SERVER_NAME,
   TURN_OFF,
   TURN_SENT,
@@ -102,6 +103,12 @@ describe("how a person gets the plugins", () => {
     expect(here["claude-code"]?.plugin).toEqual({
       install: `claude plugin install uketsugi --marketplace ${folder} --config url=http://127.0.0.1:7410\nprintf '{"token":"%s"}' "$UKT_TOKEN" | claude plugin configure uketsugi@uketsugi --values-stdin`,
       remove: "claude plugin marketplace remove uketsugi",
+      // What its person is told and asked before it is installed, and how to see that it is.
+      offer: {
+        about: PLUGIN_WORDS,
+        list: "claude plugin list",
+        listed_as: "uketsugi@uketsugi",
+      },
       adds_server: true,
     });
     expect(here["antigravity"]).toMatchObject({

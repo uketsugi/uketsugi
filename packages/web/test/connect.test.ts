@@ -272,7 +272,7 @@ describe("Connect", () => {
     await user.click(disclosure);
     expect(panel.getByText(codeOf(claude?.plugin?.install ?? "missing"))).toBeTruthy();
     expect(panel.getByText(claude?.plugin?.remove ?? "missing")).toBeTruthy();
-    expect(panel.getByText(/starts with its project's brief/)).toBeTruthy();
+    expect(panel.getByText(/brings the server and the block itself/)).toBeTruthy();
     expect(await violations()).toEqual([]);
   });
 

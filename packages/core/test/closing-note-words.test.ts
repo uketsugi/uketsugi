@@ -7,6 +7,7 @@ import {
   LIMITS,
   NOTE_SHORT,
   NOTE_WORDS,
+  PLUGIN_WORDS,
   RETENTION,
   TURN_OFF,
   TURN_SENT,
@@ -28,6 +29,8 @@ test("the documents that speak of a closing note say the same words: a short sen
     expect(doc(name), name).toContain(TURN_SENT);
     expect(doc(name), name).toContain(TURN_OFF);
   }
+  // What the plugin does and sends is said in the document as it is before a person is asked.
+  expect(doc("agents.md")).toContain(PLUGIN_WORDS);
   // The wait is said once: the other document points to it.
   expect(doc("language-model.md")).not.toContain("every 30 minutes");
   const lines = RETENTION.map((row) => row.kept);

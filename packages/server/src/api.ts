@@ -14,7 +14,6 @@
 import { harnessesWithRoom } from "./harnesses.ts";
 import { getConnInfo } from "@hono/node-server/conninfo";
 import {
-  harnessesSignIn,
   SIGN_IN_PATH,
   type HostProof,
   type SignInCode,
@@ -68,7 +67,6 @@ import { ipRestriction } from "hono/ip-restriction";
 import {
   hostAuth,
   hostProof,
-  takesNoToken,
   tokenAuth,
   type AuthEnv,
   type Operator,
@@ -77,13 +75,12 @@ import {
 import type { Edition } from "./compose.ts";
 import { onBody, onQuery, onRecord, query, body } from "./request.ts";
 import { teamRoutes } from "./team-routes.ts";
-import { blockOf, connectInfo, withoutToken } from "./connect.ts";
+import { connectAnswer } from "./connect-answer.ts";
 import { signInRoutes } from "./session-routes.ts";
 import { wordsOf } from "./dashboard-words.ts";
 import { errorHandler, failed, noSnapshot, notFound, personOnly, tooLarge } from "./errors.ts";
 import { LOOPBACK_ADDRESSES } from "./guard.ts";
 import { answerHookRequest, markReading } from "./hooks.ts";
-import { originOf, pluginsFrom } from "./plugins.ts";
 import { MAX_BODY_BYTES } from "./body-read.ts";
 import { counted } from "./counted.ts";
 import type { ToolUses } from "./tool-uses.ts";
@@ -301,20 +298,7 @@ function connectRoute(api: Hono<AuthEnv>, deps: ApiDeps): void {
   api.get("/connect", async (c) => {
     // A plugin's start hook asks this, and reads from the answer whether a model reads its person's sessions.
     await markReading(deps, c);
-    // The lines depend on whether a harness added from where this request came needs a token.
-    const words = deps.edition.dashboard;
-    const signedIn = words !== undefined && harnessesSignIn(words);
-    const tokenless = signedIn || (await takesNoToken(deps.app, deps.alone(c)));
-    const info = connectInfo(
-      originOf(c, deps.edition.publicUrl),
-      pluginsFrom(c, deps.plugins, deps.edition.publicUrl),
-      !tokenless,
-      blockOf(deps.edition),
-    );
-    if (words === undefined) return c.json(info);
-    // An edition whose harnesses sign in has no token to name; any other says its own command.
-    if (harnessesSignIn(words)) return c.json(withoutToken(info));
-    return c.json({ ...info, token_command: words.token_command });
+    return c.json(await connectAnswer(deps, c));
   });
 }
 

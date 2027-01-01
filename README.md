@@ -70,7 +70,9 @@ ukt setup
 
 It shows what it will do and asks: choose Yes. It downloads a model for searching by meaning (about
 170 MB) and runs the server as a service of yours (a systemd service on Linux, a launchd agent on a
-Mac), at `http://127.0.0.1:7410`.
+Mac), at `http://127.0.0.1:7410`. If you have Claude Code, set-up then tells you what its plugin does
+and sends, and asks whether to install it. If you say yes, Claude Code is connected: leave out its part
+of step 3.
 
 **If other people have accounts on this machine**, use `ukt setup --require-token`: without it, any
 account on the machine can read and write the memory. Set-up then prints the `mcp add` lines of step 3
@@ -89,6 +91,8 @@ or make the edit, say yes.
 ```
 /uketsugi:setup
 ```
+
+If you do not have the plugin yet, the agent tells you of it and asks.
 
 (`ukt doctor` and `ukt setup` print `/uketsugi:activate` for the same step: it uses the memory in
 the session you type it in and writes nothing. Type `/uketsugi:setup` once and every session uses

@@ -1538,6 +1538,23 @@ export interface ConnectHarness {
      */
     if_stuck?: string;
     /**
+     * Present where the person is asked whether they want the plugin: by set-up at the terminal and by the `setup` prompt. The page shows `about` before the lines.
+     */
+    offer?: {
+      /**
+       * What the plugin does and what it sends, which the person is told before they are asked.
+       */
+      about: string;
+      /**
+       * The shell command that lists the harness's plugins.
+       */
+      list: string;
+      /**
+       * What the plugin is called in that list, once it is installed.
+       */
+      listed_as: string;
+    };
+    /**
      * Whether the plugin also adds the server to the harness: `add` is then for someone who goes without the plugin.
      */
     adds_server: boolean;

@@ -49,8 +49,11 @@ Facts page; sessions already started keep what they were told.
 
 ## The Claude Code plugin
 
-The plugin takes the place of both `claude mcp add` and `/uketsugi:setup`. If you have added the
-server already, take it out first with `claude mcp remove uketsugi -s user`.
+The plugin takes the place of both `claude mcp add` and `/uketsugi:setup`, and works beside them too.
+Where you added the server at the same address, Claude Code keeps that one. Where your `CLAUDE.md`
+holds the block, a session is told it twice; the plugin tells it by itself, so you can delete it from
+the file. `ukt setup` and `/uketsugi:setup` both offer the plugin, and install it only if you say yes.
+To install it yourself:
 
 ```sh
 claude plugin install uketsugi --marketplace ~/.local/lib/uketsugi/plugins \
@@ -59,21 +62,14 @@ claude plugin install uketsugi --marketplace ~/.local/lib/uketsugi/plugins \
 
 Claude Code says that two options are not set. On your own machine neither is needed.
 
-With the plugin, a session starts with its project's brief: what is open, how your last session there
-ended and what the memory holds. Without it, the brief comes with the agent's first search. The
-plugin also keeps the last message of each turn, so a session you quit still tells the next one where
-it stopped. A session's closing note is its agent's last message, kept until you remove it. The next session in the project is shown it. You can read it, and so can whoever runs this server and the company behind the agent you use next. [What is kept, and who can read it.](your-data.md)
+**What it does, and what it sends.** With the plugin, a session starts with its project's brief in front of the agent: what is open, how the last session there ended and what the memory holds. At the end of each turn it sends your uketsugi server the agent's last message, so that a session you quit still tells the next one where it stopped; a language model, where the server has one, reads the latest once the session is over. It also sends the origin remote of the folder you work in, without any password in it, or, where the remote is not a plain owner/name one, this machine's name and the folder as well. Where a language model reads your sessions, the Claude Code, Codex or Grok plugin also sends what you type and the agent's final answers; the server deletes them once read. A password you type goes too. To keep what you type to yourself, turn off the Claude Code plugin's capture option, or start Codex or Grok with UKT_TURNS=false in its environment. The agent's last message can still be sent, and the latest is kept as the session's closing note until you remove it.
 
-**What it sends.** Claude Code runs the plugin's hook when a session starts, before each call to the
-memory, as each turn ends and when the session ends. The hook passes on to your server what Claude
-Code hands it, which includes the agent's last message, and the repository's origin remote without
-any password in it. Where the remote is not a plain `owner/name` one, it also sends the machine's
-name and the folder. Where your server has a language model it also sends what you type, and the
-agent's final answer of every turn, for the model to read once the session is over; the text is
-deleted once read, and a password you type into a prompt goes too. To keep what you type to yourself, turn the
-plugin's [`capture` option](language-model.md#reading-whole-conversations) off. The agent's last
-message is still sent, and the latest is kept as the closing note. All of it goes to your server and nowhere
-else, which matters if [the server is another person's](sharing.md).
+Without the plugin, the brief comes with the agent's first search. A session's closing note is its agent's last message, kept until you remove it. The next session in the project is shown it. You can read it, and so can whoever runs this server and the company behind the agent you use next. [What is kept, and who can read it.](your-data.md)
+
+Claude Code runs the plugin's hook when a session starts, before each call to the memory, as each turn
+ends and when the session ends, and the hook passes on what Claude Code hands it. All of it goes to your server, which matters if
+[the server is another person's](sharing.md). The switch for what you type is the plugin's
+[`capture` option](language-model.md#reading-whole-conversations).
 
 To take it out: `claude plugin marketplace remove uketsugi`.
 
@@ -124,7 +120,7 @@ you allow the server's tools beforehand.
 claude -p "We are planning the trip with Ana. Which day should we fly home?" --allowedTools mcp__uketsugi Bash Read
 ```
 
-With the plugin the name is `mcp__plugin_uketsugi_uketsugi`. To turn the memory on for one such
+With the plugin alone the name is `mcp__plugin_uketsugi_uketsugi`. To turn the memory on for one such
 session, begin the prompt with `/mcp__uketsugi__activate`. `/mcp__uketsugi__setup` cannot write your
 `CLAUDE.md` here: type `/uketsugi:setup` in an ordinary session once.
 

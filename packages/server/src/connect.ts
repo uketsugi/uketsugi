@@ -129,6 +129,15 @@ function pluginOf(
   return {
     install: [...fetch, line(row.install), ...give].join("\n"),
     remove: line(row.remove),
+    ...(row.offer === undefined
+      ? {}
+      : {
+          offer: {
+            about: row.offer.about,
+            list: line(row.offer.list),
+            listed_as: line(row.offer.listedAs),
+          },
+        }),
     adds_server: row.addsServer,
     ...(row.only === undefined ? {} : { only: line(row.only) }),
   };
