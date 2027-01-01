@@ -6,6 +6,7 @@ one, and the dashboard's Connect page (`ukt ui`) shows the block that goes in an
 file.
 
 - [For one session only](#for-one-session-only)
+- [What every session is told](#what-every-session-is-told)
 - [The Claude Code plugin](#the-claude-code-plugin)
 - [The Codex plugin](#the-codex-plugin)
 - [The Grok plugin](#the-grok-plugin)
@@ -17,6 +18,34 @@ file.
 In Claude Code, `/uketsugi:activate` turns the memory on for the session you type it in and writes
 nothing. If Claude Code answers "Unknown command", the server did not answer when the session
 started. Run `ukt doctor`, then start a new session.
+
+## What every session is told
+
+A wish for all your work, such as "answers short, in plain bullet points", is told once and stored
+under the folder it was told in, so a session in another folder does not see it unless it searches.
+To have every session of yours told it when it starts, whatever the folder, switch it on: open the
+fact on the dashboard's Facts page and use the switch "Tell every session of mine this, in all my
+work", or answer yes when Claude Code asks you the same. Only a fact that rests on your own words
+alone has the switch.
+
+Only you set it. An agent has no tool that does, and a yes counts only as the answer to a question
+your server put. A program on your machine that can run `ukt ui` can sign in to the dashboard and
+flip the switch, as it can do everything else there.
+
+The words come after the server's usual text, newest first, whole lines only, as far as the agent's
+room goes; what does not fit is said to be stored. The room is a count of letters, for the usual
+text and the wishes together:
+
+| Agent                                           | Letters kept | Told                                        |
+| ----------------------------------------------- | ------------ | ------------------------------------------- |
+| Claude Code                                     | 4,096        | about 35 wishes of 90 letters               |
+| Grok                                            | 2,048        | about 17                                    |
+| Codex, and any agent this server has no row for | 250          | none: the usual text alone fills most of it |
+
+The dashboard says the same beside the switch and above the list. The list holds what is on, not
+which of them fit. A fact you change is no longer on, and is on again only when you say so. To take
+a wish back, switch it off on its page, or press "Switch off" beside it in the list at the top of the
+Facts page; sessions already started keep what they were told.
 
 ## The Claude Code plugin
 

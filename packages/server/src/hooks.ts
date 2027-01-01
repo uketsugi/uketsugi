@@ -205,6 +205,8 @@ export interface HookArrived {
   readonly bytes: number;
   /** When it arrived, by `performance.now()`. */
   readonly at: number;
+  /** The JSON-RPC method the request holds, where it holds one that can be read. */
+  readonly method?: string;
 }
 
 /**

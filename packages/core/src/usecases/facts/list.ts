@@ -11,6 +11,7 @@ import { invalidInput, notFound } from "../../failure.ts";
 import type { CorePorts } from "../../ports.ts";
 import { parseProject, projectFilter } from "../../project.ts";
 import { privateBecause, showingOf } from "../../facts/seen.ts";
+import { wishOf } from "./wish.ts";
 import { leftIn } from "../../left-group.ts";
 import { leftFact, leftFacts } from "../../left-group-records.ts";
 import { rankFacts } from "./search.ts";
@@ -110,10 +111,12 @@ export async function factDetail(
   ]);
   const because = await privateBecause(ports, caller, fact);
   const showing = await showingOf(ports, caller, fact);
+  const wish = wishOf(caller, fact);
   return {
     fact: view,
     ...(because === null ? {} : { private_because: because }),
     ...(showing === null ? {} : { showing }),
+    ...(wish === undefined ? {} : { wish }),
     confirmations: confirmations
       .sort((a, b) => b.at.getTime() - a.at.getTime())
       .map((entry) => ({

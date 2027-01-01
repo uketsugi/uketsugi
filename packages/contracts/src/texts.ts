@@ -4,6 +4,7 @@
  * The block's closing line is R.51's, reworded to say where to stop (it began as R.41's second
  * sentence), and is measured by `limits-run`.
  */
+import { oneLine } from "./plain.ts";
 
 /** The refusal of a call whose `project` is missing or malformed, in the parts its error carries. */
 export const PROJECT_REFUSAL_PARTS = {
@@ -63,6 +64,65 @@ export const MATCHES_END = `--- the facts below ${NOT_A_MATCH} ---`;
 /** What the server says of itself at `initialize` and `server/discover`. It describes; it never instructs. */
 export const SERVER_INSTRUCTIONS =
   "uketsugi holds the memory this person's agents share: facts with citations about any of their work, published by earlier sessions and other agents. It is private to the person until they share a project.";
+
+/** What stands before the lines a person wants every session of theirs told. */
+const WISHES_HEAD =
+  "What this person asked for in all their work, in their words. They agreed to have every session told it:";
+
+/** What says that lines of theirs are stored that the room had none for. */
+function moreWishes(more: number): string {
+  return `${more} more of what they asked for ${more === 1 ? "is" : "are"} stored: search for ${more === 1 ? "it" : "them"}.`;
+}
+
+/** What a person's wishes are told as, in the order given. */
+export interface Wish {
+  readonly day: string;
+  readonly claim: string;
+}
+
+/** A wish as one line that ends as a sentence, since a harness may join lines. */
+function wishLine(wish: Wish): string {
+  const claim = oneLine(wish.claim);
+  return `- ${wish.day} ${/[.!?]$/.test(claim) ? claim : `${claim}.`}`;
+}
+
+/** The text told within `room` characters, and how many of the wishes it holds. */
+function laidOut(wishes: readonly Wish[], room: number): { text: string; kept: number } {
+  if (wishes.length === 0) return { text: SERVER_INSTRUCTIONS, kept: 0 };
+  const lines = wishes.map(wishLine);
+  let text = `${SERVER_INSTRUCTIONS}\n\n${WISHES_HEAD}`;
+  let kept = 0;
+  for (const line of lines) {
+    const left = lines.length - kept - 1;
+    const closing = left === 0 ? "" : `\n${moreWishes(left)}`;
+    if (`${text}\n${line}${closing}`.length > room) break;
+    text += `\n${line}`;
+    kept += 1;
+  }
+  if (kept > 0) {
+    return {
+      text: kept === lines.length ? text : `${text}\n${moreWishes(lines.length - kept)}`,
+      kept,
+    };
+  }
+  const only = `${SERVER_INSTRUCTIONS}\n\n${moreWishes(lines.length)}`;
+  return { text: only.length > room ? SERVER_INSTRUCTIONS : only, kept };
+}
+
+/**
+ * What the server says of itself to a session of a person who has told it what they want all their
+ * sessions told: the usual text, then their wishes, newest first as given, one whole line each,
+ * until `room` characters are used, then how many more are stored. With none, the usual text to
+ * the letter.
+ */
+export function instructionsWith(wishes: readonly Wish[], room: number): string {
+  return laidOut(wishes, room).text;
+}
+
+/** Whether every one of these wishes is told within `room`: where it is not, one more is left out. */
+export function allTold(wishes: readonly Wish[], room: number): boolean {
+  return laidOut(wishes, room).kept === wishes.length;
+}
 
 /** The name the server is added to a harness under; the commands' names follow from it, and the block names it. */
 export const SERVER_NAME = "uketsugi";

@@ -6,6 +6,7 @@ import {
   showFact,
   showFacts,
   takeBackFact,
+  wishFact,
   type CorePorts,
 } from "@uketsugi/core";
 import type { Hono, MiddlewareHandler } from "hono";
@@ -47,6 +48,11 @@ export function factRoutes(
     "/facts/:id/show",
     inPerson,
     ...onBody("FactShowing", (caller, id, said) => showFact(ports, caller, id, said)),
+  );
+  api.post(
+    "/facts/:id/wish",
+    inPerson,
+    ...onBody("FactWishing", (caller, id, said) => wishFact(ports, caller, id, said.on)),
   );
   api.post(
     "/facts/:id/take-back",

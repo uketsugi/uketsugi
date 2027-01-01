@@ -21,6 +21,8 @@
  * | POST   | `/api/facts/:id/confirm`  | cookie             | `FactConfirmation`     | `FactConfirmed`        |
  * | POST   | `/api/facts/:id/show`     | cookie             | `FactShowing`          | `FactShown`            |
  * | POST   | `/api/facts/:id/take-back` | cookie            | none                   | `FactTakenBack`        |
+ * | POST   | `/api/facts/:id/wish`     | cookie             | `FactWishing`          | `FactWished`           |
+ * | GET    | `/api/wishes`             | cookie or token    | none                   | `WishList`             |
  * | GET    | `/api/tasks`              | cookie or token    | `TaskListParams`       | `TaskPage`             |
  * | GET    | `/api/tasks/:id`          | cookie or token    | none                   | `TaskDetail`           |
  * | POST   | `/api/tasks/:id/close`    | cookie             | none                   | `TaskClosed`           |

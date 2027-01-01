@@ -8,7 +8,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { acceptToken, ensureOwner, type ModelRunner } from "@uketsugi/core";
 import { composeServer, openLocalPorts } from "@uketsugi/server";
-import { connectMcp, FakeClock, type McpTestClient } from "@uketsugi/testkit";
+import {
+  connectMcp,
+  FakeClock,
+  type McpConnectOptions,
+  type McpTestClient,
+} from "@uketsugi/testkit";
 import { asHost, HOST_KEY, signInLinkOn, signInOnHost } from "./local-hosts.ts";
 
 export const TOKEN = "ukt_test_token_for_the_server";
@@ -51,7 +56,11 @@ export interface RunningServer {
   readonly url: string;
   readonly bearer: { authorization: string };
   /** An MCP client under a name of its own, so that its sessions are its own. */
-  connect(name: string, protocol?: "2025-11-25"): Promise<McpTestClient>;
+  connect(
+    name: string,
+    protocol?: "2025-11-25",
+    harness?: Pick<McpConnectOptions, "person" | "userAgent">,
+  ): Promise<McpTestClient>;
   /** A request with the token a harness sends. */
   api(path: string, init?: RequestInit): Promise<Response>;
   /** A JSON body posted with the token. */
@@ -90,12 +99,13 @@ export async function startServer(runner?: ModelRunner): Promise<RunningServer> 
     url,
     bearer,
     api,
-    async connect(name, protocol) {
+    async connect(name, protocol, harness) {
       const client = await connectMcp({
         url: `${url}/mcp`,
         token: TOKEN,
         client: { name, version: "1.0.0" },
         ...(protocol === undefined ? {} : { protocol }),
+        ...harness,
       });
       clients.push(client);
       return client;

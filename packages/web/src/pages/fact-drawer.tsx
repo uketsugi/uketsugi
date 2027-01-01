@@ -12,6 +12,7 @@ import { SeenByMark } from "../by-project.tsx";
 import { Detail, Details, Lead, Section, SideDrawer } from "../drawer.tsx";
 import { Citations } from "./fact-citations.tsx";
 import { quoteReading, ShowButton, ShowNote } from "./fact-showing.tsx";
+import { WishSwitch } from "./wishes.tsx";
 import { Record, type Refusal } from "../refusal.tsx";
 import { useChange } from "../shell.tsx";
 import { Ago, Button, FlagMarks, sentence, StatusMark, TrustMark } from "../ui.tsx";
@@ -279,7 +280,7 @@ function FactBody({ id }: { id: string }) {
 
 function FactShown({ detail, refusal }: { detail: FactDetail; refusal: Refusal }) {
   const top = useRef<HTMLDivElement>(null);
-  const { fact, confirmations, history, private_because: because, showing } = detail;
+  const { fact, confirmations, history, private_because: because, showing, wish } = detail;
   return (
     <>
       <div ref={top} tabIndex={-1} className="flex flex-wrap gap-1.5 outline-none">
@@ -290,6 +291,7 @@ function FactShown({ detail, refusal }: { detail: FactDetail; refusal: Refusal }
       </div>
       {because === undefined ? null : <p className="text-ink-muted">{PRIVATE_BECAUSE[because]}</p>}
       <ShowNote showing={showing} because={because} />
+      <WishSwitch fact={fact} wish={wish} refusal={refusal} />
       {fact.from_session === null ? null : <p className="text-ink-muted">{BY_A_MODEL}</p>}
       <Text fact={fact} />
       <Details>

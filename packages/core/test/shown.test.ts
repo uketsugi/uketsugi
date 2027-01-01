@@ -49,6 +49,7 @@ function fact(id: string, changes: Partial<Fact> = {}): Fact {
     shownHash: null,
     shownTo: null,
     shownAt: null,
+    wishedHash: null,
     supersededBy: null,
     embedded: false,
     redactedAt: null,

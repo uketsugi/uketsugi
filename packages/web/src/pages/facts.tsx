@@ -26,6 +26,7 @@ import {
   StatusMark,
   ToSay,
 } from "../ui.tsx";
+import { Wishes } from "./wishes.tsx";
 import { FactDrawer } from "./fact-drawer.tsx";
 
 const route = getRouteApi("/facts");
@@ -191,6 +192,7 @@ export function FactsPage() {
       drawerOpen={drawerOpen}
     >
       <UsageNow />
+      <Wishes />
       <ByProject page="/facts" chosen={project} about={holds} drawerOpen={drawerOpen}>
         <FactList />
       </ByProject>

@@ -173,6 +173,8 @@ export interface UnitFacts {
    * becomes its content hash, its audience `to` the one it is shown to, and `at` when they agreed. Facts the unit's audience does not hold, and stubs, are left alone.
    */
   show(ids: readonly string[], to: string, at: Date): Promise<void>;
+  /** Sets (`on`) or clears the fact's wish: its content hash becomes the wished hash. A fact the unit's audience does not hold is left alone. */
+  wish(id: string, on: boolean): Promise<void>;
   /** Ends the agreement to show the fact and every fact superseded by it. */
   hide(id: string): Promise<void>;
   /** Makes the fact `confirmed` or `unconfirmed`. */
@@ -373,6 +375,8 @@ export interface FactListQuery {
   readonly citedOnlyToPerson?: boolean;
   /** Only the facts this person wrote. */
   readonly author?: string;
+  /** Only facts whose author wants every session of theirs told them, and whose text is the one they agreed to. */
+  readonly wished?: boolean;
   readonly limit: number;
 }
 

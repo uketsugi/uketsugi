@@ -3,6 +3,7 @@
  * it asks and what was seen of it. The page, `ukt doctor` and the prompts are all made from these
  * rows (`connect.ts`).
  */
+import { allTold } from "@uketsugi/contracts";
 import { CLAUDE_CODE_TELLING, type Telling } from "./telling.ts";
 
 /** Where Codex's plugin is in the public repository: the one place the install line and the repository's marketplace file (`.agents/plugins/marketplace.json`) both name. */
@@ -160,6 +161,34 @@ export interface Harness {
    * whose hook can (`telling.ts`).
    */
   readonly telling?: Telling;
+  /** How many characters of the handshake's text the harness keeps; `UNKNOWN_ROOM` where it is not known. */
+  readonly room?: number;
+  /** Seen to show the person a question from the server and send their answer back: only such a harness is asked one. */
+  readonly asksPerson?: true;
+}
+
+/** The room of a harness the server has no figure for. */
+export const UNKNOWN_ROOM = 250;
+
+/** How many characters of the handshake's text the harness whose client is named `clientName` keeps. */
+export function roomOf(clientName: string): number {
+  return harnessOfClient(clientName)?.room ?? UNKNOWN_ROOM;
+}
+
+/**
+ * The names of the harnesses whose room holds at least one wish line after the usual text: the
+ * rest, Codex and every harness without a row among them, are told no wish.
+ */
+export function harnessesWithRoom(): string[] {
+  const one = [{ day: "2026-01-01", claim: "x" }];
+  return HARNESSES.filter((harness) => allTold(one, harness.room ?? UNKNOWN_ROOM)).map(
+    (harness) => harness.name,
+  );
+}
+
+/** Whether the harness whose client is named `clientName` is one that is asked a question. */
+export function asksPerson(clientName: string): boolean {
+  return harnessOfClient(clientName)?.asksPerson === true;
 }
 
 /** The harness whose MCP client calls itself `clientName`; undefined for a client nobody knows. */
@@ -204,6 +233,9 @@ export const HARNESSES: readonly Harness[] = [
     instructionFileCommand: 'echo "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/CLAUDE.md"',
     toolUseIdKey: "claudecode/toolUseId",
     telling: CLAUDE_CODE_TELLING,
+    // Seen in 2.1.358: it keeps 4,096 characters of what a server says of itself, and shows a question (`facts-at-start`, `rule-3.txt`).
+    room: 4096,
+    asksPerson: true,
     // The plugin brings the server, the block and the brief at the start of every session, and
     // leaves each session's note. Claude Code fetches a plugin from a server only as a zip over
     // TLS; from a folder it reads the files where they are. The token goes in on standard input:
@@ -276,6 +308,7 @@ export const HARNESSES: readonly Harness[] = [
     id: "codex",
     // Seen on the wire in 0.172.0: `clientInfo.name`, and `threadId` in the `_meta` of every call.
     client: "codex-mcp-client",
+    room: 250,
     conversationIdKey: "threadId",
     name: "Codex",
     add: "codex mcp add {name} --url {url}",
@@ -330,6 +363,7 @@ export const HARNESSES: readonly Harness[] = [
     // Codex's, this id is not that name. Its calls carry no id of conversation or call.
     id: "grok",
     client: { prefix: "grok-shell-" },
+    room: 2048,
     name: "Grok",
     add: "grok mcp add {name} {url}",
     // Grok keeps the text it is given and fills `${VAR}` in a header when it starts, so the single quotes keep the token out of its file.

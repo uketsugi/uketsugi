@@ -55,6 +55,10 @@
             "type": "string",
             "maxLength": 2000
           },
+          "wish": {
+            "type": "boolean",
+            "description": "True where the person told you this as a wish for how to work with them in all their work, and the claim says so. Then they are asked whether every session of theirs is told it at its start; only their answer decides. Leave it out for anything else."
+          },
           "citations": {
             "type": "array",
             "minItems": 1,
@@ -1061,6 +1065,15 @@
         "required": ["facts"],
         "additionalProperties": false
       },
+      "FactWishing": {
+        "type": "object",
+        "description": "`POST /api/facts/:id/wish`: the person says whether every session of theirs is told the fact's words at its start. Only a signed-in browser sends it.",
+        "properties": {
+          "on": { "type": "boolean" }
+        },
+        "required": ["on"],
+        "additionalProperties": false
+      },
       "FactConfirmation": {
         "type": "object",
         "description": "`POST /api/facts/:id/confirm`: the person has checked the fact.",
@@ -1497,6 +1510,12 @@
           "showing": {
             "$ref": "#/$defs/showing",
             "description": "Present for the reader's own live fact in a project they share, when they may show it, or words of theirs in it, to the group, or have done and may take it back."
+          },
+          "wish": {
+            "type": "object",
+            "description": "Present for the reader's own live fact that rests on their word alone: whether every session of theirs is told its words at its start. A switch on the page sets it.",
+            "properties": { "on": { "type": "boolean" } },
+            "required": ["on"]
           }
         },
         "required": ["fact", "confirmations", "history"]
@@ -2445,6 +2464,43 @@
           "shown": { "type": "string", "enum": ["fact", "words"] }
         },
         "required": ["id", "shown"]
+      },
+      "FactWished": {
+        "type": "object",
+        "description": "`POST /api/facts/:id/wish`: whether every session of the person is told the fact's words now.",
+        "properties": {
+          "id": { "type": "string" },
+          "wished": { "type": "boolean" }
+        },
+        "required": ["id", "wished"]
+      },
+      "WishList": {
+        "type": "object",
+        "description": "`GET /api/wishes`: what every session of the person is told at its start, newest first: their own facts that rest on their word alone and that they marked.",
+        "properties": {
+          "told_by": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "The harnesses that have room for these words at the start of a session, by name. Any other, Codex and those the server does not know included, is told none."
+          },
+          "wishes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": { "type": "string" },
+                "claim": { "type": "string" },
+                "project": { "type": "string" },
+                "at": {
+                  "type": "string",
+                  "description": "ISO 8601, UTC: when the fact was last changed."
+                }
+              },
+              "required": ["id", "claim", "project", "at"]
+            }
+          }
+        },
+        "required": ["wishes", "told_by"]
       },
       "FactTakenBack": {
         "type": "object",

@@ -148,6 +148,8 @@ export interface Database {
     shownHash: Bytes | null;
     shownTo: string | null;
     shownAt: Date | null;
+    /** The content hash its author wants every session of theirs told at its start; counts while it is the fact's own. */
+    wishedHash: Bytes | null;
     supersededBy: string | null;
     /** A halfvec, written in its text form `[1,2,…]`. */
     vector: string | null;

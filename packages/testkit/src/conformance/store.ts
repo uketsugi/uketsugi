@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { FakeClock, FakeIdGen } from "../fakes.ts";
 import { hostingCases } from "./store-hosting.ts";
 import { sessionCases } from "./store-sessions.ts";
+import { wishCases } from "./store-wishes.ts";
 import {
   content,
   event,
@@ -413,6 +414,8 @@ export function describeStoreConformance(name: string, harness: StoreHarness): v
     });
 
     sessionCases({ store: () => store, person: () => alice, clock, ids });
+
+    wishCases({ store: () => store, people: () => [alice, bob], now: () => clock.now(), fact });
 
     hostingCases({
       store: () => store,

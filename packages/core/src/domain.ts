@@ -195,6 +195,11 @@ export interface Fact {
   /** When they agreed: the trace they can read of it. */
   readonly shownAt: Date | null;
   /**
+   * The content hash its author wants every session of theirs told at its start, set only by their
+   * answer to the server's question or on the dashboard: it counts only while it equals `contentHash`.
+   */
+  readonly wishedHash: string | null;
+  /**
    * The fact that replaced this one, when it is superseded: the next link of its chain, which may
    * be superseded in turn. The live fact at the chain's head is the store's `heads` to find.
    */

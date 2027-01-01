@@ -26,6 +26,8 @@ export interface McpTestClient {
     meta?: Record<string, unknown>,
     /** How long to wait for the reply, in milliseconds. */
     timeout?: number,
+    /** Answers to questions the server never asked, as a client that forges them sends: the call carries them as its own. */
+    inputResponses?: Record<string, unknown>,
   ): Promise<McpCallResult>;
   listPrompts(): Promise<{ name: string; description?: string | undefined }[]>;
   getPrompt(name: string): Promise<string>;
@@ -43,6 +45,12 @@ export interface McpConnectOptions {
   readonly protocol?: McpRevision;
   /** How the client names itself; sessions are inferred from it. */
   readonly client?: { name: string; version: string };
+  /**
+   * Makes the client one that shows a person a question the server asks and sends back their
+   * answer: `answer` is given the question's text and returns what the person pressed. Left out,
+   * the client says it cannot show one.
+   */
+  readonly person?: (question: string) => { action: "accept"; show: string } | { action: "cancel" };
 }
 
 function textOf(content: readonly { type: string; text?: string }[]): string {
@@ -52,9 +60,19 @@ function textOf(content: readonly { type: string; text?: string }[]): string {
 /** Connects the MCP SDK's client to a server, as a harness added by URL would. */
 export async function connectMcp(options: McpConnectOptions): Promise<McpTestClient> {
   const protocol = options.protocol ?? "2026-07-28";
+  const { person } = options;
   const client = new Client(options.client ?? { name: "uketsugi-testkit", version: "0.0.0" }, {
     versionNegotiation: { mode: protocol === "2026-07-28" ? { pin: protocol } : "legacy" },
+    ...(person === undefined ? {} : { capabilities: { elicitation: { form: {} } } }),
   });
+  if (person !== undefined) {
+    client.setRequestHandler("elicitation/create", (request) => {
+      const said = person(request.params.message);
+      return said.action === "accept"
+        ? { action: "accept" as const, content: { show: said.show } }
+        : { action: "cancel" as const };
+    });
+  }
   const headers: Record<string, string> = {
     ...(options.token === undefined ? {} : { authorization: `Bearer ${options.token}` }),
     ...(options.userAgent === undefined ? {} : { "user-agent": options.userAgent }),
@@ -66,10 +84,11 @@ export async function connectMcp(options: McpConnectOptions): Promise<McpTestCli
     protocol,
     instructions: () => client.getInstructions(),
     listTools: async () => (await client.listTools()).tools,
-    async callTool(name, args, meta, timeout) {
+    async callTool(name, args, meta, timeout, inputResponses) {
       const said = meta === undefined ? {} : { _meta: meta };
+      const forged = inputResponses === undefined ? {} : { inputResponses };
       const result = await client.callTool(
-        { name, arguments: args, ...said },
+        { name, arguments: args, ...said, ...forged },
         timeout === undefined ? {} : { timeout },
       );
       const content = Array.isArray(result.content) ? result.content : [];

@@ -148,6 +148,10 @@ const SWEEP: Record<string, { outcome: Outcome; call?: (c: Ctx) => Promise<unkno
     call: (c) => core.listShowable(ports(c), c.s.bob, { project: PRIVATE }),
   },
   leaveGroup: { outcome: "refused", call: (c) => core.leaveGroup(ports(c), c.s.bob, "everyone") },
+  wishFact: {
+    outcome: "refused",
+    call: (c) => core.wishFact(ports(c), c.s.bob, c.fact, true),
+  },
   takeBackFact: { outcome: "refused", call: (c) => core.takeBackFact(ports(c), c.s.bob, c.fact) },
   redactFact: {
     outcome: "refused",
@@ -177,6 +181,8 @@ const SWEEP: Record<string, { outcome: Outcome; call?: (c: Ctx) => Promise<unkno
     call: (c) => core.listTasks(ports(c), c.s.bob, { status: "open", limit: 20 }),
   },
   listNotes: { outcome: "shows", call: (c) => core.listNotes(ports(c), c.s.bob, {}) },
+  listWishes: { outcome: "shows", call: (c) => core.listWishes(ports(c), c.s.bob, []) },
+  wishesOf: { outcome: "shows", call: (c) => core.wishesOf(ports(c), c.s.bob) },
   listRulings: { outcome: "shows", call: (c) => core.listRulings(ports(c), c.s.bob) },
   activityReport: {
     outcome: "shows",

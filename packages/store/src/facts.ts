@@ -51,6 +51,7 @@ function factsIn(db: Db, scope: ReadScope) {
       "shownHash",
       "shownTo",
       "shownAt",
+      "wishedHash",
       "supersededBy",
       "createdAt",
       "updatedAt",
@@ -68,6 +69,7 @@ function toFact(row: InferResult<ReturnType<typeof factsIn>>[number]): Fact {
     contentHash: toHex(row.contentHash),
     claimHash: toHex(row.claimHash),
     shownHash: row.shownHash === null ? null : toHex(row.shownHash),
+    wishedHash: row.wishedHash === null ? null : toHex(row.wishedHash),
   };
 }
 
@@ -92,8 +94,9 @@ function textColumns(content: FactContent) {
     citations: JSON.stringify(content.citations),
     contentHash: toBytes(content.contentHash),
     claimHash: toBytes(content.claimHash),
-    // New words are not what the author agreed to show.
+    // New words are not what the author agreed to show, or to have every session told.
     ...NOT_SHOWN,
+    wishedHash: null,
   };
 }
 
@@ -230,6 +233,13 @@ export class SqlUnitFacts extends UnitRepo implements UnitFacts {
       .execute();
   }
 
+  async wish(id: string, on: boolean): Promise<void> {
+    if (!isUuid(id)) return;
+    await this.one(id)
+      .set({ wishedHash: on ? sql<Uint8Array>`content_hash` : null })
+      .executeTakeFirst();
+  }
+
   async hide(id: string): Promise<void> {
     const chain = await behindOf(this.db, this.scope, [id]);
     if (chain.length === 0) return;
@@ -336,6 +346,7 @@ export class SqlFacts extends Repo implements FactsRepo {
     if (query.project !== undefined) rows = rows.where("project", "=", query.project);
     if (query.author !== undefined) rows = rows.where("author", "=", query.author);
     if (query.citedOnlyToPerson === true) rows = rows.where(livePersonCited());
+    if (query.wished === true) rows = rows.where(sql<boolean>`wished_hash = content_hash`);
     if (query.before !== undefined) {
       const { updatedAt, id } = query.before;
       rows = rows.where((eb) => eb(eb.refTuple("updatedAt", "id"), "<", eb.tuple(updatedAt, id)));

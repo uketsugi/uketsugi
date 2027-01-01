@@ -89,6 +89,7 @@ export { chooseTreatment } from "./usecases/sharing.ts";
 export { inLockOrder } from "./sharing.ts";
 export { showFact, showFacts, takeBackFact } from "./usecases/facts/show.ts";
 export { listShowable } from "./usecases/facts/showable.ts";
+export { listWishes, wishesOf, wishFact } from "./usecases/facts/wish.ts";
 export { toHex } from "./hash.ts";
 export { normalizeText } from "./text/analyze.ts";
 export { passValuesOf, SEARCH_PROFILE, type SearchProfile } from "./search/fusion.ts";

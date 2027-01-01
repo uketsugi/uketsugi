@@ -299,6 +299,7 @@ export interface ContractTypes {
   FactCorrection?: FactCorrection;
   FactShowing?: FactShowing;
   FactsShowing?: FactsShowing;
+  FactWishing?: FactWishing;
   FactConfirmation?: FactConfirmation;
   ProjectJoin?: ProjectJoin;
   ProjectNamed?: ProjectNamed;
@@ -339,6 +340,8 @@ export interface ContractTypes {
   ShowableList?: ShowableList;
   FactsShown?: FactsShown;
   FactShown?: FactShown;
+  FactWished?: FactWished;
+  WishList?: WishList;
   FactTakenBack?: FactTakenBack;
   FactConfirmed?: FactConfirmed;
   TaskClosed?: TaskClosed;
@@ -401,6 +404,10 @@ export interface PublishFactInput {
    */
   project: string;
   claim: string;
+  /**
+   * True where the person told you this as a wish for how to work with them in all their work, and the claim says so. Then they are asked whether every session of theirs is told it at its start; only their answer decides. Leave it out for anything else.
+   */
+  wish?: boolean;
   /**
    * Where the claim comes from, at least one. Each is a string (`path:lines`, `path:lines@commit`, a commit or a URL) or an object. What a person told you is `{"kind":"person","who":"...","quote":"..."}`, the quote being all they said about it, with any limit or condition they put on it. A reference anyone can open (a repository item, a public web page) is checkable. One that needs sign-in is kept as testimony.
    *
@@ -1176,6 +1183,12 @@ export interface FactsShowing {
   }[];
 }
 /**
+ * `POST /api/facts/:id/wish`: the person says whether every session of theirs is told the fact's words at its start. Only a signed-in browser sends it.
+ */
+export interface FactWishing {
+  on: boolean;
+}
+/**
  * `POST /api/facts/:id/confirm`: the person has checked the fact.
  */
 export interface FactConfirmation {
@@ -1680,6 +1693,12 @@ export interface FactDetail {
   private_because?:
     "project" | "model_unchecked" | "no_source" | "cites_private" | "merged_word" | "has_contact";
   showing?: Showing;
+  /**
+   * Present for the reader's own live fact that rests on their word alone: whether every session of theirs is told its words at its start. A switch on the page sets it.
+   */
+  wish?: {
+    on: boolean;
+  };
 }
 /**
  * One person's check of a fact.
@@ -2694,6 +2713,31 @@ export interface FactShown {
   shown: "fact" | "words";
 }
 /**
+ * `POST /api/facts/:id/wish`: whether every session of the person is told the fact's words now.
+ */
+export interface FactWished {
+  id: string;
+  wished: boolean;
+}
+/**
+ * `GET /api/wishes`: what every session of the person is told at its start, newest first: their own facts that rest on their word alone and that they marked.
+ */
+export interface WishList {
+  /**
+   * The harnesses that have room for these words at the start of a session, by name. Any other, Codex and those the server does not know included, is told none.
+   */
+  told_by: string[];
+  wishes: {
+    id: string;
+    claim: string;
+    project: string;
+    /**
+     * ISO 8601, UTC: when the fact was last changed.
+     */
+    at: string;
+  }[];
+}
+/**
  * `POST /api/facts/:id/take-back`: what the person showed is theirs alone again.
  */
 export interface FactTakenBack {
@@ -2969,6 +3013,7 @@ export interface ApiRequests {
   FactCorrection: FactCorrection;
   FactShowing: FactShowing;
   FactsShowing: FactsShowing;
+  FactWishing: FactWishing;
   FactConfirmation: FactConfirmation;
   ProjectJoin: ProjectJoin;
   ProjectNamed: ProjectNamed;

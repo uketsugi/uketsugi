@@ -11,6 +11,7 @@
  * fact, close a task, remove a session's note, delete or join a project, undo a merge, make a named
  * project) takes a signed-in browser, never a token.
  */
+import { harnessesWithRoom } from "./harnesses.ts";
 import { getConnInfo } from "@hono/node-server/conninfo";
 import {
   harnessesSignIn,
@@ -43,6 +44,7 @@ import {
   listPeople,
   listProjects,
   listRulings,
+  listWishes,
   listTasks,
   makeGroup,
   namePerson,
@@ -331,6 +333,9 @@ function personRoutes(api: Hono<AuthEnv>, deps: ApiDeps): void {
   api.get(
     "/tasks/:id",
     onRecord((caller, id) => taskDetail(ports, caller, id)),
+  );
+  api.get("/wishes", async (c) =>
+    c.json(await listWishes(ports, c.get("caller"), harnessesWithRoom())),
   );
   api.get("/rulings", async (c) => c.json(await listRulings(ports, c.get("caller"))));
   api.get(

@@ -16,7 +16,7 @@ export { waitingOnHeldUnit } from "./held-unit.ts";
 export { joinedBy } from "./joining.ts";
 export { HANG_GUARD_MS } from "./guard.ts";
 export { connectMcp } from "./mcp-client.ts";
-export type { McpCallResult, McpTestClient } from "./mcp-client.ts";
+export type { McpCallResult, McpConnectOptions, McpTestClient } from "./mcp-client.ts";
 export { toolCaller, type Called, type ToolCaller } from "./tool-caller.ts";
 export {
   chatAsked,

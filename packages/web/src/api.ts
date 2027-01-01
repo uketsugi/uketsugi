@@ -25,6 +25,8 @@ import {
   type FactsShowing,
   type FactsShown,
   type FactShowing,
+  type FactWished,
+  type WishList,
   type FactTakenBack,
   type FactPage,
   type GroupChanged,
@@ -284,6 +286,21 @@ export function takeBackFact(id: string, csrf: string): Promise<FactTakenBack> {
     { method: "POST", csrf },
   );
 }
+
+/** Says whether every session of the person is told the fact's words at its start. */
+export function wishFact(id: string, on: boolean, csrf: string): Promise<FactWished> {
+  return request<FactWished>(
+    `/api/facts/${encodeURIComponent(id)}/wish`,
+    {},
+    { method: "POST", csrf, body: { on } },
+  );
+}
+
+/** What every session of the person is told at its start, newest first. */
+export const wishesQuery = queryOptions({
+  queryKey: ["facts", "wishes"],
+  queryFn: () => request<WishList>("/api/wishes"),
+});
 
 /** Closes a task: it is done, whoever holds it. */
 export function closeTask(id: string, csrf: string): Promise<TaskClosed> {

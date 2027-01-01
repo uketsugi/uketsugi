@@ -51,7 +51,7 @@ import {
   requestGuard,
   responseHeaders,
 } from "./guard.ts";
-import { createMcpEndpoint } from "./mcp.ts";
+import { createMcpEndpoint, type McpEndpoint } from "./mcp.ts";
 import { counted } from "./counted.ts";
 import { mcpBody } from "./mcp-body.ts";
 import type { Metering } from "./metering.ts";
@@ -431,6 +431,19 @@ function healthz(
   };
 }
 
+/** `/mcp`: the request goes to the endpoint with the caller and the JSON-RPC method the body says, which is the one thing `initialize` is told apart by. */
+function mcpRoute(mcp: McpEndpoint): (c: Context<AuthEnv>) => Promise<Response> {
+  return (c) => {
+    const method = c.get("said")?.method;
+    return mcp.fetch(
+      c.req.raw,
+      c.get("caller"),
+      c.get("refused"),
+      typeof method === "string" ? method : undefined,
+    );
+  };
+}
+
 /** Builds the server from its ports. */
 export function composeServer(options: ComposeOptions): UketsugiServer {
   const { webDir, snapshot, operator, edition = COMMUNITY } = options;
@@ -486,7 +499,7 @@ export function composeServer(options: ComposeOptions): UketsugiServer {
     mcpBody(),
     counted(edition.metering),
   );
-  http.all("/mcp", (c) => mcp.fetch(c.req.raw, c.get("caller"), c.get("refused")));
+  http.all("/mcp", mcpRoute(mcp));
   // A harness with no token asks here to sign in with OAuth: it is told what the server takes.
   http.all("/register", (c) => failed(c, edition.refusals.register()));
 
