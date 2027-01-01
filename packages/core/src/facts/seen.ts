@@ -109,6 +109,7 @@ export async function showingOf(ports: Ports, reader: Caller, fact: Fact): Promi
       ? { shown_at: fact.shownAt.toISOString() }
       : {}),
     merged: offer.merged,
+    ...(offer.contact ? { holds_contact: true } : {}),
   };
 }
 

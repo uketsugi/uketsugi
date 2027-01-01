@@ -132,6 +132,9 @@ export function ShowNote({
       {showing.kind === "fact"
         ? "This fact rests on what you told your agent, or on a file or a document only you can open, so nobody else sees it until you show it."
         : "The words you quoted from a person are hidden from everyone else until you show them."}
+      {showing.holds_contact === true
+        ? " It also holds a phone number or an e-mail address, which goes no further until you show it."
+        : null}
     </p>
   );
 }

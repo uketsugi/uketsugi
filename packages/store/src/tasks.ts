@@ -165,7 +165,8 @@ export class SqlTasks extends Repo implements TasksRepo {
   private matching(scope: ReadScope, query: Omit<TaskListQuery, "limit">) {
     let rows = this.db.selectFrom("tasks").where(scoped(scope));
     const { project, person } = query;
-    if (project !== undefined) rows = rows.where("project", "=", project);
+    if (typeof project === "string") rows = rows.where("project", "=", project);
+    else if (project !== undefined) rows = rows.where("project", "in", [...project]);
     if (query.states !== undefined && query.states.length > 0)
       rows = rows.where("state", "in", [...query.states]);
     if (person !== undefined) {

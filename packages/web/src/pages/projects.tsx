@@ -48,6 +48,10 @@ import { audienceNote, namesGroup, sameFolderOn } from "./project-audience.ts";
 
 type Treatment = ProjectChoiceRequest["treatment"];
 
+/** What sharing does not do, said on a project that is shared, where the dialog that said it is long gone. */
+const TOLD_STAYS =
+  "What you told your agents stays yours until you show it: open the fact and choose Show.";
+
 /** What each choice does, said before it is made. */
 const ASK: Record<Treatment, { title: string; body: (group?: string) => string; confirm: string }> =
   {
@@ -138,6 +142,7 @@ const KeyLine = ({ text }: { text: string }) => (
 
 /** Joins the project into another the person names, asked about first: what moves, and that it stays. */
 function Join({ project }: { project: ApiProject }) {
+  if (project.left_group !== undefined) return null;
   const [into, setInto] = useState("");
   const { ownerOf } = use(Choosing);
   const group = ownerOf(into.trim());
@@ -191,6 +196,7 @@ function Join({ project }: { project: ApiProject }) {
 
 function TreatmentCell({ project }: { project: ApiProject }) {
   const { treatment } = project;
+  if (project.left_group !== undefined) return <Mark look={SEEN_BY.private}>closed to you</Mark>;
   const { audience } = use(Choosing);
   const note = treatment === "shared" ? audience(project.group) : null;
   const shown = project.group === undefined ? treatment : `${treatment} with ${project.group}`;
@@ -198,13 +204,14 @@ function TreatmentCell({ project }: { project: ApiProject }) {
     <span className="flex flex-col gap-1">
       <Mark look={SEEN_BY[treatment]}>{project.chosen ? shown : `${shown} · not chosen yet`}</Mark>
       {note === null ? null : <span className="text-ink-muted">{note}</span>}
+      {treatment === "shared" ? <span className="text-ink-muted">{TOLD_STAYS}</span> : null}
     </span>
   );
 }
 
 function ChoiceCell({ project }: { project: ApiProject }) {
   const { sharing, pending, choose, groups } = use(Choosing);
-  if (!sharing) return null;
+  if (!sharing || project.left_group !== undefined) return null;
   if (project.kind === "path") {
     return (
       <span className="text-ink-muted">
@@ -293,6 +300,14 @@ function Name({ project }: { project: ApiProject }) {
         <span className="block text-ink-muted">
           Belongs to {project.owned_by}
           {project.about === undefined ? "" : `: ${project.about}`}
+        </span>
+      )}
+      {project.left_group === undefined ? null : (
+        <span className="block text-ink-muted">
+          You are no longer in {project.left_group}. What you wrote here is still yours: you can
+          read it and export it, and delete it, except a task that somebody else has written a note
+          on, claimed or closed, which stays with the group. The person who runs the server can put
+          you back.
         </span>
       )}
       <OtherNames names={project.names} />

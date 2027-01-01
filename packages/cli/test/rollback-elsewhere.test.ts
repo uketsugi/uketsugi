@@ -104,6 +104,18 @@ describe("going back for a folder whose record stands in the usual one", () => {
   });
 });
 
+describe("what a rollback ends with where no service runs", () => {
+  test("is the command that starts the server on the folder it was given", async () => {
+    const { dataDir, env, io } = await upgradedElsewhere(99);
+
+    const report = await rollback(io(), { dataDir, yes: true }, env);
+
+    expect(report.lines.at(-1)).toBe(
+      `Start the server again with: ukt serve --data-dir ${dataDir}`,
+    );
+  });
+});
+
 describe("a rollback that is not whole or not for the folder the service serves", () => {
   test("never takes the copy another folder's record names for the store in the folder meant", async () => {
     const { dataDir, env, io, there } = await upgradedElsewhere(99);

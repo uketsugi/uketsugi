@@ -23,14 +23,8 @@ import type { CallContext } from "./context.ts";
 import type { Caller, Session } from "./domain.ts";
 import { OrganizationChanged, ToolFailure, internal } from "./failure.ts";
 import type { CorePorts, Identity } from "./ports.ts";
-import {
-  isPersonal,
-  parseProject,
-  keepFolder,
-  projectNamed,
-  projectRefusal,
-  resolveProject,
-} from "./project.ts";
+import { isPersonal, parseProject, keepFolder, projectNamed, resolveProject } from "./project.ts";
+import { projectRefusal } from "./project-refusal.ts";
 import { createSessionInference, type ClientInfo, type SessionInference } from "./sessions.ts";
 import { standingOf } from "./sharing.ts";
 import { TOOL_TABLE, type Tool } from "./tools.ts";
@@ -191,14 +185,14 @@ async function run(
   client: ClientInfo,
 ): Promise<Rendered> {
   const { sessions } = pipeline;
-  /** A call that names no usable project is counted on a session without one, and taught. */
-  const refuse = async (): Promise<never> => {
-    await sessions.enter(caller, client, null, "refused");
-    throw await projectRefusal(ports, caller);
-  };
   const named =
     typeof args === "object" && args !== null ? (args as { project?: unknown }).project : null;
   const ref = parseProject(named);
+  /** A call that names no usable project is counted on a session without one, and taught. */
+  const refuse = async (): Promise<never> => {
+    await sessions.enter(caller, client, null, "refused");
+    throw await projectRefusal(ports, caller, ref);
+  };
   if (ref === null) return refuse();
   const prepared = prepare(name, args);
   const project = await resolveProject(ports, caller, ref);

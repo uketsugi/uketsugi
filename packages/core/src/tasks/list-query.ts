@@ -2,8 +2,8 @@ import type { TaskState } from "../domain.ts";
 
 /** Which tasks a listing returns. */
 export interface TaskListQuery {
-  /** Only tasks of this project; absent means every project. */
-  readonly project?: string;
+  /** Only tasks of this project, or of any of these; absent means every project. */
+  readonly project?: string | readonly string[];
   /** Only tasks in these states; absent means every state. */
   readonly states?: readonly TaskState[];
   /** Only tasks this person published or holds. */

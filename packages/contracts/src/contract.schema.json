@@ -2798,6 +2798,14 @@
           "type": "boolean",
           "description": "A step of an agent's own plan, private to the person."
         },
+        "has_description": {
+          "type": "boolean",
+          "description": "True in a listing for a task that has a description the listing does not show: `search_tasks` with its `id` returns it, and so does claiming the task."
+        },
+        "project": {
+          "type": "string",
+          "description": "Where the task is filed, said only when that is not the project of the call: a folder's session also sees the tasks of `me`."
+        },
         "holder": {
           "type": "string",
           "description": "Who holds the lease while the task is claimed, or held it when the lease lapsed."
@@ -2972,6 +2980,10 @@
           "type": "array",
           "items": { "$ref": "#/$defs/shownWords" },
           "description": "Duplicates merged into the fact that rest on the person's word and would be shown with it."
+        },
+        "holds_contact": {
+          "type": "boolean",
+          "description": "True where the fact, or one it replaced, holds a phone number or an e-mail address: showing it is also showing that, and the page says so whatever else holds the fact back."
         }
       },
       "required": ["state", "kind", "group", "token", "said", "merged"]
@@ -3352,6 +3364,10 @@
           "type": "boolean",
           "description": "Whether the reader may correct its words: the server's own rule."
         },
+        "left_group": {
+          "type": "string",
+          "description": "Present where the fact is the reader's own in a group they were taken out of: the group's name. It is read-only, and goes with the project's delete."
+        },
         "redacted": {
           "type": "boolean"
         },
@@ -3672,6 +3688,10 @@
         "about": {
           "type": "string",
           "description": "One line on the work, for a group's project."
+        },
+        "left_group": {
+          "type": "string",
+          "description": "The group the person is no longer in, for a group's project that holds what they wrote: it is listed so that they can see, export and delete it, and `facts` counts what they wrote there."
         }
       },
       "required": ["key", "kind", "name", "names", "facts", "treatment", "chosen"]

@@ -36,7 +36,7 @@ const promises = (admin: string): readonly (readonly [string, string])[] => [
   ],
   [
     "You choose what to share, one project at a time.",
-    "When you share a project, your teammates also see the facts you recorded there earlier that they could check for themselves.",
+    "When you share a project, your teammates also see the facts you recorded there earlier that they could check for themselves. What you told your agents stays yours until you open the fact and show it.",
   ],
   [
     "The administrator can read what is shared in any group.",

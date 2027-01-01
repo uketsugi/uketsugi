@@ -11,6 +11,8 @@ import { invalidInput, notFound } from "../../failure.ts";
 import type { CorePorts } from "../../ports.ts";
 import { parseProject, projectFilter } from "../../project.ts";
 import { privateBecause, showingOf } from "../../facts/seen.ts";
+import { leftIn } from "../../left-group.ts";
+import { leftFact, leftFacts } from "../../left-group-records.ts";
 import { rankFacts } from "./search.ts";
 
 /** How many of a fact's events its history shows. */
@@ -61,8 +63,12 @@ export async function listFacts(
   const q = params.q?.trim() ?? "";
   if (q !== "") return searchPage(ports, caller, params, q);
   const { limit } = params;
+  const project = await projectFilter(ports, caller, params.project, "facts");
+  const left = await leftIn(ports, caller, project);
+  if (left !== null)
+    return leftFacts(ports, caller, left, { before: positionOf(params.cursor), limit });
   const rows = await ports.store.facts.list(scopeOf(caller), {
-    project: await projectFilter(ports, caller, params.project, "facts"),
+    project,
     before: positionOf(params.cursor),
     limit: limit + 1,
   });
@@ -84,7 +90,11 @@ export async function factDetail(
   const scope = scopeOf(caller);
   const { facts, review } = ports.store;
   const fact = await facts.get(scope, idOf(id));
-  if (fact === null) throw notFound("listed fact", id);
+  if (fact === null) {
+    const theirs = await leftFact(ports, caller, id);
+    if (theirs !== null) return theirs;
+    throw notFound("listed fact", id);
+  }
   const [confirmations, events, [view]] = await Promise.all([
     review.confirmations(scope, [fact.id]),
     review.history(scope, fact.id, HISTORY_LIMIT),

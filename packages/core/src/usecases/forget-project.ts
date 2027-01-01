@@ -16,6 +16,8 @@ import type { ProjectContents, ProjectDeleted, ProjectNamed } from "@uketsugi/co
 import { scopeOf } from "../context.ts";
 import type { Caller } from "../domain.ts";
 import type { CorePorts } from "../ports.ts";
+import { leftIn } from "../left-group.ts";
+import { deleteLeft } from "../left-group-records.ts";
 import { ownProject } from "../project.ts";
 import { asPerson } from "../sharing.ts";
 import { flagCiting } from "./facts/write.ts";
@@ -30,9 +32,16 @@ export async function projectContents(
   params: ProjectNamed,
 ): Promise<ProjectContents> {
   const project = await ownProject(ports, caller, params.project);
-  const held = await ports.store.projects.holdings(scopeOf(caller), caller.principalId, project);
+  // Of a group's project they are out of, what they wrote in the group's audience too, and nothing of what others hold.
+  const left = await leftIn(ports, caller, project);
+  const scope = left?.reach ?? scopeOf(caller);
+  const held = await ports.store.projects.holdings(scope, caller.principalId, project);
   const { othersFacts, othersTasks, ...mine } = held;
-  return { project, ...mine, others_facts: othersFacts, others_tasks: othersTasks };
+  const others =
+    left === null
+      ? { others_facts: othersFacts, others_tasks: othersTasks }
+      : { others_facts: 0, others_tasks: 0 };
+  return { project, ...mine, ...others };
 }
 
 /** Deletes what the person holds in the project, as `projectContents` showed it. */
@@ -42,6 +51,8 @@ export async function deleteProject(
   params: ProjectNamed,
 ): Promise<ProjectDeleted> {
   const project = await ownProject(ports, caller, params.project);
+  const left = await leftIn(ports, caller, project);
+  if (left !== null) await deleteLeft(ports, caller, left);
   const who = { caller, project, at: ports.clock.now() };
   const gone = await asPerson(ports, who, async (place) => {
     await bringHome(ports, place, project);

@@ -314,10 +314,16 @@ function FactShown({ detail, refusal }: { detail: FactDetail; refusal: Refusal }
       {fact.cannot_confirm === undefined ? null : (
         <p className="text-ink-muted">{CANNOT_CONFIRM[fact.cannot_confirm]}</p>
       )}
-      {fact.redacted || fact.own ? null : (
+      {fact.left_group === undefined ? null : (
+        <p className="text-ink-muted">
+          You are no longer in {fact.left_group}. This is yours to read and export; delete it with
+          the project, on the Projects page.
+        </p>
+      )}
+      {fact.redacted || fact.own || fact.left_group !== undefined ? null : (
         <p className="text-ink-muted">Only its author, {fact.author}, can correct or redact it.</p>
       )}
-      {fact.redacted ? null : (
+      {fact.redacted || fact.left_group !== undefined ? null : (
         <div className="flex flex-wrap gap-2">
           {fact.can_confirm ? <Confirm fact={fact} refusal={refusal} /> : null}
           {fact.can_correct ? <Correct fact={fact} refusal={refusal} /> : null}

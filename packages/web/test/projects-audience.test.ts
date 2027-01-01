@@ -95,4 +95,15 @@ describe("Projects, for a folder two machines hold", () => {
     ).toBe(2);
     expect(screen.getAllByText(/join one of them into the other/).length).toBe(2);
   });
+
+  it("says on a shared project what sharing does not do", async () => {
+    sharedWithShop();
+    inShop([ANN, RAVI], true);
+    open("/projects");
+    expect(
+      await screen.findByText(
+        "What you told your agents stays yours until you show it: open the fact and choose Show.",
+      ),
+    ).toBeTruthy();
+  });
 });

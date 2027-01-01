@@ -9,6 +9,8 @@ import { idOf, scopeOf } from "../../context.ts";
 import type { Caller } from "../../domain.ts";
 import { notFound } from "../../failure.ts";
 import type { CorePorts } from "../../ports.ts";
+import { leftIn } from "../../left-group.ts";
+import { leftTasks } from "../../left-group-records.ts";
 import { projectFilter } from "../../project.ts";
 import { sharedWith } from "../../sharing.ts";
 import { apiTask } from "../../tasks/views.ts";
@@ -23,8 +25,11 @@ export async function listTasks(
   params: TaskListParams,
 ): Promise<TaskPage> {
   const { status, limit } = params;
+  const project = await projectFilter(ports, caller, params.project, "tasks");
+  const left = await leftIn(ports, caller, project);
+  if (left !== null) return leftTasks(ports, caller, left, limit);
   const filter = {
-    project: await projectFilter(ports, caller, params.project, "tasks"),
+    project,
     status,
     limit,
   };

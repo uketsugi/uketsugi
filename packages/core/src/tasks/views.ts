@@ -34,6 +34,8 @@ export interface Viewer {
    * for a reader who is in no session: a person on the dashboard.
    */
   readonly sessionId: string | null;
+  /** The project the reader's call is in: a task filed in another one says where. */
+  readonly project?: string | undefined;
   /** Display names by principal id. */
   readonly names: ReadonlyMap<string, string>;
   /** The sessions a lease, a note or a step was made in, by id: where each reads its client's name. */
@@ -79,10 +81,17 @@ export function taskView(
   return {
     id: task.id,
     title: task.title,
-    ...(whole && task.description !== null ? { description: task.description } : {}),
+    ...(task.description === null
+      ? {}
+      : whole
+        ? { description: task.description }
+        : { has_description: true }),
     state: standing === "lapsed" ? "open" : standing,
     version: task.version,
     ...(task.tracked ? { tracked: true } : {}),
+    ...(viewer.project === undefined || task.project === viewer.project
+      ? {}
+      : { project: task.project }),
     publisher: nameOf(viewer.names, task.publisher),
     ...(task.lease === null ? {} : leaseFields(task.lease, standing === "lapsed", viewer)),
     ...(note === null ? {} : noteFields(note, whole, viewer)),
@@ -191,8 +200,11 @@ export function taskLines(view: TaskView, withNote: boolean): string[] {
   const kind = view.note_kind === "handoff" ? "handoff note" : "note";
   const from = `${view.note_by}${via(view.note_client)}, ${view.note_at}`;
   const tracked = view.tracked === true ? " · tracked" : "";
+  const filed = view.project === undefined ? "" : ` · filed under ${view.project}`;
+  const more =
+    view.has_description === true ? " · has a description: search_tasks with its id reads it" : "";
   return [
-    `${view.id} · ${view.title} · ${standingPhrase(view)} · v${view.version}${tracked}`,
+    `${view.id} · ${view.title} · ${standingPhrase(view)} · v${view.version}${tracked}${filed}${more}`,
     ...(view.description === undefined ? [] : [`  ${view.description}`]),
     ...(withNote && view.note !== undefined ? [`  ${kind} (${from}): ${view.note}`] : []),
   ];

@@ -17,7 +17,9 @@ the result's `project`:
 [from file://laptop/home/ann/clients/orchard] Payment terms are 45 days, not 30
 ```
 
-A fact is kept where it was told, so tasks, the brief and the Projects page stay as they were. To
+A fact is kept where it was told, so the brief and the Projects page stay as they were. So are tasks,
+but for one thing: a folder's tasks and its brief also show the open tasks left under `me`, each
+saying so, and they can be taken up and closed from the folder. To
 change or take back a fact seen from another folder, an agent names the project on its label in
 `update_fact`; asked with the folder it is in, it is told which project to name.
 
@@ -54,9 +56,16 @@ A person who is in a group (a household, a research group, a team) can make a pr
 Projects page: choose the group, a short name for the project and, if you like, one line on what the
 work is. Only a person makes one; an agent cannot. Only the group's people can name it or know it
 exists: to everyone else it is as if it had never been made, and an agent that names it is told only
-what it would be told of a name nobody made. Take a person out of the group and its projects are gone
-from their list and cannot be named; what they wrote there stays where it was, under their name, and
-they have all of it again if they are put back.
+what it would be told of a name nobody made. Take a person out of the group and its projects close to
+them: an agent that names one is told that they are no longer in the group and who can put them back,
+and no list of their projects offers it to name. What they wrote there stays theirs, under their name.
+Their Projects page still lists the project, saying that they are out of the group, with the number of
+facts they wrote there; they can read those and their tasks there, shared or not, export them and
+delete them from that page (its delete counts the tasks too). A task they published that somebody else has since written a note on, claimed or closed
+belongs to the group's work: it is theirs to read and export, and it stays when they delete. They read nothing that
+others wrote, not a reviewer's name or words, not a note on a task, not who holds one. They have all of it
+again if they are put back. A person who was never in the group is told what anyone is who names a
+project nobody made.
 
 Everybody in the group reads the project's name and its line, so they go through what any shared
 text goes through: each is one line, a key or a password in one is refused, and so is a phone number

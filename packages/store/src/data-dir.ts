@@ -8,12 +8,12 @@
  * A holder that finds its lock taken over throws from a timer, which ends the process: it must not
  * write beside the new owner.
  */
-import { constants, existsSync } from "node:fs";
+import * as nodeFs from "node:fs";
+import { constants, existsSync, readFileSync } from "node:fs";
 import {
   access,
   mkdir,
   readdir,
-  readFile,
   realpath,
   rename,
   rm,
@@ -21,6 +21,7 @@ import {
   utimes,
   writeFile,
 } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
 import { hostname } from "node:os";
 import { dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -126,22 +127,37 @@ const held = new Set<string>();
 export interface Owner {
   readonly pid: number;
   readonly host: string;
+  /** Names the run of the process, which a machine's changing host name does not change. */
+  readonly run?: string | undefined;
 }
+
+/** This run of this process, written in the lock's note: what tells a note of ours from another's when the host name has changed. */
+const RUN = randomUUID();
 
 function isLocked(error: unknown): boolean {
   return error instanceof Error && "code" in error && error.code === "ELOCKED";
 }
 
-/** The process that last took the lock, as it wrote itself down; null when the note is unreadable. */
-export async function lockOwner(dataDir: string): Promise<Owner | null> {
+/** The process that last took the lock, as it wrote itself down; null when there is no note or it is unreadable. */
+function noteIn(dataDir: string): Owner | null {
   try {
-    const note = JSON.parse(await readFile(join(dataDir, "lock.owner"), "utf8")) as Partial<Owner>;
+    const note = JSON.parse(readFileSync(join(dataDir, "lock.owner"), "utf8")) as Partial<Owner>;
     return typeof note.pid === "number" && typeof note.host === "string"
-      ? { pid: note.pid, host: note.host }
+      ? { pid: note.pid, host: note.host, run: typeof note.run === "string" ? note.run : undefined }
       : null;
   } catch {
     return null;
   }
+}
+
+/** The same, as the lock's callers ask for it. */
+export async function lockOwner(dataDir: string): Promise<Owner | null> {
+  return noteIn(dataDir);
+}
+
+/** Whether a note names a run other than this one; a lock with no note is still given back. */
+function notOurs(note: Owner | null): boolean {
+  return note !== null && note.run !== RUN;
 }
 
 function isThisPid(owner: Owner | null): boolean {
@@ -225,14 +241,30 @@ export async function lockDataDir(
 ): Promise<() => Promise<void>> {
   await mkdir(dataDir, { recursive: true });
   const key = await realpath(dataDir);
+  let giving = false;
+  // Until this process has written its own note, a note there is a dead process's, and the lock is ours to give back.
+  let noted = false;
+  // The library removes the lock directory when it gives the lock back, whoever holds it by then.
+  // A holder that was stalled past the stale time and gives its lock back late would remove the
+  // lock of the process that took the directory in the meantime: not ours any more, it stays.
+  const fs = {
+    ...nodeFs,
+    rmdir: (path: nodeFs.PathLike, done: (error: NodeJS.ErrnoException | null) => void) =>
+      giving && noted && notOurs(noteIn(dataDir)) ? done(null) : nodeFs.rmdir(path, done),
+  };
   const options = {
+    fs,
     lockfilePath: join(dataDir, "lock"),
     stale: staleMs,
     update: REFRESH_EVERY_MS,
     onCompromised: (error: Error) => {
+      // What the library saw says what happened: a lock directory that is gone was removed, and one
+      // that was not refreshed in time may have been taken, which is all that is known of it.
+      const what = error.message.includes("ENOENT")
+        ? `its lock on ${dataDir} was removed`
+        : `it could not refresh its lock on ${dataDir} in time, so another process may have taken the directory`;
       throw new Error(
-        `uketsugi lost its lock on ${dataDir}: another process took the directory. ` +
-          `This process stops so that two never write to one store.`,
+        `uketsugi stops: ${what}. This process stops so that two never write to one store. Start it again. If this happens twice, look for a second server on ${dataDir} (a ukt serve running on it), and for a machine that stalls the server, such as a laptop asleep or a full disk.`,
         { cause: error },
       );
     },
@@ -258,13 +290,15 @@ export async function lockDataDir(
   held.add(key);
   const giveBack = async (): Promise<void> => {
     held.delete(key);
+    giving = true;
     await release();
   };
-  const note = JSON.stringify({ pid: process.pid, host: hostname() });
+  const note = JSON.stringify({ pid: process.pid, host: hostname(), run: RUN });
   await writeFile(join(dataDir, "lock.owner"), note).catch(async (error: unknown) => {
     await giveBack();
     throw error;
   });
+  noted = true;
   return giveBack;
 }
 

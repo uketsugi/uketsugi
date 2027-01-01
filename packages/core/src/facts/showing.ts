@@ -23,6 +23,8 @@ export interface Offer {
   readonly said: ShownWords;
   /** The duplicates merged into the fact that rest on a person's word, as they would read them. */
   readonly merged: ShownWords[];
+  /** Whether the fact, or one it replaced, holds a phone number or an e-mail address: showing is also the agreement to that. */
+  readonly contact: boolean;
 }
 
 /** The fact as if its author had agreed to every word it has now, to the group. */
@@ -47,10 +49,17 @@ export function toShow(fact: Fact, behind: readonly Fact[]): string[] {
 }
 
 /** The words the person is asked about, and the token that names them and the group they go to. */
-async function askedOf(fact: Fact, merged: readonly Fact[], group: string) {
+async function askedOf(fact: Fact, behind: readonly Fact[], group: string) {
   const said = wordsOf({ ...fact, claim: fact.claim ?? "" }, true);
-  const words = merged.map((member) => wordsOf({ ...member, claim: member.claim ?? "" }, true));
-  return { said, merged: words, token: await sha256Hex(canonicalJson([group, said, words])) };
+  const words = mergedWords(behind).map((member) =>
+    wordsOf({ ...member, claim: member.claim ?? "" }, true),
+  );
+  return {
+    said,
+    merged: words,
+    contact: [fact, ...behind].some(holdsContact),
+    token: await sha256Hex(canonicalJson([group, said, words])),
+  };
 }
 
 /**
@@ -72,7 +81,7 @@ export async function offerOf(
   group: string,
 ): Promise<Offer | null> {
   if (!isLive(fact)) return null;
-  const asked = await askedOf(fact, mergedWords(behind), group);
+  const asked = await askedOf(fact, behind, group);
   if (!inGroup) {
     const held = await heldBack(fact, behind, ownAlone, group);
     if (held !== "no_source" && held !== "merged_word" && held !== "has_contact") return null;

@@ -73,7 +73,7 @@ describe("Groups, taking a person out", () => {
       const dialog = within(await screen.findByRole("alertdialog"));
       expect(
         dialog.getByText(
-          "Bo will no longer read what is shared with design. They stay in the organization, and you can add them to the group again.",
+          "Bo will no longer read what is shared with design, and the projects design owns close to them. What they wrote there stays theirs: they can see, export and delete it on their Projects page. They stay in the organization, and you can add them to the group again.",
         ),
       ).toBeTruthy();
       expect(sent).toEqual([]);

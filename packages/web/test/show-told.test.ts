@@ -92,6 +92,16 @@ describe("showing what the person told their agent", () => {
     expect(sent).toEqual([session.csrf, { token: "text-one" }]);
   });
 
+  it("says on the fact's page that it holds a phone number or an e-mail address, whatever else holds it back", async () => {
+    api.use(answer(`/api/facts/${retries.id}`, detailOf({ ...offer, holds_contact: true })));
+    open(`/facts?fact=${retries.id}`);
+    expect(
+      await screen.findByText(
+        /It also holds a phone number or an e-mail address, which goes no further until you show it\./,
+      ),
+    ).toBeTruthy();
+  });
+
   it("keeps a long question readable: its text scrolls, and the title and both buttons are outside what scrolls", async () => {
     api.use(answer(`/api/facts/${retries.id}`, detailOf(offer)));
     const user = open(`/facts?fact=${retries.id}`);

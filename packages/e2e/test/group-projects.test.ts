@@ -171,7 +171,7 @@ describeUseCases("a project a group owns", (w) => {
     ).rejects.toThrow();
   });
 
-  test("a person taken out of the group has none of its projects, and has them again when put back", async () => {
+  test("a person taken out of the group cannot name its projects, and has them again when put back", async () => {
     const { name, ann, bob } = await household();
     const { key } = await create(ann, name, "rota");
     await s.calls(bob, key)("publish_fact", {
@@ -182,7 +182,12 @@ describeUseCases("a project a group owns", (w) => {
 
     await removeFromGroup(s.ports, ann, name, bob.principalId, false);
     const gone = await s.again(bob);
-    expect(await keysOf(gone)).not.toContain(key);
+    // Its name is closed to them; the page lists it only as theirs to see, export and delete.
+    expect(
+      (await listProjects(s.ports, gone)).projects.find((one) => one.key === key),
+    ).toMatchObject({
+      left_group: name,
+    });
     expect(await claimsIn(gone, key, "rota odd weeks").catch(() => [])).toEqual([]);
 
     await addToGroup(s.ports, ann, name, { person: bob.principalId });

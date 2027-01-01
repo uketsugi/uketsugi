@@ -34,7 +34,8 @@ What it does:
 
 A code repository with an origin remote has a memory of its own. For work in any other folder, a git
 repository without an origin included, a session can also find what you said in your other folders,
-and is told which one it came from. Tasks stay with the folder they were left in.
+and is told which one it came from. Tasks stay with the folder they were left in, except that a
+folder also lists the open tasks left under `me`, each saying so.
 [To keep some work apart](docs/projects.md), give it a name.
 
 > **Early release.** It runs on Linux on x86-64 and on Macs with Apple silicon. On a Mac, the install,

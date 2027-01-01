@@ -1,10 +1,19 @@
 /** What the four task tools share: finding a task, proving and granting a lease, events, views and refusals. */
 import type { Task as TaskView } from "@uketsugi/contracts";
 import { eventOf, idOf, namesFor, scopeOf, type Acting, type CallContext } from "../../context.ts";
-import type { Caller, EventDraft, EventPayloads, Session, Task, TaskNote } from "../../domain.ts";
+import type {
+  Caller,
+  EventDraft,
+  Project,
+  EventPayloads,
+  Session,
+  Task,
+  TaskNote,
+} from "../../domain.ts";
 import { notFound, ToolFailure } from "../../failure.ts";
 import { sha256Hex, toHex } from "../../hash.ts";
 import type { CorePorts } from "../../ports.ts";
+import { tasksSeenFrom } from "../../project.ts";
 import { scanFields } from "../../scan/scanner.ts";
 import { holderOfTask, requireSharing, type Place } from "../../sharing.ts";
 import type { TaskStep, UnitWrites } from "../../store-port.ts";
@@ -27,7 +36,8 @@ export async function taskIn(
   id: string,
 ): Promise<{ writes: UnitWrites; task: Task }> {
   const held = await holderOfTask(place, idOf(id));
-  if (held === null || held.task.project !== ctx.project.key) throw notFound("task", id);
+  if (held === null || !tasksSeenFrom(ctx.project).includes(held.task.project))
+    throw notFound("task", id);
   requireSharing(place, held.writes, `Task ${held.task.id}`);
   return held;
 }
@@ -113,6 +123,8 @@ export async function grantLease(
 export interface Reader {
   readonly caller: Caller;
   readonly session?: Pick<Session, "id">;
+  /** The project the call is in, which a view of a task from elsewhere says. */
+  readonly project?: Pick<Project, "key">;
 }
 
 /** What views of these tasks, notes and steps are drawn for: the people and the sessions they name, read once. */
@@ -141,7 +153,13 @@ export async function viewerOf(
     ports.store.sessions.byIds(caller.orgId, [...new Set(sessionIds)]),
   ]);
   const byId = new Map(sessions.map((session) => [session.id, session]));
-  return { now, sessionId: reader.session?.id ?? null, names, sessions: byId };
+  return {
+    now,
+    sessionId: reader.session?.id ?? null,
+    project: reader.project?.key,
+    names,
+    sessions: byId,
+  };
 }
 
 /** One task as a result shows it: whole, with its newest note. */

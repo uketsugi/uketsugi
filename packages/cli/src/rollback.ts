@@ -12,7 +12,7 @@ import { Option } from "commander";
 import { readUpgrade, removeUpgrade, resolveHome, type Home, type UpgradeRecord } from "./home.ts";
 import { embeddedHostOf } from "./host-store.ts";
 import { isDir, migrationNumber, newestMigrationOf, versionIn } from "./release-folders.ts";
-import type { Program } from "./program.ts";
+import { dirFlag, type Program } from "./program.ts";
 import { CliFailure, confirmPlan, size, type Io, type Report } from "./report.ts";
 import { pauseFor, servedDataDir, serviceState, type ServiceState } from "./service.ts";
 import { snapshotTo, stamp } from "./store-verbs.ts";
@@ -257,7 +257,7 @@ export async function rollback(
     lines: [
       `Back on ${record.from}.${snapshot === null ? "" : ` The store is as ${snapshot} had it; the store as it was is kept at ${kept}.`}`,
       pause === null
-        ? "Start the server again with: ukt serve"
+        ? `Start the server again with: ukt serve${dirFlag(options)}`
         : "The service is running again, on that release.",
     ],
   };

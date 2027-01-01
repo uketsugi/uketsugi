@@ -11,6 +11,7 @@ import { historyView, NO_TASKS, noteView, taskView, type Viewer } from "../../ta
 import { idOf, scopeOf, type CallContext, type Outcome } from "../../context.ts";
 import { notFound } from "../../failure.ts";
 import type { CorePorts } from "../../ports.ts";
+import { tasksSeenFrom } from "../../project.ts";
 import { viewerOf, type Reader } from "./shared.ts";
 
 type ReadPorts = Pick<CorePorts, "store" | "clock">;
@@ -26,9 +27,9 @@ const READ_LIMIT = 500;
 const storedFor = (status: TaskState | undefined): readonly TaskState[] =>
   status === undefined || status === "open" ? UNFINISHED : [status];
 
-/** What a listing asks for: in one project or in every project its reader sees, at most `limit` tasks. */
+/** What a listing asks for: in one project, some, or every project its reader sees, at most `limit` tasks. */
 interface TaskFilter {
-  readonly project?: string;
+  readonly project?: string | readonly string[];
   /** Only tasks shown in this state; absent means every task that is not done. */
   readonly status?: TaskState;
   /** Only tasks the reader published or holds. */
@@ -126,7 +127,8 @@ async function byId(
   id: string,
 ): Promise<Outcome<SearchTasksResult>> {
   const task = await ports.store.tasks.get(scopeOf(ctx.caller), idOf(id));
-  if (task === null || task.project !== ctx.project.key) throw notFound("task", id);
+  if (task === null || !tasksSeenFrom(ctx.project).includes(task.project))
+    throw notFound("task", id);
   const { note, notes, history, viewer } = await readTask(ports, ctx, task);
   return { matched: 1, shown: 1, tasks: [taskView(task, note, viewer, true)], notes, history };
 }
@@ -143,7 +145,7 @@ export async function searchTasks(
 ): Promise<Outcome<SearchTasksResult>> {
   if (input.id !== undefined && input.id.trim() !== "") return byId(ports, ctx, input.id);
   const { status, mine, limit } = input;
-  const filter = { project: ctx.project.key, status, mine, limit };
+  const filter = { project: tasksSeenFrom(ctx.project), status, mine, limit };
   const { matched, listed, viewer } = await readTasks(ports, ctx, filter);
   return {
     matched,

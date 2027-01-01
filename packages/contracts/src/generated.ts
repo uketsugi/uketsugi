@@ -669,6 +669,14 @@ export interface Task {
    */
   tracked?: boolean;
   /**
+   * True in a listing for a task that has a description the listing does not show: `search_tasks` with its `id` returns it, and so does claiming the task.
+   */
+  has_description?: boolean;
+  /**
+   * Where the task is filed, said only when that is not the project of the call: a folder's session also sees the tasks of `me`.
+   */
+  project?: string;
+  /**
    * Who holds the lease while the task is claimed, or held it when the lease lapsed.
    */
   holder?: string;
@@ -1577,6 +1585,10 @@ export interface ApiFact {
    * Whether the reader may correct its words: the server's own rule.
    */
   can_correct: boolean;
+  /**
+   * Present where the fact is the reader's own in a group they were taken out of: the group's name. It is read-only, and goes with the project's delete.
+   */
+  left_group?: string;
   redacted: boolean;
   /**
    * ISO 8601, UTC.
@@ -1678,6 +1690,10 @@ export interface Showing {
    * Duplicates merged into the fact that rest on the person's word and would be shown with it.
    */
   merged: ShownWords[];
+  /**
+   * True where the fact, or one it replaced, holds a phone number or an e-mail address: showing it is also showing that, and the page says so whatever else holds the fact back.
+   */
+  holds_contact?: boolean;
 }
 /**
  * Everything a fact says that its readers read, with the quotes of a person's words in it as they would read them.
@@ -1952,6 +1968,10 @@ export interface ApiProject {
    * One line on the work, for a group's project.
    */
   about?: string;
+  /**
+   * The group the person is no longer in, for a group's project that holds what they wrote: it is listed so that they can see, export and delete it, and `facts` counts what they wrote there.
+   */
+  left_group?: string;
 }
 /**
  * `GET /api/groups`: the groups the person is in, and for the organization's administrator every group and every person.
@@ -2746,6 +2766,10 @@ export interface Showing1 {
    * Duplicates merged into the fact that rest on the person's word and would be shown with it.
    */
   merged: ShownWords[];
+  /**
+   * True where the fact, or one it replaced, holds a phone number or an e-mail address: showing it is also showing that, and the page says so whatever else holds the fact back.
+   */
+  holds_contact?: boolean;
 }
 
 /** The version of this contract: the release's, from `packages/cli/package.json`. */

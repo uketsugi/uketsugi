@@ -348,6 +348,12 @@ export interface Unit extends UnitWrites {
    */
   forgetProject(project: string): Promise<ForgottenProject>;
   /**
+   * Deletes what the person wrote in a project in the unit's audience, a group's they are out of: their
+   * facts, and their tasks that nobody else has written a note on, holds by a live claim or closed, which stay otherwise, with what
+   * hangs off them and what any log holds about them.
+   */
+  forgetWritten(person: string, project: string): Promise<{ facts: number; tasks: number }>;
+  /**
    * Joins the person's project `from` into `into`, the key of a project that exists: what they hold in
    * `from` (facts and tasks in the unit's audience, their sessions) becomes `into`'s, their
    * choice for it stands for `into` unless they have one there, and `from` becomes their name for

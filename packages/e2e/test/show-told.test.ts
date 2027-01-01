@@ -55,6 +55,19 @@ describeUseCases("what a person told their agent is shown when they say so", (w)
     return s.calls(s.ann, project);
   }
 
+  test("a fact told with a phone number says so on its page, and one without says nothing of it", async () => {
+    const project = P("contact");
+    const ann = await bothShare(project);
+    const plain = await ann("publish_fact", told("The plumber works on Tuesdays"));
+    const phone = await ann(
+      "publish_fact",
+      told("Call the plumber on +1 415 555 2671 about the leak"),
+    );
+
+    expect((await annSees(phone.id))?.holds_contact).toBe(true);
+    expect((await annSees(plain.id))?.holds_contact).toBeUndefined();
+  });
+
   test("a fact that rests on the person's word reaches the group when its person shows it, under their name, as someone's word", async () => {
     const project = P("whole");
     const ann = await bothShare(project);

@@ -145,6 +145,46 @@ async function deleteRecords(
   }
 }
 
+/**
+ * What a person wrote in a project in one audience that they are no longer in, deleted: their
+ * facts, and their tasks that nobody else has written a note on. A task another person has
+ * written in belongs to the work of the group, and stays. Returns how many of each went.
+ */
+export async function forgetWritten(
+  db: Db,
+  target: UnitTarget,
+  person: string,
+  project: string,
+): Promise<{ facts: number; tasks: number }> {
+  const { orgId } = target;
+  const own = { orgId, audienceIds: [target.audienceId] };
+  const facts = await db
+    .selectFrom("facts")
+    .select("id")
+    .where(scoped(own))
+    .where("project", "=", project)
+    .where("author", "=", person)
+    .execute();
+  const tasks = await db
+    .selectFrom("tasks")
+    .select("id")
+    .where(scoped(own))
+    .where("project", "=", project)
+    .where("publisher", "=", person)
+    .where("state", "<>", "done")
+    .where(
+      sql<boolean>`(lease_holder is null or lease_holder = ${person} or lease_expires_at <= ${target.at})`,
+    )
+    .where(
+      sql<boolean>`not exists (select 1 from task_notes n
+        where n.org_id = tasks.org_id and n.task_id = tasks.id and n.author <> ${person})`,
+    )
+    .execute();
+  await deleteRecords(db, orgId, facts, tasks);
+  await dropIfUnheld(db, orgId, [project]);
+  return { facts: facts.length, tasks: tasks.length };
+}
+
 /** What a person holds in a project, and what other people hold there that the person sees. */
 export async function holdingsIn(
   db: Db,

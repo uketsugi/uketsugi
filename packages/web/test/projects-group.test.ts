@@ -164,4 +164,26 @@ describe("Projects of a group", () => {
     expect(dialog.queryByText(/Use it when a repository was renamed/)).toBeNull();
     expect(dialog.queryByText(/again/)).toBeNull();
   });
+
+  it("lists a group's project the person is out of, says so, and leaves them to delete what they wrote there, nothing else", async () => {
+    const left: ApiProject = {
+      ...FERRY,
+      key: "household/flat",
+      facts: 2,
+      owned_by: undefined,
+      left_group: "household",
+    };
+    api.use(answer("/api/projects", { ...projects, projects: [...projects.projects, left] }));
+    open("/projects");
+    const table = within(await screen.findByRole("table", { name: /Your projects/ }));
+    expect(
+      await table.findByText(/You are no longer in household\. What you wrote here is still yours/),
+    ).toBeTruthy();
+    expect(table.getByText("closed to you")).toBeTruthy();
+    expect(table.getByRole("button", { name: /^Delete household\/flat/ })).toBeTruthy();
+    expect(table.queryByRole("button", { name: /^Join household\/flat/ })).toBeNull();
+    expect(
+      table.queryByRole("button", { name: /household\/flat.*private|Share household\/flat/i }),
+    ).toBeNull();
+  });
 });

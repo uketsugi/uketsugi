@@ -14,7 +14,8 @@ import {
   type Project,
   type ProjectRef,
 } from "./domain.ts";
-import { invalidInput, notFound, projectRequired, ToolFailure } from "./failure.ts";
+import { invalidInput, notFound, ToolFailure } from "./failure.ts";
+import { leftGroupOf, visibleTo } from "./left-group.ts";
 import type { CorePorts } from "./ports.ts";
 import { remoteKey } from "./remote.ts";
 import { asPerson, canShare, namedGroup, standing } from "./sharing.ts";
@@ -130,15 +131,6 @@ export function isPersonal(project: ProjectRef & { readonly groupId?: string | n
   return project.kind !== "repository" && (project.groupId ?? null) === null;
 }
 
-/**
- * Whether the caller may name a project and know it exists: any project, but a group's, which
- * only the group's people may. A person taken out of a group has none of its projects from then on,
- * and has them again if they are put back.
- */
-function visibleTo(caller: Caller, project: Project): boolean {
-  return project.groupId === null || caller.groups.some((group) => group.id === project.groupId);
-}
-
 /** The project, or null when the caller may not know of it. */
 async function visibleFound(
   ports: ProjectPorts,
@@ -149,8 +141,6 @@ async function visibleFound(
   return found !== null && visibleTo(caller, found) ? found : null;
 }
 const SLUG = /^[a-z0-9][a-z0-9-]{0,62}$/;
-/** The most named projects a refusal lists. */
-const REFUSAL_LIST_LIMIT = 20;
 
 type ProjectPorts = Pick<CorePorts, "store" | "clock">;
 /** What a search needs to know of a project: its key and whether it is a repository, a folder or named. */
@@ -340,47 +330,6 @@ export async function projectNamed(
   return ref === null ? null : resolveProject(ports, caller, ref);
 }
 
-/** The person's named projects. */
-async function namedProjects(ports: ProjectPorts, caller: Caller): Promise<PersonProject[]> {
-  const projects = await ports.store.projects.listOf(caller.orgId, caller.principalId);
-  return projects.filter((project) => project.kind === "named");
-}
-
-/**
- * The refusal of a call whose project is missing, malformed or not a known named project. Its text
- * is the fixed sentence; when the person has named projects, they follow it, since an agent
- * outside a repository can only learn a project's name from the person or from here.
- */
-class ProjectRefusal extends ToolFailure {
-  private readonly listed: string;
-
-  constructor(named: readonly PersonProject[]) {
-    const { text } = projectRequired();
-    const keys = named.map((project) => project.key);
-    super(
-      "project_required",
-      keys.length === 0 ? text : { ...text, details: { named_projects: keys } },
-    );
-    const shown = named
-      .slice(0, REFUSAL_LIST_LIMIT)
-      .map(({ key, displayName }) => (displayName === null ? key : `${key} (${displayName})`));
-    const more = named.length - shown.length;
-    this.listed =
-      shown.length === 0
-        ? ""
-        : `\nYour named projects: ${shown.join(", ")}${more > 0 ? `, and ${more} more` : ""}`;
-  }
-
-  override toText(): string {
-    return `${super.toText()}${this.listed}`;
-  }
-}
-
-/** The teaching refusal for this caller: the fixed text, then the person's named projects. */
-export async function projectRefusal(ports: ProjectPorts, caller: Caller): Promise<ToolFailure> {
-  return new ProjectRefusal(await namedProjects(ports, caller));
-}
-
 /**
  * Creates a named project, for work outside a repository: the person's own, `me/<slug>`, or, when
  * `group` names a group they are in, that group's, `<owner>/<slug>`, with a name and one line on the
@@ -510,18 +459,39 @@ export async function listProjects(
   await stillHere(ports, caller);
   const { projects, facts } = ports.store;
   const scope = scopeOf(caller);
-  // A group's project is listed to the group's people, whatever else the person holds in it.
-  const listed = (await projects.listOf(caller.orgId, caller.principalId)).filter((project) =>
-    visibleTo(caller, project),
-  );
   const names = await projects.otherNames(caller.orgId, caller.principalId);
-  const rows = listed.map(async (project) =>
-    apiProject(caller, project, await facts.count(scope, project.key), names.get(project.key)),
-  );
+  // A group's project is listed to the group's people; to one who is out of it, only while what they wrote is there.
+  const rows = (await projects.listOf(caller.orgId, caller.principalId)).map(async (project) => {
+    if (visibleTo(caller, project)) {
+      return apiProject(
+        caller,
+        project,
+        await facts.count(scope, project.key),
+        names.get(project.key),
+      );
+    }
+    const left = await leftGroupOf(ports, caller, project);
+    return left === null
+      ? null
+      : {
+          ...apiProject(caller, project, left.facts, names.get(project.key)),
+          left_group: left.group,
+        };
+  });
   const groups = caller.groups.filter((group) => group.name !== EVERYONE);
   const parts = await projects.ownerParts(caller.orgId, groups);
   const owners = groups.map((group) => ({ group: group.name, owner: parts.get(group.id) ?? null }));
-  return { projects: await Promise.all(rows), sharing: canShare(caller), owners };
+  const listed = (await Promise.all(rows)).filter((row) => row !== null);
+  return { projects: listed, sharing: canShare(caller), owners };
+}
+
+/**
+ * The projects whose tasks a session in `project` sees: its own, and a folder's also `me`, where
+ * an agent files what is the person's own and not the folder's. A repository and a named project
+ * see their own alone; nobody's other folder is read.
+ */
+export function tasksSeenFrom(project: Placed): string[] {
+  return project.kind === "path" ? [project.key, OWN] : [project.key];
 }
 
 /** Whether a project is in the pool: a folder, or the person's own memory. A repository and a named project are walls. */

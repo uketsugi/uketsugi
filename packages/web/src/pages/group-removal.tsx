@@ -84,8 +84,10 @@ export function Remove({
         <Gone name={name} signsIn={signsIn} seats={seats} />
       ) : (
         <>
-          {name} will no longer read what is shared with {group}. They stay in the organization, and
-          you can add them to the group again.
+          {name} will no longer read what is shared with {group}, and the projects {group} owns
+          close to them. What they wrote there stays theirs: they can see, export and delete it on
+          their Projects page. They stay in the organization, and you can add them to the group
+          again.
         </>
       )}
     </ChangeDialog>

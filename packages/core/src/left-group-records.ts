@@ -1,0 +1,108 @@
+/**
+ * What a person who was taken out of a group still has in its project: the facts and tasks they
+ * wrote, in the group's audience and their own. They read them, export them and delete them from
+ * their own page. Nothing others wrote reaches them: not who reviewed a fact or what they said,
+ * not a note on a task or who holds it. A task that somebody else has written in belongs to the
+ * group's work and is not theirs to delete.
+ */
+import type { ApiFact, ApiTask, FactDetail, FactPage, TaskPage } from "@uketsugi/contracts";
+import type { Caller } from "./domain.ts";
+import { apiFacts } from "./facts/views.ts";
+import { leftIn, type LeftGroup } from "./left-group.ts";
+import type { CorePorts } from "./ports.ts";
+import { allFacts } from "./usecases/facts/export.ts";
+import { flagCiting } from "./usecases/facts/write.ts";
+import { apiTask } from "./tasks/views.ts";
+import { viewerOf } from "./usecases/tasks/shared.ts";
+
+type ReadPorts = Pick<CorePorts, "store" | "clock">;
+type Ports = Pick<CorePorts, "store" | "clock" | "ids" | "embedder">;
+
+/** A fact of theirs as they may read it after they are out: their own words, none of anybody else's, and nothing to do with it but read it. */
+function bare(fact: ApiFact, left: LeftGroup): ApiFact {
+  return {
+    ...fact,
+    flags: [],
+    trust: "unreviewed",
+    superseded_by: null,
+    confirmed_at: null,
+    can_confirm: false,
+    cannot_confirm: undefined,
+    can_correct: false,
+    left_group: left.group,
+  };
+}
+
+/** One of their facts by its id, opened from their list; null for any other, which reads as it did. */
+export async function leftFact(
+  ports: Pick<CorePorts, "store">,
+  caller: Caller,
+  id: string,
+): Promise<FactDetail | null> {
+  const projects = await ports.store.projects.listOf(caller.orgId, caller.principalId);
+  for (const project of projects) {
+    const left = await leftIn(ports, caller, project.key);
+    const fact = left === null ? null : await ports.store.facts.get(left.reach, id);
+    if (left === null || fact === null || fact.author !== caller.principalId) continue;
+    const [view] = await apiFacts(ports, caller, [fact]);
+    if (view !== undefined) return { fact: bare(view, left), confirmations: [], history: [] };
+  }
+  return null;
+}
+
+/** Their facts in the project, newest first, as the page shows them: what the person wrote, and no word of anybody else's. */
+export async function leftFacts(
+  ports: ReadPorts,
+  caller: Caller,
+  left: LeftGroup,
+  page: { before?: { updatedAt: Date; id: string }; limit: number },
+): Promise<FactPage> {
+  const rows = await ports.store.facts.list(left.reach, {
+    project: left.key,
+    author: caller.principalId,
+    before: page.before,
+    limit: page.limit + 1,
+  });
+  const shown = rows.slice(0, page.limit);
+  const last = shown.at(-1);
+  const facts = await apiFacts(ports, caller, shown);
+  return {
+    facts: facts.map((fact) => bare(fact, left)),
+    next:
+      rows.length > page.limit && last !== undefined
+        ? `${last.updatedAt.toISOString()}~${last.id}`
+        : null,
+  };
+}
+
+/** Their tasks in the project, with no note and no holder: what they published. */
+export async function leftTasks(
+  ports: ReadPorts,
+  caller: Caller,
+  left: LeftGroup,
+  limit: number,
+): Promise<TaskPage> {
+  const all = await ports.store.tasks.list(left.reach, {
+    project: left.key,
+    person: caller.principalId,
+    limit,
+  });
+  const mine = all.filter((task) => task.publisher === caller.principalId);
+  const bare = mine.map((task) => ({ ...task, lease: null }));
+  const viewer = await viewerOf(ports, { caller }, ports.clock.now(), { tasks: bare, notes: [] });
+  const tasks: ApiTask[] = bare.map((task) =>
+    apiTask(task, null, viewer, { reader: caller, whole: false, sharedWith: new Map() }),
+  );
+  return { tasks: tasks.map((task) => ({ ...task, can_close: false })), matched: tasks.length };
+}
+
+/** Deletes what they wrote in the project, in the group's audience and their own; the facts that cited it are flagged first, as when a project is deleted. */
+export async function deleteLeft(ports: Ports, caller: Caller, left: LeftGroup): Promise<void> {
+  const person = caller.principalId;
+  const written = await allFacts(ports, left.reach, { project: left.key, author: person });
+  const target = { orgId: caller.orgId, audienceId: left.groupId, at: ports.clock.now() };
+  await ports.store.unit(target, async (unit) => {
+    for (const fact of written) await flagCiting(ports, unit, null, fact.id);
+    await unit.forgetWritten(person, left.key);
+  });
+}
