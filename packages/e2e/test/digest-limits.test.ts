@@ -52,7 +52,7 @@ describeUseCases("the model step's limits for a person and an organization", (w)
       },
       /** What the person's dashboard says of their newest session's reading. */
       async digestOf(who: Caller) {
-        const { recent } = await activityReport(ports, who, { days: 1 });
+        const { recent } = await activityReport(ports, who, { days: 90 });
         return recent[0]?.digest;
       },
     };

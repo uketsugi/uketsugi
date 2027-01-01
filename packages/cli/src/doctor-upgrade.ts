@@ -147,8 +147,10 @@ export async function checkCalls(home: Home, now = new Date()): Promise<Finding[
     const mended = told.filter((each) => !stands.includes(each));
     // The newest use of each agent: `recent` is newest first.
     const last = new Map<string, string>();
+    // A session whose reading waits is listed whatever its age: only those of the days asked for are use.
+    const since = now.getTime() - LATELY_DAYS * 24 * 60 * 60_000;
     for (const { client, last_call_at: at } of report.recent)
-      if (!last.has(client)) last.set(client, at);
+      if (!last.has(client) && Date.parse(at) >= since) last.set(client, at);
     if (last.size === 0 && told.length === 0)
       return [
         {

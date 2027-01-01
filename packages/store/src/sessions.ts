@@ -208,11 +208,16 @@ export class SqlSessions extends ExtendedRepo implements SessionsRepo {
     orgId: string,
     principalId: string,
     limit: number,
-    since?: Date,
+    since = new Date(0),
   ): Promise<Session[]> {
     const rows = await this.of(orgId, principalId)
       .where(didSomething("sessions"))
-      .where("lastCallAt", ">=", since ?? new Date(0))
+      .where((eb) =>
+        eb.or([
+          eb("lastCallAt", ">=", since),
+          ...(["digestFailure", "digestWaiting"] as const).map((c) => eb(c, "is not", null)),
+        ]),
+      )
       .orderBy("lastCallAt", "desc")
       .orderBy("id", "desc")
       .limit(limit)

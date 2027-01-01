@@ -567,7 +567,8 @@ export interface SessionsRepo {
   ): Promise<Session | null>;
   /**
    * The person's sessions, most recent call first, those that only began left out, at most
-   * `limit`; where `since` is given, only those that made a call from then on.
+   * `limit`; where `since` is given, only those that made a call from then on, and those whose
+   * reading by the model step waits or failed, whatever their age.
    */
   recent(orgId: string, principalId: string, limit: number, since?: Date): Promise<Session[]>;
   /** The sessions of the person that hold a note, however old, newest note first: all of them, or the newest `limit`. */

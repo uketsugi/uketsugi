@@ -171,4 +171,44 @@ export function sessionCases(fixture: SessionFixture): void {
     for (const id of opened) expect(await sessions.turns(person.orgId, id)).toEqual([]);
     expect(await sessions.clearNotes(...mine)).toEqual({ notes: 0, turns: 0 });
   });
+
+  test("a session whose reading waits or failed stays in the recent list whatever its age, one read or not yet read does not", async () => {
+    const person = fixture.person();
+    const { sessions } = fixture.store();
+    const DAY = 86_400_000;
+    const old = new Date(clock.now().getTime() - 30 * DAY);
+    const open = async (name: string) => {
+      const id = ids.uuid();
+      await sessions.open({
+        orgId: person.orgId,
+        principalId: person.principalId,
+        clientName: "claude-code",
+        conversationId: name,
+        project: PROJECT,
+        id,
+        displayId: `s-${name}`,
+        clientVersion: null,
+        firstCallAt: old,
+        lastCallAt: old,
+        lastSearchAt: old,
+        lastPublishAt: null,
+        refusedCalls: 0,
+        calls: 1,
+        briefedAt: null,
+        note: null,
+        ...UNREAD,
+      });
+      return id;
+    };
+    const waiting = await open("waiting");
+    await sessions.digestWaits(person.orgId, waiting, "Waiting: a limit is used up");
+    const failed = await open("failed");
+    await sessions.digestFailed(person.orgId, failed, { at: old, reason: "no key" });
+    const plain = await open("plain");
+    const since = new Date(clock.now().getTime() - 7 * DAY);
+    const mine = [person.orgId, person.principalId] as const;
+    const listed = (await sessions.recent(...mine, 100, since)).map((entry) => entry.id);
+    expect(listed).toEqual(expect.arrayContaining([waiting, failed]));
+    expect(listed).not.toContain(plain);
+  });
 }
