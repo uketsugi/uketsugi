@@ -27,6 +27,19 @@ test("Codex's lines say which file the block goes in, since it offers no command
   ]);
 });
 
+test("Grok's lines say which file the block goes in, since it offers no command to type", () => {
+  const lines = connectLines(
+    connectInfo("http://127.0.0.1:7410", null, false),
+    "export UKT_TOKEN=x",
+  );
+  const at = lines.indexOf("Grok");
+  expect(lines.slice(at, at + 3)).toEqual([
+    "Grok",
+    `  grok mcp add ${SERVER_NAME} http://127.0.0.1:7410/mcp`,
+    "  then put the block in ~/.grok/rules/uketsugi.md: `ukt ui` shows it",
+  ]);
+});
+
 test("Antigravity's lines name its plugin, the way the README does, where the server has one, and Claude Code's still name its command", () => {
   const info = connectInfo("http://127.0.0.1:7410", { folder: "/opt/uketsugi/plugins" }, false);
   const lines = connectLines(info, "export UKT_TOKEN=x");

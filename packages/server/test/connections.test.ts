@@ -103,9 +103,75 @@ describe("the connection a request came on", () => {
     const { start } = world();
     const process = start(API);
     const id = process.call();
-    expect([process.send(5), process.send(3), process.send(4)]).toEqual([id, null, null]);
+    expect([process.send(5), process.send(3), process.send(4)]).toEqual([id, id, id]);
     process.skip(3);
     expect(process.call()).toBe(id);
+  });
+
+  test("the first calls of a process, sent at once, are one connection whichever arrives first", () => {
+    const { start } = world();
+    // Grok sends calls 2 and 3 together, and number 3 can arrive before number 2.
+    const process = start(API);
+    const first = process.send(3);
+    expect(first).not.toBeNull();
+    expect(process.send(2)).toBe(first);
+  });
+
+  test("a late request does not lower where its connection has got to", () => {
+    const { start } = world();
+    const process = start(API);
+    const id = process.call();
+    expect([process.send(5), process.send(3)]).toEqual([id, id]);
+    // Number 20 is 15 past the connection's 5, which is within reach; it would be 17 past the 3.
+    expect(process.send(20)).toBe(id);
+  });
+
+  test("a request is late only within reach of where its connection has got to", () => {
+    const { start } = world();
+    const process = start(API);
+    const id = process.send(16);
+    expect([process.send(30), process.send(14), process.send(13)]).toEqual([id, id, null]);
+  });
+
+  test("of two connections a late call fits in, it goes to the one heard from last", () => {
+    const { start } = world();
+    const slow = start(API);
+    expect(slow.send(10)).not.toBeNull();
+    const fast = start(API);
+    const id = fast.send(8);
+    expect(id).not.toBeNull();
+    expect(fast.send(6)).toBe(id);
+  });
+
+  test("a call numbered as a connection's first is not a late request of it: a client that connects anew for every call numbers each from zero", () => {
+    const { start, connections } = world();
+    const process = start(API);
+    const id = process.send(9);
+    expect(id).not.toBeNull();
+    const call = { person: "person", client: "claude-code", call: true, project: API };
+    expect(connections.of({ ...call, number: 0 })).toBeNull();
+  });
+
+  test("a list that arrives behind a later number is not a late request of another process's connection", () => {
+    const { start, connections } = world();
+    const older = start(API);
+    const olderId = older.send(5);
+    // A process that sends its first two lists at once: its 1 can arrive before its 0.
+    const list = { person: "person", client: "claude-code", call: false, project: null };
+    const first = connections.of({ ...list, number: 1 });
+    expect(first).not.toBeNull();
+    expect(first).not.toBe(olderId);
+  });
+
+  test("a request behind a later number is not taken for a connection that began after it", () => {
+    const { start, clock } = world();
+    const stopped = start(API);
+    const before = stopped.call();
+    for (let more = 0; more < 5; more += 1) stopped.call();
+    clock.advance(2000);
+    // The next process numbers its requests from zero again: its call 2 is its own.
+    const started = start(API);
+    expect(started.call()).not.toBe(before);
   });
 
   test("a request that continues no connection and begins none has no connection", () => {

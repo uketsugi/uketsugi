@@ -30,6 +30,8 @@ const MOST = 64;
 interface Connection {
   readonly id: string;
   readonly client: string;
+  /** The number of the request it began with. */
+  readonly first: number;
   /** The number of its latest request. */
   last: number;
   /** The project its calls name, as they spell it; null until it has made one. */
@@ -54,25 +56,34 @@ export interface Connections {
   of(arrival: Arrival): string | null;
 }
 
-/**
- * Whether a request can be the next on a connection: a number just past its last, from the same
- * client, and for a tool call the same project. Two processes at work in two repositories then
- * stay apart even while their numbers cross.
- */
-function continues(connection: Connection, arrival: Arrival, number: number): boolean {
+/** Whether a request is of this connection's client and, for a tool call, its project. */
+function ofConnection(connection: Connection, arrival: Arrival): boolean {
   const { project } = arrival;
   return (
     connection.client === arrival.client &&
-    number > connection.last &&
-    number - connection.last <= REACH &&
     (project === null || connection.project === null || connection.project === project)
   );
 }
 
 /**
+ * Where a request stands on a connection: `next`, a number just past its last, from the same
+ * client, and for a tool call the same project (two processes at work in two repositories then
+ * stay apart even while their numbers cross); or `late`, one that arrived behind a later number,
+ * since requests sent at once arrive in any order, and lies within the connection's own span.
+ */
+function placeIn(connection: Connection, arrival: Arrival, number: number): "next" | "late" | null {
+  if (!ofConnection(connection, arrival)) return null;
+  if (number > connection.last) return number - connection.last <= REACH ? "next" : null;
+  const within = number > connection.first && number < connection.last;
+  return within && connection.last - number <= REACH ? "late" : null;
+}
+
+/**
  * The connection a request is the next on. The nearest below wins; of two as near, the one heard
  * from last, which is the one that has just started where the other is a process that stopped.
- * `live` has the one heard from last at its end.
+ * `live` has the one heard from last at its end. Where none is the request's next, a tool call is
+ * a late one of the connection heard from last that it fits in. A list is not: a process that
+ * sends its first two at once can have its 1 arrive before its 0, and that is its own beginning.
  */
 function continued(
   live: readonly Connection[],
@@ -82,9 +93,10 @@ function continued(
   let found: Connection | undefined;
   for (const connection of live.toReversed()) {
     const nearer = found === undefined || connection.last > found.last;
-    if (nearer && continues(connection, arrival, number)) found = connection;
+    if (nearer && placeIn(connection, arrival, number) === "next") found = connection;
   }
-  return found;
+  if (found !== undefined || !arrival.call) return found;
+  return live.findLast((connection) => placeIn(connection, arrival, number) === "late");
 }
 
 /** A request's place in a connection's numbering, where its id is one: a whole number from zero. */
@@ -108,7 +120,7 @@ export function createConnections(ports: { clock: Clock; ids: IdGen }): Connecti
       const known = continued(live, arrival, number);
       const begins = known === undefined && !arrival.call && number <= BEGINS_BY;
       const begun: Connection | undefined = begins
-        ? { id: ports.ids.uuid(), client, last: number, project: null, seenAt }
+        ? { id: ports.ids.uuid(), client, first: number, last: number, project: null, seenAt }
         : undefined;
       const found = known ?? begun;
       const others = live.filter((connection) => connection !== found);
@@ -116,7 +128,7 @@ export function createConnections(ports: { clock: Clock; ids: IdGen }): Connecti
         byPerson.set(person, others);
         return null;
       }
-      found.last = number;
+      found.last = Math.max(found.last, number);
       found.project ??= project;
       found.seenAt = seenAt;
       byPerson.set(person, [...others, found].slice(-MOST));

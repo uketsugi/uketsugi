@@ -143,11 +143,12 @@ Any agent that takes a remote [MCP](https://modelcontextprotocol.io) server by i
 the same memory. `ukt doctor` prints the line that adds the server to each one below. Then `ukt ui`,
 on its Connect page, shows a block of text to put at the top of the agent's instruction file.
 
-| Agent                    | What has been run                                                                                                                                               |
-| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Claude Code, Antigravity | sessions in which each found what the other had recorded, and finished a task the other had left                                                                |
-| Codex                    | sessions that used facts Claude Code, Antigravity and Codex had recorded, and finished tasks Claude Code had left. Its instruction file is `~/.codex/AGENTS.md` |
-| VS Code, Cursor          | adding the server; no session                                                                                                                                   |
+| Agent                    | What has been run                                                                                                                                                                                                                                     |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Claude Code, Antigravity | sessions in which each found what the other had recorded, and finished a task the other had left                                                                                                                                                      |
+| Codex                    | sessions that used facts Claude Code, Antigravity and Codex had recorded, and finished tasks Claude Code had left. Its instruction file is `~/.codex/AGENTS.md`                                                                                       |
+| Grok                     | sessions that used facts Claude Code, Antigravity and Grok had recorded, and took up tasks Claude Code and Grok had left. Its block goes in a project's `AGENTS.md`, or in `~/.grok/rules/uketsugi.md`, which Grok's documents name and was not tried |
+| VS Code, Cursor          | adding the server; no session                                                                                                                                                                                                                         |
 
 ## Looking after it
 

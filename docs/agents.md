@@ -73,6 +73,18 @@ there.
 default_tools_approval_mode = "approve"
 ```
 
+**Grok** (`grok -p`): a tool or a shell command that is not allowed ends the whole run, and nothing
+says more than "permission required ... was not run". This line lets Grok reach the memory:
+
+```sh
+grok -p "Why does the first retry wait so long?" --allow 'MCPTool(uketsugi__*)' \
+  --allow 'Bash(git remote get-url*)' --allow 'Bash(uname*)' --allow 'Bash(pwd*)' --allow 'Bash(echo*)'
+```
+
+Each command the work itself needs (a test run, say) has to be allowed as well, or the run ends there,
+and so does a run whose agent words the block's first step with a part not named here. Where you are
+at the terminal, start in Grok's terminal form, which asks at each command instead of ending.
+
 ## Other agents
 
 Any agent that takes a remote MCP server by its URL can use `http://127.0.0.1:7410/mcp`, over
@@ -81,9 +93,24 @@ Streamable HTTP. Where your server asks for a token, it goes in the header
 top of the instruction file the agent reads: without it, an agent has the tools and is not told to use
 them.
 
-**Codex** and **VS Code** are added with one line each (the Connect page prints them with your token):
+**Codex**, **Grok** and **VS Code** are added with one line each (the Connect page prints them with your token):
 
 ```sh
 codex mcp add uketsugi --url http://127.0.0.1:7410/mcp
+grok mcp add uketsugi http://127.0.0.1:7410/mcp
 code --add-mcp '{"name":"uketsugi","type":"http","url":"http://127.0.0.1:7410/mcp"}'
 ```
+
+**Grok** has no command to type for the server's prompts, so put the block in
+`~/.grok/rules/uketsugi.md` (a file Grok's documents say it reads in every folder; that file was not
+tried here), or in a project's `AGENTS.md`, which Grok uses once you trust the folder. Grok asks
+"Do you trust the contents of this directory?" the first time it starts in one; until you say Yes,
+`grok -p` uses neither that folder's own `.grok/config.toml` (seen with a server added by
+`--scope project`; a server added as printed above lives in `~/.grok/config.toml`, and whether trust
+holds that back was not tried) nor its `AGENTS.md`, and says nothing about it. At the first call of each tool Grok asks "Allow (Uketsugi) Search Facts?": press ← on
+"Always allow" so that it reads "all tools from Uketsugi", then Enter, and it does not ask again in
+that folder. Where your server asks for a token, `ukt doctor` prints the line with
+`--header 'Authorization: Bearer ${UKT_TOKEN}'`, and Grok reads the token from that variable each
+time it starts. Grok says on its `/usage` screen how much of your plan a session takes; a session
+with the server's tools counted from tens of thousands to a few hundred thousand tokens here, cache
+reads included.

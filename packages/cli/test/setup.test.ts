@@ -339,6 +339,8 @@ describe("ukt uninstall", () => {
       "  Antigravity's block, if it is in ~/.gemini/GEMINI.md: delete the lines from <!-- uketsugi:start --> to <!-- uketsugi:end -->",
       `  Codex: codex mcp remove ${SERVER_NAME}`,
       "  Codex's block, if it is in ~/.codex/AGENTS.md: delete the lines from <!-- uketsugi:start --> to <!-- uketsugi:end -->",
+      `  Grok: grok mcp remove ${SERVER_NAME}`,
+      "  Grok's block, if it is in ~/.grok/rules/uketsugi.md: delete the lines from <!-- uketsugi:start --> to <!-- uketsugi:end -->",
       "Your data and the program are as they were. To delete them as well:",
       `  rm -rf ${dataDir} /opt/uketsugi /opt/uketsugi.previous`,
       "and the `ukt` command the install script made: ~/.local/bin/ukt, unless it was told another place.",

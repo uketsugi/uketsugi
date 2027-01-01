@@ -1,0 +1,285 @@
+/**
+ * What the server knows of each harness, one row each: how it is added, where its block goes, what
+ * it asks and what was seen of it. The page, `ukt doctor` and the prompts are all made from these
+ * rows (`connect.ts`).
+ */
+import { CLAUDE_CODE_TELLING, type Telling } from "./telling.ts";
+
+/** Claude Code, as its MCP client names itself: the harness whose hooks the server answers. */
+export const CLAUDE_CODE = "claude-code";
+
+/**
+ * A harness's plugin, as the lines that install it and take it out again. Slots, besides the
+ * ones every line has: `{source}`, where the harness installs it from, and `{origin}`, the
+ * server's address.
+ */
+export interface PluginRow {
+  /**
+   * How the harness takes it: from the marketplace file of the folder of plugins (served, with
+   * each plugin as a zip, from an address), or as one plugin's folder, which from an address is
+   * fetched as its zip and unpacked first. The plugin's folder, and its zip, are named by the
+   * harness's id.
+   */
+  readonly source: "marketplace" | "folder";
+  readonly install: string;
+  /** The line that gives it the token, added where the server needs one. */
+  readonly giveToken?: string;
+  readonly remove: string;
+  /** Whether installing it adds the server too. */
+  readonly addsServer: boolean;
+  /** Whether the harness fetches it from an address only over TLS. */
+  readonly httpsOnly: boolean;
+  /**
+   * The lines for a server its harnesses sign in to, whose plugin (`signed-in-plugins.ts`) is
+   * made by the server and installed from its address alone: the one line, its update, how it is
+   * taken out (signing out first), and what is said before it is pasted: to whoever already has
+   * one, the line that takes it out (`takeOut`, in two sentences with `replaces`), and after it
+   * what to do on the messages a paste without that gives (`ifStuck`). The lines say `{marketplace}`
+   * and `{zip}` for the addresses that are served (`PLUGINS_PATH`). The names stay the server's
+   * own, so the harness's one uketsugi is replaced and never added to. What stands beside or hides
+   * what differs by address and scope and changes with the harness's versions: none of it is said.
+   */
+  readonly signedIn?: {
+    readonly install: string;
+    /** Left out where the install line is also the update. */
+    readonly update?: string;
+    readonly remove: string;
+    /** The two sentences before the line, which ask the new nothing: do you have one already, then take it out first. */
+    readonly replaces: string;
+    /** The line that takes out every way an earlier one came, which says "not found" of what was never there. */
+    readonly takeOut: string;
+    /** What the harness says to a paste made without it, and what to do. */
+    readonly ifStuck: string;
+    /** How it is signed in to, where the install line starts that: said in place of the row's own. */
+    readonly signIn?: string;
+  };
+}
+
+export interface Harness {
+  /** The name its MCP client gives on a call, and its key on the Connect page. */
+  readonly id: string;
+  readonly name: string;
+  /** What adds the server where it takes no token: a shell command, the URL itself, or the text of a file. Slots: `{name}`, `{url}`. */
+  readonly add: string;
+  /**
+   * What adds it where every caller must send a token. Slots as `add`, and the variable that
+   * holds the token: `{token}` where a shell reads it, `{tokenVar}` its name alone.
+   */
+  readonly addWithToken: string;
+  readonly addKind: "command" | "url" | "file";
+  /** For a file: which file the text goes in and where in it, as a sentence that `add` follows. */
+  readonly addWhere?: string;
+  /** What takes the server out again, for a command. */
+  readonly remove?: string;
+  /** What its person types to run set-up and to use memory in one session; absent where it offers no server commands. */
+  readonly setup?: string;
+  readonly activate?: string;
+  /** One line on anything it does differently, and one said only where this server needs a token. */
+  readonly note?: string;
+  /** What most people never need: said apart, so that `note` holds only what a person does. */
+  readonly more?: string;
+  readonly tokenNote?: string;
+  /** How this row is known: run here on a named version, a dated documentation page, or not established. */
+  readonly known: string;
+  /** Where the server asks people to sign in from their harness: what they do once it is added. Absent where nobody has run it. */
+  readonly signIn?: string;
+  /** How that is known, said instead of `known`, whose runs were against a server that asked for no sign-in. */
+  readonly signInKnown?: string;
+  /** The user-level instruction file the block goes in, where the server knows it: the place it usually is. */
+  readonly instructionFile?: string;
+  /**
+   * A shell command that prints that file's path in the harness's own environment, for a harness
+   * whose file is not always in the usual place. Its agent runs it instead of working the path out.
+   */
+  readonly instructionFileCommand?: string;
+  /** Where its own conversation id arrives in a request's `_meta`, if it sends one. */
+  readonly conversationIdKey?: string;
+  /**
+   * Where the id of a tool call arrives in a request's `_meta`, for a harness whose hook says
+   * which conversation each call belongs to before the call is made (`tool-uses.ts`).
+   */
+  readonly toolUseIdKey?: string;
+  /** Its plugin, where it has one. */
+  readonly plugin?: PluginRow;
+  /**
+   * What the server needs to know to tell its person something at the end of a turn, for a harness
+   * whose hook can (`telling.ts`).
+   */
+  readonly telling?: Telling;
+}
+
+/** How a person signs in from Antigravity; `listed` is how its `/mcp` list names the server. */
+const antigravitySignIn = (listed: string) =>
+  `In Antigravity, type \`/mcp\`, choose ${listed}, then choose Authenticate. Your browser opens so that you can sign in; where none opens, it prints the address to open anywhere. When you have signed in, a page of Antigravity's shows a code: paste it where Antigravity asks for it.`;
+
+export const HARNESSES: readonly Harness[] = [
+  {
+    id: CLAUDE_CODE,
+    name: "Claude Code",
+    add: "claude mcp add --transport http --scope user {name} {url}",
+    addWithToken:
+      'claude mcp add --transport http --scope user {name} {url} --header "Authorization: Bearer {token}"',
+    addKind: "command",
+    remove: "claude mcp remove {name} -s user",
+    // An interactive session lists a server's prompts as /{name}:setup and /{name}:activate
+    // (`ACCEPTANCE-1.md`, `recommendations-round-2.md`); `claude -p` takes them only as the
+    // mcp__ form, which the note gives.
+    setup: "/{name}:setup",
+    activate: "/{name}:activate",
+    signIn:
+      "In Claude Code, type `/mcp`, choose {name}, then choose Authenticate. Your browser opens: sign in there. Where no browser opens (a remote machine, a container), Claude Code prints an address: open that address in a browser on any machine and sign in. The browser then ends at a page that cannot be reached: that is expected. Copy the whole address from the browser's address bar and paste it into Claude Code, where it asks for it.",
+    // The hosted server's own sign-in run (the hosted-signin lane): the command line's login, not the menu.
+    signInKnown:
+      "run here: Claude Code 2.1.358 signed in to a server of this kind with `/mcp`, Authenticate, the provider's page and the address pasted back, and a session then called its tools",
+    more: `\`claude -p\` refuses every call to the server until its tools are allowed: add --allowedTools mcp__{name} (with the plugin, mcp__plugin_{plugin}_{name}). There its commands are /mcp__{name}__setup and /mcp__{name}__activate. Type set-up in an interactive session: with \`claude -p\` nobody is there to allow the edit of the file.`,
+    known:
+      "run here: Claude Code 2.1.325 takes the address alone from a server that needs no token, and both commands were typed in a session",
+    instructionFile: "~/.claude/CLAUDE.md",
+    // Claude Code keeps its configuration, this file included, in the folder CLAUDE_CONFIG_DIR
+    // names where that is set, and under the home it runs in, whichever that is.
+    instructionFileCommand: 'echo "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/CLAUDE.md"',
+    toolUseIdKey: "claudecode/toolUseId",
+    telling: CLAUDE_CODE_TELLING,
+    // The plugin brings the server, the block and the brief at the start of every session, and
+    // leaves each session's note. Claude Code fetches a plugin from a server only as a zip over
+    // TLS; from a folder it reads the files where they are. The token goes in on standard input:
+    // on a command line every user of the machine could read it.
+    plugin: {
+      source: "marketplace",
+      install: "claude plugin install {plugin} --marketplace {source} --config url={origin}",
+      giveToken: `printf '{"token":"%s"}' "{token}" | claude plugin configure {plugin}@{plugin} --values-stdin`,
+      remove: "claude plugin marketplace remove {plugin}",
+      addsServer: true,
+      httpsOnly: true,
+      signedIn: {
+        install:
+          "claude plugin install {plugin} --marketplace {marketplace} && claude mcp login plugin:{plugin}:{name}",
+        update: "claude plugin update {plugin}@{plugin}",
+        // Without the sign-out the harness keeps the sign-in of the server it no longer has.
+        remove:
+          "claude mcp logout plugin:{plugin}:{name}; claude plugin marketplace remove {plugin}",
+        signIn:
+          "The line ends by signing you in: your browser opens, and you sign in there. Where no browser opens (a remote machine, a container), Claude Code prints an address: open it in a browser on any machine and sign in. The browser then ends at a page that cannot be reached: that is expected. Copy the whole address from the browser's address bar and paste it into Claude Code, where it asks for it. If you did not finish, run `claude mcp login plugin:{plugin}:{name}` again.",
+        replaces:
+          "Do you already have {name} in Claude Code, from a plugin or added by hand? Then take it out first with this line (it says not found of what you never had).",
+        takeOut: "claude mcp remove {name}; claude plugin marketplace remove {plugin}",
+        ifStuck:
+          'If you pasted the line without taking it out and Claude Code answered `No MCP server named "plugin:{plugin}:{name}"` or `Cannot add marketplace "{plugin}"`, you had one already: run the take-out line above, then the install line again. If the take-out line lists more than one place, run each line it prints.',
+      },
+    },
+  },
+  {
+    id: "antigravity",
+    name: "Antigravity",
+    add: "agy mcp add {name} {url}",
+    // Antigravity writes the file that holds the token for every account of the machine to
+    // read, so the second line closes it. It stays closed until Antigravity next rewrites it.
+    addWithToken:
+      'agy mcp add --header "Authorization: Bearer {token}" {name} {url}\nchmod 600 ~/.gemini/config/mcp_config.json',
+    addKind: "command",
+    remove: "agy mcp remove {name}",
+    signIn: antigravitySignIn("{name}"),
+    signInKnown:
+      "run here: Antigravity 1.5.11 signed in to a server of this kind with `/mcp`, Authenticate, the provider's page and the code pasted back, and a session then called its tools",
+    // It lists no server's prompts, so there is nothing to type: the block is put in the file by hand.
+    more: "At the first call of each tool Antigravity asks \"Allow calling this tool?\": it asks once for each tool, so answer the third choice, which keeps the answer (it is saved in Antigravity's settings), and it does not ask again. `agy mcp list` says `enabled` of a server it could not reach or that refused it; the dashboard's Connect page lists the sessions that reached the server.",
+    known:
+      "run here: Antigravity 1.5.9 takes the address with `agy mcp add`, and a session then called the server's tools",
+    instructionFile: "~/.gemini/GEMINI.md",
+    conversationIdKey: "antigravity.google/conversation_id",
+    // The plugin is the block, as a rule that is always on. Antigravity installs one from a folder.
+    plugin: {
+      source: "folder",
+      install: "agy plugin install {source}",
+      remove: "agy plugin uninstall {plugin}",
+      addsServer: false,
+      httpsOnly: false,
+      signedIn: {
+        install:
+          "d=$(mktemp -d) && curl -fsSL {zip} -o $d/p.zip && unzip -q $d/p.zip -d $d/{plugin} && agy plugin install $d/{plugin}",
+        remove: "agy plugin uninstall {plugin}",
+        // The plugin's server is listed as `{plugin}_{name}`, where one added by hand is `{name}`.
+        signIn: antigravitySignIn("`{plugin}_{name}` (the list shows it so)"),
+        replaces:
+          'Do you already have {name} in Antigravity, added by hand or from a plugin? Then take it out first with this line (it answers "Uninstalled" even of what you never had).',
+        takeOut: "agy mcp remove {name}; agy plugin uninstall {plugin}",
+        ifStuck:
+          "If you pasted the line without taking it out and `/mcp` lists two, `{name}` and `{plugin}_{name}`, you had one already: run the take-out line above, then the install line again.",
+      },
+    },
+  },
+  {
+    id: "codex",
+    name: "Codex",
+    add: "codex mcp add {name} --url {url}",
+    // Codex is told the name of the variable and reads the token from it each time it starts.
+    addWithToken: "codex mcp add {name} --url {url} --bearer-token-env-var {tokenVar}",
+    addKind: "command",
+    // What it stores is the variable's name, not the token (seen, 0.172.0): a terminal where the variable is not set has no tools.
+    tokenNote:
+      "Codex stores the name of the variable, not the token, and reads the token from it each time it starts: a new terminal, or a restart, where {tokenVar} is not set has no uketsugi tools. Put the export line in your shell's startup file. After `ukt token --rotate` it needs only the new token in the variable.",
+    remove: "codex mcp remove {name}",
+    // Codex lists none of a server's prompts as commands (seen in its interactive form, 0.172.0), so
+    // nothing is typed: the block is put in the file by hand. It reads that file at the start of a session.
+    instructionFile: "~/.codex/AGENTS.md",
+    note: 'If CODEX_HOME is set, AGENTS.md and config.toml are in the folder it names. At the first call of each tool Codex asks "Allow the {name} MCP server to run tool": it asks once for each tool, so answer the third choice, "Always allow", which keeps the answer (it is saved in config.toml), and it does not ask again.',
+    // `codex exec` asks nobody, so a tool with no saved answer is refused.
+    more: '`codex exec` has nobody to ask, so it refuses every tool that has no saved answer until `default_tools_approval_mode = "approve"` stands under `[mcp_servers.{name}]` in config.toml (~/.codex/config.toml, or in the folder CODEX_HOME names).',
+    known:
+      "run here: Codex 0.172.0 stores the address with `codex mcp add`, sessions (interactive and `codex exec`) then called the server's tools, read the block from $CODEX_HOME/AGENTS.md, and used facts that Claude Code, Antigravity and Codex had recorded, and took up and closed tasks that Claude Code had recorded; its interactive form offers no server command to type, and asks before the first call of each tool",
+  },
+  {
+    // Grok's MCP client names itself `grok-shell-<the name the server was added under>`, so, as
+    // Codex's, this id is not that name; nothing looks a Grok up by it (`instructionFileOf` is read
+    // only for the prompts Grok does not list, `toolUseOf` only for harnesses whose hooks speak).
+    id: "grok",
+    name: "Grok",
+    add: "grok mcp add {name} {url}",
+    // Grok keeps the text it is given and fills `${VAR}` in a header when it starts, so the single quotes keep the token out of its file.
+    addWithToken: "grok mcp add {name} {url} --header 'Authorization: Bearer ${{tokenVar}}'",
+    addKind: "command",
+    tokenNote:
+      "Grok keeps the variable's name, not the token, in its config.toml and reads the token from it each time it starts: a terminal where {tokenVar} is not set is refused by the server (401) and has no uketsugi tools. Put the export line in your shell's startup file. After `ukt token --rotate` it needs only the new token in the variable.",
+    remove: "grok mcp remove {name}",
+    // Grok lists none of a server's prompts as commands (seen, terminal, 1.0.77): the block is put in the file by hand.
+    instructionFile: "~/.grok/rules/uketsugi.md",
+    note: 'At the first call of a tool Grok asks "Allow (Uketsugi) Search Facts?": press ← on "Always allow: (Uketsugi) Search Facts", which then reads "Always allow: all tools from Uketsugi", and Enter. Grok keeps that answer for the folder and does not ask again. The first time it starts in a folder it asks "Do you trust the contents of this directory?", and with `grok -p`, which cannot ask, a folder not trusted gets none of the folder\'s own .grok/config.toml (the server, seen at project scope; whether trust holds back a server added at user scope was not tried) or AGENTS.md (the block), and nothing says so; that a Yes brings them is from Grok\'s documents and was not tried here.',
+    // `grok -p` asks nobody, and what it is not allowed to run ends the whole run.
+    more: "`grok -p` has nobody to ask, so a tool or a shell command that is not allowed ends the whole run, with exit 0 and the line \"permission required: ... was not run\" on its error output. This lets Grok reach the memory: --allow 'MCPTool({name}__*)' --allow 'Bash(git remote get-url*)' --allow 'Bash(uname*)' --allow 'Bash(pwd*)' --allow 'Bash(echo*)'. Each command the work itself needs has to be allowed as well, or the run ends there; a command joined of several parts needs each part allowed. At the terminal Grok asks instead of ending, so start there.",
+    known:
+      "run here: Grok 1.0.77 (grok-4.7, SuperGrok) stores the address with `grok mcp add` (run in a Grok home of its own at the user scope it prints, and, for the sessions, at project scope), sessions (`grok -p` and the terminal) then called the server's tools, read the block from the project's AGENTS.md and from ~/.claude/CLAUDE.md, and used facts that Claude Code, Antigravity and Grok had recorded, and took up tasks that Claude Code and Grok had recorded, closing some; the folder was trusted by the environment and not by an answer, and ~/.grok/rules/uketsugi.md is from Grok's documents and was not run; its terminal form offers no server command to type, and asks before the first call of each tool",
+  },
+  {
+    id: "vscode",
+    name: "VS Code",
+    add: `code --add-mcp '{"name":"{name}","type":"http","url":"{url}"}'`,
+    // In double quotes, so that the shell puts the token in.
+    addWithToken: String.raw`code --add-mcp "{\"name\":\"{name}\",\"type\":\"http\",\"url\":\"{url}\",\"headers\":{\"Authorization\":\"Bearer {token}\"}}"`,
+    addKind: "command",
+    known:
+      "run here: VS Code 1.146.0 adds the server to its user profile with `code --add-mcp`; the line that carries a token was not run, and no session was started",
+  },
+  {
+    id: "cursor",
+    name: "Cursor",
+    add: '"{name}": {"url": "{url}"}',
+    addWithToken: '"{name}": {"url": "{url}", "headers": {"Authorization": "Bearer <your token>"}}',
+    addKind: "file",
+    addWhere:
+      'Cursor has no command that adds a server. In ~/.cursor/mcp.json, under "mcpServers", add:',
+    note: "Its agent asks you to approve the server before it uses it.",
+    tokenNote: "Put your token in place of <your token>; that line was not run here.",
+    known:
+      "run here: Cursor's agent 2025.11.25 reads the server from ~/.cursor/mcp.json and asks for it to be approved; no session was started",
+  },
+  {
+    id: "other",
+    name: "Another client",
+    add: "{url}",
+    addWithToken: "{url}",
+    addKind: "url",
+    note: "Any client that takes a remote MCP server by its URL: add this one under the name {name}.",
+    tokenNote: 'Send the token as the header "Authorization: Bearer" and the token.',
+    known: "not established: no other client was tried",
+  },
+];

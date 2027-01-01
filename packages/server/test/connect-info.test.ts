@@ -45,7 +45,8 @@ const textsOf = (info: ConnectInfo): string[] =>
 
 describe("what the Connect page is given", () => {
   test.each(ANSWERS)("$name: every slot of every row is filled", ({ info }) => {
-    for (const text of textsOf(info)) expect(text).not.toMatch(/\{\w+\}/);
+    // A `${NAME}` is a shell's or Grok's own, kept as it is.
+    for (const text of textsOf(info)) expect(text).not.toMatch(/(?<!\$)\{\w+\}/);
   });
 
   test.each(ANSWERS)(
@@ -158,6 +159,54 @@ describe("the Codex row", () => {
     expect(row?.known).toContain("Codex 0.172.0");
     expect(row?.known).not.toContain("no session was started");
     expect(row?.known).toContain("took up and closed tasks that Claude Code had recorded");
+  });
+});
+
+describe("the Grok row", () => {
+  const info = (needsToken: boolean) =>
+    connectInfo("http://127.0.0.1:7410", null, needsToken).harnesses.find(
+      (harness) => harness.id === "grok",
+    );
+  const row = info(false);
+
+  test("says where the block goes, and that no command is typed", () => {
+    expect(row?.add).toBe("grok mcp add uketsugi http://127.0.0.1:7410/mcp");
+    expect(row?.instruction_file).toBe("~/.grok/rules/uketsugi.md");
+    expect(row?.setup).toBeUndefined();
+    expect(row?.activate).toBeUndefined();
+  });
+
+  test("says what it asks at the first call of a tool, which answer keeps, and what trust holds back", () => {
+    expect(row?.note).toContain('"Allow (Uketsugi) Search Facts?"');
+    expect(row?.note).toContain('"Always allow: all tools from Uketsugi"');
+    expect(row?.note).toContain("Do you trust the contents of this directory?");
+    expect(row?.note).toContain("was not tried here");
+  });
+
+  test("says that `grok -p` ends at what is not allowed, and what to allow", () => {
+    expect(row?.more).toContain("ends the whole run");
+    expect(row?.more).toContain("--allow 'MCPTool(uketsugi__*)'");
+    expect(row?.more).toContain(
+      "--allow 'Bash(git remote get-url*)' --allow 'Bash(uname*)' --allow 'Bash(pwd*)' --allow 'Bash(echo*)'",
+    );
+    expect(row?.more).not.toContain("Bash(*)");
+    expect(row?.more).toContain("Each command the work itself needs has to be allowed as well");
+  });
+
+  test("says what was seen, with the version, and what was only read", () => {
+    expect(row?.known).toContain("Grok 1.0.77");
+    expect(row?.known).toContain("trusted by the environment and not by an answer");
+    expect(row?.known).toContain("at the user scope it prints");
+    expect(row?.known).toContain("from Grok's documents and was not run");
+  });
+
+  test("on a server that asks for a token, keeps the variable's name out of the token's way and the token out of its file", () => {
+    const withToken = info(true);
+    expect(withToken?.add).toBe(
+      "grok mcp add uketsugi http://127.0.0.1:7410/mcp --header 'Authorization: Bearer ${UKT_TOKEN}'",
+    );
+    expect(withToken?.note).not.toMatch(/(?<!\$)\{/);
+    expect(withToken?.note).toContain("where UKT_TOKEN is not set");
   });
 });
 

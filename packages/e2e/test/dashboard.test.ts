@@ -165,6 +165,7 @@ describe("the dashboard's side of the server: sign-in, the guard, the files and 
       ["claude-code", "command"],
       ["antigravity", "command"],
       ["codex", "command"],
+      ["grok", "command"],
       ["vscode", "command"],
       ["cursor", "file"],
       ["other", "url"],

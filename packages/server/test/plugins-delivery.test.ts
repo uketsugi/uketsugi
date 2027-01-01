@@ -132,6 +132,7 @@ describe("how a person gets the plugins", () => {
       ["claude-code", `claude mcp add --transport http --scope user ${SERVER_NAME} ${ORIGIN}/mcp`],
       ["antigravity", `agy mcp add ${SERVER_NAME} ${ORIGIN}/mcp`],
       ["codex", `codex mcp add ${SERVER_NAME} --url ${ORIGIN}/mcp`],
+      ["grok", `grok mcp add ${SERVER_NAME} ${ORIGIN}/mcp`],
       ["vscode", `code --add-mcp '{"name":"${SERVER_NAME}","type":"http","url":"${ORIGIN}/mcp"}'`],
       ["cursor", `"${SERVER_NAME}": {"url": "${ORIGIN}/mcp"}`],
       ["other", `${ORIGIN}/mcp`],
@@ -141,6 +142,9 @@ describe("how a person gets the plugins", () => {
     const tokenLines = Object.fromEntries(withToken.harnesses.map(({ id, add }) => [id, add]));
     expect(tokenLines["codex"]).toBe(
       `codex mcp add ${SERVER_NAME} --url ${ORIGIN}/mcp --bearer-token-env-var UKT_TOKEN`,
+    );
+    expect(tokenLines["grok"]).toBe(
+      `grok mcp add ${SERVER_NAME} ${ORIGIN}/mcp --header 'Authorization: Bearer \${UKT_TOKEN}'`,
     );
     expect(tokenLines["vscode"]).toContain(String.raw`\"Authorization\":\"Bearer $UKT_TOKEN\"`);
     expect(withToken.harnesses[0]?.add).toContain('--header "Authorization: Bearer $UKT_TOKEN"');

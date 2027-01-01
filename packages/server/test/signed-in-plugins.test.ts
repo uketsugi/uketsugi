@@ -191,7 +191,7 @@ describe("a server its harnesses sign in to", () => {
     expect(rows["antigravity"]?.plugin?.replaces).not.toMatch(/beside|hides|choose/);
     expect(rows["antigravity"]?.plugin?.if_stuck).toContain("uketsugi_uketsugi");
     // The harnesses with no plugin keep today's steps.
-    for (const id of ["codex", "vscode", "cursor", "other"]) {
+    for (const id of ["codex", "grok", "vscode", "cursor", "other"]) {
       expect(rows[id]?.plugin, id).toBeUndefined();
       expect(rows[id]?.add, id).toContain(PUBLIC);
     }
