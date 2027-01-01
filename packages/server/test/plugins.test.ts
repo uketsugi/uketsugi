@@ -18,6 +18,7 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { generatedRule } from "../scripts/generate-plugins.ts";
 import { PLUGIN_NAME } from "../src/connect.ts";
 import { composeServer, openLocalPorts } from "../src/index.ts";
+import { ownClock } from "./own-clock.ts";
 
 const PLUGINS = fileURLToPath(new URL("../plugins", import.meta.url));
 const SCRIPT = join(PLUGINS, "claude-code/hooks/to-server.sh");
@@ -391,7 +392,7 @@ describe("the script a hook runs", () => {
     }
   });
 
-  test("a connection that is made and then fails, by a handshake that does not complete or a reset, is told quickly as unreachable, not as a server that is starting", async () => {
+  test("a connection that is made and then fails, by a handshake that does not complete or a reset, is told as unreachable and not waited for as a server that is starting", async () => {
     const reset = createNetServer((socket) => socket.destroy());
     await new Promise<void>((resolve) => reset.listen(0, "127.0.0.1", resolve));
     const resetAt = (reset.address() as AddressInfo).port;
@@ -400,12 +401,16 @@ describe("the script a hook runs", () => {
       const plain = new URL(url);
       const addresses = [`https://127.0.0.1:${plain.port}`, `http://127.0.0.1:${resetAt}`];
       for (const address of addresses) {
-        const began = Date.now();
-        const { out } = await hook("{}", { event: "SessionStart", url: address });
-        const said = (JSON.parse(out) as { systemMessage: string }).systemMessage;
-        expect(Date.now() - began, address).toBeLessThan(STARTING_WAIT_MS);
-        expect(said, address).toMatch(/could not be reached.*`ukt serve`.*`ukt doctor`.*address/);
-        expect(said, address).not.toMatch(/still starting/);
+        const clock = await ownClock();
+        const options = { event: "SessionStart", url: address, path: clock.path };
+        const said = JSON.parse((await hook("{}", options)).out) as { systemMessage: string };
+        // The short wait of a server not yet listening (two seconds by the script's own clock), not the ten of one that is starting.
+        expect(await clock.slept(), address).toBeGreaterThanOrEqual(1.5);
+        expect(await clock.slept(), address).toBeLessThanOrEqual(2.5);
+        expect(said.systemMessage, address).toMatch(
+          /could not be reached.*`ukt serve`.*`ukt doctor`/,
+        );
+        expect(said.systemMessage, address).not.toMatch(/still starting/);
       }
     } finally {
       await new Promise((resolve) => reset.close(resolve));

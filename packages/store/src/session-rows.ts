@@ -17,27 +17,21 @@ export function didSomething(table: "sessions" | "s") {
   return sql<boolean>`(${of}.calls > 0 or ${of}.refused_calls > 0 or ${of}.note_text is not null)`;
 }
 
+/** Whether a session's reading by the model step waits or failed. */
+const waits = (eb: ExpressionBuilder<Database, "sessions">) =>
+  eb.or([eb("digestFailure", "is not", null), eb("digestWaiting", "is not", null)]);
+
 /**
  * The sessions Activity lists: those that did something and made a call from `since` on, and those whose reading by
  * the model step waits or failed, whatever their age. It is news to the person, and `recent` and
  * its count are made by this one condition.
  */
 export const listedSince = (since: Date) => (eb: ExpressionBuilder<Database, "sessions">) =>
-  eb.and([
-    didSomething("sessions"),
-    eb.or([
-      eb("lastCallAt", ">=", since),
-      eb("digestFailure", "is not", null),
-      eb("digestWaiting", "is not", null),
-    ]),
-  ]);
+  eb.and([didSomething("sessions"), eb.or([eb("lastCallAt", ">=", since), waits(eb)])]);
 
 /** The sessions that did something and whose reading by the model step waits or failed, whatever their age. */
 export const waitingToBeRead = (eb: ExpressionBuilder<Database, "sessions">) =>
-  eb.and([
-    didSomething("sessions"),
-    eb.or([eb("digestFailure", "is not", null), eb("digestWaiting", "is not", null)]),
-  ]);
+  eb.and([didSomething("sessions"), waits(eb)]);
 
 /** How many of a person's sessions (`mine`, from `sessions`) meet a condition. */
 export function countSessions(

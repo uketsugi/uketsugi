@@ -7,7 +7,7 @@
 import { chooseTreatment, exportMine, leaveTeam } from "@uketsugi/core";
 import { eventually, TEST_POSTGRES_URL } from "@uketsugi/testkit";
 import pg from "pg";
-import { beforeAll, expect, test } from "vitest";
+import { beforeAll, expect, onTestFinished, test } from "vitest";
 import {
   ADD_PERSON,
   onEachHost,
@@ -18,7 +18,8 @@ import {
 
 const PRIVATE = "github.com/bob/lock-private";
 const MOVED = /moved to another organization/;
-const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+/** The writes that do not wait for the departure: a download is read as of before it, and a model's cost is kept with no person. */
+const WRITES_NOT_WAITING = 2;
 const CLIENT = { name: "claude-code", version: null, conversationId: "lock-1" };
 
 let made = 0;
@@ -106,6 +107,13 @@ onEachHost("writes in the middle of the departure", (open) => {
     await holder.query("select pg_advisory_lock(4242)");
     const leaving = leaveTeam(s.ports, bob);
     leaving.catch(() => undefined);
+    // Whatever the test ends in, the lock is let go and what waits for it settles, so that the
+    // store can be closed after it.
+    const pending: Promise<unknown>[] = [leaving];
+    onTestFinished(async () => {
+      await holder.end().catch(() => undefined);
+      await Promise.allSettled(pending);
+    });
     await eventually(async () => {
       const [waiting] = await host.rows(
         `select count(*)::int as n from pg_locks where locktype = 'advisory' and not granted`,
@@ -119,7 +127,20 @@ onEachHost("writes in the middle of the departure", (open) => {
         (error: Error): [string, string] => [what, error.message],
       ),
     );
-    await sleep(300);
+    // Let the departure go when every write that must wait for it is waiting: the departure and
+    // those writes, each held by a lock, are what the server shows waiting.
+    pending.push(...late);
+    const waiters = 1 + late.length - WRITES_NOT_WAITING;
+    await eventually(async () => {
+      const [waiting] = await host.rows(
+        `select count(*)::int as n from pg_stat_activity
+         where datname = '${host.database}' and wait_event_type = 'Lock'`,
+      );
+      expect(
+        Number(waiting?.n),
+        `${String(waiting?.n)} waiting on a lock; the departure and ${waiters - 1} of the ${late.length} writes should be`,
+      ).toBeGreaterThanOrEqual(waiters);
+    });
     await holder.query("select pg_advisory_unlock(4242)");
     await holder.end();
     const now = await leaving;
