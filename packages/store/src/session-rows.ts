@@ -3,7 +3,7 @@
  * show for itself, and how a note's three columns and a model's reading are folded into a `Session`.
  */
 import type { Session, SessionNote } from "@uketsugi/core";
-import { sql, type ExpressionBuilder, type Selectable } from "kysely";
+import { sql, type ExpressionBuilder, type SelectQueryBuilder, type Selectable } from "kysely";
 import type { Database } from "./schema.ts";
 
 /**
@@ -31,6 +31,25 @@ export const listedSince = (since: Date) => (eb: ExpressionBuilder<Database, "se
       eb("digestWaiting", "is not", null),
     ]),
   ]);
+
+/** The sessions that did something and whose reading by the model step waits or failed, whatever their age. */
+export const waitingToBeRead = (eb: ExpressionBuilder<Database, "sessions">) =>
+  eb.and([
+    didSomething("sessions"),
+    eb.or([eb("digestFailure", "is not", null), eb("digestWaiting", "is not", null)]),
+  ]);
+
+/** How many of a person's sessions (`mine`, from `sessions`) meet a condition. */
+export function countSessions(
+  mine: SelectQueryBuilder<Database, "sessions", object>,
+  where: typeof waitingToBeRead,
+): Promise<number> {
+  return mine
+    .where(where)
+    .select((eb) => eb.fn.countAll<number>().as("n"))
+    .executeTakeFirstOrThrow()
+    .then((row) => Number(row.n));
+}
 
 /** A note as its three columns hold it; they are set together or not at all (`sessions_note_whole`). */
 export function noteColumns(note: SessionNote | null) {

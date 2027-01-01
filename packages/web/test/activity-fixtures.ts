@@ -32,6 +32,7 @@ export const activity: ActivityReport = {
     },
   ],
   recent_total: 1,
+  waiting_not_listed: 0,
 };
 
 /** A session a language model read once it was over, and what the reading cost. */

@@ -213,5 +213,7 @@ export function sessionCases(fixture: SessionFixture): void {
     // What the list is chosen from is counted by the same condition, before the limit cuts it.
     expect(await sessions.recentCount(...mine, since)).toBe(listed.length);
     expect(await sessions.recent(...mine, 1, since)).toHaveLength(1);
+    // Those whose reading waits or failed are counted by themselves, whatever the days asked for.
+    expect(await sessions.waitingCount(...mine)).toBe(2);
   });
 }

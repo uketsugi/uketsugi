@@ -20,6 +20,10 @@ import { notFound } from "../failure.ts";
 import { stillHere } from "../identity.ts";
 import type { CorePorts } from "../ports.ts";
 
+/** Whether a session's reading by the model waits or failed. */
+const waits = ({ digestFailure, digestWaiting }: Session) =>
+  digestFailure !== null || digestWaiting !== null;
+
 function sessionRow(session: Session): ActivitySession {
   const { digestedAt, modelTokens, digestFailure, digestWaiting } = session;
   // A session no model was ever given anything of, and that no reading failed on or waits for, has none to show.
@@ -73,10 +77,11 @@ export async function activityReport(
 ): Promise<ActivityReport> {
   const since = new Date(ports.clock.now().getTime() - params.days * DAY_MS);
   const { sessions } = ports.store;
-  const [rows, recent, recentTotal] = await Promise.all([
+  const [rows, recent, recentTotal, waiting] = await Promise.all([
     sessions.activity(caller.orgId, caller.principalId, since),
     sessions.recent(caller.orgId, caller.principalId, params.limit ?? 20, since),
     sessions.recentCount(caller.orgId, caller.principalId, since),
+    sessions.waitingCount(caller.orgId, caller.principalId),
   ]);
   return {
     since: since.toISOString(),
@@ -90,6 +95,7 @@ export async function activityReport(
     })),
     recent: recent.map(sessionRow),
     recent_total: recentTotal,
+    waiting_not_listed: waiting - recent.filter(waits).length,
   };
 }
 

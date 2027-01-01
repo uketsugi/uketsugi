@@ -1606,9 +1606,14 @@
             "type": "integer",
             "minimum": 0,
             "description": "How many sessions `recent` is chosen from: all of them, with no `limit`. `clients` counts only those of the days asked for."
+          },
+          "waiting_not_listed": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "How many sessions whose reading by the model waits or failed are not among `recent`, because it holds only the newest `limit`: whatever those newest are."
           }
         },
-        "required": ["since", "clients", "recent", "recent_total"]
+        "required": ["since", "clients", "recent", "recent_total", "waiting_not_listed"]
       },
       "ProjectList": {
         "type": "object",

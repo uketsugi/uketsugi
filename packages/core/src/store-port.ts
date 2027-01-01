@@ -573,6 +573,8 @@ export interface SessionsRepo {
   recent(orgId: string, principalId: string, limit: number, since?: Date): Promise<Session[]>;
   /** How many sessions `recent` chooses from, before its `limit`: by the same condition. */
   recentCount(orgId: string, principalId: string, since?: Date): Promise<number>;
+  /** How many sessions that did something have a reading by the model step that waits or failed, whatever their age. */
+  waitingCount(orgId: string, principalId: string): Promise<number>;
   /** The sessions of the person that hold a note, however old, newest note first: all of them, or the newest `limit`. */
   noted(orgId: string, principalId: string, limit?: number): Promise<Session[]>;
   /** How many notes the person has, and how many turns wait for the model step to read them. */

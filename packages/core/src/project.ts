@@ -202,21 +202,31 @@ export function moveInto(
   });
 }
 
-/** What Antigravity's command sandbox answers `uname -n` with, on every machine. */
-const SANDBOX = "sandbox";
+/**
+ * The names that stand for a machine where none is known, as `parseProject` spells them (lower
+ * case): `unknown` is what an agent that sends no machine becomes; `sandbox` is what Antigravity's
+ * command sandbox answers `uname -n` with on every machine; `localhost`, `host` and `hostname`
+ * are what agents were seen to write in a search in place of the machine (36 of 1,312 sessions,
+ * `handoff/lanes/facts-at-start/evidence-r7/spellings.txt`). A machine really called one of them
+ * loses nothing: alone at its path its facts stay under its name, and beside a real machine's at
+ * the same path they are joined into that project, still reached by its name.
+ */
+const STAND_INS: ReadonlySet<string> = new Set([
+  "unknown",
+  "sandbox",
+  "localhost",
+  "host",
+  "hostname",
+]);
 
 function folderOf(key: string): { machine: string; path: string } {
   const at = key.indexOf("/", "file://".length);
   return { machine: key.slice("file://".length, at), path: key.slice(at) };
 }
 
-/**
- * Whether a folder's machine is plainly none: an agent that cannot tell its machine's name says
- * `unknown`, and a sandboxed harness answers `sandbox` on every machine. Any other name could be
- * a machine's, and two machines can hold one path.
- */
+/** Whether a folder's machine is a stand-in for one. Any other name could be a machine's, and two machines can hold one path. */
 function noMachine(machine: string): boolean {
-  return machine === SANDBOX || machine === "unknown";
+  return STAND_INS.has(machine);
 }
 
 /**

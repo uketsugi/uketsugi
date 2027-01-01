@@ -61,6 +61,39 @@ describeUseCases("one folder, named by two harnesses", (w) => {
     expect(await claims(`file://sandbox${path}`)).toEqual(["The queue retries nine times"]);
   });
 
+  test.each(["localhost", "HOST", "HOSTNAME"])(
+    "a folder named by the stand-in %s is the machine's folder at that path, whichever is written first",
+    async (standIn) => {
+      const path = folder();
+      await store(`file://jason-mini${path}`, "The queue retries twenty-two times");
+      await store(`file://${standIn}${path}`, "The queue retries twenty-three times");
+      const both = new Set([
+        "The queue retries twenty-two times",
+        "The queue retries twenty-three times",
+      ]);
+      for (const name of [
+        `file://jason-mini${path}`,
+        `file://${standIn}${path}`,
+        `file://${path}`,
+      ]) {
+        expect(new Set(await claims(name)), name).toEqual(both);
+      }
+    },
+  );
+
+  test("a machine really called host loses nothing: alone at its path its facts stay under its name, and with another machine they are joined, not dropped", async () => {
+    const path = folder();
+    await store(`file://host${path}`, "The queue retries twenty-four times");
+    expect(await claims(`file://host${path}`)).toEqual(["The queue retries twenty-four times"]);
+    await store(`file://jason-mini${path}`, "The queue retries twenty-five times");
+    const both = new Set([
+      "The queue retries twenty-four times",
+      "The queue retries twenty-five times",
+    ]);
+    expect(new Set(await claims(`file://jason-mini${path}`))).toEqual(both);
+    expect(new Set(await claims(`file://host${path}`))).toEqual(both);
+  });
+
   test("a search under a name nobody wrote under finds the person's facts of that folder, labelled with the name they are kept under; claims and writes under that name then meet", async () => {
     const path = folder();
     const real = `file://jason-mini${path}`;
@@ -106,15 +139,18 @@ describeUseCases("one folder, named by two harnesses", (w) => {
     expect(await claims(`file://lena-host${path}`)).toEqual([]);
   });
 
-  test("a guess finds nothing of another person's, whoever else holds the path", async () => {
-    const path = folder();
-    await store(`file://jason-mini${path}`, "The queue retries seventeen times");
-    const found = await shared.calls(shared.bob, `file://lena-host${path}`)("search_facts", {
-      query: "queue retries",
-    });
-    expect(found.facts).toEqual([]);
-    expect(found.project).toBe(`file://lena-host${path}`);
-  });
+  test.each(["lena-host", "localhost", "HOST", "HOSTNAME"])(
+    "a guess, a stand-in among them (%s), finds nothing of another person's, whoever else holds the path",
+    async (name) => {
+      const path = folder();
+      await store(`file://jason-mini${path}`, "The queue retries seventeen times");
+      const found = await shared.calls(shared.bob, `file://${name}${path}`)("search_facts", {
+        query: "queue retries",
+      });
+      expect(found.facts).toEqual([]);
+      expect(found.project).toBe(`file://${name.toLowerCase()}${path}`);
+    },
+  );
 
   test("a folder given an origin does not look empty: the search under the origin names the caller's folders that hold facts, the latest first, in `message`, and joins nothing", async () => {
     const [old, newer, other] = [apiFolder(), apiFolder(), apiFolder()];

@@ -137,6 +137,31 @@ function ReadByModel({ report, more }: { report: ActivityReport; more: (() => vo
   );
 }
 
+/**
+ * Older sessions whose reading by the language model waits or failed, which the newest ones of the
+ * list leave out: the page says that they are there and how many, whatever the newest are. Its
+ * button is only where the list of read sessions, which has the other, is not drawn.
+ */
+function WaitingNotListed({ count, more }: { count: number; more: (() => void) | undefined }) {
+  if (count === 0) return null;
+  return (
+    <Card label="Sessions waiting to be read">
+      <div className="space-y-2 p-4">
+        <p>
+          {count === 1
+            ? "1 older session is not in the list: its reading by a language model waits or failed."
+            : `${count} older sessions are not in the list: their reading by a language model waits or failed.`}
+        </p>
+        {more === undefined ? null : (
+          <Button size="sm" onClick={more}>
+            Show {PART} more
+          </Button>
+        )}
+      </div>
+    </Card>
+  );
+}
+
 /** Removes the note one session left, asked about first. */
 function RemoveNote({ id, session }: { id: string; session: string }) {
   const removed = useChange(
@@ -286,6 +311,8 @@ export function ActivityPage() {
   const { days = DEFAULT_PERIOD } = route.useSearch();
   const [limit, setLimit] = useState(PART);
   const activity = useQuery(activityQuery(days, undefined, limit));
+  const { recent, recent_total: total } = activity.data ?? { recent: [], recent_total: 0 };
+  const more = recent.length < total ? () => setLimit(limit + PART) : undefined;
   return (
     <Page
       title="Activity"
@@ -300,14 +327,13 @@ export function ActivityPage() {
       </Card>
       <Notes />
       {activity.data === undefined ? null : (
-        <ReadByModel
-          report={activity.data}
-          more={
-            activity.data.recent.length < activity.data.recent_total
-              ? () => setLimit(limit + PART)
-              : undefined
-          }
-        />
+        <>
+          <ReadByModel report={activity.data} more={more} />
+          <WaitingNotListed
+            count={activity.data.waiting_not_listed}
+            more={recent.some((session) => session.digest !== null) ? undefined : more}
+          />
+        </>
       )}
       <Rulings />
     </Page>

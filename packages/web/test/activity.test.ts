@@ -68,6 +68,38 @@ describe("Activity", () => {
     await waitFor(() => expect(asked).toContain("40"));
   });
 
+  it("says that older sessions are unread and how many, whatever the newest twenty are, and offers more only when no read one is listed", async () => {
+    const plain = { ...readByModel, digest: null };
+    api.use(
+      answer("/api/activity", {
+        ...activity,
+        recent: Array.from({ length: 20 }, () => plain),
+        recent_total: 45,
+        waiting_not_listed: 3,
+      }),
+    );
+    const user = open("/activity");
+    expect(
+      await screen.findByText(
+        "3 older sessions are not in the list: their reading by a language model waits or failed.",
+      ),
+    ).toBeTruthy();
+    // No read session is listed, so the card of read ones is not drawn and this one holds the button.
+    expect(screen.queryByText(/The newest 20 of these/)).toBeNull();
+    expect(screen.getAllByRole("button", { name: "Show 20 more" })).toHaveLength(1);
+    await user.click(screen.getByRole("button", { name: "Show 20 more" }));
+  });
+
+  it("offers more sessions while the list holds fewer than there are, and not when it holds all", async () => {
+    const fewer = { ...activity, recent: [readByModel], recent_total: 1, waiting_not_listed: 0 };
+    // The clients count more sessions than the list is chosen from: that is no reason for a button.
+    api.use(answer("/api/activity", fewer));
+    open("/activity");
+    await screen.findByRole("table", { name: "Your recent sessions a language model read" });
+    expect(screen.queryByRole("button", { name: "Show 20 more" })).toBeNull();
+    expect(screen.queryByText(/older sessions? (is|are) not in the list/)).toBeNull();
+  });
+
   it("sorts by a column from the keyboard and says which way", async () => {
     const user = open("/activity");
     const table = await clients();

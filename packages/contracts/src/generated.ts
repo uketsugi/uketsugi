@@ -1873,6 +1873,10 @@ export interface ActivityReport {
    * How many sessions `recent` is chosen from: all of them, with no `limit`. `clients` counts only those of the days asked for.
    */
   recent_total: number;
+  /**
+   * How many sessions whose reading by the model waits or failed are not among `recent`, because it holds only the newest `limit`: whatever those newest are.
+   */
+  waiting_not_listed: number;
 }
 /**
  * What the sessions of one client name and version did.

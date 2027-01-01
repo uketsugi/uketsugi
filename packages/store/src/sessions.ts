@@ -23,7 +23,15 @@ import { sql, type Kysely, type Selectable, type UpdateObject } from "kysely";
 import { ExtendedRepo, inByteOrder, uuidsOf, type Db } from "./codec.ts";
 import { codeOf, holding, refuseIfSessionMoved } from "./moved.ts";
 import { clearNotesIn, keptIn } from "./notes.ts";
-import { COLUMNS, didSomething, listedSince, noteColumns, toSession } from "./session-rows.ts";
+import {
+  COLUMNS,
+  didSomething,
+  countSessions,
+  listedSince,
+  noteColumns,
+  toSession,
+  waitingToBeRead,
+} from "./session-rows.ts";
 import type { Database } from "./schema.ts";
 
 /** A violation of a foreign key: what a row for a session that moved away runs into. */
@@ -220,12 +228,12 @@ export class SqlSessions extends ExtendedRepo implements SessionsRepo {
       .then((rows) => rows.map(toSession));
   }
 
-  async recentCount(orgId: string, principalId: string, since = new Date(0)): Promise<number> {
-    return this.mine(orgId, principalId)
-      .where(listedSince(since))
-      .select((eb) => eb.fn.countAll<number>().as("n"))
-      .executeTakeFirstOrThrow()
-      .then((row) => Number(row.n));
+  recentCount(orgId: string, principalId: string, since = new Date(0)): Promise<number> {
+    return countSessions(this.mine(orgId, principalId), listedSince(since));
+  }
+
+  waitingCount(orgId: string, principalId: string): Promise<number> {
+    return countSessions(this.mine(orgId, principalId), waitingToBeRead);
   }
 
   async noted(orgId: string, principalId: string, limit?: number): Promise<Session[]> {
