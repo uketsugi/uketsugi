@@ -16,7 +16,7 @@ export const NOTE_WORDS = `A session's closing note is the last message its agen
 
 /** How long a turn waits for the language model, where the server has one. */
 export const WAIT_WORDS =
-  "Where the server has a language model, it reads a session's note once the session is over, which sends the note to the model's provider. If the provider fails, the reading is tried again every 30 minutes and given up after twelve hours. If the day's token budget is spent, it waits for room with no limit of time, and the note stays until it is read or you remove it. A turn that was never answered is dropped after twelve hours.";
+  "Where the server has a language model, it reads a session's note once the session is over, which sends the note to the model's provider. If the provider fails, or is unreachable or was given a wrong address, the reading is tried again every 30 minutes and given up after twelve hours, when the text is deleted unread. If the model's answer cannot be read, it is asked for again twice, and then the reading is given up at once and the text deleted unread. If the day's token budget is spent, it waits for room with no limit of time, and the note stays until it is read or you remove it. A turn that was never answered is dropped after twelve hours.";
 
 /** What is sent of every turn, and where: said once, as set-up, the Activity page and the documents say it. */
 export const TURN_SENT =
