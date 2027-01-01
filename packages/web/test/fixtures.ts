@@ -44,6 +44,7 @@ export const capabilities: CapabilityDescriptor = {
     closing_note: false,
     billing: false,
     usage: false,
+    reading: false,
     jobs: ["embed"],
   },
   model_runners: [],
@@ -394,26 +395,22 @@ export const unavailable: ApiError = {
   },
 };
 
-/** What the server answers a browser without a session, as it answers any request nobody signed. */
-export const unauthorized: ApiError = {
-  error: {
-    code: "unauthorized",
-    what: "Nobody is signed in on this request.",
-    meaning: "The dashboard's session has ended, or the request carried no token the server knows.",
-    next: "Sign in with your dashboard key on the sign-in page, ; if you run this server, you can also run `ukt ui` on its host and open the link it prints, and if someone else runs it, ask them for a key. A script sends a harness token as a bearer token.",
-    retry: false,
-  },
-};
+const refused = (what: string, meaning: string, next: string): ApiError => ({
+  error: { code: "unauthorized", what, meaning, next, retry: false },
+});
 
-export const unknownKey: ApiError = {
-  error: {
-    code: "unauthorized",
-    what: "That is not a dashboard key this server knows.",
-    meaning: "Nobody was signed in. The token a harness sends does not sign a person in.",
-    next: "Paste the dashboard key you were given with your invitation, whole.",
-    retry: false,
-  },
-};
+/** What the server answers a browser without a session, as it answers any request nobody signed. */
+export const unauthorized = refused(
+  "Nobody is signed in on this request.",
+  "The dashboard's session has ended, or the request carried no token the server knows.",
+  "Sign in with your dashboard key on the sign-in page, ; if you run this server, you can also run `ukt ui` on its host and open the link it prints, and if someone else runs it, ask them for a key. A script sends a harness token as a bearer token.",
+);
+
+export const unknownKey = refused(
+  "That is not a dashboard key this server knows.",
+  "Nobody was signed in. The token a harness sends does not sign a person in.",
+  "Paste the dashboard key you were given with your invitation, whole.",
+);
 
 /** The groups of a server with two people: the one every organization has. */
 export const groups: GroupList = {

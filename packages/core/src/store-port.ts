@@ -547,6 +547,8 @@ export interface SessionsRepo {
   noted(orgId: string, principalId: string, limit?: number): Promise<Session[]>;
   /** How many notes the person has, and how many turns wait for the model step to read them. */
   kept(orgId: string, principalId: string): Promise<KeptWords>;
+  /** Deletes every turn of the person's that waits for the model step, unread; returns how many. */
+  clearTurns(orgId: string, principalId: string): Promise<number>;
   /** Takes every note of the person's and every turn kept for the model step; returns what there was. */
   clearNotes(orgId: string, principalId: string): Promise<KeptWords>;
   /** The sessions found among `ids`: where a task's lease, note or step reads its client's name. */

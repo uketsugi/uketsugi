@@ -28,10 +28,10 @@
  */
 import { scopeOf, servedByModel } from "../context.ts";
 import { armDigest } from "../digest/arm.ts";
+import { ask, NoLongerServed } from "../digest/ask.ts";
 import {
   BUDGET_WINDOW_MS,
   costOf,
-  countedFor,
   dayLimit,
   RESERVE_TOKENS,
   SESSION_TOKENS,
@@ -52,8 +52,7 @@ import {
 import { choosePicks } from "../digest/picks.ts";
 import { givenUpSaid, piecesOf, RUNNING_TURN_MS, saidIn, type Said } from "../digest/record.ts";
 import { isLive, type LiveFact } from "../facts/duplicates.ts";
-import { AnswerError, ModelError, type Chore, type CorePorts, type ModelRunner } from "../ports.ts";
-import { scanMaterial } from "../scan/scanner.ts";
+import { AnswerError, ModelError, type CorePorts, type ModelRunner } from "../ports.ts";
 import { sessionState } from "../sessions.ts";
 import type { JobHandler } from "./registry.ts";
 import { headOf } from "../render.ts";
@@ -63,8 +62,6 @@ import { embedInline } from "../usecases/facts/write.ts";
 /** The ports of a server that has a model. */
 type DigestPorts = CorePorts & { readonly runner: ModelRunner };
 
-/** How long a model may take over one question. */
-const CHORE_MS = 120_000;
 /**
  * How many of the facts a session already recorded a model is told of, the newest, and how much
  * of each: enough to keep it from repeating them.
@@ -130,18 +127,6 @@ async function attempt<T>(run: Run, step: () => Promise<T>): Promise<T | undefin
     run.failure = error;
     return undefined;
   }
-}
-
-/** Puts one question to the model, within its time, and counts what it cost: the provider's own count. */
-async function ask(run: Pick<Run, "ports" | "spent" | "halt">, chore: Chore): Promise<unknown> {
-  const { runner, clock } = run.ports;
-  const signal = AbortSignal.any([run.halt, clock.timeout(CHORE_MS)]);
-  // What the model is given is scanned in full: the facts it is shown may hold contacts.
-  const answer = await runner.run({ ...chore, material: scanMaterial(chore.material) }, signal);
-  const counted = countedFor(chore, answer);
-  run.spent.input += counted.input;
-  run.spent.output += counted.output;
-  return answer.output;
 }
 
 /** The facts the session's agent published in it that no reading has judged yet. */
@@ -548,6 +533,7 @@ export const digest: JobHandler = async (ports, job, { halt, onDigest }) => {
     const report = await read({ ports: withModel, reading, by, spent, halt, failure: null });
     onDigest?.(report);
   } catch (error) {
+    if (error instanceof NoLongerServed) return giveUpDigest(ports, job);
     // A server that is stopping gives up a question that will be asked again, which is not a failure.
     if (halt.aborted) throw error;
     // The reason a person is shown is the provider's, which a `ModelError` carries without the key.

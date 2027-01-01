@@ -866,6 +866,13 @@
         "required": ["name"],
         "additionalProperties": false
       },
+      "ReadingSet": {
+        "type": "object",
+        "description": "`POST /api/reading`: turn the reading of the person's sessions on or off, for themselves only.",
+        "properties": { "on": { "type": "boolean" } },
+        "required": ["on"],
+        "additionalProperties": false
+      },
       "CheckoutRequest": {
         "type": "object",
         "description": "`POST /api/billing/checkout`: the plan to buy, and for a plan of seats how many. The card is given on the payment provider's own page, which the answer's address opens.",
@@ -1260,6 +1267,10 @@
                 "type": "boolean",
                 "description": "Whether the server counts a person's day and holds them to limits, so that the dashboard shows what they have used: `/api/usage`."
               },
+              "reading": {
+                "type": "boolean",
+                "description": "Whether each person can turn the model's reading of their sessions off for themselves, on the dashboard: `/api/reading`."
+              },
               "jobs": {
                 "type": "array",
                 "items": {
@@ -1268,7 +1279,16 @@
                 "description": "The follow-up jobs this server runs."
               }
             },
-            "required": ["vector", "tasks", "brief", "closing_note", "billing", "usage", "jobs"]
+            "required": [
+              "vector",
+              "tasks",
+              "brief",
+              "closing_note",
+              "billing",
+              "usage",
+              "reading",
+              "jobs"
+            ]
           },
           "model_runners": {
             "type": "array",
@@ -1765,6 +1785,25 @@
           "day_resets_at": { "type": "string", "description": "ISO 8601, UTC." }
         },
         "required": ["held_by", "limits", "used", "day_resets_at"]
+      },
+      "Reading": {
+        "type": "object",
+        "description": "`GET /api/reading` and `POST /api/reading`, on a server whose edition lets each person say whether its model reads their sessions: whether it does for this person, and what model it is.",
+        "properties": {
+          "on": {
+            "type": "boolean",
+            "description": "Whether the model reads this person's whole turns. Off, none of their turns is kept or read, whatever their plugin sends."
+          },
+          "model": {
+            "type": "string",
+            "description": "The operator's model, by name."
+          },
+          "turns": {
+            "type": "integer",
+            "description": "How many turns waiting for the model were deleted unread by this change; 0 on a read."
+          }
+        },
+        "required": ["on", "model", "turns"]
       },
       "MessageList": {
         "type": "array",

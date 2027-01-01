@@ -9,6 +9,7 @@ import {
   type BillingLink,
   type BillingPage,
   type MessageList,
+  type Reading,
   type Usage,
   type PortalRequest,
   type StopPayingRequest,
@@ -391,6 +392,17 @@ export const usageQuery = queryOptions({
   queryKey: ["usage"],
   queryFn: () => request<Usage>("/api/usage"),
 });
+
+/** Whether the server's model reads the person's sessions, on a server where each person says. */
+export const readingQuery = queryOptions({
+  queryKey: ["reading"],
+  queryFn: () => request<Reading>("/api/reading"),
+});
+
+/** Turns the model's reading of the person's own sessions on or off; off deletes the turns that waited for it. */
+export function setReading(on: boolean, csrf: string): Promise<Reading> {
+  return request<Reading>("/api/reading", {}, { method: "POST", csrf, body: { on } });
+}
 
 /**
  * What the server says to the person on every page: the shell asks once, when the dashboard opens

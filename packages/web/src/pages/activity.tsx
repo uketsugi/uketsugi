@@ -22,6 +22,7 @@ import { columnsFor, DataTable, features } from "../table.tsx";
 import { dayOf } from "../time.ts";
 import { Ago, Button, Card, FILTER_LINK, QueryState } from "../ui.tsx";
 import { ChangeDialog } from "../dialog.tsx";
+import { ReadingSwitch } from "./reading-switch.tsx";
 import { Rulings } from "./rulings.tsx";
 
 const route = getRouteApi("/activity");
@@ -317,6 +318,7 @@ export function ActivityPage() {
       title="Activity"
       lead="What your agents' sessions did, and what was ruled on their facts."
     >
+      <ReadingSwitch />
       <Periods />
       <Card label="Sessions by client">
         <h2 className="px-4 pt-4 pb-2 font-semibold">Sessions by client</h2>

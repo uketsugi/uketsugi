@@ -7,6 +7,7 @@ import {
   createApp,
   createTokenIdentity,
   createWorker,
+  MemoryMoved,
   scopeOf,
   servedByModel,
   type Caller,
@@ -146,5 +147,76 @@ describeUseCases("the model step among several people", (w) => {
     await server.end(s.ann, FOUND);
     await server.drain();
     expect(runner.askedFor("digest.extract")).toHaveLength(1);
+  });
+
+  test("a person the model stops serving while their long session is read has no further call carry their words, and no fact is written from what came back", async () => {
+    let serving = true;
+    const runner = scripted(
+      {
+        extract: () => {
+          // The person says no while the first of the session's three chores is with the provider.
+          serving = false;
+          return { facts: [candidate("The long session found this", ["src/queue/retry.ts"])] };
+        },
+      },
+      () => serving,
+    );
+    const server = served(runner);
+    const conversation = { client: CLIENT.name, id: "of-ann-long", project };
+    // Six turns of 20,000 characters are three chores of 48,000.
+    for (let n = 0; n < 6; n++) {
+      await server.app.keepTurn(s.ann, conversation, {
+        request: `ZXQ-LONG-${n} ${"q".repeat(3900)}`,
+      });
+      await server.app.keepTurn(s.ann, conversation, {
+        answer: `${"a".repeat(15900)} ZXQ-ANS-${n}`,
+      });
+    }
+    await server.app.noteSession(s.ann, conversation, FOUND);
+    await server.app.endSession(s.ann, conversation);
+    await server.drain();
+    expect(runner.askedFor("digest.extract")).toHaveLength(1);
+    expect(runner.asked.filter((chore) => chore.material.includes("ZXQ-LONG-")).length).toBe(1);
+    const found = await server.calls(s.ann)("search_facts", { query: "queue retry" });
+    expect(found.facts.map((fact) => fact.claim)).not.toContain("The long session found this");
+    expect(await w.store.jobs.counts(w.clock.now())).toMatchObject({ waiting: 0, dead: 0 });
+  });
+
+  test("an answer that comes back after the person said no is thrown away: the one piece they sent writes no fact", async () => {
+    let serving = true;
+    const runner = scripted(
+      {
+        extract: () => {
+          // The no comes while the only question is with the provider.
+          serving = false;
+          return { facts: [candidate("The one piece found this", ["src/queue/retry.ts"])] };
+        },
+      },
+      () => serving,
+    );
+    const server = served(runner);
+    await server.end(s.ann, FOUND);
+    await server.drain();
+    expect(runner.askedFor("digest.extract")).toHaveLength(1);
+    const found = await server.calls(s.ann)("search_facts", { query: "queue retry" });
+    expect(found.facts.map((fact) => fact.claim)).not.toContain("The one piece found this");
+    expect(await w.store.jobs.counts(w.clock.now())).toMatchObject({ waiting: 0, dead: 0 });
+  });
+
+  test("a fact published by a person whose memory moved while the call ran is told as stored: it is there, and nothing says it was not written", async () => {
+    const server = served(scripted({}));
+    // The session has gone with the person when the model step is armed, as the store tells it.
+    server.ports.store.jobs.armDigest = () => Promise.reject(new MemoryMoved());
+    const said = await server.calls(s.ann)("publish_fact", {
+      claim: "A fact that was written while the person moved",
+      citations: "src/queue/retry.ts:1",
+    });
+    expect(said.created).toBe(true);
+    const found = await server.calls(s.ann)("search_facts", {
+      query: "written while the person moved",
+    });
+    expect(found.facts.map((fact) => fact.claim)).toContain(
+      "A fact that was written while the person moved",
+    );
   });
 });

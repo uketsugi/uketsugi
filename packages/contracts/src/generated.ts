@@ -288,6 +288,7 @@ export interface ContractTypes {
   JoinRequest?: JoinRequest;
   GroupNamed?: GroupNamed;
   PersonName?: PersonName;
+  ReadingSet?: ReadingSet;
   CheckoutRequest?: CheckoutRequest;
   PortalRequest?: PortalRequest;
   StopPayingRequest?: StopPayingRequest;
@@ -324,6 +325,7 @@ export interface ContractTypes {
   GroupChanged?: GroupChanged;
   BillingLink?: BillingLink;
   Usage?: Usage;
+  Reading?: Reading;
   MessageList?: MessageList;
   BillingPage?: BillingPage;
   JoinLink?: JoinLink;
@@ -1058,6 +1060,12 @@ export interface PersonName {
   name: string;
 }
 /**
+ * `POST /api/reading`: turn the reading of the person's sessions on or off, for themselves only.
+ */
+export interface ReadingSet {
+  on: boolean;
+}
+/**
  * `POST /api/billing/checkout`: the plan to buy, and for a plan of seats how many. The card is given on the payment provider's own page, which the answer's address opens.
  */
 export interface CheckoutRequest {
@@ -1325,6 +1333,10 @@ export interface CapabilityDescriptor {
      * Whether the server counts a person's day and holds them to limits, so that the dashboard shows what they have used: `/api/usage`.
      */
     usage: boolean;
+    /**
+     * Whether each person can turn the model's reading of their sessions off for themselves, on the dashboard: `/api/reading`.
+     */
+    reading: boolean;
     /**
      * The follow-up jobs this server runs.
      */
@@ -2169,6 +2181,23 @@ export interface Usage {
    * ISO 8601, UTC.
    */
   day_resets_at: string;
+}
+/**
+ * `GET /api/reading` and `POST /api/reading`, on a server whose edition lets each person say whether its model reads their sessions: whether it does for this person, and what model it is.
+ */
+export interface Reading {
+  /**
+   * Whether the model reads this person's whole turns. Off, none of their turns is kept or read, whatever their plugin sends.
+   */
+  on: boolean;
+  /**
+   * The operator's model, by name.
+   */
+  model: string;
+  /**
+   * How many turns waiting for the model were deleted unread by this change; 0 on a read.
+   */
+  turns: number;
 }
 /**
  * `GET /api/billing`, on an edition that sells plans: what the person is on, what they have used of it today, what it costs and when it renews, what they may buy, and in plain words anything about a payment that went wrong.
@@ -3055,6 +3084,7 @@ export interface ApiRequests {
   JoinRequest: JoinRequest;
   GroupNamed: GroupNamed;
   PersonName: PersonName;
+  ReadingSet: ReadingSet;
   CheckoutRequest: CheckoutRequest;
   PortalRequest: PortalRequest;
   StopPayingRequest: StopPayingRequest;

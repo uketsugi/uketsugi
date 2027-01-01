@@ -189,6 +189,13 @@ function inPersonRoutes(api: Hono<AuthEnv>, { ports, signIn, edition }: ApiDeps)
     ),
   );
   groupRoutes(api, { ports, edition, signIn }, inPerson);
+  // Only the person at the dashboard says whether a model reads them: a token cannot.
+  const { reading } = edition;
+  if (reading !== undefined) {
+    api.post("/reading", inPerson, body("ReadingSet"), async (c) =>
+      c.json(await reading.set(c.get("caller"), c.req.valid("json").on)),
+    );
+  }
   api.post("/name", inPerson, body("PersonName"), (c) =>
     namePerson(ports, c.get("caller"), c.req.valid("json").name).then(() => c.body(null, 204)),
   );
@@ -359,6 +366,10 @@ function personRoutes(api: Hono<AuthEnv>, deps: ApiDeps): void {
     }
   });
   if (usage !== undefined) api.get("/usage", async (c) => c.json(await usage(c.get("caller"))));
+  const { reading } = deps.edition;
+  if (reading !== undefined) {
+    api.get("/reading", async (c) => c.json(await reading.shown(c.get("caller"))));
+  }
   api.get(
     "/projects/contents",
     ...onQuery("ProjectNamed", (caller, _id, said) => projectContents(ports, caller, said)),

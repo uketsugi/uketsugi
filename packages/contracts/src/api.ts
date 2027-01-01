@@ -59,6 +59,9 @@
  * | POST   | `/api/billing/portal`     | cookie             | `PortalRequest`        | `BillingLink`          |
  * | POST   | `/api/billing/stop-paying`| cookie             | `StopPayingRequest`    | 204                    |
  *   (only on an edition that sells plans: `features.billing`)
+ * | GET    | `/api/reading`            | cookie             | none                   | `Reading`              |
+ * | POST   | `/api/reading`            | cookie             | `ReadingSet`           | `Reading`              |
+ *   (only on an edition where each person turns the model's reading off for themselves: `features.reading`)
  * | GET    | `/api/messages`           | cookie or token    | none                   | `MessageList`          |
  * | GET    | `/api/export`             | cookie or token    | `ExportParams`         | `text/markdown`        |
  * | GET    | `/api/export/mine`        | cookie or token    | `ExportMineParams`     | `MyData` or `text/markdown` |

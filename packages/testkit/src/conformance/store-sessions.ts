@@ -166,7 +166,11 @@ export function sessionCases(fixture: SessionFixture): void {
     expect((await sessions.noted(...mine, 4)).map((entry) => entry.id)).toEqual(
       [...opened].reverse().slice(0, 4),
     );
-    expect(await sessions.clearNotes(...mine)).toEqual({ notes: 25 + held, turns: 25 });
+    // Only the turns go: the notes stay, and a second call finds none.
+    expect(await sessions.clearTurns(...mine)).toBe(25);
+    expect(await sessions.clearTurns(...mine)).toBe(0);
+    expect(await sessions.kept(...mine)).toEqual({ notes: 25 + held, turns: 0 });
+    expect(await sessions.clearNotes(...mine)).toEqual({ notes: 25 + held, turns: 0 });
     expect(await sessions.noted(...mine)).toEqual([]);
     for (const id of opened) expect(await sessions.turns(person.orgId, id)).toEqual([]);
     expect(await sessions.clearNotes(...mine)).toEqual({ notes: 0, turns: 0 });

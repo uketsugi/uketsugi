@@ -75,6 +75,7 @@ describe("the server over /mcp: the contract, sessions and the brief", () => {
         closing_note: true,
         billing: false,
         usage: false,
+        reading: false,
         jobs: ["embed", "consolidate"],
       },
       model_runners: [],

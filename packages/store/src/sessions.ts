@@ -22,7 +22,7 @@ import {
 import { sql, type Kysely, type Selectable, type UpdateObject } from "kysely";
 import { ExtendedRepo, inByteOrder, uuidsOf, type Db } from "./codec.ts";
 import { codeOf, holding, refuseIfSessionMoved } from "./moved.ts";
-import { clearNotesIn, keptIn } from "./notes.ts";
+import { clearNotesIn, clearTurnsIn, keptIn } from "./notes.ts";
 import {
   COLUMNS,
   didSomething,
@@ -248,6 +248,10 @@ export class SqlSessions extends ExtendedRepo implements SessionsRepo {
 
   kept(orgId: string, principalId: string, db: Db = this.db): Promise<KeptWords> {
     return keptIn(db, orgId, principalId);
+  }
+
+  clearTurns(orgId: string, principalId: string): Promise<number> {
+    return clearTurnsIn(this.db, orgId, principalId);
   }
 
   clearNotes(orgId: string, principalId: string): Promise<KeptWords> {

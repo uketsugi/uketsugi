@@ -20,6 +20,7 @@ import {
   harnessesSignIn,
   SIGN_IN_PATH,
   type MessageList,
+  type Reading,
   type Usage,
 } from "@uketsugi/contracts";
 import {
@@ -158,6 +159,15 @@ export interface Edition {
    * edition that has limits, whether or not it sells plans. Left out, the dashboard shows none.
    */
   readonly usage?: (caller: Caller) => Promise<Usage>;
+  /**
+   * Whether the edition's model reads this person's sessions, and the person's way to say no for
+   * themselves (`/api/reading`). The edition makes its model not serve a person who said no;
+   * `set` deletes the turns that waited for it. Left out, the dashboard shows no switch.
+   */
+  readonly reading?: {
+    shown(caller: Caller): Promise<Reading>;
+    set(caller: Caller, on: boolean): Promise<Reading>;
+  };
   /**
    * What the edition has to say to a person on every page of the dashboard (`GET /api/messages`).
    * One that cannot be read is logged and left out: it never fails a page. Left out, the route

@@ -184,6 +184,7 @@ export async function capabilityDescriptor(
     | "personalData"
     | "billing"
     | "usage"
+    | "reading"
     | "joinLink"
   >,
   app: App,
@@ -202,6 +203,7 @@ export async function capabilityDescriptor(
       closing_note: true,
       billing: edition.billing !== undefined,
       usage: edition.usage !== undefined,
+      reading: edition.reading !== undefined,
       // The reading of sessions by a model is a job of a server that has one.
       jobs: JOB_KINDS.filter((kind) => kind !== "digest" || runner !== "rules"),
     },
