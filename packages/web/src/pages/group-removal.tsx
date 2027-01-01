@@ -1,7 +1,8 @@
 /** Taking a person out of a group, asked about first, and what a change to a group asks the dashboard to read again. */
 import { EVERYONE } from "@uketsugi/contracts";
 import { useQuery, type QueryClient } from "@tanstack/react-query";
-import { capabilitiesQuery, groupsQuery, leaveGroup, removeFromGroup } from "../api.ts";
+import { capabilitiesQuery, groupsQuery } from "../api.ts";
+import { leaveGroup, removeFromGroup } from "../api-team.ts";
 import { ChangeDialog } from "../dialog.tsx";
 import { useChange } from "../shell.tsx";
 import { Button } from "../ui.tsx";

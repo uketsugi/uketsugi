@@ -9,7 +9,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { TriangleAlert } from "lucide-react";
 import { useState } from "react";
-import { joinTeam, lookAtInvitation, somebodyElse } from "../api.ts";
+import { somebodyElse } from "../api.ts";
+import { joinTeam, lookAtInvitation } from "../api-team.ts";
 import { Page, useChange, useSession } from "../shell.tsx";
 import { Button, ErrorPanel, QueryState, submitOnce, TextBox } from "../ui.tsx";
 

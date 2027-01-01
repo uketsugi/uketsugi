@@ -48,7 +48,10 @@ describeUseCases("a person who left a team", (w) => {
     for (const person of [ann, dee]) {
       await addToGroup(s.ports, ann, name, { person: person.principalId });
     }
-    const { key } = await createNamedProject(s.ports, await s.again(ann), { slug: `bins-${made}`, group: name });
+    const { key } = await createNamedProject(s.ports, await s.again(ann), {
+      slug: `bins-${made}`,
+      group: name,
+    });
     [ann, dee] = [await s.again(ann), await s.again(dee)];
     await s.choose(dee, key);
     await s.choose(ann, key);
@@ -63,14 +66,22 @@ describeUseCases("a person who left a team", (w) => {
     await said("update_task", { id: mine.id, note: "DEENOTE own task", lease: held.lease });
     const annHeld = (await said("publish_task", { title: "DEETASK fix the lid" })).task;
     const lid = await s.calls(ann, key)("claim_task", { id: annHeld.id });
-    await s.calls(ann, key)("update_task", { id: annHeld.id, note: "ANNNOTE on lid", lease: lid.lease });
+    await s.calls(ann, key)("update_task", {
+      id: annHeld.id,
+      note: "ANNNOTE on lid",
+      lease: lid.lease,
+    });
     // What colleagues do afterwards must not show on the leaver's page: a confirmation, a close.
     await confirmFact(s.ports, ann, fact.id, { checked: "read it" });
     await s.calls(ann, key)("update_task", { id: annHeld.id, state: "done", lease: lid.lease });
     const hers = s.calls(ann, key);
     const annTask = (await hers("publish_task", { title: "ANNTASK repaint the gate" })).task;
     const taken = await said("claim_task", { id: annTask.id });
-    await said("update_task", { id: annTask.id, note: "DEENOTE on Ann's task", lease: taken.lease });
+    await said("update_task", {
+      id: annTask.id,
+      note: "DEENOTE on Ann's task",
+      lease: taken.lease,
+    });
     await hers("publish_fact", {
       claim: "ANNFACT the bins are collected from the lane",
       citations: [{ kind: "person", who: "Ann", quote: "the bins are collected from the lane" }],

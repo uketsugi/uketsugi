@@ -12,8 +12,10 @@
     "**/*.d.ts",
     "**/*.config.ts",
     "**/web/src/api.ts",
+    "**/web/src/api-team.ts",
     "**/messages/table.ts"
   ],
+  "ignorePattern": ["(?m)^import\\s[^;]*;"],
   "minTokens": 25,
   "minLines": 1,
   "mode": "mild",

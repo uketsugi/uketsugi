@@ -15,18 +15,20 @@ import { useQuery, type QueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import {
   accountContentsQuery,
-  addToGroup,
   billingQuery,
   capabilitiesQuery,
   groupsQuery,
+  sessionQuery,
+  somebodyElse,
+} from "../api.ts";
+import {
+  addToGroup,
   handOver,
   leaveTeam,
   makeGroup,
   makeJoinLink,
   nameMyself,
-  sessionQuery,
-  somebodyElse,
-} from "../api.ts";
+} from "../api-team.ts";
 import { endsWords } from "../ends.ts";
 import { Page, useChange, useSession } from "../shell.tsx";
 import {

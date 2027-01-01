@@ -12,6 +12,7 @@
     "**/*.d.ts",
     "**/*.config.ts"
   ],
+  "ignorePattern": ["(?m)^import\\s[^;]*;"],
   "minTokens": 25,
   "minLines": 1,
   "mode": "mild",

@@ -6,7 +6,8 @@
 import type { LeftTeamForget, LeftTeamForgotten, LeftTeams } from "@uketsugi/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { accountContentsQuery, forgetInLeftTeam, leftTeamsQuery, refreshLeftTeams } from "../api.ts";
+import { accountContentsQuery } from "../api.ts";
+import { forgetInLeftTeam, leftTeamsQuery, refreshLeftTeams } from "../api-team.ts";
 import { ChangeDialog } from "../dialog.tsx";
 import { Page, useChange } from "../shell.tsx";
 import { dayOf } from "../time.ts";

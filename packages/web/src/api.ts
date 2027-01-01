@@ -6,7 +6,6 @@ import {
   type AccountContents,
   type AccountDeleted,
   type ActivityReport,
-  type AdministratorHandover,
   type BillingLink,
   type BillingPage,
   type MessageList,
@@ -29,19 +28,7 @@ import {
   type WishList,
   type FactTakenBack,
   type FactPage,
-  type GroupChanged,
   type GroupList,
-  type GroupMember,
-  type GroupNamed,
-  type JoinLink,
-  type JoinLinkRequest,
-  type JoinLook,
-  type JoinRequest,
-  type JoinResult,
-  type LeftTeamForget,
-  type LeftTeamForgotten,
-  type LeftTeams,
-  type PersonName,
   type NewProjectRequest,
   type NoteList,
   type NoteRemoved,
@@ -380,95 +367,6 @@ export function chooseTreatment(
   csrf: string,
 ): Promise<ProjectChoice> {
   return request<ProjectChoice>("/api/projects/choice", {}, { method: "POST", csrf, body: choice });
-}
-
-/** Makes a group of the organization's people: its administrator's alone. */
-export function makeGroup(group: GroupNamed, csrf: string): Promise<GroupChanged> {
-  return request<GroupChanged>("/api/groups", {}, { method: "POST", csrf, body: group });
-}
-
-/** Adds a person to a group. */
-export function addToGroup(
-  group: string,
-  member: GroupMember,
-  csrf: string,
-): Promise<GroupChanged> {
-  const path = `/api/groups/${encodeURIComponent(group)}/members`;
-  return request<GroupChanged>(path, {}, { method: "POST", csrf, body: member });
-}
-
-/** Hands the organization to another of its people, who is its administrator from then on. */
-export function handOver(person: string, csrf: string): Promise<GroupList> {
-  const body: AdministratorHandover = { person };
-  return request<GroupList>("/api/administrator", {}, { method: "POST", csrf, body });
-}
-
-/** Takes a person out of a group; out of `everyone` is out of the organization. */
-export function removeFromGroup(
-  group: string,
-  person: string,
-  csrf: string,
-): Promise<GroupChanged> {
-  const path = `/api/groups/${encodeURIComponent(group)}/members/${encodeURIComponent(person)}/remove`;
-  return request<GroupChanged>(path, {}, { method: "POST", csrf });
-}
-
-/** Leaves a group of the person's, by themselves. */
-export function leaveGroup(group: string, csrf: string): Promise<GroupList> {
-  return request<GroupList>(
-    `/api/groups/${encodeURIComponent(group)}/leave`,
-    {},
-    { method: "POST", csrf },
-  );
-}
-
-/** Leaves the team: the person's own memory goes with them to an organization of their own, and this browser goes on there. */
-export function leaveTeam(csrf: string): Promise<void> {
-  return request<void>("/api/team/leave", {}, { method: "POST", csrf });
-}
-
-/** What the person wrote in the teams they have left, by project. */
-export const leftTeamsQuery = queryOptions({
-  queryKey: ["left-teams"],
-  queryFn: () => request<LeftTeams>("/api/left-teams"),
-  gcTime: 0,
-});
-
-/** Deletes what the person wrote in a project of a team they left: one fact, task or note, or all of it. */
-export function forgetInLeftTeam(asked: LeftTeamForget, csrf: string): Promise<LeftTeamForgotten> {
-  return request<LeftTeamForgotten>(
-    "/api/left-teams/forget",
-    {},
-    { method: "POST", csrf, body: asked },
-  );
-}
-
-/** Asks again for what deleting from a left team changes: its page and what Your data counts. */
-export function refreshLeftTeams(client: QueryClient): Promise<unknown> {
-  return Promise.all([
-    client.invalidateQueries({ queryKey: leftTeamsQuery.queryKey }),
-    client.invalidateQueries({ queryKey: ["account"] }),
-  ]);
-}
-
-/** Makes an invitation link to the person's organization, where the server signs people in through a provider. */
-export function makeJoinLink(asked: JoinLinkRequest, csrf: string): Promise<JoinLink> {
-  return request<JoinLink>("/api/join-links", {}, { method: "POST", csrf, body: asked });
-}
-
-/** What the Join page shows of an invitation to the person who opened it: nothing is changed by asking. */
-export function lookAtInvitation(asked: JoinRequest, csrf: string): Promise<JoinLook> {
-  return request<JoinLook>("/api/team/join/look", {}, { method: "POST", csrf, body: asked });
-}
-
-/** Joins the team the invitation is to; this browser goes on there with a new session. */
-export function joinTeam(asked: JoinRequest, csrf: string): Promise<JoinResult> {
-  return request<JoinResult>("/api/team/join", {}, { method: "POST", csrf, body: asked });
-}
-
-/** Gives the person the name their organization knows them by, or changes it. */
-export function nameMyself(name: PersonName, csrf: string): Promise<void> {
-  return request<void>("/api/name", {}, { method: "POST", csrf, body: name });
 }
 
 /** Joins one of the person's projects into another: it cannot be undone. */

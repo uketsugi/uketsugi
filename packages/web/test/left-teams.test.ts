@@ -75,14 +75,18 @@ describe("Teams you left", () => {
     await user.click(card.getByRole("button", { name: `Delete all of it ${PROJECT}…` }));
     const all = within(await screen.findByRole("alertdialog"));
     expect(
-      all.getByText(/This deletes 1 fact, 1 task and 1 note of yours here.*stays with the team’s work/),
+      all.getByText(
+        /This deletes 1 fact, 1 task and 1 note of yours here.*stays with the team’s work/,
+      ),
     ).toBeTruthy();
   });
 
   it("says so when there is nothing", async () => {
     api.use(answer("/api/left-teams", { teams: [] }));
     open("/left-teams");
-    expect(await screen.findByText("You have nothing left in a team you are no longer in.")).toBeTruthy();
+    expect(
+      await screen.findByText("You have nothing left in a team you are no longer in."),
+    ).toBeTruthy();
   });
 
   it("is reached from the Projects page and Your data when a team was left with something in it, and from neither when not", async () => {

@@ -9,7 +9,7 @@ import type {
   ProjectRef,
   ReadScope,
 } from "./domain.ts";
-import type { AccountHoldings, ProjectHoldings } from "./store-port.ts";
+import type { AccountHoldings, ProjectHoldings } from "./departure-port.ts";
 
 /** An organization's projects, and each person's choice for the ones they work in. */
 export interface ProjectsRepo {

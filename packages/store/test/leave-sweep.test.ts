@@ -68,6 +68,11 @@ const SWEEP: Record<string, { outcome: Outcome; call?: (c: Ctx) => Promise<unkno
   listProjects: { outcome: "moved", call: (c) => core.listProjects(ports(c), c.s.bob) },
   listGroups: { outcome: "moved", call: (c) => core.listGroups(ports(c), c.s.bob) },
   accountContents: { outcome: "moved", call: (c) => core.accountContents(ports(c), c.s.bob) },
+  leftTeams: { outcome: "moved", call: (c) => core.leftTeams(ports(c), c.s.bob) },
+  forgetInLeftTeam: {
+    outcome: "moved",
+    call: (c) => core.forgetInLeftTeam(ports(c), c.s.bob, { team: "any-team", project: PRIVATE }),
+  },
   exportMine: { outcome: "moved", call: (c) => core.exportMine(ports(c), c.s.bob) },
   exportMarkdown: { outcome: "moved", call: (c) => core.exportMarkdown(ports(c), c.s.bob) },
   deleteAccount: {

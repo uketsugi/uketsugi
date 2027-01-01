@@ -106,14 +106,20 @@ describe("the page of what a person wrote in a team they left", () => {
   test("is a route of the server where people sign in through a provider and of no other", async () => {
     const plain = await opened(false);
     const b = await plain.browser("bob");
-    expect((await plain.ask("/api/left-teams", { headers: { cookie: b.cookie } })).status).toBe(404);
+    expect((await plain.ask("/api/left-teams", { headers: { cookie: b.cookie } })).status).toBe(
+      404,
+    );
   });
 
   test("is read and deleted from by the browser that signed in as the person, and by no token or stranger", async () => {
     const s = await opened(true);
     const b = await s.browser("bob");
     const fresh = cookieOf(await s.leave(b), -1);
-    const csrf = ((await (await s.ask("/api/session", { headers: { cookie: fresh } })).json()) as DashboardSession).csrf;
+    const csrf = (
+      (await (
+        await s.ask("/api/session", { headers: { cookie: fresh } })
+      ).json()) as DashboardSession
+    ).csrf;
     const page = await s.ask("/api/left-teams", { headers: { cookie: fresh } });
     expect(page.status).toBe(200);
     // Bob shared nothing there: the page says so, and names no team and no colleague.

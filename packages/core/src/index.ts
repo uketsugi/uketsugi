@@ -4,6 +4,7 @@
  */
 export * from "./domain.ts";
 export type * from "./store-port.ts";
+export type * from "./departure-port.ts";
 export type * from "./search-port.ts";
 export { writesOf } from "./tools.ts";
 export { AnswerError, AuthError, EmbedError, ModelError } from "./ports.ts";

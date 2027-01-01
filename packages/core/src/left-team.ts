@@ -14,7 +14,7 @@ import { notFound } from "./failure.ts";
 import { stillHere, whileHere } from "./identity.ts";
 import { flagWhatCited, leftExport, leftTasks } from "./left-group-records.ts";
 import type { CorePorts } from "./ports.ts";
-import type { LeftTeam } from "./store-port.ts";
+import type { LeftTeam } from "./departure-port.ts";
 import { allFacts } from "./usecases/facts/all-facts.ts";
 import { flagCiting } from "./usecases/facts/write.ts";
 
@@ -135,9 +135,7 @@ async function deleteNote(ports: Ports, as: Caller, scope: ReadScope, id: string
   let gone = 0;
   for (const audienceId of scope.audienceIds) {
     const target = { orgId: as.orgId, audienceId, at: ports.clock.now() };
-    gone += await ports.store.unit(target, (unit) =>
-      unit.forgetNotes(as.principalId, { id }),
-    );
+    gone += await ports.store.unit(target, (unit) => unit.forgetNotes(as.principalId, { id }));
   }
   return gone;
 }
@@ -172,9 +170,9 @@ export async function forgetInLeftTeam(
   input: LeftTeamForget,
 ): Promise<LeftTeamForgotten> {
   await stillHere(ports, caller);
-  const [found] = (
-    await inEachTeamLeft(ports, caller, async (left) => left)
-  ).filter(({ team }) => team.orgId === input.team);
+  const [found] = (await inEachTeamLeft(ports, caller, async (left) => left)).filter(
+    ({ team }) => team.orgId === input.team,
+  );
   if (found === undefined) throw notFound("listed project", input.project);
   const { as, scope } = found;
   const mine = (await projectsOf(ports, as, scope)).find((one) => one.project === input.project);
@@ -183,7 +181,8 @@ export async function forgetInLeftTeam(
   if (input.kind === undefined) taken = await deleteProject(ports, as, scope, input.project);
   else if (input.kind === "note") {
     taken = { facts: 0, tasks: 0, notes: await deleteNote(ports, as, scope, input.id ?? "") };
-  } else taken = { ...(await deleteOne(ports, as, scope, { ...input, kind: input.kind })), notes: 0 };
+  } else
+    taken = { ...(await deleteOne(ports, as, scope, { ...input, kind: input.kind })), notes: 0 };
   const asked = input.kind === "task" ? 1 : input.kind === undefined ? mine.tasks.length : 0;
   return { ...taken, kept: asked - taken.tasks };
 }
