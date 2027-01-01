@@ -13,7 +13,7 @@ import {
 } from "@uketsugi/core";
 import { eventually } from "@uketsugi/testkit";
 import { expect, test, vi } from "vitest";
-import { candidate, FOUND, scripted, serverWith } from "./digest-world.ts";
+import { candidate, FOUND, publishManySubsystems, scripted, serverWith } from "./digest-world.ts";
 import { describeUseCases } from "./use-case-world.ts";
 
 describeUseCases("when and what the model step reads", (w) => {
@@ -282,11 +282,7 @@ describeUseCases("when and what the model step reads", (w) => {
       },
     });
     const server = serverWith(w, runner);
-    for (let n = 1; n <= 40; n += 1) {
-      const about = `Subsystem number ${n} keeps its settings in a file of its own and reloads them when the file changes`;
-      await server.call("publish_fact", { claim: about, citations: `config/part-${n}.toml:1` });
-      clock.advance(1000);
-    }
+    await publishManySubsystems(server, clock);
     await server.end(FOUND);
     await server.drain();
     expect(server.reports.at(-1)).toMatchObject({ chose: true });

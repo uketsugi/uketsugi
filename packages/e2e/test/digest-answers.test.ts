@@ -10,7 +10,14 @@ import {
   SESSION_TOKENS,
 } from "@uketsugi/core";
 import { expect, test } from "vitest";
-import { candidate, FOUND, scripted, serverWith } from "./digest-world.ts";
+import {
+  candidate,
+  FOUND,
+  leaveUnarmedTurn,
+  publishManySubsystems,
+  scripted,
+  serverWith,
+} from "./digest-world.ts";
 import { CLIENT, describeUseCases } from "./use-case-world.ts";
 
 const broken = () => new AnswerError("the model's answer could not be read (SyntaxError)");
@@ -97,11 +104,7 @@ describeUseCases("an answer that cannot be read", (w) => {
         unreadable-- > 0 ? broken() : { show: facts.slice(0, 2).map((fact) => fact.n) },
     });
     const server = serverWith(w, runner);
-    for (let n = 1; n <= 40; n += 1) {
-      const about = `Subsystem number ${n} keeps its settings in a file of its own and reloads them when the file changes`;
-      await server.call("publish_fact", { claim: about, citations: `config/part-${n}.toml:1` });
-      clock.advance(1000);
-    }
+    await publishManySubsystems(server, clock);
     await server.end(FOUND);
     await server.drain();
     expect(runner.askedFor("digest.choose")).toHaveLength(2);
@@ -144,15 +147,7 @@ describeUseCases("words kept for a reading", (w) => {
       extract: () => ({ facts: [candidate(THE_FACT, ["src/queue/retry.ts"])] }),
     });
     const server = serverWith(w, runner);
-    await server.call("search_facts", { query: "how are webhooks retried" });
-    const { orgId, id } = await server.session();
-    // The state a server killed between the two writes leaves: a turn, and no job.
-    await w.store.sessions.addTurn(orgId, id, {
-      id: w.ids.uuid(),
-      request: "Why do webhooks arrive twice?",
-      answer: FOUND,
-      at: clock.now(),
-    });
+    const { orgId, id } = await leaveUnarmedTurn(w, server);
     await server.drain();
     expect(runner.asked).toEqual([]);
     clock.advance(SESSION_IDLE_MS + 1);
@@ -163,14 +158,7 @@ describeUseCases("words kept for a reading", (w) => {
 
   test("of a server whose model was taken away are deleted, not kept unread", async () => {
     const server = serverWith(w, undefined);
-    await server.call("search_facts", { query: "how are webhooks retried" });
-    const { orgId, id } = await server.session();
-    await w.store.sessions.addTurn(orgId, id, {
-      id: w.ids.uuid(),
-      request: "Why do webhooks arrive twice?",
-      answer: FOUND,
-      at: clock.now(),
-    });
+    const { orgId, id } = await leaveUnarmedTurn(w, server);
     await server.drain();
     clock.advance(SESSION_IDLE_MS + 1);
     await server.drain();

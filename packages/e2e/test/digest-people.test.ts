@@ -253,16 +253,25 @@ describeUseCases("the model step among several people", (w) => {
     return session;
   }
 
-  test("swept words of a person the model does not serve are deleted unread", async () => {
-    const runner = annsModel({});
-    const server = served(runner);
-    const session = await bobWithUnarmedWords(server);
+  /** The sweep arms the session, and a pass once it is quiet deletes its turns, sending Bob's words nowhere. */
+  async function expectDeletedUnread(
+    runner: ReturnType<typeof scripted>,
+    server: ReturnType<typeof served>,
+    session: { id: string },
+  ) {
     await server.drain();
     w.clock.advance(SESSION_IDLE_MS + 1);
     await server.drain();
     // Other sessions of the file may be read; Bob's words are sent to nobody.
     expect(runner.asked.some((chore) => chore.material.includes(BOBS))).toBe(false);
     expect(await w.store.sessions.turns(s.bob.orgId, session.id)).toEqual([]);
+  }
+
+  test("swept words of a person the model does not serve are deleted unread", async () => {
+    const runner = annsModel({});
+    const server = served(runner);
+    const session = await bobWithUnarmedWords(server);
+    await expectDeletedUnread(runner, server, session);
   });
 
   test("swept words of a person who was removed are deleted unread", async () => {
@@ -270,11 +279,6 @@ describeUseCases("the model step among several people", (w) => {
     const server = served(runner);
     const session = await bobWithUnarmedWords(server);
     await removePerson(server.ports, s.ann, s.bob.principalId);
-    await server.drain();
-    w.clock.advance(SESSION_IDLE_MS + 1);
-    await server.drain();
-    // Other sessions of the file may be read; Bob's words are sent to nobody.
-    expect(runner.asked.some((chore) => chore.material.includes(BOBS))).toBe(false);
-    expect(await w.store.sessions.turns(s.bob.orgId, session.id)).toEqual([]);
+    await expectDeletedUnread(runner, server, session);
   });
 });

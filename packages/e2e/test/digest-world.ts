@@ -140,3 +140,34 @@ export function serverWith(
     failures,
   };
 }
+
+/** Forty facts the project's brief has no room to show whole, so that a reading chooses what the next brief leads with. */
+export async function publishManySubsystems(
+  server: Pick<ReturnType<typeof serverWith>, "call">,
+  clock: { advance(ms: number): void },
+): Promise<void> {
+  for (let n = 1; n <= 40; n += 1) {
+    const about = `Subsystem number ${n} keeps its settings in a file of its own and reloads them when the file changes`;
+    await server.call("publish_fact", { claim: about, citations: `config/part-${n}.toml:1` });
+    clock.advance(1000);
+  }
+}
+
+/**
+ * A turn kept on the server's session and no job to read it: the state a server stopped between
+ * the two writes leaves. Returns the session's ids.
+ */
+export async function leaveUnarmedTurn(
+  w: World,
+  server: Pick<ReturnType<typeof serverWith>, "call" | "session">,
+): Promise<{ orgId: string; id: string }> {
+  await server.call("search_facts", { query: "how are webhooks retried" });
+  const { orgId, id } = await server.session();
+  await w.store.sessions.addTurn(orgId, id, {
+    id: w.ids.uuid(),
+    request: "Why do webhooks arrive twice?",
+    answer: FOUND,
+    at: w.clock.now(),
+  });
+  return { orgId, id };
+}
