@@ -3,15 +3,12 @@ import { decideClaim } from "../../tasks/lease.ts";
 import { noteView } from "../../tasks/views.ts";
 import { scopeOf, type CallContext, type Outcome } from "../../context.ts";
 import type { CorePorts } from "../../ports.ts";
-import { searchedWith } from "../../project.ts";
-import { asPerson } from "../../sharing.ts";
 import {
   conflict,
   grantLease,
   leaseHeld,
-  personOf,
   renewLease,
-  taskIn,
+  onTask,
   tokenHashOf,
   viewerOf,
   wholeView,
@@ -33,11 +30,9 @@ export async function claimTask(
 ): Promise<Outcome<ClaimTaskResult>> {
   const tokenHash = await tokenHashOf(input.lease);
   const at = ports.clock.now();
-  const seen = await searchedWith(ports, ctx.caller, ctx.project);
   const ask = { person: ctx.caller.principalId, tokenHash, takeOver: input.take_over === true };
 
-  const taken = await asPerson(ports, personOf(ctx, at), async (place) => {
-    const { writes: unit, task } = await taskIn(place, seen, input.id);
+  const taken = await onTask(ports, ctx, at, input.id, async (unit, task) => {
     const decision = decideClaim(task, ask, at);
     if (decision.kind === "grant") {
       return { ...(await grantLease(ports, ctx, unit, task, decision.from, at)), renewed: false };

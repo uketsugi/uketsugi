@@ -13,8 +13,9 @@ import type {
 import { notFound, ToolFailure } from "../../failure.ts";
 import { sha256Hex, toHex } from "../../hash.ts";
 import type { CorePorts } from "../../ports.ts";
+import { searchedWith } from "../../project.ts";
 import { scanFields } from "../../scan/scanner.ts";
-import { holderOfTask, requireSharing, type Place } from "../../sharing.ts";
+import { asPerson, holderOfTask, requireSharing } from "../../sharing.ts";
 import type { TaskStep, UnitWrites } from "../../store-port.ts";
 import { DEFAULT_TASK_LEASE_MS, type ClaimDecision } from "../../tasks/lease.ts";
 import { standingPhrase, taskView, type Viewer } from "../../tasks/views.ts";
@@ -25,20 +26,25 @@ export function personOf(ctx: CallContext, at: Date) {
 }
 
 /**
- * The task a call names, found inside the caller's unit, with the writes of the audience that
- * holds it. A task the caller cannot see, or of another project, reads as absent; a shared one is
- * written only from a project the caller's person shares, as their choice stands in the unit.
- * `seen` is the projects the call's project reads (`searchedWith`), read before the unit opens.
+ * Runs `work` in the caller's unit on the task a call names, with the writes of the audience that
+ * holds it. The projects the call reads are read before the unit opens (`searchedWith`). A task
+ * the caller cannot see, or of a project outside them, reads as absent; a shared one is written
+ * only from a project the caller's person shares, as their choice stands in the unit.
  */
-export async function taskIn(
-  place: Place,
-  seen: readonly string[],
+export async function onTask<T>(
+  ports: CorePorts,
+  ctx: CallContext,
+  at: Date,
   id: string,
-): Promise<{ writes: UnitWrites; task: Task }> {
-  const held = await holderOfTask(place, idOf(id));
-  if (held === null || !seen.includes(held.task.project)) throw notFound("task", id);
-  requireSharing(place, held.writes, `Task ${held.task.id}`);
-  return held;
+  work: (writes: UnitWrites, task: Task) => Promise<T>,
+): Promise<T> {
+  const seen = await searchedWith(ports, ctx.caller, ctx.project);
+  return asPerson(ports, personOf(ctx, at), async (place) => {
+    const held = await holderOfTask(place, idOf(id));
+    if (held === null || !seen.includes(held.task.project)) throw notFound("task", id);
+    requireSharing(place, held.writes, `Task ${held.task.id}`);
+    return work(held.writes, held.task);
+  });
 }
 
 /** The tasks with the call's own first, in the order they were given otherwise: where the reader is comes before where else they left work. */
