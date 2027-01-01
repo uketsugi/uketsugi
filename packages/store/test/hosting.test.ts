@@ -342,6 +342,21 @@ describe("on an engine of its own, in memory", () => {
     });
   });
 
+  test("an edition's table that a newer release changed is refused as a newer store too", async () => {
+    const edition = { "0001_own": { up: () => Promise.resolve() } };
+    await migrate(engine.db);
+    await migrate(engine.db, edition, "edition_migration");
+    await migrate(
+      engine.db,
+      { ...edition, "0002_later": { up: () => Promise.resolve() } },
+      "edition_migration",
+    );
+    await expect(migrate(engine.db, edition, "edition_migration")).rejects.toMatchObject({
+      name: "StoreNewerError",
+      missing: "0002_later",
+    });
+  });
+
   test("a store that 0.1.0 made takes the model step's migration, and the facts it holds are an agent's", async () => {
     const released = Object.entries(MIGRATIONS).filter(([name]) => name < "0002");
     await migrate(engine.db, Object.fromEntries(released));

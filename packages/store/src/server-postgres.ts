@@ -46,7 +46,26 @@ const parserOf = (oid: number, format?: "text"): Parser =>
 const TYPES = { getTypeParser: parserOf as typeof pg.types.getTypeParser };
 
 /** The advisory lock an owner holds: one number, the same in every version ("ukts" in ASCII). */
-const HOLD_KEY = 0x756b7473;
+export const HOLD_KEY = 0x756b7473;
+/**
+ * What the connection that holds the database asks of PostgreSQL for itself. A holder whose
+ * machine is cut off cannot say goodbye, and the lock is let go only when PostgreSQL's own backend
+ * finds the client gone: by default after two hours of an idle connection. A session may set these
+ * for itself, and they are the server's own probes of that one connection: after 10 s of silence,
+ * every 5 s, three times, so that a cut-off holder is gone within about 25 s, and the lock with it.
+ */
+export const HOLD_PROBES = { idle: 10, interval: 5, count: 3 } as const;
+
+/** Asks the server, for this session, to probe it as `HOLD_PROBES` says. */
+export async function askForProbes(client: pg.Client): Promise<void> {
+  await client.query(
+    `select set_config('tcp_keepalives_idle', $1, false),
+            set_config('tcp_keepalives_interval', $2, false),
+            set_config('tcp_keepalives_count', $3, false)`,
+    [HOLD_PROBES.idle, HOLD_PROBES.interval, HOLD_PROBES.count].map(String),
+  );
+}
+
 /** How long a holder that lost its connection waits before it asks for the lock again. */
 const RETAKE_EVERY_MS = 1000;
 
@@ -129,13 +148,18 @@ async function takeHold(
   connectionString: string,
   begun: (client: pg.Client) => void,
 ): Promise<pg.Client> {
-  const client = new pg.Client({ connectionString, application_name: "uketsugi" });
+  const client = new pg.Client({
+    connectionString,
+    application_name: "uketsugi",
+    keepAlive: true,
+  });
   // Cut while it connects or asks, its own statement fails; the event itself would end the process.
   client.on("error", () => undefined);
   // Told before it connects, so that whoever releases can end it wherever it is in connecting.
   begun(client);
   await client.connect();
   try {
+    await askForProbes(client);
     const taken = await client.query<{ held: boolean }>("select pg_try_advisory_lock($1) as held", [
       HOLD_KEY,
     ]);
@@ -169,15 +193,38 @@ async function endHold(client: pg.Client, connected: boolean): Promise<void> {
     ).connection.stream.destroy();
 }
 
+/** Whether `client` has the database's lock, asked on that very connection: one that has lost it, or is gone, says no. */
+async function holdsLock(client: pg.Client | undefined): Promise<boolean> {
+  if (client === undefined) return false;
+  try {
+    const found = await client.query<{ held: boolean }>(
+      `select exists (select 1 from pg_locks where locktype = 'advisory' and granted
+         and classid = 0 and objid = $1 and pid = pg_backend_pid()) as held`,
+      [HOLD_KEY],
+    );
+    return found.rows[0]?.held === true;
+  } catch {
+    return false;
+  }
+}
+
+/** What holding a database gives: how to let it go, and how to ask whether this process still holds it. */
+interface Hold {
+  readonly release: () => Promise<void>;
+  readonly holds: () => Promise<boolean>;
+}
+
 /**
  * Holds the database for this process until `release` is called. A hold whose connection ends is
  * taken again as soon as the server lets it; if another process holds it by then, this one stops.
  * Once `release` has returned no connection of the hold is open or will open, wherever the taking
  * again was, and it returns whether or not the database answers.
  */
-async function holdDatabase(connectionString: string): Promise<() => Promise<void>> {
+async function holdDatabase(connectionString: string): Promise<Hold> {
   /** The connections of the hold not yet ended, and whether each has connected. */
   const open = new Map<pg.Client, boolean>();
+  /** The connection that holds the lock now. */
+  let holding: pg.Client | undefined;
   let released = false;
   let retaking: Promise<void> | null = null;
   const leave = new AbortController();
@@ -221,10 +268,12 @@ async function holdDatabase(connectionString: string): Promise<() => Promise<voi
   }
 
   function watch(held: pg.Client): void {
+    holding = held;
     // An error on an idle connection is followed by its end; without a listener it would end the process.
     held.on("error", () => undefined);
     held.on("end", () => {
       open.delete(held);
+      if (holding === held) holding = undefined;
       if (released || retaking !== null) return;
       const again = retake();
       retaking = again;
@@ -239,7 +288,8 @@ async function holdDatabase(connectionString: string): Promise<() => Promise<voi
     Promise.all([...open].map(([client, connected]) => endHold(client, connected)));
 
   watch(await take());
-  return async () => {
+  const holds = (): Promise<boolean> => holdsLock(holding);
+  const release = async (): Promise<void> => {
     released = true;
     leave.abort();
     await endAll();
@@ -247,6 +297,7 @@ async function holdDatabase(connectionString: string): Promise<() => Promise<voi
     // A connection the taking again made as the release began.
     await endAll();
   };
+  return { release, holds };
 }
 
 /** A pool on the database and what closes it. */
@@ -257,12 +308,13 @@ async function openHeld(
   connectionString: string,
   extension: StoreExtension | undefined,
 ): Promise<Opened> {
-  const release = await holdDatabase(connectionString);
+  const { release, holds } = await holdDatabase(connectionString);
   const db = connectPool(connectionString);
   const close = async (): Promise<void> => {
     await db.destroy();
     await release();
   };
+  extension?.held?.(holds);
   return readied(db, close, async () => {
     await requireExtensions(db);
     await migrate(db);
@@ -287,14 +339,19 @@ async function readied(
 
 /** A pool on the database, as a `Db`. */
 function connectPool(connectionString: string): Db {
-  const pool = new pg.Pool({ connectionString, types: TYPES });
+  // Named, so that whoever looks at the server's connections can tell this one's from a person's.
+  const pool = new pg.Pool({ connectionString, types: TYPES, application_name: "uketsugi" });
   // A connection the server cut while it sat idle. The pool has dropped it and the next statement
   // opens another; without a listener Node would end the process over it.
   pool.on("error", () => undefined);
   // A connection a request is using when its backend goes (a managed database that restarts, an
   // administrator's session kill). The request is told through its own statement; the connection's
   // event is heard here, and without a listener it ends the server.
-  pool.on("connect", (client) => client.on("error", () => undefined));
+  pool.on("connect", (client) => {
+    client.on("error", () => undefined);
+    // The same short probes as the hold, so that a lost server's sessions do not linger on the database.
+    askForProbes(client).catch(() => undefined);
+  });
   return connect(new PostgresDialect({ pool }));
 }
 

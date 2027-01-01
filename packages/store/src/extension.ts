@@ -17,6 +17,12 @@ export interface StoreExtension {
   /** Told of the database once the extension's tables are made, to run its own statements on. */
   opened(db: Kysely<unknown>): void;
   /**
+   * Told, once this process holds the database, how to ask whether it still does: the answer is
+   * found on the very connection that holds the lock, so that a process that lost it to another
+   * (and has yet to stop) never takes itself for the owner.
+   */
+  held?(holds: () => Promise<boolean>): void;
+  /**
    * Runs inside the transaction that deletes a person's account, after the store has taken its own.
    * `subject` is what the person's row held before the deletion replaced it with a hash: an edition
    * that kept it somewhere else deletes it there.

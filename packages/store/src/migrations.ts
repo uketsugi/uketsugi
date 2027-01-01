@@ -42,6 +42,9 @@ export const MIGRATIONS: Record<string, Migration> = {
   "0014_deletes_by_key": DELETES_BY_KEY_0014,
 };
 
+/** The table the store's own migrations are recorded in (Kysely's default). */
+export const STORE_MIGRATION_TABLE = "kysely_migration";
+
 /**
  * Thrown when a store has recorded a migration this build does not have: a newer release made it
  * (or a build from before the first release did). Nothing was changed. The way out is a build
@@ -90,6 +93,8 @@ export async function migrate(
   const { error } = await migratorOf(db, migrations, table).migrateToLatest();
   if (error !== undefined) {
     const why = error instanceof Error ? error.message : "the migrator gave no reason";
+    // The edition's table too: a release that changed only that is as newer as one that changed the store's.
+    if (why.startsWith("corrupted migrations")) throw new StoreNewerError(why, error);
     if (table !== undefined) {
       // The store's own migrations ran first and are done: only the edition's tables are as they were.
       throw new Error(
@@ -98,7 +103,6 @@ export async function migrate(
         { cause: error },
       );
     }
-    if (why.startsWith("corrupted migrations")) throw new StoreNewerError(why, error);
     throw new Error(
       `The store could not be brought to this version's schema (${why}). ` +
         "Nothing was changed: the version that last opened it still can.",
