@@ -164,13 +164,16 @@ export class ModelError extends Error {
 }
 
 /**
- * An answer that is not what the chore asked for (not the JSON, no list in it): asking again would
- * get the same, so a reading is given up at once. Every other `ModelError` is the provider's
- * failure (a hiccup, an outage, a key or an account it refuses), which a reading waits out.
+ * An answer that is not what the chore asked for (not the JSON, no list in it). The same chore
+ * may be answered better, so a reading asks again a few times (`digest/ask.ts`) before it is
+ * given up; the provider's own failures are not this, and a reading waits them out. `spent` is
+ * what the call cost where the provider said, and is counted whether or not its answer was read.
  */
 export class AnswerError extends ModelError {
-  constructor(message: string) {
+  readonly spent: { readonly input: number; readonly output: number } | undefined;
+  constructor(message: string, spent?: { input: number; output: number }) {
     super(message, false);
+    this.spent = spent;
   }
 }
 

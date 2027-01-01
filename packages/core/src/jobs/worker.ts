@@ -13,6 +13,7 @@ import { DAY_MS, SPEND_KEPT_DAYS } from "@uketsugi/contracts";
 import type { ClaimedJob } from "../domain.ts";
 import { MemoryMoved } from "../failure.ts";
 import type { CorePorts } from "../ports.ts";
+import { SESSION_IDLE_MS } from "../sessions.ts";
 import type { JobsRepo, Store } from "../store-port.ts";
 import type { DigestReport } from "./digest.ts";
 import { GIVEN_UP, JOBS } from "./registry.ts";
@@ -107,6 +108,8 @@ function passOver(
       await jobs.embedMissing(embedder.model, ports.clock.now());
       owesVectors = false;
     }
+    // Words kept for a reading are read or deleted: a session left with them and no job gets one.
+    await jobs.armUnread(new Date(ports.clock.now().getTime() + SESSION_IDLE_MS));
     let settled = 0;
     for (;;) {
       if (halt.aborted) return settled;

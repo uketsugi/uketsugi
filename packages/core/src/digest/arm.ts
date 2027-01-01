@@ -15,7 +15,8 @@ import { SESSION_IDLE_MS } from "../sessions.ts";
  *
  * Arming comes after the write that left something to read, so it is never a reason to tell the
  * caller that write failed: a person whose memory moved to another organization meanwhile has what
- * was written there with the rest of it, and their session there is armed by the next write. Every
+ * was written there with the rest of it, and the worker arms their session there (`JobsRepo.armUnread`)
+ * if it holds words and has no job. Every
  * write arms through here, so that rule is kept in this one place.
  */
 export async function armDigest(

@@ -138,6 +138,14 @@ export class SqlJobs extends Repo implements JobsRepo {
     if (armed.numAffectedRows === 0n) await refuseIfSessionMoved(this.db, orgId, sessionId);
   }
 
+  async armUnread(dueAt: Date): Promise<number> {
+    const armed = await sql`insert into outbox (org_id, id, audience_id, kind, subject, run_after)
+      select s.org_id, s.id, null, 'digest', s.id, ${dueAt} from sessions s
+      where exists (select 1 from session_turns t where t.org_id = s.org_id and t.session_id = s.id)
+      on conflict (org_id, id) do nothing`.execute(this.db);
+    return Number(armed.numAffectedRows ?? 0n);
+  }
+
   async hastenDigest(orgId: string, sessionId: string, now: Date): Promise<void> {
     if (!isUuid(sessionId)) return;
     await this.db

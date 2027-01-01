@@ -254,6 +254,26 @@ export function describeModelStepConformance(name: string, harness: StoreHarness
       expect(await claimIfDue(session)).toBeUndefined();
     });
 
+    test("a session that holds turns and has no job is armed, and one that has a job, or no turns, is left as it is", async () => {
+      const [unarmed, armed, empty] = [await open(alice), await open(alice), await open(alice)];
+      for (const session of [unarmed, armed]) {
+        await store.sessions.addTurn(alice.orgId, session.id, turn("said"));
+      }
+      const soon = later(MINUTE);
+      await store.jobs.armDigest(alice.orgId, armed.id, soon);
+      const due = later(10 * MINUTE);
+      await store.jobs.armUnread(due);
+      // One claim takes every job that is due, so what it holds says which sessions have one.
+      clock.advance(10 * MINUTE);
+      const claimed = await store.jobs.claim(clock.now(), LOCK_MS, 500);
+      const of = (session: Session) => claimed.find((job) => job.subject === session.id);
+      expect(of(armed)).toMatchObject({ runAfter: soon });
+      expect(of(unarmed)).toMatchObject({ runAfter: due });
+      expect(of(empty)).toBeUndefined();
+      // Nothing is left to arm once every session with turns has its job.
+      expect(await store.jobs.armUnread(later(10 * MINUTE))).toBe(0);
+    });
+
     test("a waiting job is brought forward, and none is made where none waits", async () => {
       const [waiting, idle] = [await open(alice), await open(alice)];
       await store.jobs.armDigest(alice.orgId, waiting.id, later(10 * MINUTE));

@@ -25,7 +25,10 @@ export async function choosePicks(
   ports: Pick<CorePorts, "store" | "clock" | "ids">,
   reading: Reading,
   stopped: string,
-  ask: (chore: ReturnType<typeof chooseChore>) => Promise<unknown>,
+  ask: (
+    chore: ReturnType<typeof chooseChore>,
+    read: (answer: unknown) => number[],
+  ) => Promise<number[]>,
 ): Promise<string[] | null> {
   const { caller, project, session } = reading;
   // The brief as the person's next session here would get it, were it to begin now.
@@ -46,6 +49,6 @@ export async function choosePicks(
     headOf(stopped.trim(), STOPPED_CHARS),
     candidates.map((fact) => headOf(fact.claim, BRIEF_CLAIM_CHARS)),
   );
-  const chosen = chosenIn(await ask(chore), candidates.length);
+  const chosen = await ask(chore, (answer) => chosenIn(answer, candidates.length));
   return chosen.flatMap((index) => candidates[index]?.id ?? []);
 }

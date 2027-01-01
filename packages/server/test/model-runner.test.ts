@@ -3,7 +3,7 @@
  * is sent where, how an answer and its cost are read, and what a failure says. No key is used and
  * no request leaves the machine.
  */
-import { ModelError, type Chore } from "@uketsugi/core";
+import { AnswerError, ModelError, type Chore } from "@uketsugi/core";
 import {
   chatCompletion,
   startFakeProvider,
@@ -187,10 +187,34 @@ describe("the model runner", () => {
     },
   );
 
-  test("an answer that is not JSON is a failure asking again would not mend", async () => {
+  test("an answer that is not JSON is an unreadable answer, and says what it cost", async () => {
     reply = { status: 200, body: chatCompletion("Sure! Here is what I found.") };
     const asked = (await runnerOn("openai-compatible", "local-test")).run(CHORE);
-    await expect(asked).rejects.toMatchObject({ name: "ModelError", retryable: false });
+    await expect(asked).rejects.toMatchObject({
+      name: "ModelError",
+      retryable: false,
+      spent: { input: 120, output: 9 },
+    });
+    await expect(asked).rejects.toBeInstanceOf(AnswerError);
+  });
+
+  test("an answer cut short or wrapped in prose is not read, one in a fence is", async () => {
+    const runner = await runnerOn("openai-compatible", "local-test");
+    const unreadable = [
+      `{"empty": fal`,
+      `see ["a"]. {"empty":`,
+      `Here it is: ${ANSWER} Hope it helps.`,
+    ];
+    for (const text of unreadable) {
+      reply = { status: 200, body: chatCompletion(text) };
+      await expect(runner.run(CHORE), text).rejects.toBeInstanceOf(AnswerError);
+    }
+    reply = { status: 200, body: chatCompletion("```json\n" + ANSWER + "\n```") };
+    expect(await runner.run(CHORE)).toEqual({
+      output: { empty: false },
+      inputTokens: 120,
+      outputTokens: 9,
+    });
   });
 
   test("a call that runs out of time may be asked again", async () => {

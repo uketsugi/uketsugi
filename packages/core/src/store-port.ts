@@ -472,6 +472,13 @@ export interface JobsRepo {
    * leaves. The job takes its session's id. A job that had failed starts its attempts from none.
    */
   armDigest(orgId: string, sessionId: string, dueAt: Date): Promise<void>;
+  /**
+   * Leaves a `digest` job, due at `dueAt`, for every session that holds turns waiting for a
+   * model and has no job: what a write left when the job that should follow it was not made (the
+   * server stopped between the two, or the session moved with its person meanwhile). A session
+   * that has a job, waiting, claimed or dead, is left as it is. Returns how many it armed.
+   */
+  armUnread(dueAt: Date): Promise<number>;
   /** Makes a session's `digest` job due at `now` if it waits for a later time; none is left where none waits. */
   hastenDigest(orgId: string, sessionId: string, now: Date): Promise<void>;
 }

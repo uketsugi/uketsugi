@@ -146,6 +146,21 @@ function failureOf(sdk: typeof AiSdk, error: unknown, key: string): ModelError {
   return new AnswerError(`the model's answer could not be read (${name})`);
 }
 
+/**
+ * The JSON a model's text holds when a fence is all that wraps it. Only that: a text with prose
+ * round it, or one cut short, is not guessed at, since a piece of it (an array in a sentence) can
+ * parse as the answer and lose the person's words silently. Such a text is asked for again.
+ */
+function jsonWithin(text: string): unknown {
+  const fenced = /^```(?:json)?\s*([\s\S]*?)\s*```$/i.exec(text.trim());
+  if (fenced?.[1] === undefined) return undefined;
+  try {
+    return JSON.parse(fenced[1]);
+  } catch {
+    return undefined;
+  }
+}
+
 /** A configured model as a person reads it: its provider and its name there. */
 export function modelName(config: Pick<ModelConfig, "provider" | "model">): string {
   return `${config.provider} · ${config.model}`;
@@ -208,6 +223,16 @@ export async function createModelRunner(
           outputTokens: answer.usage.outputTokens ?? 0,
         };
       } catch (error) {
+        // The call was made and billed whatever came back: the answer's own count goes with the error.
+        if (sdk.NoObjectGeneratedError.isInstance(error)) {
+          const usage = error.usage;
+          const spent = { input: usage?.inputTokens ?? 0, output: usage?.outputTokens ?? 0 };
+          const output = jsonWithin(error.text ?? "");
+          if (output !== undefined) {
+            return { output, inputTokens: spent.input, outputTokens: spent.output };
+          }
+          throw new AnswerError("the model's answer could not be read (not JSON)", spent);
+        }
         throw failureOf(sdk, error, config.apiKey);
       }
     },

@@ -28,7 +28,7 @@
  */
 import { scopeOf, servedByModel } from "../context.ts";
 import { armDigest } from "../digest/arm.ts";
-import { ask, NoLongerServed } from "../digest/ask.ts";
+import { askRead, NoLongerServed, type Room } from "../digest/ask.ts";
 import {
   BUDGET_WINDOW_MS,
   costOf,
@@ -114,8 +114,8 @@ interface Run {
 /**
  * Runs a step that asks the model. The provider's failure (a hiccup, an outage, a key or account
  * it refuses) is kept on the run and the step gives nothing, so that what the reading has found
- * so far is still written. An answer that is not the JSON asked for, and the server's stopping,
- * are not that: they go on up.
+ * so far is still written. An answer that is not the JSON asked for, once it has been asked for
+ * again as often as a reading may (`askRead`), and the server's stopping, are not that: they go on up.
  */
 async function attempt<T>(run: Run, step: () => Promise<T>): Promise<T | undefined> {
   if (run.failure !== null) return undefined;
@@ -166,7 +166,7 @@ async function extract(
   run: Run,
   pieces: readonly (readonly Said[])[],
   recorded: readonly string[],
-  room: { session: number; day: number },
+  room: Room,
   refused: Refused,
 ): Promise<Extracted> {
   const drafts: Drafted[] = [];
@@ -179,9 +179,9 @@ async function extract(
     const needed = run.spent.input + run.spent.output + costOf(chore) + RESERVE_TOKENS;
     if (needed > room.session) return { drafts, read, stoppedBy: "session" };
     if (needed > room.day) return { drafts, read, stoppedBy: "day" };
-    const answer = await attempt(run, () => ask(run, chore));
-    if (run.failure !== null) return { drafts, read, stoppedBy: "provider" };
-    const { candidates, malformed } = candidatesIn(answer);
+    const found = await attempt(run, () => askRead(run, chore, candidatesIn, room, RESERVE_TOKENS));
+    if (run.failure !== null || found === undefined) return { drafts, read, stoppedBy: "provider" };
+    const { candidates, malformed } = found;
     read += 1;
     refused.invalid += malformed;
     for (const candidate of candidates) {
@@ -231,6 +231,7 @@ async function judgeAndWrite(
   drafts: readonly Drafted[],
   published: readonly LiveFact[],
   refused: Refused,
+  room: Room,
 ): Promise<Written> {
   const { ports, reading, by } = run;
   const subjects: Subject[] = [
@@ -239,10 +240,12 @@ async function judgeAndWrite(
   ];
   const comparisons = await comparisonsOf(ports, reading, subjects);
   const pairs = comparisons.map(({ n, a, b }) => ({ n, a, b }));
-  const answer = pairs.length === 0 ? null : await attempt(run, () => ask(run, judgeChore(pairs)));
+  const judged =
+    pairs.length === 0
+      ? undefined
+      : await attempt(run, () => askRead(run, judgeChore(pairs), verdictsIn, room, 0));
   // A provider that failed has judged nothing: what was drawn is written as it stands.
-  const verdicts =
-    pairs.length === 0 || run.failure !== null ? new Map<number, never>() : verdictsIn(answer);
+  const verdicts = judged ?? new Map<number, never>();
   const near = (subject: number, verdict: "same" | "contradicts") =>
     heldAs(comparisons, verdicts, subject, verdict);
   const done: Written = { written: 0, merged: 0, flagged: 0 };
@@ -489,7 +492,8 @@ async function read(run: Run): Promise<DigestReport> {
   const turnsRead = pieces.slice(0, piecesRead).flat().length;
   // The day's budget ran out before anything was read: the reading waits as a whole, as above.
   if (stoppedBy === "day" && turnsRead === 0) return waited();
-  const written = asking ? await judgeAndWrite(run, drafts, published, refused) : nothing;
+  const left = { session: room, day: limit - used };
+  const written = asking ? await judgeAndWrite(run, drafts, published, refused, left) : nothing;
   // The provider failed before the reading had cost anything: nothing was read, and it waits as a whole.
   if (run.failure !== null && run.spent.input + run.spent.output === 0) {
     await waitWhole(run, startedAt);
@@ -498,7 +502,9 @@ async function read(run: Run): Promise<DigestReport> {
   const stopped = said.at(-1)?.answer ?? lastWord(session);
   const picks = asking
     ? ((await attempt(run, () =>
-        choosePicks(ports, reading, stopped, (chore) => ask(run, chore)),
+        choosePicks(ports, reading, stopped, (chore, readable) =>
+          askRead(run, chore, readable, left, 0),
+        ),
       )) ?? null)
     : null;
   const kept = await closeReading(run, turns, { startedAt, turnsRead, stoppedBy, picks, day });
@@ -516,7 +522,7 @@ async function read(run: Run): Promise<DigestReport> {
  * the job) nothing is read, and what waited to be read is deleted: no model will read it. What
  * the model was asked is counted on the session whether the reading finished or failed. A
  * provider's failure does not fail the job: the reading waits (`read`). What does is an answer
- * that is not the JSON asked for, which asking again would not mend, and a wait of twelve hours.
+ * that is not the JSON asked for after it was asked for again (`askRead`), and a wait of twelve hours.
  */
 export const digest: JobHandler = async (ports, job, { halt, onDigest }) => {
   const { runner, store } = ports;

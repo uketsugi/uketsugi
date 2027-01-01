@@ -5,6 +5,8 @@
  */
 import {
   createApp,
+  removePerson,
+  SESSION_IDLE_MS,
   createTokenIdentity,
   createWorker,
   MemoryMoved,
@@ -233,5 +235,46 @@ describeUseCases("the model step among several people", (w) => {
     await expect(server.app.noteSession(s.ann, conversation, FOUND)).resolves.not.toThrow();
     const [mine] = await w.store.sessions.recent(s.ann.orgId, s.ann.principalId, 1);
     expect(mine?.note).not.toBeNull();
+  });
+
+  const BOBS = "Why does Bob see webhooks arrive twice?";
+
+  /** Bob's session with a turn kept and no job left for it: what a server stopped between two writes leaves. */
+  async function bobWithUnarmedWords(server: ReturnType<typeof served>) {
+    await server.calls(s.bob)("search_facts", { query: "how are webhooks retried" });
+    const [session] = await w.store.sessions.recent(s.bob.orgId, s.bob.principalId, 1);
+    if (session === undefined) throw new Error("Bob has no session");
+    await w.store.sessions.addTurn(s.bob.orgId, session.id, {
+      id: w.ids.uuid(),
+      request: BOBS,
+      answer: FOUND,
+      at: w.clock.now(),
+    });
+    return session;
+  }
+
+  test("swept words of a person the model does not serve are deleted unread", async () => {
+    const runner = annsModel({});
+    const server = served(runner);
+    const session = await bobWithUnarmedWords(server);
+    await server.drain();
+    w.clock.advance(SESSION_IDLE_MS + 1);
+    await server.drain();
+    // Other sessions of the file may be read; Bob's words are sent to nobody.
+    expect(runner.asked.some((chore) => chore.material.includes(BOBS))).toBe(false);
+    expect(await w.store.sessions.turns(s.bob.orgId, session.id)).toEqual([]);
+  });
+
+  test("swept words of a person who was removed are deleted unread", async () => {
+    const runner = scripted({});
+    const server = served(runner);
+    const session = await bobWithUnarmedWords(server);
+    await removePerson(server.ports, s.ann, s.bob.principalId);
+    await server.drain();
+    w.clock.advance(SESSION_IDLE_MS + 1);
+    await server.drain();
+    // Other sessions of the file may be read; Bob's words are sent to nobody.
+    expect(runner.asked.some((chore) => chore.material.includes(BOBS))).toBe(false);
+    expect(await w.store.sessions.turns(s.bob.orgId, session.id)).toEqual([]);
   });
 });
