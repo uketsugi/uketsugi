@@ -101,9 +101,6 @@ export async function projectFilter(
 ): Promise<string | undefined> {
   if (named === undefined) return undefined;
   const ref = parseProject(named);
-  // A project kept under a rule an earlier release had is still there to be read, by its key as
-  // stored, by whoever can see something in it. For anybody else the key is one nobody holds.
-  if (ref === null && (await seesIn(ports, caller, named))) return named;
   if (ref === null) {
     throw invalidInput(
       "The project filter does not name a project.",
@@ -111,12 +108,6 @@ export async function projectFilter(
     );
   }
   return (await ports.store.projects.nameFor(caller.orgId, caller.principalId, ref.key)) ?? ref.key;
-}
-
-/** Whether the caller holds or can see anything in the project stored under this key. */
-async function seesIn(ports: Pick<CorePorts, "store">, caller: Caller, key: string) {
-  const held = await ports.store.projects.holdings(scopeOf(caller), caller.principalId, key);
-  return Object.values(held).some((count) => count > 0);
 }
 
 /** The owner part of a named project that belongs to one person. */

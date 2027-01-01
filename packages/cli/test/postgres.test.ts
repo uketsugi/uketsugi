@@ -72,7 +72,6 @@ describe.runIf(TEST_POSTGRES_URL !== "")("a host set up on a PostgreSQL server",
     expect(existsSync(join(dataDir, "pg"))).toBe(false);
     // Where the database is kept is the settings file, private because it holds a password.
     expect((await stat(join(dataDir, "settings.json"))).mode & 0o777).toBe(0o600);
-    expect(existsSync(join(dataDir, "store.json"))).toBe(false);
     // ...and it holds the address itself: it is what the next verb reads to find the database.
     const kept = JSON.parse(await readFile(join(dataDir, "settings.json"), "utf8")) as unknown;
     expect(kept).toMatchObject({ databaseUrl: database.url });

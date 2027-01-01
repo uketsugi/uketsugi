@@ -65,20 +65,17 @@ is started on it.
    (`dropdb <name>` and `createdb <name>`, as a role that may), then `pg_restore --dbname=<name> <copy>`.
    The copy creates the extensions `vector` and `pg_trgm`, so that role must be allowed to.
 3. Install the release you want. The install line installs the newest release, so name the release
-   by the address of its own files. For 0.4.0, which has no Mac archive:
+   by the address of its own files: put its number in both addresses and name the archive for your
+   machine (`linux-x64` or `darwin-arm64`).
 
    ```sh
-   curl -fsSL https://github.com/uketsugi/uketsugi/releases/download/v0.4.0/install.sh | sh -s -- \
-     --tarball https://github.com/uketsugi/uketsugi/releases/download/v0.4.0/uketsugi-0.4.0-linux-x64.tar.gz
+   curl -fsSL https://github.com/uketsugi/uketsugi/releases/download/v<number>/install.sh | sh -s -- \
+     --tarball https://github.com/uketsugi/uketsugi/releases/download/v<number>/uketsugi-<number>-linux-x64.tar.gz
    ```
 
-   For a later release, put its number in both addresses and name the archive for your machine
-   (`linux-x64` or `darwin-arm64`). Its script asks whether you have taken a copy: answer yes. 0.4.0's
-   script knows nothing of PostgreSQL and asks nothing.
+   Its script asks whether you have taken a copy: answer yes.
 
 4. The script does not start a service that is stopped. Start it, with the other line `ukt doctor` printed.
-   0.4.0's `ukt doctor` then offers `ukt rollback` to go further back. For PostgreSQL that is no way
-   back, as 0.4.0's own refusal says: leave it.
 
 ## Keeping the memory in PostgreSQL
 

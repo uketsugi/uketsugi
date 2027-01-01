@@ -90,7 +90,7 @@ detect_platform() {
 # UKT_COPY_TAKEN. The answer is read from the terminal (UKT_TTY moves it, for a test).
 store_notice() {
   [ -z "${UKT_COPY_TAKEN:-}" ] || return 0
-  # The host's settings (store.json in the first release): in the data directory the environment names,
+  # The host's settings: in the data directory the environment names,
   # the usual one, and the one the person's service says it serves.
   unit=$HOME/.config/systemd/user/uketsugi.service
   agent=$HOME/Library/LaunchAgents/io.github.uketsugi.plist
@@ -103,7 +103,7 @@ store_notice() {
   found=no
   for data in "${UKT_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/uketsugi}" "$served"; do
     [ -n "$data" ] || continue
-    if grep -qs '"databaseUrl" *: *"postgres' "$data/settings.json" "$data/store.json"; then found=yes; fi
+    if grep -qs '"databaseUrl" *: *"postgres' "$data/settings.json"; then found=yes; fi
   done
   [ "$found" = yes ] || return 0
   if [ -z "${UKT_STORE_TOLD:-}" ]; then

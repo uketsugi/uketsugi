@@ -71,9 +71,6 @@ export type Settings = Serving & {
   readonly databaseUrl?: string;
 };
 
-/** Where 0.1.0 recorded the address of a store on a PostgreSQL server: read still, never written. */
-const STORE_FILE_OF_0_1_0 = "store.json";
-
 /** The data directory: `--data-dir`, else `UKT_DATA_DIR` (commander reads it), else `$XDG_DATA_HOME/uketsugi`. */
 export function resolveHome(dataDir: string | undefined, env: NodeJS.ProcessEnv): Home {
   if (dataDir === undefined && xdgData === undefined)
@@ -181,10 +178,7 @@ async function settingsIn(path: string): Promise<Settings> {
 
 /** How the server on this data directory is set to run: every key that was ever given. */
 export async function readSettings(home: Home): Promise<Settings> {
-  const kept = await settingsIn(home.settingsFile);
-  if (kept.databaseUrl !== undefined) return kept;
-  const { databaseUrl } = await settingsIn(join(home.dataDir, STORE_FILE_OF_0_1_0));
-  return { ...kept, databaseUrl };
+  return settingsIn(home.settingsFile);
 }
 
 /** Settings as one line of JSON, their keys in one order: how they are written and compared. */
@@ -218,10 +212,8 @@ export async function keepSettings(
   given: Told & { readonly databaseUrl?: string },
 ): Promise<boolean> {
   const { next, changed } = await settingsWith(home, given);
-  // What 0.1.0 recorded in a file of its own moves here with the first thing kept.
   if (written(next) !== written(await settingsIn(home.settingsFile))) {
     await writePrivate(home.settingsFile, `${written(next)}\n`);
-    await rm(join(home.dataDir, STORE_FILE_OF_0_1_0), { force: true });
   }
   return changed;
 }

@@ -446,27 +446,15 @@ describe("what ukt setup is told of how the server runs", () => {
     expect(await readFile(machine.unitFile, "utf8")).toBe(unit);
   });
 
-  test("settings that cannot be read are refused, and what 0.1.0 recorded of a store elsewhere is still found", async () => {
+  test("settings that cannot be read are refused", async () => {
     const broken = await account();
-    const old = await account();
     await mkdir(broken.dataDir);
     await writeFile(join(broken.dataDir, "settings.json"), "{ not json");
-    await mkdir(old.dataDir);
-    const address = "postgres://ukt:s3cr3t@db.internal:5432/memory";
-    await writeFile(join(old.dataDir, "store.json"), JSON.stringify({ databaseUrl: address }));
 
-    const refused = serve(broken.io(), { dataDir: broken.dataDir }, broken.env);
-    const elsewhere = backup({ dataDir: old.dataDir }, old.env);
-
-    await Promise.all([
-      expect(refused).rejects.toMatchObject({
+    await expect(serve(broken.io(), { dataDir: broken.dataDir }, broken.env)).rejects.toMatchObject(
+      {
         failure: { what: expect.stringContaining("settings.json cannot be read") as string },
-      }),
-      expect(elsewhere).rejects.toMatchObject({
-        failure: {
-          what: "This host's store is the PostgreSQL database db.internal:5432/memory.",
-        },
-      }),
-    ]);
+      },
+    );
   });
 });
