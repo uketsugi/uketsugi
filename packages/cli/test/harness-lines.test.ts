@@ -76,3 +76,17 @@ test("Codex's and Grok's lines give a command for one run and the setting for ev
   const claude = lines.indexOf("Claude Code");
   expect(lines.slice(claude, lines.indexOf("Antigravity")).join("\n")).not.toContain("nobody");
 });
+
+test("Codex's plugin comes after the server and the block, with what it asks of the person, and no word of a brief at the start", () => {
+  const info = connectInfo("http://127.0.0.1:7410", { folder: "/opt/uketsugi/plugins" }, false);
+  const lines = connectLines(info, "export UKT_TOKEN=x");
+  const own = lines.slice(lines.indexOf("Codex"), lines.indexOf("Grok")).join("\n");
+  expect(own).toContain("then put the block in ~/.codex/AGENTS.md");
+  expect(own).not.toContain("which puts the block in place");
+  expect(own).toContain(
+    "codex plugin marketplace add /opt/uketsugi/plugins && codex plugin add uketsugi@uketsugi",
+  );
+  expect(own).toContain("closing note");
+  expect(own).toContain("/hooks");
+  expect(own).not.toMatch(/brief at the start|brief at its start/);
+});

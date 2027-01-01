@@ -86,7 +86,7 @@ function sourceOf(
   row: PluginRow,
   from: PluginsFrom,
 ): { source: string; fetch: string[] } {
-  if (row.source === "marketplace") {
+  if (row.source !== "folder") {
     const source = "folder" in from ? word(from.folder) : `${from.url}/marketplace.json`;
     return { source, fetch: [] };
   }
@@ -109,7 +109,11 @@ function pluginOf(
   from: PluginsFrom,
   needsToken: boolean,
 ): Plugin | null {
-  if ("url" in from && row.httpsOnly && !from.url.startsWith("https://")) return null;
+  if (
+    "url" in from &&
+    (row.source === "local" || (row.httpsOnly && !from.url.startsWith("https://")))
+  )
+    return null;
   const { source, fetch } = sourceOf(id, row, from);
   const line = (text: string) => filled(text, { ...slots, source });
   const give = needsToken && row.giveToken !== undefined ? [line(row.giveToken)] : [];
@@ -117,6 +121,7 @@ function pluginOf(
     install: [...fetch, line(row.install), ...give].join("\n"),
     remove: line(row.remove),
     adds_server: row.addsServer,
+    ...(row.only === undefined ? {} : { only: line(row.only) }),
   };
 }
 

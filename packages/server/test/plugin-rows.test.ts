@@ -10,7 +10,11 @@ import { connectInfo, HARNESSES, PLUGINS_PATH } from "../src/connect.ts";
 import { signedInPlugins } from "../src/signed-in-plugins.ts";
 
 const FOLDER = fileURLToPath(new URL("../plugins", import.meta.url));
-const MANIFEST = { "claude-code": ".claude-plugin/plugin.json", antigravity: "plugin.json" };
+const MANIFEST = {
+  "claude-code": ".claude-plugin/plugin.json",
+  antigravity: "plugin.json",
+  codex: ".codex-plugin/plugin.json",
+};
 const ORIGIN = "https://memory.example.com";
 const withPlugin = HARNESSES.filter((harness) => harness.plugin !== undefined);
 const read = (path: string) => JSON.parse(readFileSync(join(FOLDER, path), "utf8")) as unknown;
@@ -20,13 +24,16 @@ describe("every harness with a plugin", () => {
     "%s has its folder, its zip and its lines",
     (id) => {
       expect(existsSync(join(FOLDER, id)), "folder").toBe(true);
-      expect(Object.keys(signedInPlugins(ORIGIN, "block")), "signed-in zip").toContain(id);
+      // Made for the server's hosted edition, whose people sign in: only where the row says how.
+      if (withPlugin.find((harness) => harness.id === id)?.plugin?.signedIn !== undefined)
+        expect(Object.keys(signedInPlugins(ORIGIN, "block")), "signed-in zip").toContain(id);
       const row = (info: ReturnType<typeof connectInfo>) =>
         info.harnesses.find((harness) => harness.id === id)?.plugin;
-      expect(
-        row(connectInfo(ORIGIN, { url: `${ORIGIN}${PLUGINS_PATH}` }, false))?.install,
-        "lines from an address",
-      ).toContain(`${ORIGIN}${PLUGINS_PATH}`);
+      const from = row(connectInfo(ORIGIN, { url: `${ORIGIN}${PLUGINS_PATH}` }, false));
+      // A plugin the harness reads only from a folder has no lines from an address.
+      if (withPlugin.find((harness) => harness.id === id)?.plugin?.source === "local")
+        expect(from, "no lines from an address").toBeUndefined();
+      else expect(from?.install, "lines from an address").toContain(`${ORIGIN}${PLUGINS_PATH}`);
       expect(
         row(connectInfo(ORIGIN, { folder: FOLDER }, false))?.install,
         "lines from the folder",
@@ -43,16 +50,18 @@ describe("every harness with a plugin", () => {
     );
   });
 
-  test("Codex and Grok each find a marketplace file of their own, which lists nothing: neither can install Claude Code's plugin from this folder", () => {
-    for (const file of [".agents/plugins/marketplace.json", ".grok-plugin/marketplace.json"]) {
+  test("Codex and Grok each find a marketplace file of their own: neither can install Claude Code's plugin from this folder, and Grok's lists nothing", () => {
+    for (const file of [".agents/plugins/marketplace.json", ".grok-plugin/marketplace.json"])
       expect(existsSync(join(FOLDER, file)), file).toBe(true);
-      expect(read(file), file).toMatchObject({ plugins: [] });
-    }
+    expect(read(".grok-plugin/marketplace.json")).toMatchObject({ plugins: [] });
+    expect(read(".agents/plugins/marketplace.json")).toMatchObject({
+      plugins: [{ name: "uketsugi", source: { path: "./codex" } }],
+    });
   });
 
   test("names and addresses itself the same in the folder's manifest and the signed-in one", () => {
     const files = signedInPlugins(ORIGIN, "block");
-    for (const { id } of withPlugin) {
+    for (const { id } of withPlugin.filter((harness) => harness.plugin?.signedIn !== undefined)) {
       const folder = read(`${id}/${MANIFEST[id as keyof typeof MANIFEST]}`) as Record<
         string,
         string
@@ -73,6 +82,11 @@ describe("what is served and made", () => {
       .filter((entry) => entry.isDirectory() && !entry.name.startsWith("."))
       .map((entry) => entry.name);
     expect(folders.toSorted()).toEqual(ids);
-    expect(Object.keys(signedInPlugins(ORIGIN, "block")).toSorted()).toEqual(ids);
+    expect(Object.keys(signedInPlugins(ORIGIN, "block")).toSorted()).toEqual(
+      withPlugin
+        .filter((harness) => harness.plugin?.signedIn !== undefined)
+        .map(({ id }) => id)
+        .toSorted(),
+    );
   });
 });

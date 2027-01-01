@@ -102,6 +102,13 @@ describe("how a person gets the plugins", () => {
       add: 'agy mcp add --header "Authorization: Bearer $UKT_TOKEN" uketsugi http://127.0.0.1:7410/mcp\nchmod 600 ~/.gemini/config/mcp_config.json',
       plugin: { install: `agy plugin install ${folder}/antigravity`, adds_server: false },
     });
+    // Codex's plugin is the closing note alone: it adds neither the server nor the block, and it is installed from the folder of plugins, which Codex reads as a marketplace.
+    expect(here["codex"]?.plugin).toMatchObject({
+      install: `codex plugin marketplace add ${folder} && codex plugin add uketsugi@uketsugi`,
+      remove: "codex plugin remove uketsugi@uketsugi && codex plugin marketplace remove uketsugi",
+      adds_server: false,
+    });
+    expect(here["codex"]?.plugin?.only).toContain("closing note");
     expect(here["other"]?.plugin).toBeUndefined();
 
     const away = await harnessesAt("memory.example.com", true);
@@ -111,6 +118,8 @@ describe("how a person gets the plugins", () => {
     expect(away["antigravity"]?.plugin?.install).toBe(
       "curl -fsSL https://memory.example.com/plugins/antigravity.zip -o uketsugi-antigravity.zip\nunzip -o uketsugi-antigravity.zip -d uketsugi-antigravity\nagy plugin install uketsugi-antigravity",
     );
+    // Codex adds a marketplace from a folder or a Git repository and not from an address.
+    expect(away["codex"]?.plugin).toBeUndefined();
     // Claude Code fetches a plugin from a server over TLS only: without it, the person adds the server by its URL.
     const plain = await harnessesAt("memory.example.com");
     expect(plain["claude-code"]?.plugin).toBeUndefined();

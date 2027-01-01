@@ -235,8 +235,8 @@ function WithPlugin({ harness, info }: { harness: ConnectHarness; info: ConnectI
       ) : (
         <>
           <p>
-            The plugin gives every session the block as a standing rule, so nobody places it in a
-            file. Install it after adding the server.
+            {plugin.only ??
+              "The plugin gives every session the block as a standing rule, so nobody places it in a file. Install it after adding the server."}
           </p>
           <CodeBlock text={plugin.install} label={label} />
         </>

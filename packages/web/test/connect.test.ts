@@ -274,6 +274,26 @@ describe("Connect", () => {
     expect(await violations()).toEqual([]);
   });
 
+  it("says of a plugin that adds neither the server nor the block what it does, and does not say it gives the block", async () => {
+    const plugin = {
+      install:
+        "codex plugin marketplace add /opt/uketsugi/plugins && codex plugin add uketsugi@uketsugi",
+      remove: "codex plugin remove uketsugi@uketsugi",
+      adds_server: false,
+      only: "It leaves a closing note and does no more: add the server and the block first.",
+    };
+    const harnesses = connect.harnesses.map((one) =>
+      one.id === "codex" ? { ...one, plugin } : one,
+    );
+    api.use(answer("/api/connect", { ...connect, harnesses }));
+    const user = open("/connect?harness=codex");
+    const panel = within(await screen.findByRole("tabpanel"));
+    await user.click(panel.getByRole("button", { name: "With the plugin as well" }));
+    expect(panel.getByText(plugin.only)).toBeTruthy();
+    expect(panel.getByText(codeOf(plugin.install))).toBeTruthy();
+    expect(panel.queryByText(/nobody places it in a file/)).toBeNull();
+  });
+
   it("tells Cursor's person which file to edit and what to put in it", async () => {
     open("/connect?harness=cursor");
     const panel = within(await screen.findByRole("tabpanel"));

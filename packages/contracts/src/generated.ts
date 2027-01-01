@@ -1388,7 +1388,7 @@ export interface ConnectHarness {
    */
   name: string;
   /**
-   * The harness's plugin, where it has one and the person asking can install it from here. With it nobody runs set-up or places the block.
+   * The harness's plugin, where it has one and the person asking can install it from here. With most, nobody runs set-up or places the block; where `only` is present, the plugin does neither.
    */
   plugin?: {
     /**
@@ -1419,6 +1419,10 @@ export interface ConnectHarness {
      * Whether the plugin also adds the server to the harness: `add` is then for someone who goes without the plugin.
      */
     adds_server: boolean;
+    /**
+     * Said where the plugin adds neither the server nor the block: what it does and what it asks of the person, after the steps that add the server and put the block in place.
+     */
+    only?: string;
   };
   /**
    * What adds the server to the harness: a shell command, the URL itself, or the text to put in a file. It carries the token where `needs_token` is true.

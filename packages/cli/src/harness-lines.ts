@@ -38,12 +38,23 @@ function harnessLines(harness: ConnectHarness): string[] {
   const then =
     harness.activate !== undefined
       ? [typeIt(harness.activate, harness.setup)]
-      : harness.plugin !== undefined && !harness.plugin.adds_server
+      : harness.plugin !== undefined &&
+          !harness.plugin.adds_server &&
+          harness.plugin.only === undefined
         ? [
             "then install its plugin, which puts the block in place:",
             ...harness.plugin.install.split("\n"),
           ]
         : [block];
+  // A plugin that adds neither the server nor the block comes after both, with what it asks of the person.
+  const extra =
+    harness.plugin?.only === undefined
+      ? []
+      : [
+          "then, if you want its closing note, install its plugin:",
+          ...harness.plugin.install.split("\n"),
+          harness.plugin.only,
+        ];
   // Where the add command has no option to allow the tools beforehand: a command for one run, and what to write for good (the Connect page says more).
   const unattended =
     harness.approve === undefined
@@ -58,6 +69,7 @@ function harnessLines(harness: ConnectHarness): string[] {
     harness.name,
     ...how.flatMap(indented),
     ...then.flatMap(indented),
+    ...extra.flatMap(indented),
     ...unattended.flatMap(indented),
   ];
 }

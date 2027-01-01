@@ -1,0 +1,21 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "mcp_tool",
+            "server": "uketsugi",
+            "tool": "hook",
+            "input": {
+              "hook_event_name": "Stop",
+              "session_id": "${session_id}",
+              "last_assistant_message": "${last_assistant_message}"
+            },
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

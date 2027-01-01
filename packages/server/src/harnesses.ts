@@ -18,15 +18,21 @@ export interface PluginRow {
    * How the harness takes it: from the marketplace file of the folder of plugins (served, with
    * each plugin as a zip, from an address), or as one plugin's folder, which from an address is
    * fetched as its zip and unpacked first. The plugin's folder, and its zip, are named by the
-   * harness's id.
+   * harness's id. `local`: a marketplace of its own that the harness reads from a folder and not
+   * from an address, so that a person on another machine has none.
    */
-  readonly source: "marketplace" | "folder";
+  readonly source: "marketplace" | "folder" | "local";
   readonly install: string;
   /** The line that gives it the token, added where the server needs one. */
   readonly giveToken?: string;
   readonly remove: string;
   /** Whether installing it adds the server too. */
   readonly addsServer: boolean;
+  /**
+   * Where it adds neither the server nor the block, what it does and what it needs of the person,
+   * said before its lines and after the steps that add the server and put the block in place.
+   */
+  readonly only?: string;
   /** Whether the harness fetches it from an address only over TLS. */
   readonly httpsOnly: boolean;
   /**
@@ -263,6 +269,16 @@ export const HARNESSES: readonly Harness[] = [
       says: "It lets Codex use this server's tools without asking, in every run, so that a run with nobody at the terminal reaches the memory. It names this server's tools and nothing else: other servers and shell commands are asked about as before.",
       onceSays:
         "This command lets Codex use this server's tools without asking, for that run, and nothing else: other servers and shell commands are asked about as before.",
+    },
+    // The plugin holds one hook, `Stop`, and neither the block nor the server: Codex drops the person's
+    // trust in a plugin whose folder changes, and a session that has lost it must still reach the memory.
+    plugin: {
+      source: "local",
+      install: "codex plugin marketplace add {source} && codex plugin add {plugin}@{plugin}",
+      remove: "codex plugin remove {plugin}@{plugin} && codex plugin marketplace remove {plugin}",
+      addsServer: false,
+      httpsOnly: false,
+      only: "It leaves the server your session's last message at the end of each turn as a closing note, which the next session in the project is shown, and does no more: add the server and put the block in place first, and keep the server named {name}. Codex asks once whether to trust the plugin's hook, at its next start or in `/hooks`; until you say yes, sessions still use the memory and only the note is missing. docs/agents.md, under The Codex plugin, has the rest.",
     },
     known:
       "run here: Codex 0.172.0 stores the address with `codex mcp add`, sessions (interactive and `codex exec`) then called the server's tools, read the block from $CODEX_HOME/AGENTS.md, and used facts that Claude Code, Antigravity and Codex had recorded, and took up and closed tasks that Claude Code had recorded; its interactive form offers no server command to type, and asks before the first call of each tool",

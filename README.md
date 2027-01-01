@@ -90,6 +90,10 @@ For **Codex** and **Grok**, the Connect page (`ukt ui`) and `ukt doctor` give th
 server, where the block goes, and the one line to paste so that `codex exec` and `grok -p` can use
 the memory with nobody there to answer; [With nobody at the terminal](docs/agents.md#with-nobody-at-the-terminal) has them too.
 
+Codex can also leave your session's last message for the next session as a closing note, with a
+plugin that holds that one hook and nothing else; [The Codex plugin](docs/agents.md#the-codex-plugin)
+has the install line and what it asks of you.
+
 **4. Try it.** Start a new session in one of your repositories and ask something about the code:
 
 > Why does the first retry wait so long?
@@ -171,7 +175,7 @@ back.
 
 ## More
 
-- [Connecting an agent](docs/agents.md): the Claude Code plugin, agents run from a script, other
+- [Connecting an agent](docs/agents.md): the Claude Code and Codex plugins, agents run from a script, other
   agents
 - [Which project a session is in](docs/projects.md): a folder with no origin remote, a repository that
   was renamed

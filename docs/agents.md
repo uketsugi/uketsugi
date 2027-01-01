@@ -7,6 +7,7 @@ file.
 
 - [For one session only](#for-one-session-only)
 - [The Claude Code plugin](#the-claude-code-plugin)
+- [The Codex plugin](#the-codex-plugin)
 - [With nobody at the terminal](#with-nobody-at-the-terminal)
 - [Other agents](#other-agents)
 
@@ -43,7 +44,25 @@ else, which matters if [the server is another person's](sharing.md).
 
 To take it out: `claude plugin marketplace remove uketsugi`.
 
-Codex and Grok cannot install this plugin from that folder: each says it found no plugin named `uketsugi`. Codex still keeps the folder listed as a marketplace in its `config.toml`; `codex plugin marketplace remove uketsugi` takes it out, and `grok plugin marketplace list` and `remove` do the same for Grok.
+Grok cannot install this plugin from that folder: it says it found no plugin named `uketsugi`, and still keeps the folder listed as a marketplace; `grok plugin marketplace list` and `remove` show and take that out. Codex installs a plugin of its own from the same folder, which is the next section.
+
+## The Codex plugin
+
+Codex needs no plugin to use the memory: the server added with `codex mcp add` and the block in `~/.codex/AGENTS.md` are enough, and every session searches first and publishes. The plugin adds one thing: when each turn ends, your session's last message is left on the server as a closing note, which the next session in the project is shown. It holds one hook and nothing else: not the block, not the server's address, not a token. Add the server and put the block in place first, and keep the server named `uketsugi`, which is the name the hook calls; under another name the hook finds no server and leaves no note.
+
+```sh
+codex plugin marketplace add ~/.local/lib/uketsugi/plugins && codex plugin add uketsugi@uketsugi
+```
+
+Codex reads this plugin from the folder on the machine the server is installed on, and not from an address. The next time Codex starts it says "Hooks need review": choose "Trust all and continue", or review the hook first at `/hooks` inside Codex. Until you do, the hook does not run, and `codex exec` skips it without a word. A session without that trust still searches and publishes, because the block is in `AGENTS.md`; only its closing note is missing.
+
+An upgrade of the server that does not change this plugin leaves its files as they were, so Codex does not ask again. When the plugin does change, run `codex plugin add uketsugi@uketsugi` again to bring the new files in; Codex then asks once more, because any change to a plugin's files drops the trust. A note is left only by a session that has called the server at least once.
+
+**What it sends.** When a turn ends, Codex hands the hook the session's id and the agent's last message, and the hook passes both to your own server over the connection Codex already has to it. The whole message goes; the server keeps the start of a very long one. Nothing else is sent: not what you typed, not the repository, not the folder.
+
+**"Hook failed".** While the server is down, or where it asks for a token and the variable that holds it is not set in this terminal (so that Codex has no uketsugi tools either), Codex prints "Hook failed" with "tool call failed for `uketsugi/hook`" under the answer at the end of every turn. The session goes on and nothing is lost but the note. Start the server (`ukt doctor` says what is wrong), or export the token variable the Connect page names and start Codex again.
+
+To take it out: `codex plugin remove uketsugi@uketsugi && codex plugin marketplace remove uketsugi`. Codex leaves some of its own records behind: a trust entry for the plugin in `config.toml`, a file under `.hook-trust` in Codex's home, and an empty `plugins/cache/uketsugi` folder. They are harmless, and you can delete them with your own editor or file manager.
 
 ## With nobody at the terminal
 
