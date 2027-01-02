@@ -76,6 +76,7 @@ Grok is given a command of its own, made only of those it runs without asking yo
 `git ls-files`, `ls`, `grep`), because an unattended `grok -p` ends, with no answer, at any other. Where
 a finding in a folder that is no repository rests on patterns of several folders, or on patterns and
 single files together, there is no such command, and Grok is given the finding marked as not checked.
+One that Grok stored there without saying how many files it read is marked so for every agent.
 
 ## The Claude Code plugin
 

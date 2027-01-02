@@ -26,28 +26,35 @@ export interface Listed {
   readonly names?: string;
 }
 
+/** A list of a place with a time of each entry as seconds between colons, which the `ls` of a Mac is told by another option than GNU's. */
+const ls = (at: string, flags: string, place: string): string =>
+  `ls -${flags} ${NAMED_ON_A_MAC.test(at) ? "-D :%s:" : "--time-style=+:%s:"} ${place} 2>/dev/null`;
+
+/** How many entries of a kind a set holds. */
+function counted(at: string, { places, deep, names }: Listed, kind: string, end: string): string {
+  const name = names === undefined ? "" : `${names}${end}`;
+  return `${ls(at, `Agocq${deep ? "R" : ""}`, places)} | grep -cE '^${kind}${name}'`;
+}
+
+/** What prints how many files a set is: the very count that `byList` compares. */
+export const countOfList = (at: string, list: Listed): string =>
+  counted(at, list, "[^d][^:]*:[0-9]+: ", "( -> .*)?$");
+
 /**
  * As many files as there were, each with its last change before the time, in the folder that was
- * looked at: `find`'s check, read off a list that gives a change as seconds between colons.
+ * looked at: `find`'s check, read off a list.
  */
 export function byList(
   at: string,
-  { places, deep, names }: Listed,
+  list: Listed,
   { count, since }: { readonly count: number; readonly since: string },
   quoted: (word: string) => string,
 ): string {
   const older = `:${below(Math.floor(Date.parse(since) / 1000))}: `;
-  // The `ls` of a Mac writes a time as it is told by another option than GNU's.
-  const ls = (flags: string, place: string) =>
-    `ls -${flags} ${NAMED_ON_A_MAC.test(at) ? "-D :%s:" : "--time-style=+:%s:"} ${place} 2>/dev/null`;
-  const asMany = (kind: string, end: string) => {
-    const name = names === undefined ? "" : `${names}${end}`;
-    return `${ls(`Agocq${deep ? "R" : ""}`, places)} | grep -cE '^${kind}${name}' | grep -qx ${count}`;
-  };
   return [
-    `${ls("dgo", ".")} | grep -qvE '${older}' || ${ls("dgoc", ".")} | grep -qE '${older}'`,
+    `${ls(at, "dgo", ".")} | grep -qvE '${older}' || ${ls(at, "dgoc", ".")} | grep -qE '${older}'`,
     `pwd -P | grep -qxF ${quoted(at)}`,
-    asMany(`-[^:]*${older}`, "$"),
-    asMany("[^d][^:]*:[0-9]+: ", "( -> .*)?$"),
+    `${counted(at, list, `-[^:]*${older}`, "$")} | grep -qx ${count}`,
+    `${countOfList(at, list)} | grep -qx ${count}`,
   ].join(" && ");
 }

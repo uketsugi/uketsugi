@@ -325,7 +325,8 @@ export function restsOnIn(
   citations: readonly ClassedCitation[],
 ): RestsOn | null {
   const cited = citations.map(({ citation }) => citation);
-  return restsOnOf(given, parseProject(project) ?? ctx.project, ctx.session.firstCallAt, cited);
+  const ref = parseProject(project) ?? ctx.project;
+  return restsOnOf(given, ref, ctx.session.firstCallAt, cited, ctx.endsAtCommand);
 }
 
 /** What a write on a stored fact does besides: keep what the call says its claim rests on, when it says it. */

@@ -144,6 +144,74 @@ describe("a harness whose run ends at a command nobody allowed is given a line o
     expect(found).not.toContain(other);
   });
 
+  const NOTES = "file://mini/home/ana/notes";
+  const claim = "The hall is locked by the caretaker";
+  const from = async (name: string) => {
+    const caller = await (await served()).agent({ name, version: "1.0.0" });
+    const publish = async (rests_on: object, cited = "keys/holders.md:3") =>
+      JSON.stringify(
+        await caller.callTool("publish_fact", {
+          project: NOTES,
+          claim,
+          citations: [cited],
+          rests_on,
+        }),
+      );
+    const search = async () =>
+      JSON.stringify(await caller.callTool("search_facts", { project: NOTES, query: claim }));
+    return { publish, search };
+  };
+
+  test("its tools name no command but three that it runs unasked or the Connect page allows", async () => {
+    const caller = await (await served()).agent({ name: "grok-shell-uketsugi", version: "1.0.0" });
+    const told = JSON.stringify(await caller.listTools());
+    const commands = [...told.matchAll(/`((?:git|ls|find|uname|wc) [^`]+)`/g)].map(
+      ([, line]) => line,
+    );
+    expect([...new Set(commands)].sort()).toEqual([
+      "git remote get-url origin",
+      "git rev-parse HEAD",
+      "ls letters/*.txt | wc -l",
+    ]);
+  });
+
+  test("a count left out is asked for by a command it runs unasked, and by the measured one from any other", async () => {
+    const rests_on = { files: ["keys/*.md"] };
+    const grok = await (await from("grok-shell-uketsugi")).publish(rests_on);
+    expect(grok).toContain("Send the same call again with `count`: what `ls -Agocq ");
+    expect(grok).not.toContain("find ");
+    for (const name of ["codex-mcp-client", "antigravity-client", "claude-code"]) {
+      const other = await (await from(name)).publish(rests_on);
+      expect(other).toContain(
+        "Send the same call again with `count`: what `find ./keys -maxdepth 1 \\\\( -path './keys/*.md' \\\\) ! -type d | wc -l` prints. Name the whole set",
+      );
+    }
+  });
+
+  test.each([
+    ["patterns of two folders", { files: ["keys/*.md", "halls/*.md"] }],
+    [
+      "names made wider, whose count was of fewer",
+      { files: ["keys/holders.md", "plan.toml"], count: 2 },
+    ],
+  ])(
+    "where no such command can count, the fact is taken and is not checked: %s",
+    async (_, rests_on) => {
+      const { publish, search } = await from("grok-shell-uketsugi");
+      expect(await publish(rests_on)).toContain("published ");
+      const found = await search();
+      expect(found).toContain(claim);
+      expect(found).toContain("not checked: the files it rests on may have");
+    },
+  );
+
+  test("a file it cites and left out is still asked for, with no command", async () => {
+    const { publish } = await from("grok-shell-uketsugi");
+    const refused = await publish({ files: ["halls/*.md", "plans/*.md"] });
+    expect(refused).toContain("does not take in `keys/holders.md`");
+    expect(refused).not.toMatch(/find |wc -l|`count`/);
+  });
+
   test("where no such line can be made it is given the finding, as not checked", async () => {
     const { agent } = await served();
     const caller = await agent({ name: "grok-shell-uketsugi", version: "1.0.77" });

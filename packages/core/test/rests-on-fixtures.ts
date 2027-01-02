@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { setTimeout } from "node:timers/promises";
 import { afterAll } from "vitest";
 import type { Fact } from "../src/domain.ts";
+import { ToolFailure } from "../src/failure.ts";
 import { checkOf, restsOnOf } from "../src/facts/rests-on.ts";
 import { parseProject } from "../src/project.ts";
 
@@ -131,4 +132,14 @@ export function runAlone(check: string, at: string, path = process.env["PATH"]) 
   });
   const same = unchanged.every((word) => word !== undefined && word === unchanged[0]);
   return { same, word: unchanged[0], printed: printed.join("\n") };
+}
+
+/** All that an agent reads of a refusal, what to send next included. */
+export function refusal(call: () => unknown): string {
+  try {
+    call();
+  } catch (error) {
+    if (error instanceof ToolFailure) return error.toText();
+  }
+  throw new Error("nothing was refused");
 }

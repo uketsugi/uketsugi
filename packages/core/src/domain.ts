@@ -231,8 +231,8 @@ interface InRepository {
 }
 
 interface InFolder {
-  /** How many files they were. */
-  readonly count: number;
+  /** How many files they were. Absent where the agent that read them had no command to count them by: no line checks them then. */
+  readonly count?: number;
   /** ISO 8601, UTC: a moment before they were read. */
   readonly since: string;
 }

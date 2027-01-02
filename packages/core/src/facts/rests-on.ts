@@ -14,11 +14,12 @@ import { NO_LINE_HERE, type PublishFactInput } from "@uketsugi/contracts";
 import type { Citation, Fact, ProjectRef, RestsOn } from "../domain.ts";
 import { invalidInput, type ToolFailure } from "../failure.ts";
 import { scanText } from "../scan/scanner.ts";
-import { byList, type Listed } from "./listed-line.ts";
+import { byList, countOfList, type Listed } from "./listed-line.ts";
 
 type Given = NonNullable<PublishFactInput["rests_on"]>;
 type InRepository = Extract<RestsOn, { commit: string }>;
 type InFolder = Extract<RestsOn, { since: string }>;
+type Counted = InFolder & { readonly count: number };
 
 /** A folder by its project's name, `file://<machine>/<path>`. */
 const IN_FOLDER = /^file:\/\/([^/]+)(\/.*)$/;
@@ -104,38 +105,60 @@ function asWide(name: string, { kind }: ProjectRef): string {
   return [...folders, isPattern(last) ? cut : `*${ending}`].join("/");
 }
 
-/** What prints the state that a call left out: in a repository the commit, which holds in any clone; in a folder the number of files. Null where it is there. */
+/**
+ * What counts a set in its folder, for the harness that is to run it. Null where that one ends at
+ * any command it does not run unasked and none of those counts the set.
+ */
+function countOf(
+  files: readonly string[],
+  project: ProjectRef,
+  onlyListed: boolean,
+): string | null {
+  const paths = files.map((file) => IN_FOLDER.exec(file)?.[2] ?? file);
+  if (!onlyListed) return `find ${walk(paths)} ! -type d | wc -l`;
+  const list = listed(apartFromEach(paths));
+  return list && countOfList(placeOf(project) || (paths[0] ?? ""), list);
+}
+
+/** What prints the state that a call left out: in a repository the commit, which holds in any clone; in a folder the number of files. Null where it is there, or nothing can print it. */
 function missingState(
   { commit, count }: Given,
   files: readonly string[],
   project: ProjectRef,
   narrow: string | undefined,
+  onlyListed: boolean,
 ): string | null {
   if (project.kind === "repository") {
     return commit === undefined || /^0+$/.test(commit)
       ? "`commit`: what `git rev-parse HEAD` prints"
       : null;
   }
-  const places = walk(files.map((file) => IN_FOLDER.exec(file)?.[2] ?? file));
-  return count === undefined || narrow !== undefined
-    ? `\`count\`: what \`find ${places} ! -type d | wc -l\` prints. Name the whole set you looked through (\`*.md\`), not only the files that had the answer: one added later shows only then`
-    : null;
+  if (count !== undefined && narrow === undefined) return null;
+  const counts = countOf(files, project, onlyListed);
+  return counts === null
+    ? null
+    : `\`count\`: what \`${counts}\` prints. Name the whole set you looked through (\`*.md\`), not only the files that had the answer: one added later shows only then`;
 }
 
-/** Refuses what would not show a later session a change, and says in one refusal all that it takes. */
+/**
+ * Refuses what would not show a later session a change, and says in one refusal all that it takes.
+ * False where the count is missing and nothing can be asked that prints it: the set is then kept
+ * without one, and its finding is not checked, rather than the work lost.
+ */
 function requireWhole(
   given: Given,
   named: readonly string[],
   files: readonly string[],
   project: ProjectRef,
   cited: readonly Citation[],
-): void {
+  onlyListed: boolean,
+): boolean {
   // A folder's count is of the names as they were given: the agent counts again for wider ones.
   const narrow =
     project.kind === "repository" ? undefined : named.find((name) => !files.includes(name));
-  const missing = missingState(given, files, project, narrow);
+  const missing = missingState(given, files, project, narrow, onlyListed);
   const left = leftOut(cited, files, project);
-  if (missing === null && left === undefined) return;
+  if (missing === null && left === undefined) return narrow === undefined;
   const faults = [
     ...(left === undefined
       ? []
@@ -169,16 +192,21 @@ export function restsOnOf(
   project: ProjectRef,
   sessionBegan: Date,
   cited: readonly Citation[] = [],
+  onlyListed = false,
 ): RestsOn | null {
   if (given === undefined) return null;
   const named = given.files.map((file) => kept(file, project));
   const files = [...new Set(named.map((name) => asWide(name, project)))];
   if (named.some((file) => scanText(file, { keepContacts: true }).text !== file)) return null;
-  requireWhole(given, named, files, project, cited);
-  const { commit, count = 0 } = given;
+  const whole = requireWhole(given, named, files, project, cited, onlyListed);
+  const { commit, count } = given;
   return project.kind === "repository" && commit !== undefined
     ? { files, commit: commit.toLowerCase() }
-    : { files, count, since: new Date(sessionBegan.getTime() - CLOCKS_MS).toISOString() };
+    : {
+        files,
+        ...(whole && count !== undefined ? { count } : {}),
+        since: new Date(sessionBegan.getTime() - CLOCKS_MS).toISOString(),
+      };
 }
 
 /** One word of the shell's line: in single quotes, where every character is itself. */
@@ -333,7 +361,7 @@ function wordOf(restsOn: RestsOn, now: Date): Word {
 function byTime(
   at: string,
   files: readonly string[],
-  { count, since }: InFolder,
+  { count, since }: Counted,
   word: Word,
 ): string {
   const set = walk(files);
@@ -367,7 +395,10 @@ function listed(files: readonly string[]): Listed | null {
   };
 }
 
-/** The line that checks a set of files in its folder; null where the harness runs only what is on its list and no such line can be made. */
+/** Whether the number of files is known, without which nothing shows one added or gone. */
+const isCounted = (restsOn: InFolder): restsOn is Counted => restsOn.count !== undefined;
+
+/** The line that checks a set of files in its folder; null where the set was not counted, or the harness runs only what is on its list and no such line can be made. */
 function lineInFolder(
   at: string,
   set: readonly string[],
@@ -375,6 +406,7 @@ function lineInFolder(
   word: Word,
   onlyListed: boolean,
 ): string | null {
+  if (!isCounted(restsOn)) return null;
   if (!onlyListed) return byTime(at, set, restsOn, word);
   const list = listed(set);
   return list === null ? null : `${byList(at, list, restsOn, quoted)} && ${verdict(word)}`;
@@ -521,5 +553,6 @@ export function restsOnLine(restsOn: RestsOn): string {
   const names = restsOn.files.join(", ");
   if ("commit" in restsOn) return `${names} at commit ${restsOn.commit}`;
   const { count, since } = restsOn;
-  return `${names}, ${count} file${count === 1 ? "" : "s"} as they were at ${since}`;
+  const counted = count === undefined ? "" : `, ${count} file${count === 1 ? "" : "s"}`;
+  return `${names}${counted} as they were at ${since}`;
 }

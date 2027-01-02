@@ -5,17 +5,26 @@
 import { expect, test } from "vitest";
 import { hostname } from "node:os";
 import { join } from "node:path";
-import { symlinkSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { NO_LINE_HERE } from "@uketsugi/contracts";
+import type { RestsOn } from "../src/domain.ts";
+import { checkOf, restsOnLine, restsOnOf } from "../src/facts/rests-on.ts";
 import {
   began as beganAt,
   checkFor,
+  FILE,
   folder,
   grokFor,
   logs,
+  NOW,
+  project,
+  refusal,
   REPOSITORY,
   run,
   runAlone,
+  SHELLS,
+  WHO,
 } from "./rests-on-fixtures.ts";
 
 const began = new Date("2027-01-01T10:20:00Z");
@@ -66,6 +75,45 @@ test("Grok's are made of what it runs unasked, and hold nothing that makes it as
     // At git's `-o` it asks, and at `--others`, which is the same, it does not.
     expect(check).not.toMatch(/git [^|&]* -o /);
   }
+});
+
+test.each([
+  ["a pattern", ["log-*.txt"], 3],
+  ["files and a folder", ["plan (1).toml", "more"], 3],
+])(
+  "the count Grok is asked for is got unasked, and is what its line compares: %s",
+  async (_, files, count) => {
+    const at = folder();
+    logs(at);
+    mkdirSync(join(at, "more", "deep"), { recursive: true });
+    for (const name of ["plan (1).toml", "more/.hidden", "more/deep/a.py"]) {
+      writeFileSync(join(at, name), "x");
+    }
+    const ref = project(`file://${hostname()}${at}`);
+    const session = await beganAt(at);
+    const next = refusal(() => restsOnOf({ files }, ref, session, [], true));
+    const command = /`count`: what `(.*?)` prints\. Name/s.exec(next)?.[1] ?? "";
+    for (const part of commandsOf(`Run \`${command}\` by itself, `)) expect(part).toMatch(UNASKED);
+    for (const shell of SHELLS) {
+      const ran = spawnSync(shell, ["-c", command], { cwd: at, encoding: "utf8" });
+      expect([ran.stdout.trim(), ran.stderr], shell).toEqual([String(count), ""]);
+    }
+    expect(runAlone(grokFor({ files, count }, ref.key, session), at)).toMatchObject({ same: true });
+  },
+);
+
+test.each([
+  ["left out", { files: ["a/*.txt", "b/*.txt"] }],
+  ["of narrower names", { files: ["a/one.txt", "b/two.txt"], count: 2 }],
+])("a set whose count was %s has no line for anybody", (_, given) => {
+  const ref = project(NOTES);
+  const restsOn = restsOnOf(given, ref, began, [], true);
+  expect(restsOn).not.toHaveProperty("count");
+  const fact = { project: ref.key, restsOn, author: WHO, citations: FILE };
+  for (const only of [false, true]) {
+    expect(checkOf(fact, WHO, ref.key, NOW, only)).toEqual({ says: NO_LINE_HERE });
+  }
+  expect(restsOnLine(restsOn as RestsOn)).toMatch(/^a\/\*\.txt, b\/\*\.txt as they were at /);
 });
 
 test("where no such line can be made Grok is told that the finding was not checked", () => {

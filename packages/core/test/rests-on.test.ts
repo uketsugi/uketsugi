@@ -18,7 +18,6 @@ import {
 import { hostname } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
-import { ToolFailure } from "../src/failure.ts";
 import {
   REPOSITORY,
   folder,
@@ -29,19 +28,10 @@ import {
   repository,
   began,
   checkFor,
+  refusal,
   run,
   runAlone,
 } from "./rests-on-fixtures.ts";
-
-/** All that an agent reads of a refusal, what to send next included. */
-function refusal(call: () => unknown): string {
-  try {
-    call();
-  } catch (error) {
-    if (error instanceof ToolFailure) return error.toText();
-  }
-  throw new Error("nothing was refused");
-}
 
 const CHANGES: Record<string, (at: string) => void> = {
   "a file changed": (at) => {
