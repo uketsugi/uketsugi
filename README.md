@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/hero-dark.svg">
-    <img src="assets/hero-light.svg" width="880" alt="Three small agents in a relay: the first hands a scroll to the second, and a third waits for its turn.">
+    <img src="assets/hero-light.svg" width="640" alt="Three small agents in a relay: the first hands a scroll to the second, and a third waits for its turn.">
   </picture>
 </p>
 
@@ -11,207 +11,199 @@
   <strong>One memory for your AI agents:<br>across sessions, across agents, across vendors.</strong>
 </p>
 
-Uketsugi is a small server on your own machine that gives the AI agents you use one shared memory.
-Agents are told to write down what you tell them and what they work out, with where it came from.
-The next session, in the same agent or another vendor's, is told to look there first.
+<p align="center">
+  <a href="#quickstart">Quickstart</a> · <a href="#everyday-use">Everyday use</a> · <a href="#what-has-been-tried">What has been tried</a> · <a href="#documentation">Documentation</a>
+</p>
 
-**It is for you if** you keep telling agents the same things, because each session starts out
-knowing nothing of the last one. It can be code or any other work:
+An AI agent does not know what you told another one. Often it does not know what you told it
+yesterday. Uketsugi is a small server on your own machine that gives your agents one shared memory.
+They are told to write down what you tell them and what they work out, with its source, and to look
+there first the next time.
 
-- **A trip:** you say once that Ana can't fly on Sundays, and next week's session, looking for
-  flights, can find it.
-- **Research:** which of two studies is the stronger one, and why.
-- **A household or a client:** when the lease ends; the payment terms a client asked for.
-- **Code:** why the first retry waits so long, with the file and lines to check it against.
+It is for any work: a trip, a piece of research, a household, a client, code. Two commands install it
+and connect Claude Code; two more connect Antigravity. The name is Japanese for handing on.
 
-What it does:
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/exchange-dark.svg">
+    <img src="assets/exchange-light.svg" width="480" alt="You tell Claude Code: Ana can't fly on Sundays. Remember that for later. It is kept on your machine as a fact, with your own words as its source. In another folder you ask Antigravity: We are planning the trip with Ana. Which day should we fly home? It answers: from your saved note, Ana can't fly on Sundays, you should avoid flying home on a Sunday.">
+  </picture>
+  <br><sub>Two real sessions. The answer is shortened.</sub>
+</p>
 
-- **What one session works out, the next one can find**, with its source: a file and its lines, a web
-  page, a commit, or your own words.
-- **What you tell one agent, the others can find too:** a rule, a decision, a reason.
-- **Work can stop half-way** and be left as a task, which another agent takes up.
-- **You can see all of it** in a dashboard, and correct or delete it. It is stored on your machine.
-
-A code repository with an origin remote has a memory of its own. For work in any other folder, a git
-repository without an origin included, a session can also find what you said in your other folders,
-and is told which one it came from. So are tasks: a folder lists the open tasks left in your other
-folders and under `me`, each saying where.
-[To keep some work apart](docs/projects.md), give it a name.
-
-> **Early release.** It runs on Linux on x86-64 and on Macs with Apple silicon. On a Mac, the install,
-> the service and the search have been tried, and no agent has yet been signed in on one: see
-> [Using it on a Mac](docs/macos.md). It has been used with agents that run in a terminal, most with
-> Claude Code and Antigravity and less with [other agents](#other-agents), and far more on code than
-> on other work. It has not been tried with the Claude or ChatGPT apps. Agents are told to search the
-> memory before they investigate, and do not always do it, least of all when asked to write
-> something. Phone numbers and e-mail addresses are [kept for you alone](docs/your-data.md) in a project you share.
+> [!NOTE]
+> **This is an early release**, for Linux on x86-64 and Macs with Apple silicon, and for agents that
+> run in a terminal. Agents are told to search the memory before they investigate, and do not always
+> do it, least of all when asked to write something. On a Mac, no agent has been signed in yet.
 > Commands, and what is stored, may still change between versions.
-
-The name is Japanese, 受け継ぎ: handing on, taking over from someone.
+> [What has been tried, and what has not](#what-has-been-tried)
 
 ## Quickstart
 
-You need Linux on x86-64, or a Mac with Apple silicon and macOS 14 or newer, and Claude Code or
-Antigravity. No root and no Node.js.
+You need Linux on x86-64, or a Mac with Apple silicon and macOS 14 or newer. No root and no Node.js.
+The steps are for Claude Code and Antigravity. With Codex, Grok or another agent, only
+[step 3](#3-connect-your-agent) differs.
 
-**1. Install** (a download of 54 to 59 MB, into `~/.local`):
+### 1. Install
 
 ```sh
 curl -fsSL https://github.com/uketsugi/uketsugi/releases/latest/download/install.sh | sh
 ```
 
-If it says that `~/.local/bin` is not on your `PATH`, run the two lines it prints.
+This downloads up to 60 MB, into `~/.local`. If it says that `~/.local/bin` is not on your `PATH`, run
+the two lines it prints.
 
-**2. Set up:**
+### 2. Set up
 
 ```sh
 ukt setup
 ```
 
-It shows what it will do and asks: choose Yes. It downloads a model for searching by meaning (about
-170 MB) and runs the server as a service of yours (a systemd service on Linux, a launchd agent on a
-Mac), at `http://127.0.0.1:7410`. If you have Claude Code, set-up then tells you what its plugin does
-and sends, and asks whether to install it. If you say yes, Claude Code is connected: leave out its part
-of step 3.
+It asks up to two questions. Choose **Yes** each time: Enter alone means No.
 
-**If other people have accounts on this machine**, use `ukt setup --require-token`: without it, any
-account on the machine can read and write the memory. Set-up then prints the `mcp add` lines of step 3
-with your token in them: type the ones it prints, and not the ones below.
+- **"Go ahead?"** comes after a list of what set-up will do: download a model for searching by meaning
+  (about 170 MB), and run the server as a service of yours, at `http://127.0.0.1:7410`. No stops here
+  and changes nothing; run `ukt setup` again when you want it.
+- **"Install the plugin in Claude Code?"** comes next, if you have Claude Code, after what the plugin
+  does and sends. Yes connects Claude Code.
 
-**3. Connect your agent.** For **Claude Code**, add the server:
+Set-up ends with a long list of lines to type for other agents. You can skip it: step 3 has the ones
+you need.
 
-```sh
-claude mcp add --transport http --scope user uketsugi http://127.0.0.1:7410/mcp
-```
+> [!WARNING]
+> **If other people have accounts on this machine**, use `ukt setup --require-token`. Without it, any
+> account on the machine can read and write the memory. In step 3, type the lines that set-up
+> prints, which use your token, and not the ones here.
 
-Then start a new session and type this, once. The agent writes a few lines at the top of your
-`~/.claude/CLAUDE.md` that tell every later session to use the memory. If it asks to run a command
-or make the edit, say yes.
+### 3. Connect your agent
 
-```
-/uketsugi:setup
-```
+**Claude Code:** nothing more to do, if you said Yes to its plugin. If you said No, there are
+[two lines to type](docs/agents.md#claude-code-without-the-plugin).
 
-If you do not have the plugin yet, the agent tells you of it and asks.
-
-(`ukt doctor` and `ukt setup` print `/uketsugi:activate` for the same step: it uses the memory in
-the session you type it in and writes nothing. Type `/uketsugi:setup` once and every session uses
-it.)
-
-For **Antigravity**, add the server and the rule that tells every session to use it:
+**Antigravity:** add the server, and the plugin that tells every session to use it:
 
 ```sh
 agy mcp add uketsugi http://127.0.0.1:7410/mcp
 agy plugin install ~/.local/lib/uketsugi/plugins/antigravity
 ```
 
-Antigravity asks the first time it calls each of the server's tools. The third choice, "Persist to
-settings.json", keeps your answer.
+The plugin also [sends your server](docs/agents.md#the-antigravity-plugin) the agent's last message,
+for the next session to read. Antigravity asks the first time it calls each of the server's tools:
+the third choice, "Persist to settings.json", keeps your answer.
 
-For **Codex** and **Grok**, the Connect page (`ukt ui`) and `ukt doctor` give the line that adds the
-server, where the block goes, and the one line to paste so that `codex exec` and `grok -p` can use
-the memory with nobody there to answer; [With nobody at the terminal](docs/agents.md#with-nobody-at-the-terminal) has them too.
+**Codex, Grok or another:** see [Connecting an agent](docs/agents.md#other-agents).
 
-Codex can also leave your session's last message for the next session as a closing note, with a
-plugin that holds no block, address or token; [The Codex plugin](docs/agents.md#the-codex-plugin)
-has the install line and what it asks of you. Grok has the same, and also tries to warn you at the start of
-a session when the server cannot be reached: [The Grok plugin](docs/agents.md#the-grok-plugin).
+### 4. Try it
 
-**4. Try it.** Start a new session in an ordinary folder, not a code repository, and tell it
-something you would not want to repeat:
+Start a new session in an ordinary folder, and tell it something you would not want to repeat:
 
 > Ana can't fly on Sundays. Remember that for later.
 
-Now start another session, in either agent and in another such folder, and ask:
+Then start another session, in either agent and in another folder, and ask:
 
 > We are planning the trip with Ana. Which day should we fly home?
 
-In a code repository, ask something about the code instead, such as "Why does the first retry wait
-so long?" The agent searches the memory, finds nothing, works the answer out and writes it down. The
-next session to ask finds what the first one wrote.
-
-If something does not work, `ukt doctor` says what is wrong and what to do about it.
+The answer should steer you away from Sunday. A code repository has a memory of its own, so to try it
+with one, tell and ask in the same repository. If something does not work, `ukt doctor` says what is
+wrong and what to do about it.
 
 ## Everyday use
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/steps-dark.svg">
-    <img src="assets/steps-light.svg" width="880" alt="Learn it once: a fact, with where it comes from. Find it later, before working it out again. Hand it on: a task the next one can pick up.">
-  </picture>
-</p>
+Most of the time you do nothing: you ask for work as you always do. What an agent works out on the
+way, it is told to write down with its source. Three things are worth saying.
 
-Most of the time you do nothing: you ask for work as you always do. Three things are worth saying.
+**Tell it something once.** Later sessions can find it, marked as your word:
 
-**Tell it something once.** Any later session on that repository can find it, or in any of your folders if you were not in one, marked as your word:
-
-> We never retry a storm warning more than twice. Remember that for later.
+> The Orchard people want to pay after 45 days, not 30, and they asked for one invoice a month.
+> Remember that for later.
 
 **Stop half-way.** Say "task", so that it is left as one:
 
-> I have to stop. Leave the retry fix, with a test, as a task for the next session.
+> I have to stop. Leave the choice of ferry, the one at 09:10 or the one at 18:30, as a task for the
+> next session.
 
 **Take it up again**, tomorrow or in another agent:
 
 > What is left to do here? Take it on.
 
-To see what is stored, `ukt ui` opens the dashboard: the facts, the tasks and what each session did.
-There you correct a fact that is wrong, close a stale task or delete a whole project, and agents are
-given the change from their next call.
+### See what is stored
+
+`ukt ui` opens the dashboard: the facts, the tasks and what each session did. There you correct a fact
+that is wrong, close a stale task or delete a whole project, and agents are given the change from
+their next call.
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/dashboard-facts-dark.png">
-    <img src="assets/dashboard-facts-light.png" width="880" alt="The dashboard's Facts page: the facts of one project, and one of them open with its detail, the question it answers and its citations.">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/dashboard-fact-dark.png">
+    <img src="assets/dashboard-fact-light.png" width="400" alt="A fact on the dashboard: of two studies, the one from 2023 is the stronger, and why. Below it are the question it answers, the folder it was learned in, and the two files it rests on, with their lines.">
   </picture>
-</p>
-<p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/dashboard-handoff-dark.png">
-    <img src="assets/dashboard-handoff-light.png" width="880" alt="The dashboard's Tasks page, showing finished tasks. One is open beside the list: its history says it was published through Antigravity, then claimed and finished through Claude Code.">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/dashboard-task-dark.png">
+    <img src="assets/dashboard-task-light.png" width="400" alt="A finished task on the dashboard: choose the ferry, 09:10 or 18:30. Its history says that it was published through Claude Code, then claimed and finished through Antigravity.">
   </picture>
+  <br><sub>A fact Claude Code worked out from two files, and a task it left that Antigravity finished. The work is made up.</sub>
 </p>
-<p align="center"><sub>Two small made-up repositories. The task shown beside the list was left by Antigravity and finished by Claude Code.</sub></p>
 
-## Other agents
+### What a session can find
 
-Any agent that takes a remote [MCP](https://modelcontextprotocol.io) server by its address can use
-the same memory. `ukt doctor` prints the line that adds the server to each one below. Then `ukt ui`,
-on its Connect page, shows a block of text to put at the top of the agent's instruction file.
+- **In a code repository with an origin remote:** what was learned in that repository, in any clone
+  of it.
+- **In any other folder**, a repository without an origin included: what was learned in all such
+  folders of yours, each fact saying which one it came from, and the tasks left open in them.
+- **Work you want kept apart:** [give it a name](docs/projects.md), and only its own sessions find it.
 
-| Agent                    | What has been run                                                                                                                                                                                                                                     |
-| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Claude Code, Antigravity | sessions in which each found what the other had recorded, and finished a task the other had left                                                                                                                                                      |
-| Codex                    | sessions that used facts Claude Code, Antigravity and Codex had recorded, and finished tasks Claude Code had left. Its instruction file is `~/.codex/AGENTS.md`                                                                                       |
-| Grok                     | sessions that used facts Claude Code, Antigravity and Grok had recorded, and took up tasks Claude Code and Grok had left. Its block goes in a project's `AGENTS.md`, or in `~/.grok/rules/uketsugi.md`, which Grok's documents name and was not tried |
-| VS Code, Cursor          | adding the server; no session                                                                                                                                                                                                                         |
+## What has been tried
+
+What was seen with each agent:
+
+- **Claude Code and Antigravity**, the most: sessions in which each found what the other had recorded,
+  and finished a task the other had left.
+- **Codex:** sessions that used facts Claude Code, Antigravity and Codex had recorded, and finished
+  tasks Claude Code had left.
+- **Grok:** sessions that used facts Claude Code, Antigravity and Grok had recorded, and took up tasks
+  Claude Code and Grok had left.
+- **VS Code and Cursor:** adding the server, and no session.
+
+Any other agent that takes a remote [MCP](https://modelcontextprotocol.io) server by its address
+[can be connected](docs/agents.md#other-agents) too.
+
+What to know before you rely on it:
+
+- **Agents do not always search**, although they are told to, least of all when asked to write
+  something.
+- **Finding is not always using.** A later session uses an earlier answer once one command has shown
+  that the files behind it are unchanged. Grok is not given that command and usually reads the files
+  again, and the others sometimes do: [Work that is not done twice](docs/agents.md#work-that-is-not-done-twice).
+- **It has been used far more on code** than on other work.
+- **It has been used only with agents that run in a terminal**, and not tried with the Claude or
+  ChatGPT apps.
+- **On a Mac**, the install, the service and the search have been tried, and no agent has yet been
+  signed in on one. [Using it on a Mac](docs/macos.md) has the whole list.
 
 ## Looking after it
 
-| Command         | What it does                                                                    |
-| --------------- | ------------------------------------------------------------------------------- |
-| `ukt doctor`    | checks everything, and prints what to type for each agent                       |
-| `ukt backup`    | writes the whole memory to one file, which `ukt restore <file>` puts back       |
-| `ukt upgrade`   | fetches the newest release; `ukt rollback` goes back to the one before          |
-| `ukt uninstall` | removes the service, and prints the lines that delete the program and your data |
+- `ukt doctor` checks everything, and prints what to type for each agent.
+- `ukt backup` writes the whole memory to one file, and `ukt restore <file>` puts it back.
+- `ukt upgrade` fetches the newest release, and `ukt rollback` goes back to the one before.
+- `ukt uninstall` removes the service, and prints the lines that delete the program and your data.
 
-`ukt --help` lists the rest, and `ukt <command> --help` its options.
+`ukt --help` lists the rest. A rollback can lose what was stored since the upgrade, and
+does not apply to a memory in your own PostgreSQL database:
+[Upgrading, and going back](docs/server.md#upgrading-and-going-back).
 
-With your memory in your own PostgreSQL database, `ukt rollback` does not apply: take a copy with
-`pg_dump` before you upgrade. [Running the server](docs/server.md#upgrading-and-going-back) says how to go
-back.
+## Documentation
 
-## More
-
-- [Connecting an agent](docs/agents.md): the Claude Code, Codex, Antigravity and Grok plugins, agents run from a script, other
-  agents
-- [Which project a session is in](docs/projects.md): a folder with no origin remote, a repository that
-  was renamed
+- [Connecting an agent](docs/agents.md): each agent, its plugin and what the plugin sends, and agents
+  run from a script
+- [Which project a session is in](docs/projects.md): folders, repositories, and keeping work apart
+- [Your data](docs/your-data.md): where it is, what leaves your machine, secrets, phone numbers and
+  e-mail addresses, backups
 - [Running the server](docs/server.md): settings, upgrading and going back, PostgreSQL, removing it
 - [Using it on a Mac](docs/macos.md): what it needs, what has been tried, the service
-- [Your data](docs/your-data.md): where it is, what leaves your machine, secrets, backups
-- [Sharing a server](docs/sharing.md) with other people or other machines
-- [Giving the server a language model](docs/language-model.md), which it does not need; with one, what you type is sent to it and read once, and can be turned off
+- [Sharing a server](docs/sharing.md) with other people or other machines. A fact that holds a phone
+  number or an e-mail address stays yours alone until you show it
+- [Giving the server a language model](docs/language-model.md), which it does not need. With one, what
+  you type is sent to it and read once; that can be turned off
 
 ## From source
 

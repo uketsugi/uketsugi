@@ -9,7 +9,8 @@ and a search from a folder reads all of your folders.
 
 A folder with no origin remote is a project named by the machine and the path, such as
 `file://laptop/home/ann/notes`. There is nothing to set up. A search from any such folder reads all of
-your folders at once, in one ranking, and `me`, which is your own memory for agents that have no
+your folders at once, in one ranking, and `me`, which is your own memory: what you say about yourself
+and not about the work is kept there from any folder, and so is what you tell an agent that has no
 folder, such as one in a chat. A fact that was told in another folder says which, in its text and in
 the result's `project`:
 

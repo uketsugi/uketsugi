@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 566" width="640" height="566" role="img" aria-labelledby="t d">
+  <title id="t">Told once, found later</title>
+  <desc id="d">You tell Claude Code that Ana can't fly on Sundays. The memory on your machine keeps it as a fact, with your own words as its source. Later, in another folder, you ask Antigravity which day to fly home, and it answers from that note: not on a Sunday.</desc>
+  <text x="130" y="24" font-family="system-ui, -apple-system, 'Segoe UI', 'Helvetica Neue', 'Noto Sans', sans-serif" font-size="19" font-weight="400" fill="#a8a399">You, to Claude Code</text>
+  <path d="M146 38 H608 a16 16 0 0 1 16 16 V102 a16 16 0 0 1 -16 16 H146 a16 16 0 0 1 -16 -16 V54 a16 16 0 0 1 16 -16Z" fill="#2a2926" stroke="#8f8a80" stroke-width="1.6"/>
+  <text x="152" y="72" font-family="system-ui, -apple-system, 'Segoe UI', 'Helvetica Neue', 'Noto Sans', sans-serif" font-size="22" font-weight="400" fill="#ebe8e1">Ana can’t fly on Sundays.</text>
+  <text x="152" y="101" font-family="system-ui, -apple-system, 'Segoe UI', 'Helvetica Neue', 'Noto Sans', sans-serif" font-size="22" font-weight="400" fill="#ebe8e1">Remember that for later.</text>
+  <g transform="translate(56 86) scale(1.0)">
+    <rect x="-19" y="27" width="15" height="9" rx="4.5" fill="#8fd0b6" stroke="#ebe8e1" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><rect x="4" y="27" width="15" height="9" rx="4.5" fill="#8fd0b6" stroke="#ebe8e1" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M0 -31 V-43" stroke="#ebe8e1" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="0" cy="-47" r="4.6" fill="#8fd0b6" stroke="#ebe8e1" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="-31" y="-31" width="62" height="60" rx="23" fill="#27483b" stroke="#ebe8e1" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M-19 -19 Q-10 -26 2 -25" stroke="#ffffff" stroke-opacity=".18" stroke-width="3" stroke-linecap="round" fill="none"/>
+    <circle cx="-8" cy="-6" r="3.1" fill="#ebe8e1"/><circle cx="-7" cy="-7.2" r="1" fill="#1b1a18"/><circle cx="14" cy="-6" r="3.1" fill="#ebe8e1"/><circle cx="15" cy="-7.2" r="1" fill="#1b1a18"/>
+    <ellipse cx="-16" cy="2" rx="4.6" ry="3" fill="#e8897d" opacity=".75"/><ellipse cx="22" cy="2" rx="4.6" ry="3" fill="#e8897d" opacity=".75"/>
+    <path d="M-2 4 Q3 9 8 4" stroke="#ebe8e1" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+    <path d="M27 12 Q36 20 42 30" stroke="#ebe8e1" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="42" cy="30" r="4.2" fill="#27483b" stroke="#ebe8e1" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <path d="M72 140 C76 178 96 196 126 200" stroke="#8f8a80" stroke-width="3.2" stroke-linecap="round" stroke-dasharray="1 10" fill="none"/><path d="M118 190 L130 200.5 L117 209" stroke="#8f8a80" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <text x="152" y="158" font-family="system-ui, -apple-system, 'Segoe UI', 'Helvetica Neue', 'Noto Sans', sans-serif" font-size="19" font-weight="400" fill="#a8a399">Kept on your machine</text>
+  <g transform="rotate(-1.2 390 212)"><rect x="152" y="172" width="472" height="82" rx="10" fill="#2a2926" stroke="#ebe8e1" stroke-width="2.4"/>
+    <text x="174" y="206" font-family="system-ui, -apple-system, 'Segoe UI', 'Helvetica Neue', 'Noto Sans', sans-serif" font-size="22" font-weight="650" fill="#ebe8e1">Ana can’t fly on Sundays.</text>
+    <circle cx="180" cy="232" r="4.5" fill="#8fd0b6"/>
+    <text x="194" y="238" font-family="system-ui, -apple-system, 'Segoe UI', 'Helvetica Neue', 'Noto Sans', sans-serif" font-size="19" font-weight="400" fill="#8fd0b6">source: your own words</text>
+  </g>
+  <path d="M606 156 Q607.8 164.2 616 166 Q607.8 167.8 606 176 Q604.2 167.8 596 166 Q604.2 164.2 606 156Z" fill="#f0cf7a"/>
+  <path d="M140 262 C96 276 64 330 57 408" stroke="#8f8a80" stroke-width="3.2" stroke-linecap="round" stroke-dasharray="1 10" fill="none"/><path d="M47 398 L56.5 411 L68 400" stroke="#8f8a80" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <text x="130" y="300" font-family="system-ui, -apple-system, 'Segoe UI', 'Helvetica Neue', 'Noto Sans', sans-serif" font-size="19" font-weight="400" fill="#a8a399">You, to Antigravity, in another folder</text>
+  <rect x="130" y="314" width="494" height="80" rx="16" fill="#2a2926" stroke="#8f8a80" stroke-width="1.6"/>
+  <text x="152" y="347" font-family="system-ui, -apple-system, 'Segoe UI', 'Helvetica Neue', 'Noto Sans', sans-serif" font-size="22" font-weight="400" fill="#ebe8e1">We are planning the trip with Ana.</text>
+  <text x="152" y="376" font-family="system-ui, -apple-system, 'Segoe UI', 'Helvetica Neue', 'Noto Sans', sans-serif" font-size="22" font-weight="400" fill="#ebe8e1">Which day should we fly home?</text>
+  <text x="130" y="428" font-family="system-ui, -apple-system, 'Segoe UI', 'Helvetica Neue', 'Noto Sans', sans-serif" font-size="19" font-weight="400" fill="#a8a399">Antigravity</text>
+  <path d="M146 442 H608 a16 16 0 0 1 16 16 V542 a16 16 0 0 1 -16 16 H146 a16 16 0 0 1 -16 -16 V512 L112 502 L130 492 V458 a16 16 0 0 1 16 -16Z" fill="#3a3014" stroke="#f0d48a" stroke-width="1.6" stroke-linejoin="round"/>
+  <text x="152" y="476" font-family="system-ui, -apple-system, 'Segoe UI', 'Helvetica Neue', 'Noto Sans', sans-serif" font-size="22" font-weight="400" fill="#ebe8e1">…from your saved note (“Ana</text>
+  <text x="152" y="506" font-family="system-ui, -apple-system, 'Segoe UI', 'Helvetica Neue', 'Noto Sans', sans-serif" font-size="22" font-weight="400" fill="#ebe8e1">can’t fly on Sundays”), you should</text>
+  <text x="152" y="536" font-family="system-ui, -apple-system, 'Segoe UI', 'Helvetica Neue', 'Noto Sans', sans-serif" font-size="22" font-weight="400" fill="#ebe8e1">avoid flying home on a Sunday…</text>
+  <g transform="translate(56 506) scale(1.0)">
+    <rect x="-19" y="27" width="15" height="9" rx="4.5" fill="#f0d48a" stroke="#ebe8e1" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><rect x="4" y="27" width="15" height="9" rx="4.5" fill="#f0d48a" stroke="#ebe8e1" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M0 -31 V-39" stroke="#ebe8e1" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M0 -39 C-3 -50 -15 -50 -17 -44 C-12 -38 -4 -38 0 -39Z" fill="#f0d48a" stroke="#ebe8e1" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M0 -39 C3 -50 15 -50 17 -44 C12 -38 4 -38 0 -39Z" fill="#f0d48a" stroke="#ebe8e1" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="-31" y="-31" width="62" height="60" rx="23" fill="#5a4513" stroke="#ebe8e1" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M-19 -19 Q-10 -26 2 -25" stroke="#ffffff" stroke-opacity=".18" stroke-width="3" stroke-linecap="round" fill="none"/>
+    <circle cx="-8" cy="-6" r="3.1" fill="#ebe8e1"/><circle cx="-7" cy="-7.2" r="1" fill="#1b1a18"/><circle cx="14" cy="-6" r="3.1" fill="#ebe8e1"/><circle cx="15" cy="-7.2" r="1" fill="#1b1a18"/>
+    <ellipse cx="-16" cy="2" rx="4.6" ry="3" fill="#e8897d" opacity=".75"/><ellipse cx="22" cy="2" rx="4.6" ry="3" fill="#e8897d" opacity=".75"/>
+    <path d="M-2 4 Q3 9 8 4" stroke="#ebe8e1" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+  </g>
+</svg>
