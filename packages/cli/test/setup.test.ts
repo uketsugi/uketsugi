@@ -162,8 +162,8 @@ describe("ukt setup on a machine with a service manager", () => {
       "what you type and the agent's final answers",
       "the server deletes them once read",
       "A password you type goes too",
-      "the Claude Code, Antigravity, Codex or Grok plugin also sends",
-      "turn off the Claude Code plugin's capture option, or start Antigravity, Codex or Grok with UKT_TURNS=false",
+      "your agent's plugin also sends",
+      "turn off the plugin's capture option in Claude Code, or start any other agent with UKT_TURNS=false",
       "The agent's last message can still be sent",
     ])
       expect(plan.lines.join("\n")).toContain(said);

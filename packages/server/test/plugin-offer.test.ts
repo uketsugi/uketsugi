@@ -3,7 +3,7 @@
  * sends, ask the person, and install it on a yes alone. The measured words come first, unchanged.
  */
 import { fileURLToPath } from "node:url";
-import { PLUGIN_WORDS, promptText, TURN_OFF, TURN_SENT } from "@uketsugi/contracts";
+import { PLUGIN_WORDS, promptText } from "@uketsugi/contracts";
 import { acceptToken } from "@uketsugi/core";
 import { closedAfterEach, connectMcp } from "@uketsugi/testkit";
 import { expect, test } from "vitest";
@@ -47,8 +47,8 @@ test("in Claude Code, set-up's own words come first to the letter, then what the
   expect(order).not.toContain(-1);
   expect(order).toEqual(order.toSorted((a, b) => a - b));
   // What is sent of every turn, and the switch that sends none of it, are in the words said first.
-  expect(PLUGIN_WORDS).toContain(TURN_SENT);
-  expect(PLUGIN_WORDS).toContain(TURN_OFF);
+  expect(PLUGIN_WORDS).toContain("what you type and the agent's final answers");
+  expect(PLUGIN_WORDS).toContain("turn off the Claude Code plugin's capture option");
 });
 
 test("where a harness sends a token, the person is given the lines to run and the agent is told not to", async () => {

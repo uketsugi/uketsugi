@@ -3,14 +3,7 @@
  * it asks and what was seen of it. The page, `ukt doctor` and the prompts are all made from these
  * rows (`connect.ts`).
  */
-import {
-  allTold,
-  ANTIGRAVITY_SIGNED_IN,
-  CLAUDE_PLUGIN_WORDS,
-  PLUGIN_WORDS,
-  TURN_OFF,
-  TURN_SENT,
-} from "@uketsugi/contracts";
+import { allTold, ANTIGRAVITY_SIGNED_IN, PLUGIN_WORDS, turnsOfPlugin } from "@uketsugi/contracts";
 import { CLAUDE_CODE_TELLING, type Telling } from "./telling.ts";
 
 /** Where Codex's plugin is in the public repository: the one place the install line and the repository's marketplace file (`.agents/plugins/marketplace.json`) both name. */
@@ -105,8 +98,6 @@ export interface PluginRow {
     readonly ifStuck: string;
     /** How it is signed in to, where the install line starts that: said in place of the row's own. */
     readonly signIn?: string;
-    /** What the plugin says of what it sends, where that differs from the row's offer for a server that offers no other harness's plugin. */
-    readonly about?: string;
   };
 }
 
@@ -270,7 +261,6 @@ export const HARNESSES: readonly Harness[] = [
       addsServer: true,
       httpsOnly: true,
       signedIn: {
-        about: CLAUDE_PLUGIN_WORDS,
         install:
           "claude plugin install {plugin} --marketplace {marketplace} && claude mcp login plugin:{plugin}:{name}",
         update: "claude plugin update {plugin}@{plugin}",
@@ -315,7 +305,7 @@ export const HARNESSES: readonly Harness[] = [
       remove: "agy plugin uninstall {plugin}",
       addsServer: false,
       httpsOnly: false,
-      sends: `It also leaves the server your session's last message at the end of each turn as a closing note, which the next session in the project is shown. ${TURN_SENT} ${TURN_OFF} Its hooks read the server's address and token from the server you added to Antigravity, named {name}. ${ANTIGRAVITY_SIGNED_IN}`,
+      sends: `It also leaves the server your session's last message at the end of each turn as a closing note, which the next session in the project is shown. ${turnsOfPlugin("Antigravity")} Its hooks read the server's address and token from the server you added to Antigravity, named {name}. ${ANTIGRAVITY_SIGNED_IN}`,
       signedIn: {
         install:
           "d=$(mktemp -d) && curl -fsSL {zip} -o $d/p.zip && unzip -q $d/p.zip -d $d/{plugin} && agy plugin install $d/{plugin}",
@@ -374,7 +364,7 @@ export const HARNESSES: readonly Harness[] = [
       remove: "codex plugin remove {plugin}@{plugin} && codex plugin marketplace remove {plugin}",
       addsServer: false,
       httpsOnly: false,
-      only: `It leaves the server your session's last message at the end of each turn as a closing note, which the next session in the project is shown. ${TURN_SENT} ${TURN_OFF} Add the server and put the block in place first, and keep the server named {name}. Codex asks once whether to trust the plugin's hook, at its next start or in \`/hooks\`; until you say yes, sessions still use the memory and only the note is missing. From the public repository the line works once the repository holds the marketplace file for it: where Codex answers "marketplace root does not contain a supported manifest", it does not yet, and nothing else depends on the plugin. docs/agents.md, under The Codex plugin, has the rest.`,
+      only: `It leaves the server your session's last message at the end of each turn as a closing note, which the next session in the project is shown. ${turnsOfPlugin("Codex")} Add the server and put the block in place first, and keep the server named {name}. Codex asks once whether to trust the plugin's hook, at its next start or in \`/hooks\`; until you say yes, sessions still use the memory and only the note is missing. From the public repository the line works once the repository holds the marketplace file for it: where Codex answers "marketplace root does not contain a supported manifest", it does not yet, and nothing else depends on the plugin. docs/agents.md, under The Codex plugin, has the rest.`,
     },
     // `codex mcp add` finds that the server asks for a sign-in and starts it (seen, 0.172.0, against a stand-in provider).
     signIn:
@@ -424,7 +414,7 @@ export const HARNESSES: readonly Harness[] = [
       addsServer: false,
       httpsOnly: false,
       tokenOnly: true,
-      only: `It leaves the server your session's last message at the end of each turn as a closing note, which the next session in the project is shown, and tries to warn you at the start of a session when the server cannot be reached or refuses the token (Grok did not always show the warning when tried: \`grok mcp list\` and \`ukt doctor\` show the state). ${TURN_SENT} ${TURN_OFF} Add the server and put the block in place first, and keep the server named {name}. A session that has not called the server leaves no note. docs/agents.md, under The Grok plugin, has the rest.`,
+      only: `It leaves the server your session's last message at the end of each turn as a closing note, which the next session in the project is shown, and tries to warn you at the start of a session when the server cannot be reached or refuses the token (Grok did not always show the warning when tried: \`grok mcp list\` and \`ukt doctor\` show the state). ${turnsOfPlugin("Grok")} Add the server and put the block in place first, and keep the server named {name}. A session that has not called the server leaves no note. docs/agents.md, under The Grok plugin, has the rest.`,
     },
     known:
       "run here: Grok 1.0.77 (grok-4.7, SuperGrok) stores the address with `grok mcp add` (run in a Grok home of its own at the user scope it prints, and, for the sessions, at project scope), sessions (`grok -p` and the terminal) then called the server's tools, read the block from the project's AGENTS.md and from ~/.claude/CLAUDE.md, and used facts that Claude Code, Antigravity and Grok had recorded, and took up tasks that Claude Code and Grok had recorded, closing some; the folder was trusted by the environment and not by an answer, and ~/.grok/rules/uketsugi.md is from Grok's documents and was not run; its terminal form offers no server command to type, and asks before the first call of each tool",

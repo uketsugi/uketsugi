@@ -38,7 +38,7 @@ it answers.
 
 ## What is sent to the provider
 
-- What you type and the agent's final answer of every turn, where the Claude Code, Antigravity, Codex or Grok plugin
+- What you type and the agent's final answer of every turn, where your agent's plugin
   sends them, and the agent's last message of the session from any plugin. The text is deleted once read.
 - The claims of facts you recorded in that project and in your own memory, private ones included.
 
@@ -56,7 +56,7 @@ page what each session did.
 
 ## Reading whole conversations
 
-Where the server has a model, the plugins of Claude Code, Codex and Grok send it what you type and the agent's final
+Where the server has a model, your agent's plugin sends it what you type and the agent's final
 answer of every turn, with nothing for you to turn on. The server keeps the text for the model alone
 and deletes it once the model has read it. How long a reading waits for the model, and what happens
 when it cannot be done, is in [Your data](your-data.md), under Closing notes.

@@ -18,20 +18,24 @@ export const NOTE_WORDS = `A session's closing note is the last message its agen
 export const WAIT_WORDS =
   "Where the server has a language model, it reads a session's note once the session is over, which sends the note to the model's provider. If the provider fails, or is unreachable or was given a wrong address, the reading is tried again every 30 minutes and given up after twelve hours, when the text is deleted unread. If the model's answer cannot be read, it is asked for again twice, and then the reading is given up at once and the text deleted unread. If the day's token budget is spent, it waits for room with no limit of time, and the note stays until it is read or you remove it. A turn that was never answered is dropped after twelve hours.";
 
-/** What is sent of every turn, and where: said once, as set-up, the Activity page and the documents say it. */
+/** What is sent of every turn: said once, and said of a plugin by name where a row is about one alone. */
 const SENT_WHAT =
   "what you type and the agent's final answers; the server deletes them once read. A password you type goes too.";
-export const TURN_SENT = `Where a language model reads your sessions, the Claude Code, Antigravity, Codex or Grok plugin also sends ${SENT_WHAT}`;
-
-/** What the Claude Code plugin alone sends, for a server that offers no other harness's plugin. */
-const CLAUDE_TURN_SENT = `Where a language model reads your sessions, the Claude Code plugin also sends ${SENT_WHAT}`;
-
-/** What the plugin's one switch for each harness keeps back, and what can go whatever it says: the closing note. Who sends none is said on each harness's own page. */
-const KEEP_TO_YOURSELF =
-  "To keep what you type to yourself, turn off the Claude Code plugin's capture option";
 const CLOSING_NOTE_STAYS =
   "The agent's last message can still be sent, and the latest is kept as the session's closing note until you remove it.";
-export const TURN_OFF = `${KEEP_TO_YOURSELF}, or start Antigravity, Codex or Grok with UKT_TURNS=false in its environment. ${CLOSING_NOTE_STAYS}`;
+const KEEP_TO_YOURSELF = "To keep what you type to yourself,";
+
+/** What a harness's own plugin sends and how its person keeps it back, for the row of that harness, naming no other. */
+const turnsOf = (name: string, off: string) =>
+  `Where a language model reads your sessions, the ${name} plugin also sends ${SENT_WHAT} ${KEEP_TO_YOURSELF} ${off} ${CLOSING_NOTE_STAYS}`;
+const CLAUDE_OFF = "turn off the Claude Code plugin's capture option.";
+/** For a plugin that has no option: the environment variable it reads. */
+export const turnsOfPlugin = (name: string) =>
+  turnsOf(name, `start ${name} with UKT_TURNS=false in its environment.`);
+
+/** The same for a place that speaks of no harness in particular (set-up, the Activity page, the documents): each plugin that sends says so in its own row. */
+export const TURN_SENT = `Where a language model reads your sessions, your agent's plugin also sends ${SENT_WHAT}`;
+export const TURN_OFF = `${KEEP_TO_YOURSELF} turn off the plugin's capture option in Claude Code, or start any other agent with UKT_TURNS=false in its environment. ${CLOSING_NOTE_STAYS}`;
 
 /** What Antigravity's plugin does for a server its person signed in to with `/mcp`, whose sign-in a hook cannot use. */
 export const ANTIGRAVITY_SIGNED_IN =
@@ -47,7 +51,4 @@ export const READING_SWITCH_WORDS =
  * Connect page.
  */
 const PLUGIN_LEAD = `With the plugin, a session starts with its project's brief in front of the agent: what is open, how the last session there ended and what the memory holds. At the end of each turn it sends your uketsugi server the agent's last message, so that a session you quit still tells the next one where it stopped; a language model, where the server has one, reads the latest once the session is over. It also sends the origin remote of the folder you work in, without any password in it, or, where the remote is not a plain owner/name one, this machine's name and the folder as well. `;
-export const PLUGIN_WORDS = `${PLUGIN_LEAD}${TURN_SENT} ${TURN_OFF}`;
-
-/** The same for a server that offers the Claude Code plugin and no other harness's: what it says is true of that alone. */
-export const CLAUDE_PLUGIN_WORDS = `${PLUGIN_LEAD}${CLAUDE_TURN_SENT} ${KEEP_TO_YOURSELF}. ${CLOSING_NOTE_STAYS}`;
+export const PLUGIN_WORDS = `${PLUGIN_LEAD}${turnsOf("Claude Code", CLAUDE_OFF)}`;

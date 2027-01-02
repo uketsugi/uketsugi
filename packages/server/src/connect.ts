@@ -109,14 +109,10 @@ function fromRepository(row: PluginRow, slots: Slots): Plugin | null {
   };
 }
 
-/** What a plugin says before it is installed, with its lines filled; `about` is what the row says of its own where the edition's words differ. */
-function offered(
-  offer: PluginRow["offer"],
-  line: (text: string) => string,
-  about = offer?.about,
-): Pick<Plugin, "offer"> {
-  if (offer === undefined || about === undefined) return {};
-  return { offer: { about, list: line(offer.list), listed_as: line(offer.listedAs) } };
+/** What a plugin says before it is installed, with its lines filled. */
+function offered(offer: PluginRow["offer"], line: (text: string) => string): Pick<Plugin, "offer"> {
+  if (offer === undefined) return {};
+  return { offer: { about: offer.about, list: line(offer.list), listed_as: line(offer.listedAs) } };
 }
 
 /**
@@ -329,7 +325,7 @@ function signedInPlugin(
       replaces: filled(replaces, slots),
       take_out: filled(takeOut, slots),
       if_stuck: filled(ifStuck, slots),
-      ...offered(row.offer, (text) => filled(text, slots), row.signedIn.about),
+      ...offered(row.offer, (text) => filled(text, slots)),
       adds_server: true,
     },
     ...(signIn === undefined ? {} : { signIn: filled(signIn, slots) }),

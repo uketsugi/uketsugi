@@ -10,8 +10,7 @@ import {
   BLOCK_TEXT,
   PLUGIN_WORDS,
   SERVER_NAME,
-  TURN_OFF,
-  TURN_SENT,
+  turnsOfPlugin,
   type ConnectInfo,
 } from "@uketsugi/contracts";
 import { acceptToken } from "@uketsugi/core";
@@ -122,10 +121,13 @@ describe("how a person gets the plugins", () => {
       remove: "codex plugin remove uketsugi@uketsugi && codex plugin marketplace remove uketsugi",
       adds_server: false,
     });
-    for (const id of ["codex", "grok"]) {
+    for (const [id, name] of [
+      ["codex", "Codex"],
+      ["grok", "Grok"],
+    ] as const) {
       expect(here[id]?.plugin?.only, id).toContain("closing note");
-      // What these two send beside the note, and what the switch keeps back, in the one set of words.
-      expect(here[id]?.plugin?.only, id).toContain(`${TURN_SENT} ${TURN_OFF}`);
+      // What it sends beside the note, and what keeps it back: said of its own plugin, naming no other harness.
+      expect(here[id]?.plugin?.only, id).toContain(turnsOfPlugin(name));
     }
     expect(here["other"]?.plugin).toBeUndefined();
   });
