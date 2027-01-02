@@ -66,6 +66,10 @@ above or below it, or asked from elsewhere, your agent is told that there is a f
 are, and works from the files you mean. There a file that was only touched, as a sync or a restore does,
 or saved in the few minutes before your agent began, counts as changed, and the work is done again.
 
+The command shows that the files are the same, not that the finding was right. One that was wrong or was
+copied wrongly when it was stored is repeated while the files stay as they are. Where the answer matters,
+ask your agent to open the files again, and correct a wrong finding on the dashboard or tell your agent to.
+
 The command shows that the files are the same, not that the finding was right the first time. And an
 agent that does not say which files it read leaves a finding that nothing can check: the next session is
 given it as any other fact.
