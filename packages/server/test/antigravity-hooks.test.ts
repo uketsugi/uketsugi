@@ -5,141 +5,37 @@
  * turn goes as Antigravity's own client under the rules of Claude Code's plugin, and nothing else
  * of the transcript leaves.
  */
-import { spawn } from "node:child_process";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { eventually, startFakeServer, type Answer, type Heard } from "@uketsugi/testkit";
-import { afterAll, beforeAll, expect, test } from "vitest";
+import { expect, test } from "vitest";
 import {
   generatedAntigravityQueue,
   generatedAntigravityScript,
 } from "../scripts/generate-plugins.ts";
 import { filesOf } from "./support/plugin-folder.ts";
 
-const SCRIPT = fileURLToPath(
-  new URL("../plugins/antigravity/hooks/from-antigravity.sh", import.meta.url),
-);
-const TOKEN = "ukt_test_secret_token_of_the_person";
-const CONVERSATION = "157b94ac-e810-4f83-9802-c20a17c60c6e";
-/** A line that is in the transcript and that nothing but the last answer of the last turn may send. */
-const EARLIER = "Hydrangea-earlier-turn-answer";
-const STEP = "Walnut-intermediate-step-text";
-const TYPED = 'Use "Postgres 16" here.\nPassword is hunter22, ü and \\ too.';
-const ANSWERED = 'Noted: Postgres 16. See `db.ts:4` and "the\nplan".';
-let root = "";
-let project = "";
+import {
+  ANSWERED,
+  CONVERSATION,
+  EARLIER,
+  STEP,
+  TOKEN,
+  TYPED,
+  config,
+  drained,
+  given,
+  hook,
+  line,
+  openScene,
+  reads,
+  scene,
+  setup,
+  type Setup,
+} from "./support/antigravity-hook.ts";
 
-beforeAll(async () => {
-  root = await mkdtemp(join(tmpdir(), "antigravity-hooks-"));
-  project = join(root, "project");
-  await mkdir(project);
-});
-afterAll(() => rm(root, { recursive: true, force: true }));
-
-/** `mcp_config.json` as `agy mcp add` writes it, with a server named uketsugi added with a token, or none. */
-const config = (url: string, authorization?: string, disabled = false) =>
-  JSON.stringify(
-    {
-      mcpServers: {
-        other: {
-          disabled: false,
-          headers: { Authorization: "Bearer other-secret" },
-          serverUrl: "http://127.0.0.1:9/mcp",
-        },
-        uketsugi: {
-          disabled,
-          ...(authorization === undefined ? {} : { headers: { Authorization: authorization } }),
-          serverUrl: `${url}/mcp`,
-        },
-      },
-    },
-    null,
-    2,
-  );
-
-/** The transcript of a conversation: an earlier turn, then the turn the hook ends, with a step between. */
-async function transcript(home: string): Promise<string> {
-  const file = join(home, "transcript_full.jsonl");
-  const step = (n: number, type: string, more: object) =>
-    JSON.stringify({ step_index: n, source: "MODEL", type, status: "DONE", ...more });
-  await writeFile(
-    file,
-    [
-      step(0, "USER_INPUT", { content: "<USER_REQUEST>\nfirst\n</USER_REQUEST>" }),
-      step(1, "PLANNER_RESPONSE", { model: "m", content: EARLIER }),
-      step(2, "USER_INPUT", { content: `<USER_REQUEST>\n${TYPED}\n</USER_REQUEST>` }),
-      step(3, "PLANNER_RESPONSE", { model: "m", content: STEP }),
-      step(4, "GENERIC", { content: "tool result with a secret" }),
-      step(5, "PLANNER_RESPONSE", { model: "m", output_tokens: 5, content: ANSWERED }),
-    ].join("\n") + "\n",
-  );
-  return file;
-}
-
-/** What Antigravity hands a hook, with the fields of its own that a hook of that event gets. */
-const given = (event: string, file: string, more: object = {}) => ({
-  artifactDirectoryPath: "/home/demo/.gemini/antigravity-cli/brain/x",
-  conversationId: CONVERSATION,
-  cwd: project,
-  hookEventName: event,
-  lastUserInput: TYPED,
-  modelName: "gemini-4-hydrogen-medium",
-  transcriptPath: file,
-  workspacePaths: [project],
-  ...more,
-});
-
-interface Setup {
-  home: string;
-  data: string;
-  tmp: string;
-  file: string;
-}
-
-async function setup(list: (url: string) => string, stand: { url: string }): Promise<Setup> {
-  const home = await mkdtemp(join(root, "home-"));
-  await mkdir(join(home, ".gemini/config"), { recursive: true });
-  await writeFile(join(home, ".gemini/config/mcp_config.json"), list(stand.url));
-  const data = await mkdtemp(join(root, "data-"));
-  const tmp = await mkdtemp(join(root, "tmp-"));
-  return { home, data, tmp, file: await transcript(home) };
-}
-
-function hook(
-  event: string,
-  on: Setup,
-  input: object,
-  environment: Record<string, string> = {},
-): Promise<{ out: string; took: number }> {
-  return new Promise((resolve) => {
-    const began = Date.now();
-    const child = spawn("sh", [SCRIPT, event], {
-      cwd: join(fileURLToPath(new URL("../plugins/antigravity", import.meta.url))),
-      env: {
-        PATH: process.env["PATH"] ?? "",
-        HOME: on.home,
-        PLUGIN_DATA: on.data,
-        TMPDIR: on.tmp,
-        ...environment,
-      },
-      stdio: ["pipe", "pipe", "ignore"],
-    });
-    let out = "";
-    child.stdout.on("data", (chunk: Buffer) => (out += chunk.toString("utf8")));
-    child.on("close", () => resolve({ out, took: Date.now() - began }));
-    child.stdin.end(JSON.stringify(input));
-  });
-}
-
-const line = (heard: Heard) => ({
-  path: `${heard.method} ${heard.path}`,
-  body: JSON.parse(heard.body || "{}") as Record<string, string>,
-  capture: heard.headers["x-uketsugi-capture"] ?? "",
-  client: heard.headers["x-uketsugi-client"],
-  authorization: heard.headers["authorization"],
-});
+openScene();
 
 /** A start and a turn's end of one session against one server; what the server heard once `expected` arrived. */
 async function session(
@@ -154,13 +50,12 @@ async function session(
     const start = await hook("SessionStart", on, given("SessionStart", on.file), environment);
     const stop = await hook("Stop", on, given("Stop", on.file, { fullyIdle: true }), environment);
     await eventually(() => expect(stand.received.length).toBeGreaterThanOrEqual(expected));
+    await drained(on);
     return { on, printed: [start.out, stop.out], heard: [...stand.received] };
   } finally {
     await stand.close();
   }
 }
-
-const reads = () => ({ headers: { "X-Uketsugi-Reading": "true" } });
 
 test("where a model reads, what was typed and the last answer of the turn are sent as Antigravity's own client, in the conversation's id, with the token from its file", async () => {
   const { printed, heard } = await session(reads, 3);
@@ -188,13 +83,13 @@ test("nothing else of the transcript is sent, and nothing else of the person's c
     expect(everything).not.toContain(other);
 });
 
-test("the project is the directory the conversation began in, not the plugin's folder the hook runs in", async () => {
+test("the scene.project is the directory the conversation began in, not the plugin's folder the hook runs in", async () => {
   const { heard } = await session(reads, 3);
-  // No origin remote in the test's folder: the machine and the directory name the project.
+  // No origin remote in the test's folder: the machine and the directory name the scene.project.
   const directories = heard
     .slice(1)
     .map((one) => decodeURIComponent(String(one.headers["x-uketsugi-directory"] ?? "")));
-  expect(directories).toEqual([project, project]);
+  expect(directories).toEqual([scene.project, scene.project]);
 });
 
 test("with no model on the server, or with UKT_TURNS=false, no request is sent and the turn's end says nothing of turns", async () => {
@@ -235,6 +130,7 @@ test("a server that stands still does not hold up a turn's end, which is sent al
     await eventually(() =>
       expect(stand.received.map((one) => line(one).body["hook_event_name"])).toContain("Stop"),
     );
+    await drained(on);
   } finally {
     await stand.close();
   }
@@ -318,6 +214,7 @@ async function turnOver(write: (on: Setup, url: string) => Promise<void>, expect
     await new Promise((resolve) => setTimeout(resolve, 1500));
     if (expected > 0)
       await eventually(() => expect(stand.received.length).toBeGreaterThanOrEqual(expected));
+    await drained(on);
     return stand.received.map(line);
   } finally {
     await stand.close();
