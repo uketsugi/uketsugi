@@ -64,6 +64,9 @@ send() {
   export CLAUDE_PLUGIN_OPTION_URL=$url CLAUDE_PLUGIN_OPTION_TOKEN=$token
   export CLAUDE_PLUGIN_OPTION_CAPTURE=${UKT_TURNS:-}
   export UKT_CLIENT=codex-mcp-client
+  # Codex sets no CLAUDE_PROJECT_DIR: the folder is the `cwd` it hands the hook, else the one the hook runs in.
+  directory=$(printf '%s\n' "$input" | sed -n 's/^.*"cwd":"\([^"\\]*\)".*$/\1/p' | head -n 1)
+  export CLAUDE_PROJECT_DIR=${directory:-$PWD}
   [ "$event" = SessionStart ] && export UKT_ROAD='GET /api/connect'
   # Codex has no plugin options: its token is the variable the server was added with, and its address is in `codex mcp list`.
   where=

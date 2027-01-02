@@ -293,3 +293,37 @@ test("a start that is refused or cannot reach the server tells a Codex person wh
     await stand.close();
   }
 });
+
+test("a prompt names the folder Codex's hook was run in, though Codex sets no CLAUDE_PROJECT_DIR, so a folder with no origin gets its session", async () => {
+  const stand = await startFakeServer(() => ({ headers: { "X-Uketsugi-Reading": "true" } }));
+  const data = await mkdtemp(join(root, "data-"));
+  const folder = await mkdtemp(join(root, "no-origin-"));
+  await writeFile(join(root, "list.json"), listing(stand.url, "UKT_TEST_TOKEN"));
+  // Exactly what Codex gives a hook: its cwd and the event, and no variable of Claude Code's.
+  const run = (event: string, input: object) =>
+    new Promise<void>((resolve) => {
+      const child = spawn("sh", [SCRIPT, event], {
+        cwd: folder,
+        env: {
+          PATH: `${bin}:${process.env["PATH"] ?? ""}`,
+          HOME: root,
+          CLAUDE_PLUGIN_DATA: data,
+          UKT_TEST_TOKEN: TOKEN,
+        },
+        stdio: ["pipe", "ignore", "ignore"],
+      });
+      child.on("close", () => resolve());
+      child.stdin.end(
+        JSON.stringify({ session_id: "t-9", hook_event_name: event, cwd: folder, ...input }),
+      );
+    });
+  try {
+    await run("SessionStart", {});
+    await run("UserPromptSubmit", { prompt: "First words" });
+    await eventually(() => expect(stand.received.length).toBeGreaterThanOrEqual(2));
+    const hex = Buffer.from(folder).toString("hex").replace(/../g, "%$&");
+    expect(stand.received[1]?.headers["x-uketsugi-directory"]).toBe(hex);
+  } finally {
+    await stand.close();
+  }
+});

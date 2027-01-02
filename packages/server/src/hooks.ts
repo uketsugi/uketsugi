@@ -127,6 +127,15 @@ export async function answerHookOf(
     session === undefined
       ? app.keepTurn(caller, conversation, side)
       : app.keepLabelledTurn(caller, session, side);
+  /** A prompt that can be put nowhere is answered 200 all the same; this keeps the next such fault from being silent. */
+  const keepPrompt = async (prompt: string) => {
+    if ((await keep({ request: prompt })) || prompt.trim() === "") return;
+    onError(
+      new Error(
+        `A prompt of ${client} reached no session, and was dropped: the hook named no project, or the conversation's session is over.`,
+      ),
+    );
+  };
   switch (hook.hook_event_name) {
     case "SessionStart": {
       const started = { name: client, version: null, conversationId: hook.session_id };
@@ -153,9 +162,7 @@ export async function answerHookOf(
       }
       return {};
     case "UserPromptSubmit":
-      if (capture && hook.prompt !== undefined) {
-        await keep({ request: hook.prompt });
-      }
+      if (capture && hook.prompt !== undefined) await keepPrompt(hook.prompt);
       return {};
     case "Stop":
       if (hook.last_assistant_message !== undefined) {

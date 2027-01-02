@@ -320,3 +320,52 @@ test("a Stop that names its session by the display id its results gave leaves th
     await local.close();
   }
 });
+
+test("a prompt that can be put on no session is answered 200 and reported, and one that is kept is not", async () => {
+  const local = await openLocalPorts({});
+  await acceptToken(local.ports, local.owner, TOKEN, "test");
+  const runner = { kind: "stand-in", serves: () => Promise.resolve(true) } as never;
+  const reported: unknown[] = [];
+  const server = composeServer({
+    ports: { ...local.ports, runner },
+    onError: (error) => reported.push(error),
+  });
+  const prompt = async (headers: Record<string, string>, text = "First words") => {
+    const response = await server.fetch(
+      new Request("http://127.0.0.1/api/hooks/claude-code", {
+        method: "POST",
+        headers: {
+          host: "127.0.0.1",
+          authorization: `Bearer ${TOKEN}`,
+          "content-type": "application/json",
+          "x-uketsugi-capture": "true",
+          "x-uketsugi-client": "codex-mcp-client",
+          ...headers,
+        },
+        body: JSON.stringify({
+          hook_event_name: "UserPromptSubmit",
+          session_id: "c-5",
+          prompt: text,
+        }),
+      }),
+    );
+    expect(response.status).toBe(200);
+  };
+  try {
+    await prompt({});
+    expect(reported).toHaveLength(1);
+    expect(String(reported[0])).toMatch(/reached no session/);
+    await prompt({
+      "x-uketsugi-machine": asSent("box"),
+      "x-uketsugi-directory": asSent("/work/x"),
+    });
+    expect(reported).toHaveLength(1);
+    // Only the fault is told: a person whose turns are not read sends no capture header, and an empty prompt is no loss.
+    await prompt({ "x-uketsugi-capture": "" });
+    await prompt({}, "  ");
+    expect(reported).toHaveLength(1);
+  } finally {
+    await server.close();
+    await local.close();
+  }
+});

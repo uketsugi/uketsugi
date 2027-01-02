@@ -30,7 +30,7 @@ const RELEASED: Record<string, string> = {
   "3": "sha256:3dd272f27eb4284e7a0fcce2947c1cd2b28ac39f22c2123f733642111f982575",
   "4": "sha256:edb8f2cc31151429423ce5cca710b156cc156a54d59d633fe284900a155a5e41",
   "5": "sha256:16e58e03614d2e8726617949bd57950c7e4e7c305075e55dee32086d9904f374",
-  "6": "sha256:8e10646150c1ef6ad2214f0d1bcd6da55462fcf6bfe1a287867e3f08b45cdf21",
+  "6": "sha256:e7996e4fffea0c62e24bcdbe19e327ea4db9c9db9e924ed6b8bbecfddd9eb221",
 };
 
 const manifest = () =>
