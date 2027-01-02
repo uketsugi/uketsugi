@@ -7,7 +7,13 @@ import { harnessesSignIn } from "@uketsugi/contracts";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "@tanstack/react-router";
 import { useState, type FormEvent, type ReactNode } from "react";
-import { accountDeletedQuery, capabilitiesQuery, signIn, somebodyElse } from "./api.ts";
+import {
+  accountDeletedQuery,
+  capabilitiesQuery,
+  signedOutQuery,
+  signIn,
+  somebodyElse,
+} from "./api.ts";
 import { Button, ErrorPanel, Loading, QueryFailed, Said } from "./ui.tsx";
 
 /** The page's frame where there is no navigation to draw yet: a narrow column. */
@@ -32,6 +38,7 @@ function KeySignIn() {
       () => {
         // Somebody is signed in again: what was said of the account that was deleted is over.
         client.setQueryData(accountDeletedQuery.queryKey, false);
+        client.setQueryData(signedOutQuery.queryKey, false);
         return somebodyElse(client);
       },
       (failure: unknown) => setState({ pending: false, failure }),
@@ -87,6 +94,7 @@ function SignInAgain({ login }: { login: string }) {
 export function SignIn({ ended }: { ended: boolean }) {
   const capabilities = useQuery(capabilitiesQuery);
   const deleted = useQuery(accountDeletedQuery).data;
+  const leftByChoice = useQuery(signedOutQuery).data;
   if (capabilities.isPending)
     return (
       <Alone>
@@ -114,6 +122,8 @@ export function SignIn({ ended }: { ended: boolean }) {
           Your account and what it held are deleted, and it cannot be opened again. Your agents can
           no longer reach it.
         </p>
+      ) : leftByChoice ? (
+        <p>You signed out of this browser. Sign in again to carry on.</p>
       ) : ended ? (
         <p>
           This browser’s session has ended. Sign in again to carry on.
@@ -122,7 +132,7 @@ export function SignIn({ ended }: { ended: boolean }) {
             : " Nothing you stored is lost: a new release of the service ends every session."}
         </p>
       ) : null}
-      {login === undefined && !deleted ? (
+      {login === undefined && !deleted && !leftByChoice ? (
         <p>A restart of the server ends every browser’s sign-in. Nothing stored is lost.</p>
       ) : null}
       {login === undefined ? (

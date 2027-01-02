@@ -1,7 +1,13 @@
 /** Deleting a project: what goes, read when the question is opened, and what does not. */
 import type { ApiProject } from "@uketsugi/contracts";
-import { useQuery, type QueryClient } from "@tanstack/react-query";
-import { accountContentsQuery, deleteProject, projectContentsQuery, refreshFacts } from "../api.ts";
+import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import {
+  accountContentsQuery,
+  deleteProject,
+  projectContentsQuery,
+  projectDeletedQuery,
+  refreshFacts,
+} from "../api.ts";
 import { ChangeDialog } from "../dialog.tsx";
 import { useChange } from "../shell.tsx";
 import { Button, count, QueryState } from "../ui.tsx";
@@ -19,6 +25,9 @@ function Contents({ project }: { project: string }) {
           {held.others_facts + held.others_tasks === 0
             ? ""
             : ` ${count(held.others_facts, "fact")} and ${count(held.others_tasks, "task")} of other people’s stay.`}
+          {held.tasks_kept === 0
+            ? ""
+            : ` ${count(held.tasks_kept, "task")} of yours stay with the group too, for somebody else has taken ${held.tasks_kept === 1 ? "it" : "them"} up, written in ${held.tasks_kept === 1 ? "it" : "them"} or closed ${held.tasks_kept === 1 ? "it" : "them"}.`}
         </span>
       )}
     </QueryState>
@@ -49,7 +58,13 @@ export const everythingChanged = (kept: QueryClient) =>
 
 /** Deletes everything of the person's in one project, asked about first and shown what goes. */
 export function Delete({ project }: { project: ApiProject }) {
-  const deleted = useChange((csrf) => deleteProject(project.key, csrf), everythingChanged);
+  const client = useQueryClient();
+  const deleted = useChange(async (csrf) => {
+    const gone = await deleteProject(project.key, csrf);
+    // The row goes with the project, and with it this dialog: what stayed is said on the page.
+    client.setQueryData(projectDeletedQuery.queryKey, gone.tasks_kept > 0 ? gone : null);
+    return gone;
+  }, everythingChanged);
   return (
     <ChangeDialog
       mutation={deleted}
@@ -67,5 +82,18 @@ export function Delete({ project }: { project: ApiProject }) {
         which Uketsugi does not remove. An agent that works here again starts the project afresh.
       </span>
     </ChangeDialog>
+  );
+}
+
+/** After a deletion in which tasks stayed with the group: what went and what stayed. Nothing where nothing stayed. */
+export function Deleted() {
+  const gone = useQuery(projectDeletedQuery).data;
+  if (gone === null) return null;
+  return (
+    <p role="status">
+      {gone.project} is deleted: {count(gone.facts, "fact")} and {count(gone.tasks, "task")} went.{" "}
+      {count(gone.tasks_kept, "task")} of yours stayed with the group, which had taken{" "}
+      {gone.tasks_kept === 1 ? "it" : "them"} up.
+    </p>
   );
 }

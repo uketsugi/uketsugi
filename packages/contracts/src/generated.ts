@@ -2859,9 +2859,13 @@ export interface ProjectContents {
    */
   facts: number;
   /**
-   * The tasks they published there.
+   * The tasks they published there that deleting takes.
    */
   tasks: number;
+  /**
+   * The tasks they published there that stay: in the project of a group they were taken out of, those that somebody else has claimed, written a note on or closed. Always 0 where they are in the group.
+   */
+  tasks_kept: number;
   /**
    * Their sessions there, each with its note.
    */
@@ -2910,6 +2914,10 @@ export interface ProjectDeleted {
    * How many tasks.
    */
   tasks: number;
+  /**
+   * How many of their tasks stayed with the group, which had taken them up. 0 unless they were taken out of the group.
+   */
+  tasks_kept: number;
   /**
    * How many sessions.
    */

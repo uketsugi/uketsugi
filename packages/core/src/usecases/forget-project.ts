@@ -17,7 +17,7 @@ import { scopeOf } from "../context.ts";
 import type { Caller } from "../domain.ts";
 import type { CorePorts } from "../ports.ts";
 import { leftIn } from "../left-group.ts";
-import { deleteLeft } from "../left-group-records.ts";
+import { deleteLeft, tasksLeft } from "../left-group-records.ts";
 import { ownProject } from "../project.ts";
 import { asPerson } from "../sharing.ts";
 import { flagCiting } from "./facts/write.ts";
@@ -31,7 +31,11 @@ async function openProject(ports: Ports, caller: Caller, params: ProjectNamed) {
   return { project, left: await leftIn(ports, caller, project) };
 }
 
-/** What the person holds in a project, which is what deleting it takes, and what of other people's stays. */
+/**
+ * What the person holds in a project, which is what deleting it takes, and what of other people's
+ * stays. In a group's project they are out of, their tasks that the group's work has taken up
+ * (claimed, written in or closed by somebody else) stay too, and are counted apart.
+ */
 export async function projectContents(
   ports: Ports,
   caller: Caller,
@@ -42,11 +46,24 @@ export async function projectContents(
   const scope = left?.reach ?? scopeOf(caller);
   const held = await ports.store.projects.holdings(scope, caller.principalId, project);
   const { othersFacts, othersTasks, ...mine } = held;
-  const others =
-    left === null
-      ? { others_facts: othersFacts, others_tasks: othersTasks }
-      : { others_facts: 0, others_tasks: 0 };
-  return { project, ...mine, ...others };
+  if (left === null) {
+    return {
+      project,
+      ...mine,
+      tasks_kept: 0,
+      others_facts: othersFacts,
+      others_tasks: othersTasks,
+    };
+  }
+  const kept = await tasksLeft(ports, caller, left);
+  return {
+    project,
+    ...mine,
+    tasks: Number(mine.tasks) - kept,
+    tasks_kept: kept,
+    others_facts: 0,
+    others_tasks: 0,
+  };
 }
 
 /** Deletes what the person holds in the project, as `projectContents` showed it. */
@@ -56,7 +73,8 @@ export async function deleteProject(
   params: ProjectNamed,
 ): Promise<ProjectDeleted> {
   const { project, left } = await openProject(ports, caller, params);
-  if (left !== null) await deleteLeft(ports, caller, left);
+  const kept = left === null ? 0 : await tasksLeft(ports, caller, left);
+  const written = left === null ? { facts: 0, tasks: 0 } : await deleteLeft(ports, caller, left);
   const who = { caller, project, at: ports.clock.now() };
   const gone = await asPerson(ports, who, async (place) => {
     await bringHome(ports, place, project);
@@ -65,5 +83,11 @@ export async function deleteProject(
     }
     return place.own.forgetProject(project);
   });
-  return { project, ...gone };
+  return {
+    project,
+    facts: gone.facts + written.facts,
+    tasks: gone.tasks + written.tasks,
+    tasks_kept: kept,
+    sessions: gone.sessions,
+  };
 }

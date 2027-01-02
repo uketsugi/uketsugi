@@ -63,10 +63,17 @@ describeUseCases("a project a group owns", (w) => {
 
     // Nor can Cy name it, make one under it or learn that it is there from a refusal.
     await expect(create(s.cy, name, "other")).rejects.toThrow(/not in a group called/);
-    const refused = await s
-      .calls(s.cy, made.key)("search_facts", { query: "groceries" })
-      .catch((error: unknown) => String(error));
-    expect(JSON.stringify(refused)).not.toContain(made.key);
+    // The refusal echoes the name sent, which teaches nothing: it is the same for a name nobody made.
+    const refusal = async (key: string) =>
+      JSON.stringify(
+        await s
+          .calls(s.cy, key)("search_facts", { query: "groceries" })
+          .catch((error: unknown) => String(error)),
+      )
+        .split(key)
+        .join("<name>");
+    const nobody = "nobody-made/groceries";
+    expect(await refusal(made.key)).toBe(await refusal(nobody));
   });
 
   test("an agent cannot make one: a call that names a group's project that was not made is refused", async () => {

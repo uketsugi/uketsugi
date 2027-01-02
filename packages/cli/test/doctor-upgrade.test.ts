@@ -105,6 +105,25 @@ describe("ukt doctor says what it knows of the agents", () => {
         "agy-client/1.5 sent a token this server does not know, 2 times, the last 5 minutes ago",
       );
       expect(finding?.fix).toContain("add the server to it again");
+      // The server answered it, so it is the token that is wrong, and the fix says so and not that the server is off.
+      expect(finding?.fix).toContain("has a wrong one");
+      expect(finding?.fix).not.toContain("sent no token");
+    } finally {
+      await serving.close();
+    }
+  });
+
+  test("a caller that sent no token on a server that asks for one is told apart from one that sent a wrong token", async () => {
+    const { serving, home, refuse, url } = await served(true);
+    try {
+      await refuse("agy-client/1.5");
+      await fetch(url, { method: "POST", headers: { "user-agent": "codex/1" } });
+
+      const [finding] = await checkCalls(home);
+      expect(finding?.detail).toContain("agy-client/1.5 sent a token this server does not know");
+      expect(finding?.detail).toContain("codex/1 sent no token");
+      expect(finding?.fix).toContain("has a wrong one");
+      expect(finding?.fix).toContain("was added by the address alone");
     } finally {
       await serving.close();
     }

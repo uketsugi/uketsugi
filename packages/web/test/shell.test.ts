@@ -173,6 +173,10 @@ describe("the shell and sign-in", () => {
     expect(await screen.findByRole("heading", { name: SIGNED_OUT })).toBeTruthy();
     expect(screen.getByLabelText("Your dashboard key")).toBeTruthy();
     expect(sent).toEqual([session.csrf]);
+    // The reason is that the person signed out; a restart of the server is not what happened.
+    const page = screen.getByRole("main").textContent ?? "";
+    expect(page).toContain("You signed out of this browser.");
+    expect(page).not.toMatch(/restart|new release/i);
   });
 
   it("keeps nothing of the person who signed out for whoever signs in next, which waits for its own answers", async () => {

@@ -113,10 +113,15 @@ describe("Projects of a group", () => {
       }),
       http.post("*/api/projects", async ({ request }) => {
         sent.push(await request.json());
-        return HttpResponse.json(
-          { ...FERRY, key: "our-house/pantry", owned_by: "ご家族" },
-          { status: 201 },
+        const made = { ...FERRY, key: "our-house/pantry", owned_by: "ご家族" };
+        api.use(
+          answer("/api/projects", {
+            ...projects,
+            projects: [...projects.projects, made],
+            owners: [{ group: "ご家族", owner: "our-house" }],
+          }),
         );
+        return HttpResponse.json(made, { status: 201 });
       }),
     );
     const user = open("/projects");

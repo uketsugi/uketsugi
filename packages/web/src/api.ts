@@ -67,6 +67,18 @@ export function flagQuery(name: string) {
 /** Whether this browser has just deleted its person's account, which the sign-in page says instead of only that the session ended. */
 export const accountDeletedQuery = flagQuery("account-deleted");
 
+/** What the last deletion of a project left with its group, for the page to say once the dialog is gone; null where nothing stayed. */
+export const projectDeletedQuery = queryOptions({
+  queryKey: ["project-deleted"],
+  queryFn: () => Promise.resolve(null as ProjectDeleted | null),
+  initialData: null as ProjectDeleted | null,
+  staleTime: Infinity,
+  enabled: false,
+});
+
+/** Whether this browser's person pressed Sign out, which the sign-in page gives as the reason instead of a restart. */
+export const signedOutQuery = flagQuery("signed-out");
+
 /** Who else is signed in in this browser while the page is held for the person it was opened for; null when it is not. */
 export type Held = { other: string | null } | null;
 export const heldQuery = queryOptions({
@@ -96,7 +108,14 @@ export const sessionQuery = queryOptions({
 });
 
 /** What nobody else's sign-in changes: who is signed in is asked again, and the rest is the server's, not a person's. */
-const SAME_FOR_ALL = ["session", "capabilities", "account-deleted", "server-lost", "held"];
+const SAME_FOR_ALL = [
+  "session",
+  "capabilities",
+  "account-deleted",
+  "signed-out",
+  "server-lost",
+  "held",
+];
 
 /**
  * Somebody else is signed in now, or the same person in another organization: nothing that was

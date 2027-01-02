@@ -6,6 +6,7 @@
  * group's work and is not theirs to delete.
  */
 import type { ApiFact, ApiTask, FactDetail, FactPage, TaskPage } from "@uketsugi/contracts";
+import type { ForgottenWritten } from "./departure-port.ts";
 import type { Caller, ReadScope } from "./domain.ts";
 import { apiFacts } from "./facts/views.ts";
 import { leftIn, type LeftGroup } from "./left-group.ts";
@@ -168,10 +169,27 @@ export async function flagWhatCited(
   return written.length;
 }
 
-/** Deletes what they wrote in the project, in the group's audience and their own; the facts that cited it are flagged first, as when a project is deleted. */
-export async function deleteLeft(ports: Ports, caller: Caller, left: LeftGroup): Promise<void> {
+/**
+ * Deletes what they wrote in the project, in the group's audience and their own; the facts that
+ * cited it are flagged first, as when a project is deleted. Returns how many facts and tasks went.
+ */
+export async function deleteLeft(
+  ports: Ports,
+  caller: Caller,
+  left: LeftGroup,
+): Promise<ForgottenWritten> {
+  let gone: ForgottenWritten = { facts: 0, tasks: 0 };
   await flagWhatCited(ports, caller, left.groupId, {
     project: left.key,
-    alongside: (unit) => unit.forgetWritten(caller.principalId, left.key).then(() => undefined),
+    alongside: async (unit) => {
+      gone = await unit.forgetWritten(caller.principalId, left.key);
+    },
   });
+  return gone;
+}
+
+/** How many of their tasks in the project the group's work has taken up, which `deleteLeft` leaves. */
+export function tasksLeft(ports: ReadPorts, caller: Caller, left: LeftGroup): Promise<number> {
+  const group = { orgId: caller.orgId, audienceIds: [left.groupId] };
+  return ports.store.projects.tasksThatStay(group, caller.principalId, left.key, ports.clock.now());
 }

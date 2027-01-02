@@ -15,6 +15,7 @@ import {
   messagesQuery,
   sessionQuery,
   somebodyElse,
+  signedOutQuery,
   signOut,
 } from "./api.ts";
 import type { Refusal } from "./refusal.tsx";
@@ -156,7 +157,10 @@ function TopBar({ edition }: { edition: string | undefined }) {
   const client = useQueryClient();
   const leave = useMutation({
     mutationFn: () => signOut(session.csrf),
-    onSuccess: () => somebodyElse(client),
+    onSuccess: () => {
+      client.setQueryData(signedOutQuery.queryKey, true);
+      return somebodyElse(client);
+    },
   });
   return (
     <header className="flex h-12 items-center justify-end gap-3 border-b border-line px-6">

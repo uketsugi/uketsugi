@@ -66,8 +66,8 @@ export const HARNESS_REFUSALS: HarnessRefusals = {
           : "This harness sent no token, and this server asks every caller for one.",
       meaning:
         why === "reached"
-          ? "The server listens beyond its own machine, or the request was passed on by a proxy or a tunnel, so the address alone is not enough."
-          : "It has more than one person, or whoever runs it turned tokens on, so the address alone is not enough.",
+          ? "The server is running, so it is not off. It listens beyond its own machine, or the request was passed on by a proxy or a tunnel, so the address alone is not enough."
+          : "The server is running, so it is not off. It has more than one person, or whoever runs it turned tokens on, so the address alone is not enough.",
       next: `To connect: ${ADD_AGAIN}.`,
     }),
   /** An Authorization header no token can be read from: most often the variable in the add command was empty. */
@@ -81,7 +81,8 @@ export const HARNESS_REFUSALS: HarnessRefusals = {
   unknown: () =>
     new ToolFailure("unauthorized", {
       what: "This server does not know the token this harness sent.",
-      meaning: "The token was replaced or revoked, or belongs to another server.",
+      meaning:
+        "The server is running, so it is not off. The token was replaced or revoked, or belongs to another server.",
       next: `Use your current token: ${ADD_AGAIN}.`,
     }),
   /**

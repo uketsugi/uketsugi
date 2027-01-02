@@ -355,10 +355,21 @@ export async function createNamedProject(
   if (input.group !== undefined) {
     return createForGroup(ports, caller, { ...input, group: input.group, slug });
   }
-  if (input.about !== undefined && input.about.trim() !== "") {
+  // What only a group's project takes is refused here, not left out: nothing is made that was not asked for.
+  const ofGroup = [
+    ...(input.about !== undefined && input.about.trim() !== ""
+      ? ["a line on what the work is"]
+      : []),
+    ...(input.owner === undefined ? [] : ["the group's short name"]),
+    ...(input.shown_to_group === undefined ? [] : ["whether its people see the name"]),
+  ];
+  if (ofGroup.length > 0) {
     throw notCreated(
-      "A line on what the work is goes with a group's project.",
-      "Choose the group the project is for, or leave the line out.",
+      `${ofGroup.join(" and ")} ${ofGroup.length > 1 ? "go" : "goes"} with a group's project.`.replace(
+        /^./,
+        (first) => first.toUpperCase(),
+      ),
+      "Choose the group the project is for, or leave it out.",
     );
   }
   const { projects } = ports.store;

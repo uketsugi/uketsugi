@@ -214,8 +214,10 @@ function SlugRow(props: {
 function Make({
   groups,
   owners,
+  projects,
 }: {
   groups: string[];
+  projects: ApiProject[];
   owners: NonNullable<ProjectList["owners"]>;
 }) {
   const { csrf } = useSession();
@@ -265,7 +267,7 @@ function Make({
       />
       {group === MINE ? null : <GroupLines form={form} set={set} part={part} />}
       <p role="status" className="empty:hidden">
-        {make.isSuccess
+        {make.isSuccess && projects.some((project) => project.key === make.data.key)
           ? `${make.data.key} is made. Your agent does not know it yet: put its line, shown below, in the instruction file of the directory you work in.`
           : ""}
       </p>
@@ -326,7 +328,7 @@ export function NamedProjects({
             what they write in it.
           </p>
         </div>
-        <Make groups={groups} owners={owners} />
+        <Make groups={groups} owners={owners} projects={projects} />
         <Lines named={projects.filter((project) => project.kind === "named")} />
       </div>
     </Card>

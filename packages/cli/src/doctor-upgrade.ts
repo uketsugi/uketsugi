@@ -84,8 +84,24 @@ export async function checkUpgrade(home: Home): Promise<Finding[]> {
   return [{ check, state: "ok", detail: `${about}; ${store}${back}` }];
 }
 
-const AGAIN =
-  "if that is one of your agents, add the server to it again with the line `ukt doctor` prints for it (the Connect page, `ukt ui`, shows the same), with the token or address this server has now";
+/**
+ * What to do about a refused agent, by what it sent. The server answered it, so the server is not
+ * what is off: a token this server does not know is the agent's token wrong (replaced, revoked, or
+ * another server's), and no token at all is an agent added by the address alone.
+ */
+const ADD_AGAIN =
+  "add the server to it again with the line `ukt doctor` prints for it (the Connect page, `ukt ui`, shows the same)";
+const WRONG_TOKEN = `one that sent a token this server does not know has a wrong one (it was replaced, or is another server's): set UKT_TOKEN to the one \`ukt token\` prints, then ${ADD_AGAIN}`;
+const NO_TOKEN = `one that sent no token was added by the address alone, which this server does not take from it: set UKT_TOKEN to the one \`ukt token\` prints, then ${ADD_AGAIN}`;
+
+/** The step for the refusals that stand, each kind said once. */
+function againFor(stands: readonly { sent: string }[]): string {
+  const steps = [
+    ...(stands.some((each) => each.sent !== "no token") ? [WRONG_TOKEN] : []),
+    ...(stands.some((each) => each.sent === "no token") ? [NO_TOKEN] : []),
+  ];
+  return `if that is one of your agents: ${steps.join("; ")}`;
+}
 
 /** The most refused callers a line names, and how long a refusal is still told of. */
 const MOST_NAMED = 3;
@@ -183,7 +199,7 @@ export async function checkCalls(home: Home, now = new Date()): Promise<Finding[
         : []),
     ];
     const silent = silentStep(health, [...last.keys()], now);
-    const fix = stands.length > 0 ? AGAIN : silent;
+    const fix = stands.length > 0 ? againFor(stands) : silent;
     return [
       {
         check,

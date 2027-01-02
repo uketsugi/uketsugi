@@ -13,7 +13,7 @@ import type {
 } from "@uketsugi/core";
 import { sql, type Insertable } from "kysely";
 import { groupOwnerKey } from "./group-owner.ts";
-import { authoredIn, holdingsIn } from "./forget.ts";
+import { authoredIn, holdingsIn, tasksThatStay } from "./forget.ts";
 import { inByteOrder, Repo, type Db } from "./codec.ts";
 import type { Database } from "./schema.ts";
 import { holding } from "./moved.ts";
@@ -42,6 +42,10 @@ async function ownersIn(db: Db, orgId: string): Promise<Map<string, string>> {
 export class SqlProjects extends Repo implements ProjectsRepo {
   holdings(scope: ReadScope, person: string, project: string): Promise<ProjectHoldings> {
     return holdingsIn(this.db, scope, person, project);
+  }
+
+  tasksThatStay(scope: ReadScope, person: string, project: string, at: Date): Promise<number> {
+    return tasksThatStay(this.db, scope, person, project, at);
   }
 
   authored(scope: ReadScope, person: string): Promise<AccountHoldings> {

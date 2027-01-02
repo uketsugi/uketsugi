@@ -60,9 +60,12 @@ describe("every failure the server answers with has the one error shape", () => 
     // Added by its URL alone.
     const none = await mcp();
     expect(none.status).toBe(401);
-    expect((await whatOf(none)).what).toBe(
+    const unsent = await whatOf(none);
+    expect(unsent.what).toBe(
       "This harness sent no token, and this server asks every caller for one.",
     );
+    // Whoever is told only its start can tell it from a server that is off.
+    expect(unsent.meaning).toMatch(/^The server is running, so it is not off\./);
     // Added while the variable its command reads was unset: `Bearer` and nothing after it.
     for (const header of ["Bearer", "Bearer ", "Bearer    "]) {
       const empty = await mcp(header);
@@ -78,6 +81,7 @@ describe("every failure the server answers with has the one error shape", () => 
     expect(unknown.status).toBe(401);
     const refusedUnknown = await whatOf(unknown);
     expect(refusedUnknown.what).toBe("This server does not know the token this harness sent.");
+    expect(refusedUnknown.meaning).toMatch(/^The server is running, so it is not off\./);
     // A person who does not run the server cannot run `ukt token`: they are told to ask.
     expect(refusedUnknown.next).toContain("if someone else runs it, ask them for your token");
     // None of them is sent to the dashboard's sign-in: that is the answer /api gives.

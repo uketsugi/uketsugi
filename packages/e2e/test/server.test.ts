@@ -10,6 +10,7 @@ import {
   type ActivityReport,
   type Brief,
   type CapabilityDescriptor,
+  type ProjectList,
 } from "@uketsugi/contracts";
 import { SESSION_IDLE_MS } from "@uketsugi/core";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
@@ -234,6 +235,18 @@ describe("the server over /mcp: the contract, sessions and the brief", () => {
     expect(await created.json()).toMatchObject({ key: "me/q4-expenses", kind: "named" });
     expect((await person.post("/api/projects", { slug: "q4-expenses" })).status).toBe(409);
     expect((await person.post("/api/projects", { slug: "Not A Slug" })).status).toBe(422);
+
+    // A field it does not know, or one that only a group's project takes, is refused and nothing is made.
+    const colour = await person.post("/api/projects", { slug: "flat", colour: "red" });
+    expect(colour.status).toBe(422);
+    expect(await colour.text()).toContain("colour is not a field this takes");
+    for (const only of [{ owner: "household" }, { shown_to_group: true }]) {
+      const meant = await person.post("/api/projects", { slug: "flat", ...only });
+      expect(meant.status).toBe(422);
+      expect(await meant.text()).toContain("goes with a group's project");
+    }
+    const listed = (await (await person.get("/api/projects")).json()) as ProjectList;
+    expect(listed.projects.map((project) => project.key)).not.toContain("me/flat");
 
     for (const args of [{ query: "webhooks" }, { project: "me/unknown", query: "webhooks" }]) {
       const refused = await client.callTool("search_facts", args);

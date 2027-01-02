@@ -37,7 +37,9 @@ The page says exactly what before anything is shared.
 
 A fact that rests on what the person told their agent, on a file only they have or on a document that
 needs sign-in is theirs alone until they show it. So is a fact that holds a phone number or an e-mail
-address, whatever it cites. The person shows such a fact from its page on the dashboard, which says
+address, whatever it cites. A phone number of eight digits, as Denmark, Norway, Singapore and Hong Kong write them, is known only beside a
+word that says telephone ("tlf 20 12 34 56"); written in an ordinary sentence ("reached on 20 12 34 56") it is not, and
+the fact is not held back. Numbers written with their country code (`+45 20 12 34 56`) are always known. The person shows such a fact from its page on the dashboard, which says
 exactly what the group would then read, and can take it back. The page "Show what is yours" (linked
 from the project's row on the Projects page) lists all of them at once, each with its exact words, and
 shows those the person chooses in one press; a fact with a number or an address is never chosen by

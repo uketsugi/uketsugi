@@ -97,7 +97,8 @@ describeUseCases("a person taken out of a group, after writing in its audience",
     ]);
     expect(JSON.stringify(tasks)).not.toContain("ANNNOTE");
     const held = await projectContents(s.ports, bob, { project: key });
-    expect([held.facts, held.tasks]).toEqual([1, 4]);
+    // Of their four tasks one goes with a delete; the three others the group's work has taken up stay.
+    expect([held.facts, held.tasks, held.tasks_kept]).toEqual([1, 1, 3]);
     expect(held.others_facts + held.others_tasks).toBe(0);
   });
 
@@ -109,7 +110,8 @@ describeUseCases("a person taken out of a group, after writing in its audience",
     expect(exported.facts.filter((fact) => fact.project === key)).toHaveLength(1);
     expect(exported.tasks.filter((task) => task.project === key)).toHaveLength(4);
 
-    await deleteProject(s.ports, bob, { project: key });
+    const gone = await deleteProject(s.ports, bob, { project: key });
+    expect([gone.facts, gone.tasks, gone.tasks_kept]).toEqual([1, 1, 3]);
 
     const afterwards = await exportMine(s.ports, await s.again(s.bob));
     const stayed = afterwards.tasks.filter((task) => task.project === key).map((task) => task.id);

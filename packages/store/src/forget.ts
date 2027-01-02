@@ -21,6 +21,18 @@ import { sql } from "kysely";
 import { anyUuid, live, scoped, type Db } from "./codec.ts";
 
 /**
+ * Whether a task goes with a deletion of what its publisher wrote in a group they are out of:
+ * it is not done, nobody else holds it by a live claim and nobody else has written a note on it.
+ * What the group's work has taken up is not the leaver's to delete.
+ */
+function leaverGoes(person: string, at: Date) {
+  return sql<boolean>`(publisher = ${person} and state <> 'done'
+    and (lease_holder is null or lease_holder = ${person} or lease_expires_at <= ${at})
+    and not exists (select 1 from task_notes n
+      where n.org_id = tasks.org_id and n.task_id = tasks.id and n.author <> ${person}))`;
+}
+
+/**
  * Deletes the facts and tasks of a project that the unit's audience holds, with what hangs off
  * them. With `onlyBy`, only what that person wrote and the group's work has not taken up: their
  * facts, and their tasks that are not done, that nobody else holds by a live claim and that
@@ -47,18 +59,7 @@ async function deleteIn(
     .$if(onlyBy !== undefined, (query) => query.where("author", "=", onlyBy ?? ""))
     .execute();
   const tasks = await idsIn("tasks", "task")
-    .$if(onlyBy !== undefined, (query) =>
-      query
-        .where("publisher", "=", onlyBy ?? "")
-        .where("state", "<>", "done")
-        .where(
-          sql<boolean>`(lease_holder is null or lease_holder = ${onlyBy} or lease_expires_at <= ${target.at})`,
-        )
-        .where(
-          sql<boolean>`not exists (select 1 from task_notes n
-            where n.org_id = tasks.org_id and n.task_id = tasks.id and n.author <> ${onlyBy})`,
-        ),
-    )
+    .$if(onlyBy !== undefined, (query) => query.where(leaverGoes(onlyBy ?? "", target.at)))
     .execute();
   await deleteRecords(db, orgId, facts, tasks);
   return { facts, tasks };
@@ -248,6 +249,20 @@ export async function holdingsIn(
   const [held] = rows;
   if (held === undefined) throw new Error("a count of what a project holds returned no row");
   return held;
+}
+
+/** How many of the tasks a person published in a project, where the scope reaches, stay with the group's work when they delete what they wrote there. */
+export async function tasksThatStay(
+  db: Db,
+  scope: ReadScope,
+  person: string,
+  project: string,
+  at: Date,
+): Promise<number> {
+  const { rows } = await sql<{ stay: string }>`select count(*) as stay from tasks
+    where ${scoped(scope)} and project = ${project} and publisher = ${person}
+    and not ${leaverGoes(person, at)}`.execute(db);
+  return Number(rows[0]?.stay ?? 0);
 }
 
 /** What a person wrote across every project the scope holds, and in which audience of it. */

@@ -15,6 +15,8 @@ import type { AccountHoldings, ProjectHoldings } from "./departure-port.ts";
 export interface ProjectsRepo {
   /** What the person holds in a project (what `forgetProject` would take) and what of other people's the scope shows there. */
   holdings(scope: ReadScope, person: string, project: string): Promise<ProjectHoldings>;
+  /** How many of the person's tasks in a project the group's work has taken up (claimed, written in or closed by somebody else), which deleting what they wrote there leaves. */
+  tasksThatStay(scope: ReadScope, person: string, project: string, at: Date): Promise<number>;
   /** What the person wrote in every project, where the scope reaches: what deleting the account takes. */
   authored(scope: ReadScope, person: string): Promise<AccountHoldings>;
   find(orgId: string, key: string): Promise<Project | null>;

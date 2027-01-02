@@ -58,6 +58,16 @@ describe("the contract", () => {
     expect(Object.keys(API_REQUEST_SCHEMAS)).toEqual(Object.keys(api.requests));
   });
 
+  test("every request of the dashboard's refuses a field it does not name, but the hook's, which the harness adds to", () => {
+    const open = Object.entries(API_REQUEST_SCHEMAS)
+      .filter(
+        ([, schema]) =>
+          (schema as { additionalProperties?: boolean }).additionalProperties !== false,
+      )
+      .map(([name]) => name);
+    expect(open).toEqual(["ClaudeCodeHook"]);
+  });
+
   test("the measured texts are the ones the recording runs used, and the instructions stay short", () => {
     expect(SERVER_INSTRUCTIONS.length).toBeLessThan(500);
   });

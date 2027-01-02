@@ -2659,7 +2659,11 @@
           },
           "tasks": {
             "type": "integer",
-            "description": "The tasks they published there."
+            "description": "The tasks they published there that deleting takes."
+          },
+          "tasks_kept": {
+            "type": "integer",
+            "description": "The tasks they published there that stay: in the project of a group they were taken out of, those that somebody else has claimed, written a note on or closed. Always 0 where they are in the group."
           },
           "sessions": {
             "type": "integer",
@@ -2674,7 +2678,15 @@
             "description": "Other people's tasks in the project, which stay."
           }
         },
-        "required": ["project", "facts", "tasks", "sessions", "others_facts", "others_tasks"]
+        "required": [
+          "project",
+          "facts",
+          "tasks",
+          "tasks_kept",
+          "sessions",
+          "others_facts",
+          "others_tasks"
+        ]
       },
       "ProjectJoined": {
         "type": "object",
@@ -2717,12 +2729,16 @@
             "type": "integer",
             "description": "How many tasks."
           },
+          "tasks_kept": {
+            "type": "integer",
+            "description": "How many of their tasks stayed with the group, which had taken them up. 0 unless they were taken out of the group."
+          },
           "sessions": {
             "type": "integer",
             "description": "How many sessions."
           }
         },
-        "required": ["project", "facts", "tasks", "sessions"]
+        "required": ["project", "facts", "tasks", "tasks_kept", "sessions"]
       },
       "LeftTeams": {
         "type": "object",
