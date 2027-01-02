@@ -102,7 +102,7 @@ ends and when the session ends, and the hook passes on what Claude Code hands it
 [the server is another person's](sharing.md). The switch for what you type is the plugin's
 [`capture` option](language-model.md#reading-whole-conversations).
 
-To take it out: `claude plugin marketplace remove uketsugi`. Claude Code leaves a cached copy of the plugin, marked as orphaned, and a folder `plugins/data/uketsugi-uketsugi`; you can delete both. Its `.claude.json`, a file Claude Code needs, keeps the name `uketsugi` in some entries: leave the file, and edit those entries out only if you want them gone.
+To take it out: `claude plugin marketplace remove uketsugi`. Claude Code leaves a cached copy of the plugin, marked as orphaned, and sometimes a folder `plugins/data/uketsugi-uketsugi`; you can delete both. Its `.claude.json`, a file Claude Code needs, keeps the name `uketsugi` in some entries: leave the file, and edit those entries out only if you want them gone.
 
 At a terminal start, when the server cannot be reached or refuses the token, the plugin prints a line of its own saying this session has no memory. In `claude -p` it prints nothing; the agent says it.
 
@@ -123,7 +123,7 @@ yes.
 
 ## The Codex plugin
 
-Codex needs no plugin to use the memory: the server added with `codex mcp add` and the block in `~/.codex/AGENTS.md` are enough, and every session searches first and publishes. The plugin adds one thing: when each turn ends, your session's last message is left on the server as a closing note, which the next session in the project is shown. It holds hooks and nothing else: not the block, not the server's address, not a token. Add the server and put the block in place first, and keep the server named `uketsugi`, which is the name the hook calls; under another name the hook finds no server and leaves no note.
+Codex needs no plugin to use the memory: the server added with `codex mcp add` and the block in `~/.codex/AGENTS.md` are enough: with them a session is told to search first and to publish what it finds, and most do. The plugin adds one thing: when each turn ends, your session's last message is left on the server as a closing note, which the next session in the project is shown. It holds hooks and nothing else: not the block, not the server's address, not a token. Add the server and put the block in place first, and keep the server named `uketsugi`, which is the name the hook calls; under another name the hook finds no server and leaves no note.
 
 ```sh
 codex plugin marketplace add ~/.local/lib/uketsugi/plugins && codex plugin add uketsugi@uketsugi
