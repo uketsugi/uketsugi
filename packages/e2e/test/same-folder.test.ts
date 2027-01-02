@@ -98,7 +98,7 @@ describeUseCases("one folder, named by two harnesses", (w) => {
     const path = folder();
     const real = `file://jason-mini${path}`;
     await store(real, "The queue retries eight times");
-    await calls(real)("publish_task", { title: "Raise the queue retries", detail: "to nine" });
+    await calls(real)("publish_task", { title: "Raise the queue retries", description: "to nine" });
     const guess = `file://lena-host${path}`;
     const found = await calls(guess)("search_facts", { query: "queue retries" });
     expect(found.project).toBe(guess);

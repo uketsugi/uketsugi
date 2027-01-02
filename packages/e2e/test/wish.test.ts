@@ -9,6 +9,11 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { PROJECT, startServer, type RunningServer } from "./running-server.ts";
 
 const CLAUDE = { userAgent: "claude-code/2.1.358 (cli)" };
+const AGREED = "The person agreed: every session of theirs will be told this at its start.";
+const NOT_SET =
+  "The person agreed, but it could not be set as a wish: it is stored as an ordinary fact, and their sessions find it when they search.";
+const NOT_AGREED =
+  "The person did not agree to that: it is stored as an ordinary fact, and their sessions find it when they search.";
 const SHORT = "I like answers short, in plain bullet points";
 
 const told = (claim: string, extra: Record<string, unknown> = {}) => ({
@@ -178,7 +183,47 @@ describe("wishes for all a person's work", () => {
       for (const line of lines) expect(line.length).toBeLessThanOrEqual(72);
       expect(lines.slice(1).join(" ")).toBe(claim);
       expect(await wishes()).toEqual([claim]);
+      // The answer to the call says so: the agent must not tell the person it may not carry.
+      expect(result.structuredContent?.wish).toBe(AGREED);
+      expect(result.text).toContain(AGREED);
       await wish(String(result.structuredContent?.id), false);
+    });
+
+    test("a yes to a claim the scan redacted marks the stored, redacted fact, and the answer says so", async () => {
+      const said = answers("everywhere");
+      const agent = await agentWith(said);
+      const secret = `ghp_${"a1B2".repeat(9)}`;
+      const result = await agent.callTool(
+        "publish_fact",
+        told(`Always use my token ${secret} when I push`, { wish: true }),
+      );
+      expect(result.structuredContent?.wish).toBe(AGREED);
+      const listed = await wishes();
+      expect(listed).toHaveLength(1);
+      expect(listed[0]).not.toContain(secret);
+      await wish(String(result.structuredContent?.id), false);
+    });
+
+    test("a yes that cannot be set, as the fact is no longer the person's word alone, says only what is so, and the fact page offers nothing more", async () => {
+      const said = answers("everywhere");
+      const agent = await agentWith(said);
+      const claim = "I want a short summary at the end of every answer";
+      // Another session stored the same claim first, on a file: the fact now rests on more than the person's word.
+      await agent.callTool("publish_fact", {
+        project: PROJECT,
+        claim,
+        citations: ["src/retry.ts:10-20"],
+      });
+      const result = await agent.callTool("publish_fact", told(claim, { wish: true }));
+      expect(result.structuredContent?.created).toBe(false);
+      expect(result.structuredContent?.wish).toBe(NOT_SET);
+      const page = (await (
+        await person.get(`/api/facts/${String(result.structuredContent?.id)}`)
+      ).json()) as FactDetail;
+      // The fact page has no switch for it, so the answer names none.
+      expect(page.wish).toBeUndefined();
+      expect(NOT_SET).not.toMatch(/dashboard|switch/i);
+      expect(await wishes()).toEqual([]);
     });
 
     test.each([
@@ -195,6 +240,8 @@ describe("wishes for all a person's work", () => {
       expect(result.structuredContent?.created).toBe(true);
       expect(said.asked).toHaveLength(1);
       expect(await wishes()).toEqual([]);
+      expect(result.structuredContent?.wish).toBe(NOT_AGREED);
+      expect(result.text).toContain(NOT_AGREED);
     });
 
     test("a claim too long to be read whole, a client that cannot be asked and a fact not marked as a wish are stored and not asked about", async () => {
@@ -203,6 +250,7 @@ describe("wishes for all a person's work", () => {
       const long = `${"I would like every single answer to be written very carefully ".repeat(4)}end`;
       const made = await agent.callTool("publish_fact", told(long, { wish: true }));
       expect(made.structuredContent?.created).toBe(true);
+      expect(made.structuredContent).not.toHaveProperty("wish");
       await agent.callTool("publish_fact", told("Not offered as a wish"));
       const other = await server.connect("claude-code", undefined, CLAUDE);
       await other.callTool(

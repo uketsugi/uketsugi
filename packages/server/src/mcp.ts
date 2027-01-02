@@ -11,7 +11,6 @@ import {
   oneLine,
   PROMPT_DESCRIPTIONS,
   promptText,
-  allTold,
   SERVER_NAME,
   TOOLS,
   type ClaudeCodeHook,
@@ -24,8 +23,6 @@ import {
   failedResult,
   ToolFailure,
   UnknownToolError,
-  wishesOf,
-  wishFact,
   validateRequest,
   writesOf,
   type App,
@@ -35,10 +32,8 @@ import {
   type ToolCallResult,
 } from "@uketsugi/core";
 import {
-  CLIENT_CAPABILITIES_META_KEY,
   CLIENT_INFO_META_KEY,
   createMcpHandler,
-  inputResponse,
   ProtocolError,
   ProtocolErrorCode,
   Server,
@@ -56,15 +51,10 @@ import {
 } from "./connect.ts";
 import { pluginOffer } from "./connect-answer.ts";
 import { CLAUDE_CODE_TELLING, FIRST_ANSWER_PATIENCE_MS, isAttended } from "./telling.ts";
-import { asksPerson, roomOf } from "./harnesses.ts";
-import { instructionsFor, toldWish } from "./handshake.ts";
-import {
-  createQuestions,
-  isYes,
-  wishQuestion,
-  wishRequest,
-  type Questions,
-} from "./wish-question.ts";
+import { instructionsFor } from "./handshake.ts";
+import { withNote } from "./result-note.ts";
+import { createQuestions, type Questions } from "./wish-question.ts";
+import { wishOf, wishSaid } from "./wish-step.ts";
 import { createConnections, type Connections } from "./connections.ts";
 import { answerHook, turnedAway, type HookArrived, type HookDeps } from "./hooks.ts";
 import type { Metering } from "./metering.ts";
@@ -295,74 +285,7 @@ async function withNotice(
       ? await tellingOf(asked, ctx, client.name, FIRST_ANSWER_PATIENCE_MS)
       : null;
   if (told === null) return result;
-  return {
-    ...result,
-    structuredContent: { ...result.structuredContent, service_notice: told.they },
-    content: result.content.map((part) => ({ ...part, text: `${part.text}\n\n${told.they}` })),
-  };
-}
-
-/** What a person's answer to the wish question came to: the question to send, whether the fact is to be marked, or nothing to do. */
-type WishStep =
-  { readonly question: ReturnType<typeof wishRequest> } | { readonly mark: boolean } | null;
-
-/**
- * The claim of a `publish_fact` that offers itself as a wish and can be asked about: it rests on
- * the person's words alone, and the client is one seen to show a question and says this call can
- * take one. Null otherwise.
- */
-function askableClaim(
-  name: string,
-  sent: Record<string, unknown>,
-  ctx: ServerContext,
-  client: Heard,
-): string | null {
-  const { claim, citations } = sent;
-  const told =
-    Array.isArray(citations) &&
-    citations.length > 0 &&
-    citations.every((cite) => (cite as { kind?: unknown } | null)?.kind === "person");
-  if (name !== "publish_fact" || sent.wish !== true || !told || typeof claim !== "string")
-    return null;
-  const envelope: Record<string, unknown> = ctx.mcpReq.envelope ?? {};
-  const can = envelope[CLIENT_CAPABILITIES_META_KEY] as { elicitation?: unknown } | undefined;
-  return asksPerson(client.name) && can?.elicitation !== undefined ? claim : null;
-}
-
-/**
- * The wish question of a `publish_fact` that says it holds a wish: asked only where
- * `askableClaim` allows, the claim can be read whole where it is shown, and the session has not
- * been asked twice. The fact is stored whatever comes of it; it is marked only by the exact answer
- * to a question this server put for this text.
- */
-async function wishOf(
-  name: string,
-  sent: Record<string, unknown>,
-  ctx: ServerContext,
-  client: Heard,
-  asked: Asked,
-): Promise<WishStep> {
-  const claim = askableClaim(name, sent, ctx, client);
-  if (claim === null) return null;
-  const what = `${asked.caller.principalId}\n${claim}`;
-  const at = asked.ports.clock.now();
-  const heard = inputResponse(ctx.mcpReq.inputResponses, "wish");
-  if (heard.kind === "elicit") {
-    return asked.questions.answer(what, at) ? { mark: isYes(heard) } : null;
-  }
-  const session = client.conversationId ?? `${asked.caller.principalId}\n${client.name}`;
-  const told = (await wishesOf(asked.ports, asked.caller)).map(toldWish);
-  const mine = { day: at.toISOString().slice(0, 10), claim };
-  const text = wishQuestion(claim, !allTold([mine, ...told], roomOf(client.name)));
-  if (text === null) return null;
-  return asked.questions.ask(session, what, at) ? { question: wishRequest(text) } : null;
-}
-
-/** Marks the fact a call stored as the person's wish, if it is the text they were asked about; the fact stays stored whatever comes of it. */
-async function markStored(asked: Asked, result: ToolCallResult, claim: unknown): Promise<void> {
-  const id = result.structuredContent.id;
-  if (result.isError || typeof id !== "string" || typeof claim !== "string") return;
-  await wishFact(asked.ports, asked.caller, id, true, claim).catch(asked.onError);
+  return withNote(result, "service_notice", told.they, "\n\n");
 }
 
 function serverFor(app: App, asked: Asked, instructions: string): Server {
@@ -395,8 +318,8 @@ function serverFor(app: App, asked: Asked, instructions: string): Server {
           ? await app.callTool(asked.caller, name, sent, client)
           : failedResult(refused);
       if (refused === null) await metered?.after(result).catch(asked.onError);
-      if (wish?.mark === true) await markStored(asked, result, sent.claim);
-      const given = await withNotice(asked, ctx, client, result);
+      const said = await wishSaid(asked, wish, result, sent.claim);
+      const given = await withNotice(asked, ctx, client, said);
       return {
         content: given.content,
         structuredContent: given.structuredContent,

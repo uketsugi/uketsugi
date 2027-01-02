@@ -10,6 +10,7 @@ import type { Caller, Fact } from "../../domain.ts";
 import { isWished, toldByPerson } from "../../facts/wished.ts";
 import { isLive } from "../../facts/duplicates.ts";
 import { ToolFailure } from "../../failure.ts";
+import { scanText } from "../../scan/scanner.ts";
 import type { CorePorts } from "../../ports.ts";
 import { onHeldFact } from "../../sharing.ts";
 import { requireAuthor, visibleFact } from "./write.ts";
@@ -44,7 +45,10 @@ export async function wishFact(
   requireAuthor(caller, fact, "Only its author can say what their sessions are told.");
   const who = { caller, project: fact.project, at: ports.clock.now() };
   return onHeldFact(ports, who, fact.id, async ({ writes, fact: held }) => {
-    const may = isLive(held) && toldByPerson(held) && (asked === undefined || held.claim === asked);
+    const may =
+      isLive(held) &&
+      toldByPerson(held) &&
+      (asked === undefined || held.claim === scanText(asked).text);
     if (on && !may) throw notAWish();
     await writes.facts.wish(held.id, on);
     return { id: held.id, wished: on };

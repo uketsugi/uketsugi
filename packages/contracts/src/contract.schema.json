@@ -120,9 +120,23 @@
                     },
                     "at": {
                       "type": "string"
+                    },
+                    "ref": {
+                      "type": "string",
+                      "description": "A citation as a result shows it may be sent back whole; the server works out `ref`, `class`, `reason` and `quote_cut` itself."
+                    },
+                    "class": {
+                      "type": "string"
+                    },
+                    "reason": {
+                      "type": "string"
+                    },
+                    "quote_cut": {
+                      "type": "string"
                     }
                   },
-                  "required": ["kind"]
+                  "required": ["kind"],
+                  "additionalProperties": false
                 }
               ]
             }
@@ -140,7 +154,8 @@
             "description": "The id of your own fact that this one corrects."
           }
         },
-        "required": ["project", "claim", "citations"]
+        "required": ["project", "claim", "citations"],
+        "additionalProperties": false
       }
     },
     {
@@ -175,7 +190,73 @@
                 },
                 {
                   "type": "object",
-                  "additionalProperties": true
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "file",
+                        "commit",
+                        "pull_request",
+                        "issue",
+                        "web",
+                        "fact",
+                        "observation",
+                        "document",
+                        "person"
+                      ]
+                    },
+                    "repo": {
+                      "type": "string"
+                    },
+                    "path": {
+                      "type": "string"
+                    },
+                    "lines": {
+                      "type": "string"
+                    },
+                    "commit": {
+                      "type": "string"
+                    },
+                    "number": {
+                      "type": "integer"
+                    },
+                    "url": {
+                      "type": "string"
+                    },
+                    "quote": {
+                      "type": "string"
+                    },
+                    "fact": {
+                      "type": "string"
+                    },
+                    "text": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "who": {
+                      "type": "string"
+                    },
+                    "at": {
+                      "type": "string"
+                    },
+                    "ref": {
+                      "type": "string",
+                      "description": "A citation as a result shows it may be sent back whole; the server works out `ref`, `class`, `reason` and `quote_cut` itself."
+                    },
+                    "class": {
+                      "type": "string"
+                    },
+                    "reason": {
+                      "type": "string"
+                    },
+                    "quote_cut": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["kind"],
+                  "additionalProperties": false
                 }
               ]
             }
@@ -195,7 +276,8 @@
                 "maxLength": 2000
               }
             },
-            "required": ["checked"]
+            "required": ["checked"],
+            "additionalProperties": false
           },
           "flag": {
             "type": "string",
@@ -203,7 +285,8 @@
             "description": "Marks the fact as doubtful: out of date, or contradicted by what you found."
           }
         },
-        "required": ["project", "id"]
+        "required": ["project", "id"],
+        "additionalProperties": false
       }
     },
     {
@@ -270,7 +353,8 @@
             "description": "Marks a step of your own plan. A tracked task is private to the person."
           }
         },
-        "required": ["project", "title"]
+        "required": ["project", "title"],
+        "additionalProperties": false
       }
     },
     {
@@ -295,7 +379,8 @@
             "description": "Takes the task from a lease one of your own sessions still holds; that lease then stops working. For when that session is gone or the person asks."
           }
         },
-        "required": ["project", "id"]
+        "required": ["project", "id"],
+        "additionalProperties": false
       }
     },
     {
@@ -330,7 +415,8 @@
             "description": "The version of the task this change was made against. A change already applied changes nothing; one against an older version is refused."
           }
         },
-        "required": ["project", "id"]
+        "required": ["project", "id"],
+        "additionalProperties": false
       }
     }
   ],
@@ -420,6 +506,10 @@
             },
             "supersedes": {
               "type": "string"
+            },
+            "wish": {
+              "type": "string",
+              "description": "Only when the person was asked whether every session of theirs is told this, and they answered: what came of it. Tell them only that."
             },
             "redacted": {
               "$ref": "#/$defs/redacted"

@@ -88,6 +88,10 @@ export type PublishFactResult = Envelope & {
     claim: string;
   }[];
   supersedes?: string;
+  /**
+   * Only when the person was asked whether every session of theirs is told this, and they answered: what came of it. Tell them only that.
+   */
+  wish?: string;
   redacted?: Redacted;
   /**
    * Who can see the fact as it now stands. Only on a server with several people.
@@ -443,6 +447,13 @@ export interface PublishFactInput {
         title?: string;
         who?: string;
         at?: string;
+        /**
+         * A citation as a result shows it may be sent back whole; the server works out `ref`, `class`, `reason` and `quote_cut` itself.
+         */
+        ref?: string;
+        class?: string;
+        reason?: string;
+        quote_cut?: string;
       }
   )[];
   detail?: string;
@@ -468,7 +479,35 @@ export interface UpdateFactInput {
   citations?: (
     | string
     | {
-        [k: string]: unknown;
+        kind:
+          | "file"
+          | "commit"
+          | "pull_request"
+          | "issue"
+          | "web"
+          | "fact"
+          | "observation"
+          | "document"
+          | "person";
+        repo?: string;
+        path?: string;
+        lines?: string;
+        commit?: string;
+        number?: number;
+        url?: string;
+        quote?: string;
+        fact?: string;
+        text?: string;
+        title?: string;
+        who?: string;
+        at?: string;
+        /**
+         * A citation as a result shows it may be sent back whole; the server works out `ref`, `class`, `reason` and `quote_cut` itself.
+         */
+        ref?: string;
+        class?: string;
+        reason?: string;
+        quote_cut?: string;
       }
   )[];
   /**

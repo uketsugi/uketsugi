@@ -208,7 +208,8 @@ describeUseCases("the write use cases", (w) => {
     expect(checked).toMatchObject({ status: "unconfirmed", flags: [] });
     const move = { project: PROJECT, id: source.id, audience: "team" };
     const moved = await w.app.callTool(w.owner, "update_fact", move, CLIENT);
-    expect(moved.structuredContent).toMatchObject({ error: { code: "unsupported" } });
+    expect(moved.structuredContent).toMatchObject({ error: { code: "invalid_input" } });
+    expect(moved.content[0]?.text).toContain("audience is not a field this takes");
   });
 
   test("a publish that supersedes the caller's own fact corrects it in place", async () => {

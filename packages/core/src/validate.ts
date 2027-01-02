@@ -77,6 +77,20 @@ function pathOf(error: ErrorObject): string {
   return [...error.instancePath.split("/").slice(1), ...extra].join(".");
 }
 
+/** What is said beside a field that is not taken, where the field is one agents try and a reason helps more than the list of fields. */
+const WHY_NOT_TAKEN: Readonly<Record<string, string>> = {
+  audience:
+    "Where a fact is seen follows how its person treats the project, and only the person chooses that, on the dashboard's Projects page.",
+};
+
+/** The reason given for the fields of a refusal that are not taken, each once. */
+function reasonsFor(errors: readonly ErrorObject[]): string {
+  const reasons = errors
+    .filter((error) => error.keyword === "additionalProperties")
+    .map((error) => WHY_NOT_TAKEN[String(error.params.additionalProperty)]);
+  return [...new Set(reasons.filter((reason) => reason !== undefined))].join(" ");
+}
+
 /** The length of the text a fault is about. */
 function lengthAt(value: unknown, error: ErrorObject): number {
   const found = error.instancePath
@@ -107,7 +121,10 @@ function refusal(
         : (error.message ?? "is not valid"),
   }));
   const listed = issues.map((issue) => `${issue.path} ${issue.message}`).join("; ");
-  return invalidInput(`${wording.what}: ${listed}.`, wording.next, { issues });
+  const why = reasonsFor(errors);
+  return invalidInput(`${wording.what}: ${listed}.${why === "" ? "" : ` ${why}`}`, wording.next, {
+    issues,
+  });
 }
 
 /** `citations` is bounded as a whole, as sent: no schema keyword says that of a list of texts and objects. */

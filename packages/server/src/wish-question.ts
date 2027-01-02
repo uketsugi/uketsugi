@@ -20,6 +20,14 @@ const TITLE = "Tell every session of yours this, in all your work?";
 /** Said where the sessions' room is full: a yes would leave something out, or this one. */
 const FULL = "There is no room for all you have asked: the oldest are left out.";
 
+/** What the answer to the call says once the person has been asked: what came of it, for the agent to pass on. */
+export const WISH_AGREED =
+  "The person agreed: every session of theirs will be told this at its start.";
+export const WISH_NOT_SET =
+  "The person agreed, but it could not be set as a wish: it is stored as an ordinary fact, and their sessions find it when they search.";
+export const WISH_NOT_AGREED =
+  "The person did not agree to that: it is stored as an ordinary fact, and their sessions find it when they search.";
+
 /** The answer that marks the fact: the value of the question's one field, and nothing else does. */
 export const ALL_MY_WORK = "everywhere";
 

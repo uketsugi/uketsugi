@@ -67,7 +67,11 @@ onEachHost("writes in the middle of the departure", (open) => {
       "a session opened",
       () => s.app.beginSession(s.bob, { ...CLIENT, conversationId: "lock-2" }, PRIVATE),
     ],
-    ["a download", () => exportMine(s.ports, s.bob)],
+    // Late by a moment, as on a loaded machine: the departure must not be let go before it is read.
+    [
+      "a download",
+      async () => (await new Promise((done) => setTimeout(done, 400)), exportMine(s.ports, s.bob)),
+    ],
     [
       "model spend",
       () =>
@@ -121,7 +125,8 @@ onEachHost("writes in the middle of the departure", (open) => {
       expect(Number(waiting?.n)).toBeGreaterThan(0);
     });
 
-    const late = writes(s, session.id).map(([what, write]) =>
+    const named = writes(s, session.id);
+    const late = named.map(([what, write]) =>
       write().then(
         (): [string, string] => [what, "written"],
         (error: Error): [string, string] => [what, error.message],
@@ -141,6 +146,10 @@ onEachHost("writes in the middle of the departure", (open) => {
         `${String(waiting?.n)} waiting on a lock; the departure and ${waiters - 1} of the ${late.length} writes should be`,
       ).toBeGreaterThanOrEqual(waiters);
     });
+    // The download does not wait for the departure: it is over before the departure goes on. A
+    // download that is late would otherwise read after the departure commits, and be refused as it
+    // should. The model's cost may wait for a lock of the departure's, so it is not waited for here.
+    await late[named.findIndex(([what]) => what === "a download")];
     await holder.query("select pg_advisory_unlock(4242)");
     await holder.end();
     const now = await leaving;

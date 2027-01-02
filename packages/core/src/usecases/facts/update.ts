@@ -11,7 +11,7 @@ import type { Fact } from "../../domain.ts";
 import { citationView, parseCitations } from "../../facts/citations.ts";
 import { mayHearQuote } from "../../facts/hearing.ts";
 import type { LiveFact } from "../../facts/duplicates.ts";
-import { invalidInput, notFound, unsupported } from "../../failure.ts";
+import { invalidInput, notFound } from "../../failure.ts";
 import type { CorePorts } from "../../ports.ts";
 import { scanFields, type Replacement } from "../../scan/scanner.ts";
 import type { UnitWrites } from "../../store-port.ts";
@@ -107,14 +107,8 @@ async function flag(
   await unit.append(eventOf(ctx, "FlagRaised", fact.id, raised));
 }
 
-/** Whether the call corrects the fact's text. A move and a call that changes nothing are refused. */
+/** Whether the call corrects the fact's text. A call that changes nothing is refused. */
 function changesText(input: UpdateFactInput): boolean {
-  if ("audience" in input) {
-    throw unsupported(
-      "update_fact was asked to move the fact to another audience.",
-      "Leave audience out: where a fact is seen follows how its person treats the project, and only the person chooses that.",
-    );
-  }
   const text =
     input.claim !== undefined || input.detail !== undefined || input.citations !== undefined;
   if (!text && input.confirm === undefined && input.flag === undefined) {

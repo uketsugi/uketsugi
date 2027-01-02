@@ -26,6 +26,41 @@ describe("input contracts and failures", () => {
     expect(input.citations).toEqual(["a.ts:1"]);
   });
 
+  test.each([
+    ["publish_fact", { claim: "c", citations: ["a.ts:1"], detials: "d" }, "detials"],
+    [
+      "publish_fact",
+      { claim: "c", citations: [{ kind: "person", quote: "q", colour: "x" }] },
+      "citations.0.colour",
+    ],
+    [
+      "update_fact",
+      { id: "x", citations: [{ kind: "person", quote: "q", colour: "x" }] },
+      "citations.0.colour",
+    ],
+    ["update_fact", { id: "x", confirm: { checked: "c", colour: "x" } }, "confirm.colour"],
+    ["publish_task", { title: "t", detials: "d" }, "detials"],
+    ["claim_task", { id: "x", colour: "x" }, "colour"],
+    ["update_task", { id: "x", colour: "x" }, "colour"],
+  ] as const)(
+    "%s with a field it does not take is refused by that field's name",
+    (tool, rest, field) => {
+      const sent = { project: "github.com/a/b", ...rest };
+      expect(refusalOf(() => validateInput(tool, sent))).toContain(
+        `${field} is not a field this takes`,
+      );
+    },
+  );
+
+  test("a field agents try and is not taken says why, and where the person chooses it", () => {
+    const refused = refusalOf(() =>
+      validateInput("update_fact", { project: "github.com/a/b", id: "x", audience: "team" }),
+    );
+    expect(refused).toContain("audience is not a field this takes");
+    expect(refused).toContain("only the person chooses that");
+    expect(refused).toContain("Projects page");
+  });
+
   test("a fault is named by its path and the tool's arguments, never by the value sent", () => {
     const attempt = () =>
       validateInput("update_fact", { project: "github.com/a/b", id: 7, flag: "wrongvalue" });
