@@ -1,5 +1,6 @@
 import {
   ERROR_RETRY,
+  notYourProjectParts,
   PROJECT_REFUSAL_PARTS,
   type ErrorCode,
   type ToolError,
@@ -50,6 +51,14 @@ export function projectRequired(): ToolFailure {
     ...PROJECT_REFUSAL_PARTS,
     meaning:
       "The call named no project, or one that is not a repository remote, a folder (file://) or a project of the person's, such as `me`, so nothing was done.",
+  });
+}
+
+/** The refusal of a call that names `name`, a project of a group's form, that its person cannot use. */
+export function notYourProject(name: string): ToolFailure {
+  return new ToolFailure("project_required", {
+    ...notYourProjectParts(name),
+    meaning: "The project named is not one the person can use, so nothing was done.",
   });
 }
 

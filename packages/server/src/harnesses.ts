@@ -3,7 +3,13 @@
  * it asks and what was seen of it. The page, `ukt doctor` and the prompts are all made from these
  * rows (`connect.ts`).
  */
-import { allTold, PLUGIN_WORDS, TURN_OFF, TURN_SENT } from "@uketsugi/contracts";
+import {
+  allTold,
+  CLAUDE_PLUGIN_WORDS,
+  PLUGIN_WORDS,
+  TURN_OFF,
+  TURN_SENT,
+} from "@uketsugi/contracts";
 import { CLAUDE_CODE_TELLING, type Telling } from "./telling.ts";
 
 /** Where Codex's plugin is in the public repository: the one place the install line and the repository's marketplace file (`.agents/plugins/marketplace.json`) both name. */
@@ -96,6 +102,8 @@ export interface PluginRow {
     readonly ifStuck: string;
     /** How it is signed in to, where the install line starts that: said in place of the row's own. */
     readonly signIn?: string;
+    /** What the plugin says of what it sends, where that differs from the row's offer for a server that offers no other harness's plugin. */
+    readonly about?: string;
   };
 }
 
@@ -259,6 +267,7 @@ export const HARNESSES: readonly Harness[] = [
       addsServer: true,
       httpsOnly: true,
       signedIn: {
+        about: CLAUDE_PLUGIN_WORDS,
         install:
           "claude plugin install {plugin} --marketplace {marketplace} && claude mcp login plugin:{plugin}:{name}",
         update: "claude plugin update {plugin}@{plugin}",

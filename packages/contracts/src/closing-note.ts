@@ -19,16 +19,31 @@ export const WAIT_WORDS =
   "Where the server has a language model, it reads a session's note once the session is over, which sends the note to the model's provider. If the provider fails, or is unreachable or was given a wrong address, the reading is tried again every 30 minutes and given up after twelve hours, when the text is deleted unread. If the model's answer cannot be read, it is asked for again twice, and then the reading is given up at once and the text deleted unread. If the day's token budget is spent, it waits for room with no limit of time, and the note stays until it is read or you remove it. A turn that was never answered is dropped after twelve hours.";
 
 /** What is sent of every turn, and where: said once, as set-up, the Activity page and the documents say it. */
-export const TURN_SENT =
-  "Where a language model reads your sessions, the Claude Code, Codex or Grok plugin also sends what you type and the agent's final answers; the server deletes them once read. A password you type goes too.";
+const SENT_WHAT =
+  "what you type and the agent's final answers; the server deletes them once read. A password you type goes too.";
+export const TURN_SENT = `Where a language model reads your sessions, the Claude Code, Codex or Grok plugin also sends ${SENT_WHAT}`;
+
+/** What the Claude Code plugin alone sends, for a server that offers no other harness's plugin. */
+const CLAUDE_TURN_SENT = `Where a language model reads your sessions, the Claude Code plugin also sends ${SENT_WHAT}`;
 
 /** What the plugin's one switch for each harness keeps back, and what can go whatever it says: the closing note. Who sends none is said on each harness's own page. */
-export const TURN_OFF =
-  "To keep what you type to yourself, turn off the Claude Code plugin's capture option, or start Codex or Grok with UKT_TURNS=false in its environment. The agent's last message can still be sent, and the latest is kept as the session's closing note until you remove it.";
+const KEEP_TO_YOURSELF =
+  "To keep what you type to yourself, turn off the Claude Code plugin's capture option";
+const CLOSING_NOTE_STAYS =
+  "The agent's last message can still be sent, and the latest is kept as the session's closing note until you remove it.";
+export const TURN_OFF = `${KEEP_TO_YOURSELF}, or start Codex or Grok with UKT_TURNS=false in its environment. ${CLOSING_NOTE_STAYS}`;
+
+/** Where an edition that lets each person turn the model's reading off says so beside what the plugin sends. */
+export const READING_SWITCH_WORDS =
+  "The Activity page has a switch that turns the reading off for you alone.";
 
 /**
  * What the Claude Code plugin does and what it sends, said before a person is asked whether to
  * install it: by set-up at the terminal, by the agent that ran the `setup` command, and on the
  * Connect page.
  */
-export const PLUGIN_WORDS = `With the plugin, a session starts with its project's brief in front of the agent: what is open, how the last session there ended and what the memory holds. At the end of each turn it sends your uketsugi server the agent's last message, so that a session you quit still tells the next one where it stopped; a language model, where the server has one, reads the latest once the session is over. It also sends the origin remote of the folder you work in, without any password in it, or, where the remote is not a plain owner/name one, this machine's name and the folder as well. ${TURN_SENT} ${TURN_OFF}`;
+const PLUGIN_LEAD = `With the plugin, a session starts with its project's brief in front of the agent: what is open, how the last session there ended and what the memory holds. At the end of each turn it sends your uketsugi server the agent's last message, so that a session you quit still tells the next one where it stopped; a language model, where the server has one, reads the latest once the session is over. It also sends the origin remote of the folder you work in, without any password in it, or, where the remote is not a plain owner/name one, this machine's name and the folder as well. `;
+export const PLUGIN_WORDS = `${PLUGIN_LEAD}${TURN_SENT} ${TURN_OFF}`;
+
+/** The same for a server that offers the Claude Code plugin and no other harness's: what it says is true of that alone. */
+export const CLAUDE_PLUGIN_WORDS = `${PLUGIN_LEAD}${CLAUDE_TURN_SENT} ${KEEP_TO_YOURSELF}. ${CLOSING_NOTE_STAYS}`;

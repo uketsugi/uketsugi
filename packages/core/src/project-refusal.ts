@@ -1,7 +1,8 @@
 /** What a call that names no project it may use is told. */
 import type { Caller, PersonProject, ProjectRef } from "./domain.ts";
-import { projectRequired, ToolFailure } from "./failure.ts";
+import { notYourProject, projectRequired, ToolFailure } from "./failure.ts";
 import { leftGroupOf, leftRefusal, visibleTo } from "./left-group.ts";
+import { OWN } from "./project.ts";
 import type { CorePorts } from "./ports.ts";
 
 type ProjectPorts = Pick<CorePorts, "store" | "clock">;
@@ -17,14 +18,14 @@ async function namedProjects(ports: ProjectPorts, caller: Caller): Promise<Perso
 
 /**
  * The refusal of a call whose project is missing, malformed or not a known named project. Its text
- * is the fixed sentence; when the person has named projects, they follow it, since an agent
+ * is the fixed sentence, or, for a group's form of name, the one that says so; when the person has named projects, they follow it, since an agent
  * outside a repository can only learn a project's name from the person or from here.
  */
 class ProjectRefusal extends ToolFailure {
   private readonly listed: string;
 
-  constructor(named: readonly PersonProject[]) {
-    const { text } = projectRequired();
+  constructor(named: readonly PersonProject[], base: ToolFailure) {
+    const { text } = base;
     const keys = named.map((project) => project.key);
     super(
       "project_required",
@@ -45,6 +46,10 @@ class ProjectRefusal extends ToolFailure {
   }
 }
 
+/** Whether a name is of a group's form, `<owner>/<slug>` with an owner other than the person's own `me`. */
+const isGroupForm = (ref: ProjectRef): boolean =>
+  ref.kind === "named" && !ref.key.startsWith("me/") && ref.key !== OWN;
+
 /**
  * The refusal for this caller, of a call that named `ref` (null: none it could read): where the
  * name is a group's project that the caller wrote in and is out of the group of, that is said;
@@ -63,7 +68,7 @@ export async function projectRefusal(
   const found = key === null ? null : await projects.find(caller.orgId, key);
   const left =
     found === null || visibleTo(caller, found) ? null : await leftGroupOf(ports, caller, found);
-  return left === null
-    ? new ProjectRefusal(await namedProjects(ports, caller))
-    : leftRefusal(ports, caller, left);
+  if (left !== null) return leftRefusal(ports, caller, left);
+  const base = ref !== null && isGroupForm(ref) ? notYourProject(ref.key) : projectRequired();
+  return new ProjectRefusal(await namedProjects(ports, caller), base);
 }

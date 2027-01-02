@@ -159,9 +159,12 @@ describeUseCases("a person taken out of a group", (w) => {
 
     const never = await refusal(s.cy, key);
 
-    expect(never).toBe(await refusal(s.cy, `${key.split("/")[0]}/never-made`));
+    const made = `${key.split("/")[0]}/never-made`;
+    expect(never.split(key).join("<name>")).toBe(
+      (await refusal(s.cy, made)).split(made).join("<name>"),
+    );
     expect(never).not.toContain(name);
-    expect(never).toContain("project is required");
+    expect(never).toContain(`${key} is none of your projects.`);
     const cy = await s.again(s.cy);
     expect((await listProjects(s.ports, cy)).projects.map((one) => one.key)).not.toContain(key);
   });

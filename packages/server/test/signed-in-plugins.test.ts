@@ -3,7 +3,7 @@
  * and a zip for each harness, made from the server's own address; and the Connect page's lines for
  * them, which are what the names the harnesses keep are written from.
  */
-import { BLOCK_TEXT, type ConnectInfo } from "@uketsugi/contracts";
+import { BLOCK_TEXT, CLAUDE_PLUGIN_WORDS, type ConnectInfo } from "@uketsugi/contracts";
 import { acceptToken } from "@uketsugi/core";
 import { strFromU8, unzipSync } from "fflate";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
@@ -168,6 +168,9 @@ describe("a server its harnesses sign in to", () => {
     expect(plugin?.if_stuck).toContain('No MCP server named "plugin:uketsugi:uketsugi"');
     expect(plugin?.if_stuck).toContain('Cannot add marketplace "uketsugi"');
     expect(rows["claude-code"]?.sign_in).toContain("claude mcp login plugin:uketsugi:uketsugi");
+    // What it says it sends is true where the only plugins are Claude Code's and Antigravity's: no other harness is named.
+    expect(plugin?.offer?.about).toBe(CLAUDE_PLUGIN_WORDS);
+    expect(plugin?.offer?.about).not.toMatch(/Codex|Grok|UKT_TURNS/);
   });
 
   test("the Connect page names the server as Antigravity's list shows it, and what its take-out line answers of what was never there", async () => {

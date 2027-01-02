@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-import { PLUGIN_WORDS, type ConnectInfo } from "@uketsugi/contracts";
+import { PLUGIN_WORDS, READING_SWITCH_WORDS, type ConnectInfo } from "@uketsugi/contracts";
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { connect } from "./fixtures.ts";
+import { connect, hostedCapabilities } from "./fixtures.ts";
 import { answer, api, mockApi, open, violations } from "./support.ts";
 
 const offer = {
@@ -34,5 +34,29 @@ describe("a plugin the person is asked about", () => {
     expect(about.compareDocumentPosition(line)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     expect(panel.getByText(/or beside them if you have done them/)).toBeTruthy();
     expect(await violations()).toEqual([]);
+  });
+
+  it("says once, where the server's own plugin is the way in, what it sends and where the person turns the reading off", async () => {
+    const signedIn: ConnectInfo = {
+      ...offered,
+      harnesses: offered.harnesses.map((harness) =>
+        harness.plugin === undefined
+          ? harness
+          : {
+              ...harness,
+              plugin: { ...harness.plugin, adds_server: true, install: "claude plugin install x" },
+            },
+      ),
+    };
+    api.use(
+      answer("/api/connect", signedIn),
+      answer("/api/capabilities", {
+        ...hostedCapabilities,
+        features: { ...hostedCapabilities.features, reading: true },
+      }),
+    );
+    open("/connect");
+    const panel = within(await screen.findByRole("tabpanel"));
+    expect(panel.getAllByText(`${PLUGIN_WORDS} ${READING_SWITCH_WORDS}`)).toHaveLength(1);
   });
 });

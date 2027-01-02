@@ -109,6 +109,16 @@ function fromRepository(row: PluginRow, slots: Slots): Plugin | null {
   };
 }
 
+/** What a plugin says before it is installed, with its lines filled; `about` is what the row says of its own where the edition's words differ. */
+function offered(
+  offer: PluginRow["offer"],
+  line: (text: string) => string,
+  about = offer?.about,
+): Pick<Plugin, "offer"> {
+  if (offer === undefined || about === undefined) return {};
+  return { offer: { about, list: line(offer.list), listed_as: line(offer.listedAs) } };
+}
+
 /**
  * How the person installs a plugin for the server at `origin`, with the step that gives it a token
  * only where the server needs one; null where the harness cannot fetch it from where the person
@@ -129,15 +139,7 @@ function pluginOf(
   return {
     install: [...fetch, line(row.install), ...give].join("\n"),
     remove: line(row.remove),
-    ...(row.offer === undefined
-      ? {}
-      : {
-          offer: {
-            about: row.offer.about,
-            list: line(row.offer.list),
-            listed_as: line(row.offer.listedAs),
-          },
-        }),
+    ...offered(row.offer, line),
     adds_server: row.addsServer,
     ...(row.only === undefined ? {} : { only: line(row.only) }),
   };
@@ -326,6 +328,7 @@ function signedInPlugin(
       replaces: filled(replaces, slots),
       take_out: filled(takeOut, slots),
       if_stuck: filled(ifStuck, slots),
+      ...offered(row.offer, (text) => filled(text, slots), row.signedIn.about),
       adds_server: true,
     },
     ...(signIn === undefined ? {} : { signIn: filled(signIn, slots) }),

@@ -10,6 +10,7 @@ import { Tabs } from "@base-ui/react/tabs";
 import {
   harnessesSignIn,
   NOTE_WORDS,
+  READING_SWITCH_WORDS,
   type CapabilityDescriptor,
   type ConnectHarness,
   type ConnectInfo,
@@ -262,6 +263,13 @@ function WithPlugin({ harness, info }: { harness: ConnectHarness; info: ConnectI
   );
 }
 
+/** What the plugin sends, once, and where an edition that has the switch says where it is. */
+function Sends({ about }: { about: string | undefined }) {
+  const reading = useQuery(capabilitiesQuery).data?.features.reading === true;
+  if (about === undefined) return null;
+  return <p className="text-ink-muted">{reading ? `${about} ${READING_SWITCH_WORDS}` : about}</p>;
+}
+
 /**
  * Where the server's plugin is the way in (its harnesses sign in themselves, and the server makes
  * the plugin for its own address): the one line and the sign-in, with what it replaces said before
@@ -290,6 +298,7 @@ function PluginSteps({
             </div>
           )}
           <CodeBlock text={plugin.install} label={`what installs the plugin for ${harness.name}`} />
+          <Sends about={plugin.offer?.about} />
           <p className="text-ink-muted">
             It adds the server and gives every session the block as a standing rule, so nothing is
             typed in a session. Nothing here asks for a token.

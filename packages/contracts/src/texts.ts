@@ -15,6 +15,22 @@ export const PROJECT_REFUSAL_PARTS = {
 /** The same refusal as the whole text of the result: the sentence the recording runs taught with. */
 export const PROJECT_REFUSAL = `${PROJECT_REFUSAL_PARTS.what} ${PROJECT_REFUSAL_PARTS.next}`;
 
+/**
+ * The refusal of a call that names a project of the form `<owner>/<slug>` that its person cannot
+ * use, in the parts its error carries. It says the same whether or not such a project exists: a
+ * group's project is a name nobody outside the group may know, so nothing here depends on one.
+ */
+export function notYourProjectParts(name: string) {
+  return {
+    what: `${name} is none of your projects.`,
+    next: `A project named <owner>/<slug> belongs to a group, and only its people can use it, so ask whoever runs the group if you should. Meanwhile work in this folder's own project, which needs no asking, and is ${OWN_PROJECT}.`,
+  } as const;
+}
+
+/** How a session's own project is named, in the block and wherever a refusal sends an agent to it. */
+const OWN_PROJECT =
+  "this repository's origin remote as host/owner/name (run `git remote get-url origin` once), or, where there is no origin, file:// followed by this machine's name (run `uname -n` once) and the absolute path of the directory this session started in";
+
 /** What every search that could not answer ends on: what to do with the answer once it is worked out. */
 const PUBLISH_IT = "publish what you work out, with your question";
 
@@ -143,7 +159,7 @@ const OPEN_FAILURE_LINE =
  */
 export function blockWith(failure: string): string {
   return `This session uses uketsugi, the shared memory for this project (MCP server \`${SERVER_NAME}\`).
-Every uketsugi call takes \`project\`: this repository's origin remote as host/owner/name (run \`git remote get-url origin\` once), or, where there is no origin, file:// followed by this machine's name (run \`uname -n\` once) and the absolute path of the directory this session started in.
+Every uketsugi call takes \`project\`: ${OWN_PROJECT}.
 
 For this session:
 1. Before you investigate how or why something works, call search_facts with your question.
