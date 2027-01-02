@@ -38,7 +38,8 @@ server of your own keeps its log as that server is set to, and longer where it i
 **What a finding rests on.** When an agent works something out from files, it stores their names with the
 fact, and the commit in a repository, or how many there were and the time in a folder. Nothing of what is in
 the files is stored, and no fingerprint of it. A dated name or a single note is kept as all files of
-its kind in the folder (`2026-*.md` as `*.md`), so that the next one added shows. Your next session gets a
+its kind in the folder (`2026-*.md` as `*.md`), so that the next one added shows; in a folder that is no
+repository the agent is asked to name them so itself. Your next session gets a
 command that asks your own file system or git whether any of them has changed; if none has, your agent
 answers from the fact and does not do the work again. That a session ran such a command is kept with the
 session, not what it printed. A session's closing note and a task are kept as they
