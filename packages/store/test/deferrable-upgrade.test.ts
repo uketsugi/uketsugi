@@ -2,13 +2,12 @@
  * A store that has data when it comes to migration 0011: every foreign key becomes deferrable and
  * stays enforced at once, outside a transaction that defers them, and what was stored is as it was.
  */
-import { PostgresDialect, sql } from "kysely";
-import pg from "pg";
-import { describe, expect, test } from "vitest";
-import { connect, type Db } from "../src/codec.ts";
-import { startEngine } from "../src/embedded.ts";
+import { sql } from "kysely";
+import { expect } from "vitest";
+import type { Db } from "../src/codec.ts";
 import { migrate, MIGRATIONS } from "../src/migrations.ts";
-import { createTestDatabase, fakeUuid, onTestServer, TEST_POSTGRES_URL } from "@uketsugi/testkit";
+import { fakeUuid } from "@uketsugi/testkit";
+import { onEachEngine } from "./support/on-each-engine.ts";
 
 const [org, person, audience, fact, session, ghost] = [1, 2, 3, 4, 5, 6].map((n) =>
   fakeUuid(11, n),
@@ -75,27 +74,4 @@ async function upgradeKeepsKeys(db: Db): Promise<void> {
   ).rejects.toThrow();
 }
 
-describe("migration 0011 on a store with data", () => {
-  test("in memory", async () => {
-    const engine = await startEngine();
-    try {
-      await upgradeKeepsKeys(engine.db);
-    } finally {
-      await engine.close();
-    }
-  });
-
-  test.runIf(TEST_POSTGRES_URL !== "")("on a server", async () => {
-    const database = await createTestDatabase();
-    await onTestServer("create extension vector; create extension pg_trgm", database.name);
-    const db = connect(
-      new PostgresDialect({ pool: new pg.Pool({ connectionString: database.url }) }),
-    );
-    try {
-      await upgradeKeepsKeys(db);
-    } finally {
-      await db.destroy();
-      await database.drop();
-    }
-  });
-});
+onEachEngine("migration 0011 on a store with data", upgradeKeepsKeys);

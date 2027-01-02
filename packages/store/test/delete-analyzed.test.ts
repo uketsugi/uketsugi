@@ -8,13 +8,12 @@
  * rulings, a tenth of the facts having one, the case that a key change on one table did not mend):
  * a table it leaves empty is not looked at, and the mend itself names its tables from the catalog.
  */
-import { PostgresDialect, sql } from "kysely";
-import pg from "pg";
-import { describe, expect, test } from "vitest";
-import { connect, type Db } from "../src/codec.ts";
-import { startEngine } from "../src/embedded.ts";
+import { sql } from "kysely";
+import { expect } from "vitest";
+import type { Db } from "../src/codec.ts";
 import { migrate } from "../src/migrations.ts";
-import { createTestDatabase, fakeUuid, onTestServer, TEST_POSTGRES_URL } from "@uketsugi/testkit";
+import { fakeUuid } from "@uketsugi/testkit";
+import { onEachEngine } from "./support/on-each-engine.ts";
 
 const FACTS = 600;
 const [org, person, audience] = [1, 2, 3].map((n) => fakeUuid(12, n));
@@ -68,27 +67,4 @@ async function opensAnalyzed(db: Db): Promise<void> {
   expect(await sql`select 1 from facts`.execute(db)).toHaveProperty("rows.length", FACTS);
 }
 
-describe("a deletion of many facts on tables with no statistics", () => {
-  test("in memory", async () => {
-    const engine = await startEngine();
-    try {
-      await opensAnalyzed(engine.db);
-    } finally {
-      await engine.close();
-    }
-  });
-
-  test.runIf(TEST_POSTGRES_URL !== "")("on a server", async () => {
-    const database = await createTestDatabase();
-    await onTestServer("create extension vector; create extension pg_trgm", database.name);
-    const db = connect(
-      new PostgresDialect({ pool: new pg.Pool({ connectionString: database.url }) }),
-    );
-    try {
-      await opensAnalyzed(db);
-    } finally {
-      await db.destroy();
-      await database.drop();
-    }
-  });
-});
+onEachEngine("a deletion of many facts on tables with no statistics", opensAnalyzed);
