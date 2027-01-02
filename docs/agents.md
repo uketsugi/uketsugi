@@ -64,7 +64,7 @@ a finding is always whole. [Your data](your-data.md) says what is stored and whe
 In a folder that is no repository the finding is of that folder and no other. In a copy of it, in a folder
 above or below it, or asked from elsewhere, your agent is told that there is a finding and where its files
 are, and works from the files you mean. There a file that was only touched, as a sync or a restore does,
-counts as changed, and the work is done again.
+or saved in the few minutes before your agent began, counts as changed, and the work is done again.
 
 The command shows that the files are the same, not that the finding was right the first time. And an
 agent that does not say which files it read leaves a finding that nothing can check: the next session is
