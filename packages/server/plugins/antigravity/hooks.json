@@ -1,0 +1,8 @@
+{
+  "uketsugi": {
+    "SessionStart": [
+      { "type": "command", "command": "sh ./hooks/from-antigravity.sh SessionStart", "timeout": 20 }
+    ],
+    "Stop": [{ "type": "command", "command": "sh ./hooks/from-antigravity.sh Stop", "timeout": 5 }]
+  }
+}

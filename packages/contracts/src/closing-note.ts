@@ -21,7 +21,7 @@ export const WAIT_WORDS =
 /** What is sent of every turn, and where: said once, as set-up, the Activity page and the documents say it. */
 const SENT_WHAT =
   "what you type and the agent's final answers; the server deletes them once read. A password you type goes too.";
-export const TURN_SENT = `Where a language model reads your sessions, the Claude Code, Codex or Grok plugin also sends ${SENT_WHAT}`;
+export const TURN_SENT = `Where a language model reads your sessions, the Claude Code, Antigravity, Codex or Grok plugin also sends ${SENT_WHAT}`;
 
 /** What the Claude Code plugin alone sends, for a server that offers no other harness's plugin. */
 const CLAUDE_TURN_SENT = `Where a language model reads your sessions, the Claude Code plugin also sends ${SENT_WHAT}`;
@@ -31,7 +31,11 @@ const KEEP_TO_YOURSELF =
   "To keep what you type to yourself, turn off the Claude Code plugin's capture option";
 const CLOSING_NOTE_STAYS =
   "The agent's last message can still be sent, and the latest is kept as the session's closing note until you remove it.";
-export const TURN_OFF = `${KEEP_TO_YOURSELF}, or start Codex or Grok with UKT_TURNS=false in its environment. ${CLOSING_NOTE_STAYS}`;
+export const TURN_OFF = `${KEEP_TO_YOURSELF}, or start Antigravity, Codex or Grok with UKT_TURNS=false in its environment. ${CLOSING_NOTE_STAYS}`;
+
+/** What Antigravity's plugin does for a server its person signed in to with `/mcp`, whose sign-in a hook cannot use. */
+export const ANTIGRAVITY_SIGNED_IN =
+  "Antigravity's plugin cannot use that sign-in, so what you type and the agent's answers are not sent to a server you signed in to: searching and publishing work as before.";
 
 /** Where an edition that lets each person turn the model's reading off says so beside what the plugin sends. */
 export const READING_SWITCH_WORDS =

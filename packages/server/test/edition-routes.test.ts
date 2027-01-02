@@ -2,7 +2,11 @@
  * What an edition can add to the server: its own routes on the one listener, a session for a
  * person it has verified, a bound on the logins it holds, and its own words for a key refused.
  */
-import type { CapabilityDescriptor, ConnectInfo } from "@uketsugi/contracts";
+import {
+  ANTIGRAVITY_SIGNED_IN,
+  type CapabilityDescriptor,
+  type ConnectInfo,
+} from "@uketsugi/contracts";
 import { acceptToken, ToolFailure } from "@uketsugi/core";
 import { closedAfterEach, cookieOf, eventually } from "@uketsugi/testkit";
 import { Hono } from "hono";
@@ -347,7 +351,7 @@ describe("the Connect page's lines, by edition and by caller", () => {
       );
       // Where the server's plugin is the way in, Antigravity lists its server as the plugin's.
       expect(byId.antigravity?.sign_in).toBe(
-        "In Antigravity, type `/mcp`, choose `uketsugi_uketsugi` (the list shows it so), then choose Authenticate. Your browser opens so that you can sign in; where none opens, it prints the address to open anywhere. When you have signed in, a page of Antigravity's shows a code: paste it where Antigravity asks for it.",
+        `In Antigravity, type \`/mcp\`, choose \`uketsugi_uketsugi\` (the list shows it so), then choose Authenticate. Your browser opens so that you can sign in; where none opens, it prints the address to open anywhere. When you have signed in, a page of Antigravity's shows a code: paste it where Antigravity asks for it. ${ANTIGRAVITY_SIGNED_IN}`,
       );
       expect(byId.antigravity?.known).toMatch(/Antigravity 1\.5\.11 signed in .*pasted back/);
       expect(byId.codex?.sign_in).toMatch(

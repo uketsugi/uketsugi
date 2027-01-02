@@ -73,17 +73,7 @@ if [ "$event" = SessionStart ]; then
   exit 0
 fi
 
-# Hands the work on. One at a time, in the order the events came: the lock is a folder, taken
-# before anything is asked, and one that is over a minute old is a dead one's.
-(
-  tries=0
-  until (umask 077; mkdir -p "$state" && mkdir "$state/sending") 2>/dev/null; do
-    if [ -n "$(find "$state/sending" -maxdepth 0 -mmin +1 2>/dev/null)" ]; then rmdir "$state/sending" 2>/dev/null; fi
-    tries=$((tries + 1))
-    [ "$tries" -lt 120 ] || break
-    sleep 0.1
-  done
-  send 10 >/dev/null 2>&1
-  rmdir "$state/sending" 2>/dev/null
-) >/dev/null 2>&1 </dev/null &
+# Hands the work on to a process of its own (`queue.sh`), which asks for the address every time.
+. "$(dirname "$0")/queue.sh"
+queued send 10
 exit 0

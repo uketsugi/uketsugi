@@ -28,6 +28,8 @@ const RELEASED: Record<string, string> = {
   "1": "sha256:afc3e6a399dc94fd6269db84b231780680e8e32dcd3867d5f534d2f09214caf2",
   "2": "sha256:eb21dc22552a523fbcf708b0bce86adb926213d1b5248555c4d9f25092270a5e",
   "3": "sha256:3dd272f27eb4284e7a0fcce2947c1cd2b28ac39f22c2123f733642111f982575",
+  "4": "sha256:edb8f2cc31151429423ce5cca710b156cc156a54d59d633fe284900a155a5e41",
+  "5": "sha256:16e58e03614d2e8726617949bd57950c7e4e7c305075e55dee32086d9904f374",
 };
 
 const manifest = () =>
@@ -40,6 +42,7 @@ describe("Codex's plugin", () => {
       MANIFEST,
       "hooks/from-codex.sh",
       "hooks/hooks.json",
+      "hooks/queue.sh",
       "hooks/to-server.sh",
     ]);
     const { hooks } = JSON.parse(files["hooks/hooks.json"] ?? "{}") as {

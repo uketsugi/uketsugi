@@ -104,10 +104,12 @@ fi
 # the seconds it took to connect (0.000000 where it never did).
 input=$(cat)
 road=${UKT_ROAD:-POST /api/hooks/claude-code}
+# A GET, which only asks whether the server answers, carries nothing of what the hook was handed.
+case $road in GET\ *) carry= ;; *) carry='--data-binary @-' ;; esac
 send() {
   printf %s "$1" |
     curl -q --silent --connect-timeout 1 --max-time ${limit:-3} --config /dev/fd/3 ${headers:+--dump-header /dev/fd/4} \
-      --write-out '\n%{http_code} %{time_connect}' --request "${road%% *}" --data-binary @- "$url${road#* }" 3<<HEADERS
+      --write-out '\n%{http_code} %{time_connect}' --request "${road%% *}" $carry "$url${road#* }" 3<<HEADERS
 $authorization
 header = "Content-Type: application/json"
 header = "X-Uketsugi-Origin: $origin"

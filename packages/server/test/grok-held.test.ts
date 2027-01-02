@@ -36,7 +36,11 @@ describe("what Grok's script does with a typed prompt", () => {
           left: readdirSync(data).filter((name) => name.startsWith("held-")),
           heard: stand.received.map((one) => ({
             line: `${one.method} ${one.path}`,
-            event: (JSON.parse(one.body || "{}") as { hook_event_name?: string }).hook_event_name,
+            // A start carries no body: it is the question whether a model reads, a GET.
+            event:
+              one.path === "/api/connect"
+                ? "SessionStart"
+                : (JSON.parse(one.body || "{}") as { hook_event_name?: string }).hook_event_name,
             session: one.headers["x-uketsugi-session"],
             capture: one.headers["x-uketsugi-capture"],
           })),

@@ -5,6 +5,7 @@
  */
 import {
   allTold,
+  ANTIGRAVITY_SIGNED_IN,
   CLAUDE_PLUGIN_WORDS,
   PLUGIN_WORDS,
   TURN_OFF,
@@ -217,7 +218,7 @@ export function harnessOfClient(clientName: string): Harness | undefined {
 
 /** How a person signs in from Antigravity; `listed` is how its `/mcp` list names the server. */
 const antigravitySignIn = (listed: string) =>
-  `In Antigravity, type \`/mcp\`, choose ${listed}, then choose Authenticate. Your browser opens so that you can sign in; where none opens, it prints the address to open anywhere. When you have signed in, a page of Antigravity's shows a code: paste it where Antigravity asks for it.`;
+  `In Antigravity, type \`/mcp\`, choose ${listed}, then choose Authenticate. Your browser opens so that you can sign in; where none opens, it prints the address to open anywhere. When you have signed in, a page of Antigravity's shows a code: paste it where Antigravity asks for it. ${ANTIGRAVITY_SIGNED_IN}`;
 
 export const HARNESSES: readonly Harness[] = [
   {
@@ -286,6 +287,8 @@ export const HARNESSES: readonly Harness[] = [
   },
   {
     id: "antigravity",
+    // Seen on the wire in 1.5.11: `clientInfo.name`, and the conversation's id in the `_meta` of every call, which is the id its hooks are given.
+    client: "antigravity-client",
     name: "Antigravity",
     add: "agy mcp add {name} {url}",
     // Antigravity writes the file that holds the token for every account of the machine to
@@ -310,6 +313,7 @@ export const HARNESSES: readonly Harness[] = [
       remove: "agy plugin uninstall {plugin}",
       addsServer: false,
       httpsOnly: false,
+      only: `The plugin gives every session the block as a standing rule, so nobody places it in a file, and it leaves the server your session's last message at the end of each turn as a closing note, which the next session in the project is shown. ${TURN_SENT} ${TURN_OFF} Its hooks read the server's address and token from the server you added to Antigravity, named {name}. ${ANTIGRAVITY_SIGNED_IN} Install it after adding the server.`,
       signedIn: {
         install:
           "d=$(mktemp -d) && curl -fsSL {zip} -o $d/p.zip && unzip -q $d/p.zip -d $d/{plugin} && agy plugin install $d/{plugin}",

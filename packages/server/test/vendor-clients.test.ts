@@ -17,7 +17,7 @@ const closing = closedAfterEach();
 describe("a client's name leads to its row", () => {
   test.each([
     ["claude-code", "claude-code"],
-    ["antigravity", "antigravity"],
+    ["antigravity-client", "antigravity"],
     ["codex-mcp-client", "codex"],
     ["grok-shell-uketsugi", "grok"],
     ["grok-shell-memory", "grok"],

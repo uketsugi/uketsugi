@@ -1,5 +1,5 @@
 {
   "name": "uketsugi",
-  "description": "Memory and task handoff for your AI agents: has every session search uketsugi before it investigates and publish what it establishes.",
+  "description": "Memory and task handoff for your AI agents: has every session search uketsugi before it investigates and publish what it establishes. Where the server has a language model, it also sends what you type and the agent's final answer of each turn for it to read once, and the agent's last message as a closing note.",
   "homepage": "https://github.com/uketsugi/uketsugi"
 }

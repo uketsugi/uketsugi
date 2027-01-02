@@ -38,7 +38,7 @@ it answers.
 
 ## What is sent to the provider
 
-- What you type and the agent's final answer of every turn, where the Claude Code, Codex or Grok plugin
+- What you type and the agent's final answer of every turn, where the Claude Code, Antigravity, Codex or Grok plugin
   sends them, and the agent's last message of the session from any plugin. The text is deleted once read.
 - The claims of facts you recorded in that project and in your own memory, private ones included.
 
@@ -72,6 +72,6 @@ plugin's `capture` option off:
 printf '{"capture":"false"}' | claude plugin configure uketsugi@uketsugi --values-stdin
 ```
 
-Codex and Grok give a plugin no options: start either with `UKT_TURNS=false` in its environment.
+Antigravity, Codex and Grok give a plugin no options: start any of them with `UKT_TURNS=false` in its environment.
 
 The agent's last message can still be sent with the switch off, and on a server with no model. The latest is kept as the session's closing note until you remove it; the model, where there is one, reads that note once the session is over. To send no closing note, take the plugin out.

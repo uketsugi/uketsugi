@@ -35,6 +35,7 @@ const MANIFEST = "plugin.json";
 const RELEASED: Record<string, string> = {
   "1": "sha256:0baaf2fb63942935d55e307cebd06d6561e48f138e889f70e7b50039bef078ac",
   "2": "sha256:9edcf72ce1035e7a30943199a6c002225701d65e8d5ca820577475d6a3ec64d4",
+  "3": "sha256:3b4d5b67082dcb2970a9adc261c3dd569fe66b37c74ebe8d93af739e4c6d6405",
 };
 
 useGrokStandIns();
@@ -161,6 +162,20 @@ describe("what Grok's script sends", () => {
       listing("STAND"),
     );
     expect(ran.heard[0]?.headers["x-uketsugi-session"]).toBe("s-2222");
+  });
+
+  test("a start asks the server whether it answers and sends it nothing of what Grok handed the hook", async () => {
+    const ran = await run(
+      "SessionStart",
+      {
+        hook_event_name: "SessionStart",
+        prompt: "my password is hunter22",
+        transcript_path: "/x/y",
+      },
+      listing("STAND"),
+    );
+    expect(ran.heard.map(({ method, path }) => `${method} ${path}`)).toEqual(["GET /api/connect"]);
+    expect(ran.heard.map(({ body }) => body)).toEqual([""]);
   });
 
   test("a start only asks whether the server answers, and says nothing when it does", async () => {

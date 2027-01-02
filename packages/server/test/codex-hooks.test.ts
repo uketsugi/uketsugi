@@ -85,7 +85,11 @@ async function session(
 }
 
 const line = (heard: Heard) => ({
-  event: (JSON.parse(heard.body || "{}") as { hook_event_name?: string }).hook_event_name,
+  // A start carries no body: it is the question whether a model reads, a GET.
+  event:
+    heard.path === "/api/connect"
+      ? "SessionStart"
+      : (JSON.parse(heard.body || "{}") as { hook_event_name?: string }).hook_event_name,
   path: `${heard.method} ${heard.path}`,
   capture: heard.headers["x-uketsugi-capture"] ?? "",
   client: heard.headers["x-uketsugi-client"],
@@ -246,3 +250,20 @@ test("a start ends within its six seconds for a `codex` that runs a child and ho
     await stand.close();
   }
 }, 20_000);
+
+test("a start asks the server whether a model reads and sends it nothing of what Codex handed the hook", async () => {
+  const stand = await startFakeServer(() => ({ headers: { "X-Uketsugi-Reading": "true" } }));
+  const home = await mkdtemp(join(root, "home-"));
+  await writeFile(join(root, "list.json"), listing(stand.url, "UKT_TEST_TOKEN"));
+  try {
+    await hookOf("SessionStart", home, {
+      prompt: "my password is hunter22",
+      transcript_path: "/x/y",
+      cwd: "/secret/place",
+    });
+    expect(stand.received.map((one) => `${one.method} ${one.path}`)).toEqual(["GET /api/connect"]);
+    expect(stand.received.map((one) => one.body)).toEqual([""]);
+  } finally {
+    await stand.close();
+  }
+});
