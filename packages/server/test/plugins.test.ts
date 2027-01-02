@@ -303,7 +303,7 @@ describe("the script a hook runs", () => {
     // the server's answer was an error.
     answer = { status: 301, body: "Moved Permanently" };
     const { out } = await hook("{}", { event: "SessionStart" });
-    expect(Object.keys(JSON.parse(out) as object)).toEqual(["systemMessage"]);
+    expect(Object.keys(JSON.parse(out) as object)).toEqual(["systemMessage", "hookSpecificOutput"]);
   });
 
   test("tells its person, in one line of its own, when a session starts with memory off: a server that refuses, one with an error and one that is not there", async () => {

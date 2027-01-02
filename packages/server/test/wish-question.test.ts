@@ -1,5 +1,11 @@
 import { expect, test } from "vitest";
-import { createQuestions, isYes, wishQuestion } from "../src/wish-question.ts";
+import {
+  ALL_MY_WORK,
+  createQuestions,
+  isYes,
+  wishQuestion,
+  wishRequest,
+} from "../src/wish-question.ts";
 
 test("the question is at most three lines of 72, holds the whole claim, and says when the room is full", () => {
   const claim = "I want a short summary at the end of every answer, in plain bullet points";
@@ -44,4 +50,21 @@ test("an answer is taken for a question that was put, once, and a session is ask
   expect(questions.ask("t", "p\nelsewhere", at)).toBe(true);
   // A question not answered within ten minutes is spent.
   expect(questions.answer("p\nsecond", new Date(at.getTime() + 11 * 60_000))).toBe(false);
+});
+
+test("the form opens on no and keeps its words, so that accepting it as it opened marks nothing", () => {
+  const { inputRequests } = wishRequest("Tell every session of yours this?") as unknown as {
+    inputRequests: { wish: { params: { requestedSchema: { properties: { show: object } } } } };
+  };
+  const show = inputRequests.wish.params.requestedSchema.properties.show as {
+    enum: string[];
+    enumNames: string[];
+    default: string;
+    title: string;
+  };
+  expect(show.title).toBe("Tell them");
+  expect(show.enum).toEqual(["no", ALL_MY_WORK]);
+  expect(show.enumNames).toEqual(["No, only when they search", "Yes, in all my work"]);
+  expect(show.default).toBe("no");
+  expect(isYes({ action: "accept", content: { show: show.default } })).toBe(false);
 });

@@ -36,6 +36,7 @@ const RELEASED: Record<string, string> = {
   "1": "sha256:0baaf2fb63942935d55e307cebd06d6561e48f138e889f70e7b50039bef078ac",
   "2": "sha256:9edcf72ce1035e7a30943199a6c002225701d65e8d5ca820577475d6a3ec64d4",
   "3": "sha256:3b4d5b67082dcb2970a9adc261c3dd569fe66b37c74ebe8d93af739e4c6d6405",
+  "4": "sha256:e3ec2bf6020ebe84e757071280c51f988f47e7323d33d518ae180391b6d084e2",
 };
 
 useGrokStandIns();

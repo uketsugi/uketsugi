@@ -65,6 +65,12 @@ send() {
   export CLAUDE_PLUGIN_OPTION_CAPTURE=${UKT_TURNS:-}
   export UKT_CLIENT=codex-mcp-client
   [ "$event" = SessionStart ] && export UKT_ROAD='GET /api/connect'
+  # Codex has no plugin options: its token is the variable the server was added with, and its address is in `codex mcp list`.
+  where=
+  [ "$variable" = null ] || where=${variable:+the variable $variable}
+  where=${where:-the variable the server was added to Codex with (\`codex mcp list\` names it)}
+  export UKT_REFUSED="Uketsugi refused the token Codex sends, so this session has no memory. Run \`ukt token\` where the server runs and put it in $where, in the file your shell starts with, then start a new session."
+  export UKT_UNREACHABLE='Uketsugi could not be reached, so this session has no memory. If you only just started the server, start a new session in a moment; if not, start it with `ukt serve`. `ukt doctor` says what is wrong, and `codex mcp list` shows the address Codex has for it.'
   printf '%s\n' "$input" | sh "$(dirname "$0")/to-server.sh" "$event" 2>/dev/null
 }
 

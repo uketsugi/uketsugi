@@ -267,3 +267,29 @@ test("a start asks the server whether a model reads and sends it nothing of what
     await stand.close();
   }
 });
+
+test("a start that is refused or cannot reach the server tells a Codex person what to do in Codex's words, not Claude Code's", async () => {
+  const home = await mkdtemp(join(root, "home-"));
+  const stand = await startFakeServer(() => ({ status: 401 }));
+  try {
+    await writeFile(join(root, "list.json"), listing(stand.url, "UKT_TEST_TOKEN"));
+    const refused = JSON.parse((await hookOf("SessionStart", home)).said) as {
+      systemMessage: string;
+    };
+    expect(refused.systemMessage).toMatch(
+      /refused the token Codex sends.*`ukt token`.*UKT_TEST_TOKEN/,
+    );
+    await writeFile(join(root, "list.json"), listing(stand.url, null));
+    const unnamed = JSON.parse((await hookOf("SessionStart", home)).said) as {
+      systemMessage: string;
+    };
+    expect(unnamed.systemMessage).toMatch(/`codex mcp list` names it/);
+    await writeFile(join(root, "list.json"), listing("http://127.0.0.1:1", "UKT_TEST_TOKEN"));
+    const gone = JSON.parse((await hookOf("SessionStart", home)).said) as { systemMessage: string };
+    expect(gone.systemMessage).toMatch(/could not be reached.*`codex mcp list`/);
+    for (const { systemMessage } of [refused, unnamed, gone])
+      expect(systemMessage).not.toContain("/plugin");
+  } finally {
+    await stand.close();
+  }
+});

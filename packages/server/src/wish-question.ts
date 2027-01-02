@@ -71,10 +71,9 @@ export function wishRequest(text: string): ReturnType<typeof inputRequired> {
         show: {
           type: "string",
           title: "Tell them",
-          oneOf: [
-            { const: "no", title: "No, only when they search" },
-            { const: ALL_MY_WORK, title: "Yes, in all my work" },
-          ],
+          enum: ["no", ALL_MY_WORK],
+          enumNames: ["No, only when they search", "Yes, in all my work"],
+          default: "no",
         },
       },
       required: ["show"],

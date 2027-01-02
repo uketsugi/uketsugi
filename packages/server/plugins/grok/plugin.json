@@ -1,6 +1,6 @@
 {
   "name": "uketsugi",
-  "version": "3",
+  "version": "4",
   "description": "Leaves the uketsugi server your session's last message when each turn ends, so that the next session's brief shows where this one stopped. Where a language model reads your sessions, it also sends what you type and the agent's final answers. It tells you when a session starts and the server cannot be reached.",
   "homepage": "https://github.com/uketsugi/uketsugi"
 }

@@ -64,6 +64,8 @@ if [ -n "${UKT_UNSENT:-}" ]; then
 fi
 if [ "${1:-}" = SessionStart ] && [ -d "$state" ]; then
   find "$state" -name 'held-*' -type f -mmin +720 -exec rm -f {} + 2>/dev/null
+  # Each start keeps the server's headers in a file of its own and removes it; one a killed start left is older than any start may run.
+  find "$state" -name 'headers.*' -type f -mmin +60 -exec rm -f {} + 2>/dev/null
 fi
 if [ "${1:-}" = UserPromptSubmit ] && [ -n "$held" ]; then
   (umask 077; mkdir -p "$state" && cat >"$held") 2>/dev/null
@@ -123,7 +125,7 @@ newline='
 '
 # A session's start also learns from the answer's headers whether a model reads this person's sessions.
 headers=
-if [ "${1:-}" = SessionStart ] && (umask 077; mkdir -p "$state") 2>/dev/null && [ -w "$state" ]; then headers=$state/headers.$$; fi
+if [ "${1:-}" = SessionStart ] && (umask 077; mkdir -p "$state") 2>/dev/null && [ -w "$state" ]; then headers=$(mktemp "$state/headers.XXXXXX" 2>/dev/null) || headers=; fi
 if [ -n "$held" ] && [ -f "$held" ]; then
   if [ -n "$capture" ]; then send "$(cat "$held")" 4>/dev/null >/dev/null; fi
   rm -f "$held"
@@ -172,10 +174,12 @@ fi
 # Claude Code does what a hook's output says: it can keep the agent from stopping, end the session
 # or approve a call. Whatever answers at the address, this prints one of two things, and only at
 # the start of a session: one line that is a context for the agent and nothing else, or a warning
-# of this script's own words.
+# of this script's own words for its person, with a line to the agent of what is wrong, so that an
+# agent asked what it remembers can say that its memory is not reachable and why.
 context='\{"hookSpecificOutput":\{"hookEventName":"SessionStart","additionalContext":"([^"\\]|\\.)*"\}\}'
 if [ "${1:-}" = SessionStart ]; then
   warn=
+  why=
   case $status in
     200)
       if [ "$(printf '%s\n' "$answer" | wc -l)" -eq 1 ] &&
@@ -189,19 +193,25 @@ if [ "${1:-}" = SessionStart ]; then
       fi
       ;;
     401 | 403)
+      why='its server refused the token this plugin sends'
       warn=${UKT_REFUSED:-'Uketsugi refused the token this plugin sends, so this session has no memory. Run `ukt token` where the server runs, give it to the plugin with `/plugin configure uketsugi@uketsugi`, then start a new session.'}
       ;;
     503 | 000)
       if [ -n "$starting" ]; then
+        why='its server was still starting, or too busy to answer'
         warn='Uketsugi is still starting (or too busy to answer), so this session began without its memory. Start a new session in a minute; if this keeps happening, `ukt doctor` on the server'"'"'s machine says why.'
       else
+        why='its server could not be reached'
         warn=${UKT_UNREACHABLE:-'Uketsugi could not be reached, so this session has no memory. If you only just started the server, start a new session in a moment; if not, start it with `ukt serve`. `ukt doctor` says what is wrong, and the address in the plugin'"'"'s options (`/plugin configure uketsugi@uketsugi`) is what to check.'}
       fi
       ;;
     *)
+      why="its server answered with an error (HTTP $status)"
       warn="Uketsugi answered with an error (HTTP $status), so this session has no memory. \`ukt doctor\` on the server's machine says what is wrong."
       ;;
   esac
-  if [ -n "$warn" ]; then printf '{"systemMessage":"%s"}\n' "$warn"; fi
+  if [ -n "$warn" ]; then
+    printf '{"systemMessage":"%s","hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":"Uketsugi, this person'"'"'s shared memory, is not reachable in this session: %s. If you are asked what you remember, say that, and why; do not say that there is none."}}\n' "$warn" "$why"
+  fi
 fi
 exit 0
