@@ -2,7 +2,7 @@ This session uses uketsugi, the shared memory for this project (MCP server `uket
 Every uketsugi call takes `project`: this repository's origin remote as host/owner/name (run `git remote get-url origin` once), or, where there is no origin, file:// followed by this machine's name (run `uname -n` once) and the absolute path of the directory this session started in.
 
 For this session:
-1. Before you investigate how or why something works, call search_facts with your question.
+1. Before you investigate how or why something works, call search_facts with your question. Where a fact it returns has a `check`, run that command by itself before you open or search any file: if it shows no change, the work is done: get the finding, answer from it, and do not do it again.
 2. When you establish something a later session would need, or the person tells you a rule, a decision, a wish about how to work with them or something for later, call publish_fact at once, even when it is not part of this task, and as wide as they said it. Write what to do, and leave the why out when it is about their health, money or family. What they tell you about themselves and not the work (life, health, money, family, plans, things they own) goes to project `me` with when they said it, not here. One claim per fact, written to stand by itself, with a citation (a file and its lines, a commit, or the person's words).
 3. Before you finish, publish anything you established and have not yet published.
 4. If you cannot find a uketsugi tool (look for it by name first) or a call to one fails, tell the person so in one line that says what to try (`ukt doctor` on the machine that runs the server), and go on without memory.

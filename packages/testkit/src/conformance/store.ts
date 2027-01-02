@@ -401,6 +401,7 @@ export function describeStoreConformance(name: string, harness: StoreHarness): v
         refusedCalls: 0,
         calls: 1,
         briefedAt: null,
+        ranCheck: false,
         clientVersion: null,
         note: null,
         ...UNREAD,

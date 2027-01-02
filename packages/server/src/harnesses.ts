@@ -150,6 +150,11 @@ export interface Harness {
   /** Its plugin, where it has one. */
   readonly plugin?: PluginRow;
   /**
+   * Whether its whole run ends at a command nobody allowed, when nobody is at the terminal. Its
+   * agent is then given no command to run by a result, not even one that only looks.
+   */
+  readonly endsAtCommand?: true;
+  /**
    * How to allow this server's tools beforehand, for a harness whose add command has no option for
    * it: `once`, a whole command for one run that touches no file, and `onceSays` what it allows;
    * `file` and `setting`, what a person writes in the harness's settings file with their own editor
@@ -379,6 +384,7 @@ export const HARNESSES: readonly Harness[] = [
     // Codex's, this id is not that name. Its calls carry no id of conversation or call.
     id: "grok",
     client: { prefix: "grok-shell-" },
+    endsAtCommand: true,
     room: 2048,
     name: "Grok",
     add: "grok mcp add {name} {url}",

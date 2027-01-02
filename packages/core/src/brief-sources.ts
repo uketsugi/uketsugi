@@ -17,7 +17,7 @@ import type { Fact, ReadScope, Task } from "./domain.ts";
 import { UNFINISHED } from "./tasks/lease.ts";
 import { citesPerson } from "./facts/citations.ts";
 import { isLive, type LiveFact } from "./facts/duplicates.ts";
-import { factViews } from "./facts/views.ts";
+import { factViews, readIn, type ReadIn } from "./facts/views.ts";
 import type { CorePorts } from "./ports.ts";
 import { SEARCH_PROFILE } from "./search/fusion.ts";
 import { factStanding, standingWeight } from "./search/standing.ts";
@@ -137,12 +137,15 @@ async function briefTasks(
 
 /**
  * Reads what a brief is composed from, for the session of a call. `notice` is what the person has
- * yet to decide about the project, if anything.
+ * yet to decide about the project, if anything. `here` is given where an agent reads the brief: a
+ * finding that a search would hold back is held back in it too, whose old figure otherwise stood
+ * in the very reply that held it back.
  */
 export async function briefSources(
   ports: Pick<CorePorts, "store" | "clock">,
   ctx: Pick<CallContext, "caller" | "project" | "session">,
   notice: string | null,
+  here?: ReadIn,
 ): Promise<BriefSources> {
   const { store } = ports;
   const { caller, session } = ctx;
@@ -166,7 +169,7 @@ export async function briefSources(
   );
   const taskIds = tasks.map((task) => task.id);
   const [views, notes, during] = await Promise.all([
-    factViews(ports, caller, withTold(standing, told)),
+    factViews(ports, caller, withTold(standing, told), undefined, here),
     store.tasks.latestNotes(scope, taskIds),
     previous === null ? ([] as string[]) : store.review.publishedIn(scope, previous.id),
   ]);
@@ -204,8 +207,8 @@ export async function briefSources(
 /** The brief of the session of a call, read and composed. */
 export async function sessionBrief(
   ports: Pick<CorePorts, "store" | "clock">,
-  ctx: Pick<CallContext, "caller" | "project" | "session">,
+  ctx: CallContext,
   notice: string | null,
 ): Promise<ComposedBrief> {
-  return composeBrief(await briefSources(ports, ctx, notice));
+  return composeBrief(await briefSources(ports, ctx, notice, readIn(ports, ctx, "first")));
 }

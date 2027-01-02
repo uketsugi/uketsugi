@@ -13,6 +13,7 @@ import type {
   FlagKind,
   JobKind,
   ProjectRef,
+  RestsOn,
   RulingDecision,
   Status,
   TaskNote,
@@ -106,6 +107,7 @@ export interface Database {
     refusedCalls: number;
     calls: number;
     briefedAt: Date | null;
+    ranCheck: Generated<boolean>;
     noteText: string | null;
     noteFinal: boolean | null;
     noteAt: Date | null;
@@ -150,6 +152,8 @@ export interface Database {
     shownAt: Date | null;
     /** The content hash its author wants every session of theirs told at its start; counts while it is the fact's own. */
     wishedHash: Bytes | null;
+    /** The files the fact was worked out from; cleared with the words they stood for. */
+    restsOn: ColumnType<RestsOn | null, string | null, string | null>;
     supersededBy: string | null;
     /** A halfvec, written in its text form `[1,2,…]`. */
     vector: string | null;

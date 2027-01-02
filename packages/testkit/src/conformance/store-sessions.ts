@@ -40,6 +40,7 @@ export function sessionCases(fixture: SessionFixture): void {
       refusedCalls: 0,
       calls: 1,
       briefedAt: null,
+      ranCheck: false,
       note: null,
       ...UNREAD,
     };
@@ -147,6 +148,7 @@ export function sessionCases(fixture: SessionFixture): void {
         refusedCalls: 0,
         calls: 1,
         briefedAt: null,
+        ranCheck: false,
         note: { text: `Note ${day}`, final: false, at },
         ...UNREAD,
       });
@@ -199,6 +201,7 @@ export function sessionCases(fixture: SessionFixture): void {
         refusedCalls: 0,
         calls: 1,
         briefedAt: null,
+        ranCheck: false,
         note: null,
         ...UNREAD,
       });

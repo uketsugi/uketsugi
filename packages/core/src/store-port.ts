@@ -41,6 +41,7 @@ import type {
   ModelTokens,
   Person,
   ReadScope,
+  RestsOn,
   Ruling,
   Session,
   SessionKey,
@@ -108,6 +109,8 @@ export interface NewFact {
   readonly content: FactContent;
   /** The fact's vector when the call made one; null leaves it to the embed job. */
   readonly vector: ModelVector | null;
+  /** What it was worked out from. Left out, or null, where its agent did not say. */
+  readonly restsOn?: RestsOn | null;
   /** The session a model wrote the fact from. Left out for a fact an agent published. */
   readonly digestSession?: string;
 }
@@ -181,6 +184,8 @@ export interface UnitFacts {
    * becomes its content hash, its audience `to` the one it is shown to, and `at` when they agreed. Facts the unit's audience does not hold, and stubs, are left alone.
    */
   show(ids: readonly string[], to: string, at: Date): Promise<void>;
+  /** Keeps what the fact was worked out from, in place of what was kept. A rewrite clears it: other words may rest on other files. */
+  rest(id: string, restsOn: RestsOn): Promise<void>;
   /** Sets (`on`) or clears the fact's wish: its content hash becomes the wished hash. A fact the unit's audience does not hold is left alone. */
   wish(id: string, on: boolean): Promise<void>;
   /** Ends the agreement to show the fact and every fact superseded by it. */
@@ -512,6 +517,8 @@ export interface SessionsRepo {
   activity(orgId: string, principalId: string, since: Date): Promise<ActivityRow[]>;
   /** Records that a result carries the session's brief (`at`), or that it did not after all (null). */
   setBriefed(orgId: string, id: string, at: Date | null): Promise<void>;
+  /** Records that the session said what a fact's check printed. */
+  setRanCheck(orgId: string, id: string): Promise<void>;
   /** Sets the session's note; the note it had is replaced. */
   setNote(orgId: string, id: string, note: SessionNote): Promise<void>;
   /** Takes the turns the session keeps for the model step to read, and then its note. */

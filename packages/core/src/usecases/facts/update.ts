@@ -22,6 +22,8 @@ import {
   correctionOf,
   liveFactOf,
   requireAuthor,
+  resting,
+  restsOnIn,
   reworded,
   scanCitations,
   type Correction,
@@ -111,10 +113,11 @@ async function flag(
 function changesText(input: UpdateFactInput): boolean {
   const text =
     input.claim !== undefined || input.detail !== undefined || input.citations !== undefined;
-  if (!text && input.confirm === undefined && input.flag === undefined) {
+  const { confirm: checked, flag: raised, rests_on: rests } = input;
+  if (!text && checked === undefined && raised === undefined && rests === undefined) {
     throw invalidInput(
       "update_fact was given nothing to change.",
-      "Pass at least one of claim, detail, citations, confirm or flag.",
+      "Pass at least one of claim, detail, citations, rests_on, confirm or flag.",
     );
   }
   return text;
@@ -149,9 +152,12 @@ export async function updateFact(
     checked: check.fields["confirm.checked"],
     sourceVersion: check.fields["confirm.source_version"],
   };
+  const restsOn = restsOnIn(ctx, input.rests_on, before.project, before.citations);
+  if (restsOn !== null) requireAuthor(ctx.caller, before, "Publish what you found as a new fact.");
   const at = ports.clock.now();
   const write = { before, correction: corrected?.correction ?? null, at };
   const rewritten = await onFact(ports, ctx, write, async (unit, fact) => {
+    await resting(restsOn)(unit, fact);
     if (input.confirm !== undefined) await confirm(ctx, unit, fact, checked, at);
     if (input.flag !== undefined) await flag(ports, ctx, unit, fact, FLAG_KINDS[input.flag]);
   });

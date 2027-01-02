@@ -1,17 +1,32 @@
 import {
+  CHANGED,
   factsMatchUnder,
+  heldBack,
+  heldElsewhere,
   type Matching,
   nearestFollow,
+  NO_LINE_HERE,
   noConfidentMatch,
   openTasksExist,
+  NOT_CHECKED,
   NOTHING_FOUND,
+  SETTLED,
+  type Fact as FactView,
   type SearchFactsInput,
   type SearchFactsResult,
 } from "@uketsugi/contracts";
-import { embedWithin, liveHeads, scopeOf, type CallContext, type Outcome } from "../../context.ts";
-import type { Fact } from "../../domain.ts";
+import {
+  embedWithin,
+  idOf,
+  liveHeads,
+  scopeOf,
+  type CallContext,
+  type Outcome,
+} from "../../context.ts";
+import type { Caller, Fact } from "../../domain.ts";
 import { citesPerson } from "../../facts/citations.ts";
-import { factViews } from "../../facts/views.ts";
+import { checkOf } from "../../facts/rests-on.ts";
+import { factViews, readIn } from "../../facts/views.ts";
 import { invalidInput } from "../../failure.ts";
 import type { CorePorts, ModelVector } from "../../ports.ts";
 import type { CandidateRow, PassRow, SearchQuery } from "../../search-port.ts";
@@ -24,8 +39,8 @@ import {
 import { confidenceOf, rankCandidates, type RankedCandidate } from "../../search/standing.ts";
 import { extractIdentifiers, normalizeText } from "../../text/analyze.ts";
 import { foldersToTry, searchedWith } from "../../project.ts";
+import { SESSION_IDLE_MS } from "../../sessions.ts";
 import { leaseStanding, UNFINISHED } from "../../tasks/lease.ts";
-import { factInProject } from "./write.ts";
 
 type SearchOutcome = Outcome<SearchFactsResult>;
 
@@ -41,24 +56,121 @@ const TOLD_READ_BATCH = 20;
 /** The most candidates an explanation lists. */
 const EXPLAIN_LIMIT = 50;
 
-/** One fact by id, with the live fact at the head of its chain when it is superseded. */
-async function byId(ports: CorePorts, ctx: Asker, id: string): Promise<SearchOutcome> {
+/** Facts asked for by their ids, all shown, with what is to be said of them. */
+const asked = (facts: FactView[], message: string | undefined): SearchOutcome => ({
+  matched: facts.length,
+  shown: facts.length,
+  confidence: facts.length > 0 ? "strong" : "low",
+  facts,
+  ...(message === undefined ? {} : { message }),
+});
+
+/** The facts the ids name in the projects given, as the caller may see them. */
+async function factsNamed(
+  ports: CorePorts,
+  caller: Caller,
+  projects: readonly string[],
+  ids: readonly string[],
+): Promise<Fact[]> {
+  const scope = scopeOf(caller);
+  const read = [...new Set(ids)].map((id) => ports.store.facts.get(scope, idOf(id)));
+  const facts = await Promise.all(read);
+  return facts.filter((fact) => fact !== null).filter((fact) => projects.includes(fact.project));
+}
+
+/** What is said of the facts a result holds back: those a line can check, and those of another folder. */
+function ofHeld(
+  { clock }: Pick<CorePorts, "clock">,
+  { caller, project }: Asker,
+  facts: readonly Fact[],
+  views: readonly FactView[],
+): string[] {
+  const held = views.filter((fact) => fact.held === true).length;
+  const away = facts.filter(
+    (fact) => checkOf(fact, caller.principalId, project.key, clock.now())?.away === true,
+  ).length;
+  return [
+    ...(held > away ? [heldBack(held - away)] : []),
+    ...(away > 0 ? [heldElsewhere(away)] : []),
+  ];
+}
+
+/** The most of a person's open sessions looked through for one that ran a check. */
+const OPEN_SESSIONS = 100;
+
+/** Whether an open session of the caller's with this client, in any project, has said what a check printed: one run has a session in each project it names. */
+async function ranCheckLately(
+  ports: CorePorts,
+  { caller, session }: CallContext,
+): Promise<boolean> {
+  const since = new Date(ports.clock.now().getTime() - SESSION_IDLE_MS);
+  const open = await ports.store.sessions.recent(
+    caller.orgId,
+    caller.principalId,
+    OPEN_SESSIONS,
+    since,
+  );
+  return open.some((one) => one.ranCheck && one.clientName === session.clientName);
+}
+
+/**
+ * One fact by id, with the live fact at the head of its chain when it is superseded. One that a
+ * line can check is held back as in a search. An agent with no way to run a line says so and is
+ * given it, unless its client has lately said what a line printed, and so has one.
+ */
+async function byId(
+  ports: CorePorts,
+  ctx: CallContext,
+  id: string,
+  unchecked: boolean,
+): Promise<SearchOutcome> {
   const scope = scopeOf(ctx.caller);
-  const fact = await factInProject(ports, ctx, id);
+  // What a search offered to who cannot run a line is given where it was offered; an id alone is of its project.
+  const projects = unchecked
+    ? await searchedWith(ports, ctx.caller, ctx.project)
+    : [ctx.project.key];
+  const [fact = null] = await factsNamed(ports, ctx.caller, projects, [id]);
   const chain = fact === null ? [] : [fact];
   const heads = await liveHeads(ports, scope, chain);
   const head = fact === null ? undefined : heads.get(fact.id);
   const live = head === undefined ? null : await ports.store.facts.get(scope, head);
   if (live !== null) chain.push(live);
-  const facts = await factViews(ports, ctx.caller, chain, heads);
-  const found = facts.length > 0;
-  return {
-    matched: facts.length,
-    shown: facts.length,
-    confidence: found ? "strong" : "low",
-    facts,
-    ...(found ? {} : { message: NOTHING_FOUND }),
-  };
+  const shut = unchecked && (await ranCheckLately(ports, ctx));
+  const checks = shut ? { said: "" } : unchecked ? "beside" : "first";
+  const facts = await factViews(ports, ctx.caller, chain, heads, readIn(ports, ctx, checks));
+  const held = ofHeld(ports, ctx, chain, facts);
+  const open = facts.some(({ check }) => check?.startsWith("Run ") === true);
+  const heldSays = shut ? CHANGED : held.join(" · ");
+  const message = held.length > 0 ? heldSays : unchecked && open ? NOT_CHECKED : undefined;
+  return asked(facts, facts.length === 0 ? NOTHING_FOUND : message);
+}
+
+/**
+ * The facts held back whose checks the agent has run: whole and as settled, each whose word is
+ * among what it says was printed. Any other counts as changed, which is an answer and no error,
+ * since an error is tried again until it passes.
+ */
+async function released(
+  ports: CorePorts,
+  ctx: CallContext,
+  ids: readonly string[],
+  said: string,
+): Promise<SearchOutcome> {
+  const { orgId } = ctx.caller;
+  // As a search in this project offered them, those of the person's other folders among them.
+  const projects = await searchedWith(ports, ctx.caller, ctx.project);
+  const [found] = await Promise.all([
+    factsNamed(ports, ctx.caller, projects, ids),
+    ports.store.sessions.setRanCheck(orgId, ctx.session.id),
+  ]);
+  const facts = await factViews(ports, ctx.caller, found, undefined, readIn(ports, ctx, { said }));
+  // What had no check to run is given as it always was, and not as settled.
+  const unchecked =
+    facts.some(({ check }) => check !== undefined) ||
+    found.some(({ restsOn, author }) => restsOn === null || author !== ctx.caller.principalId);
+  const given = unchecked ? NO_LINE_HERE : SETTLED;
+  const message = facts.some((one) => one.held === true) ? CHANGED : given;
+  return asked(facts, facts.length === 0 ? NOTHING_FOUND : message);
 }
 
 /** The most other projects a search that found nothing asks the same question of: the latest written in. */
@@ -299,6 +411,15 @@ function explanation(
   };
 }
 
+/** What a result with facts says before them: that none is a confident match, that others follow, that some are held back. */
+function leads({ verdict, facts }: Ranking, others: number, held: readonly string[]): string {
+  return [
+    ...(verdict.confidence === "low" ? [noConfidentMatch(facts.length)] : []),
+    ...(others > 0 ? [nearestFollow(others)] : []),
+    ...held,
+  ].join(" · ");
+}
+
 /**
  * Searches the facts the caller may see in the call's project. The result says how many facts
  * matched and how many it shows. When nothing at the head of the order is strong evidence,
@@ -308,11 +429,15 @@ function explanation(
  */
 export async function searchFacts(
   ports: CorePorts,
-  ctx: Asker,
+  ctx: CallContext,
   input: SearchFactsInput,
 ): Promise<SearchOutcome> {
-  if (input.id !== undefined && input.id.trim() !== "") return byId(ports, ctx, input.id);
+  if (input.unchanged !== undefined) {
+    return released(ports, ctx, input.unchanged, input.word ?? "");
+  }
   const text = input.query?.trim() ?? "";
+  const id = input.id?.trim() ?? "";
+  if (id !== "") return byId(ports, ctx, id, input.unchecked === true);
   if (text === "") {
     throw invalidInput("search_facts needs a query or an id.", "Pass your question as `query`.");
   }
@@ -325,7 +450,9 @@ export async function searchFacts(
     ...(await toldBelow(ports, ctx, ranking, input.limit)),
     ...(await factsOf(ports, scopeOf(ctx.caller), nearest)),
   ];
-  const views = await factViews(ports, ctx.caller, shownFacts, undefined, ctx.project.key);
+  const here = readIn(ports, ctx, "first");
+  const views = await factViews(ports, ctx.caller, shownFacts, undefined, here);
+  const held = ofHeld(ports, ctx, shownFacts, views);
   const filled = new Set(nearest.map((candidate) => candidate.factId));
   const facts = views.map(({ id, ...rest }) =>
     filled.has(id) ? { id, matched: false as const, ...rest } : { id, ...rest },
@@ -334,11 +461,8 @@ export async function searchFacts(
   const elsewhere = facts.length === 0 ? await whereFactsMatch(ports, ctx, text, embedded) : [];
   const { confidence } = ranking.verdict;
   const nothing = elsewhere.length === 0 ? NOTHING_FOUND : factsMatchUnder(elsewhere);
-  const said = [
-    ...(confidence === "low" ? [noConfidentMatch(ranking.facts.length)] : []),
-    ...(others > 0 ? [nearestFollow(others)] : []),
-  ];
-  const first = facts.length === 0 ? nothing : said.join(" · ");
+  const said = leads(ranking, others, held);
+  const first = facts.length === 0 ? nothing : said;
   const lead = await withTasksPointer(
     ports,
     ctx,
@@ -347,12 +471,13 @@ export async function searchFacts(
     facts.length === 0 || confidence === "low",
   );
   return {
+    // First, as an agent reads it: what is held back below is not to be looked for in the files.
+    ...(lead === "" ? {} : { message: lead }),
     matched: ranking.matched,
     shown: facts.length,
     confidence,
     facts,
     degraded: ranking.degraded,
-    ...(lead === "" ? {} : { message: lead }),
     ...(input.explain === true
       ? { explain: explanation(ranking, nearest, new Set(facts.map((fact) => fact.id))) }
       : {}),

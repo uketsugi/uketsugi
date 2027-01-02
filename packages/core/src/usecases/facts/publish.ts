@@ -1,4 +1,8 @@
-import type { PublishFactInput, PublishFactResult } from "@uketsugi/contracts";
+import {
+  SAY_WHAT_IT_RESTS_ON,
+  type PublishFactInput,
+  type PublishFactResult,
+} from "@uketsugi/contracts";
 import { eventBy, personActor, scopeOf, type CallContext, type Outcome } from "../../context.ts";
 import type {
   Actor,
@@ -7,8 +11,10 @@ import type {
   Fact,
   FactContent,
   ProjectRef,
+  RestsOn,
 } from "../../domain.ts";
 import { citationView, parseCitations } from "../../facts/citations.ts";
+import { OF_FILES } from "../../facts/rests-on.ts";
 import { isLive, nearFacts, takeCitations } from "../../facts/duplicates.ts";
 import { invalidInput, type ToolFailure } from "../../failure.ts";
 import { armDigest } from "../../digest/arm.ts";
@@ -24,6 +30,8 @@ import {
   enqueueFollowUps,
   liveFactOf,
   requireAuthor,
+  resting,
+  restsOnIn,
   scanCitations,
   scanWords,
 } from "./write.ts";
@@ -60,6 +68,7 @@ async function correctOwn(
   ctx: CallContext,
   supersedes: string,
   draft: ReturnType<typeof scanned>,
+  rests: PublishFactInput["rests_on"],
 ): Promise<PublishOutcome> {
   const old = await liveFactOf(ports, ctx, supersedes, {
     absent: () =>
@@ -81,7 +90,8 @@ async function correctOwn(
   const citations = await classCitations(ports, ctx.caller, draft.citations, old.id);
   const correction = await correctionOf(ports, old, { ...draft.text, citations });
   const write = { before: old, correction, at: ports.clock.now() };
-  const changed = await onFact(ports, ctx, write);
+  const restsOn = restsOnIn(ctx, rests, old.project, citations);
+  const changed = await onFact(ports, ctx, write, resting(restsOn));
   return {
     id: old.id,
     status: changed ? "unconfirmed" : old.status,
@@ -89,8 +99,19 @@ async function correctOwn(
     stored: "Your fact was corrected in place: it is stored, under the same id.",
     citations: citations.map((entry) => citationView(entry, ctx.project.key, "own")),
     supersedes: old.id,
+    ...restsNote(rests, { restsOn, citations }),
     ...(await resultTail(ports, ctx, draft, old.id)),
   };
+}
+
+/** What a publish answers about `rests_on` where nothing says what the fact rests on and it cites no other source than files and what the agent saw. */
+function restsNote(
+  rests: PublishFactInput["rests_on"],
+  fact: Pick<Fact, "restsOn" | "citations">,
+): Pick<PublishFactResult, "rests_on"> {
+  const ofFiles = fact.citations.every(({ citation }) => OF_FILES.has(citation.kind));
+  const unsaid = rests === undefined && fact.restsOn === null;
+  return unsaid && ofFiles ? { rests_on: SAY_WHAT_IT_RESTS_ON } : {};
 }
 
 /** How a publish's result ends: what the scan replaced in the call's words, and who can see the fact. */
@@ -111,6 +132,8 @@ export interface Draft {
   readonly id: string;
   readonly content: FactContent;
   readonly vector: ModelVector | null;
+  /** What its agent says it was worked out from; left out of what a model wrote. */
+  readonly restsOn?: RestsOn | null;
 }
 
 /**
@@ -168,7 +191,7 @@ async function store(
   place: Place,
   draft: Draft,
 ): Promise<{ fact: Fact; created: boolean }> {
-  const { id, content, vector } = draft;
+  const { id, content, vector, restsOn = null } = draft;
   const { project, session } = writer;
   const author = writer.caller.principalId;
   await holdCited(place, content.citedFacts);
@@ -181,7 +204,7 @@ async function store(
   if (writer.full !== null) throw writer.full;
   const from = writer.digested === true ? { digestSession: session } : {};
   const writes = await landingOf(place, project, { ...content, ...from, status: "unconfirmed" });
-  await writes.facts.insert({ id, project, author, content, vector, ...from });
+  await writes.facts.insert({ id, project, author, content, vector, restsOn, ...from });
   const hashes = { id, contentHash: content.contentHash, claimHash: content.claimHash };
   await writes.append(eventBy(writer, "FactPublished", id, hashes));
   await enqueueFollowUps(ports, writes, id, { embed: vector === null, at: place.at });
@@ -218,13 +241,16 @@ export function writeFact(
 /**
  * A claim published again is the fact already stored, and a citation it did not have yet is a
  * second source for it: the fact takes it, as a correction by its author, which is why the fact
- * is unconfirmed again; a fact that was confirmed says that it lost that. A repeat that brings nothing new changes nothing.
+ * is unconfirmed again; a fact that was confirmed says that it lost that. What the repeat rests on
+ * takes the place of what the fact did: it was worked out again, from the files as they are now. A
+ * repeat that brings nothing new changes nothing.
  */
-async function withNewCitations(
+async function published(
   ports: CorePorts,
   ctx: CallContext,
   fact: Fact,
   offered: readonly ClassedCitation[],
+  restsOn: RestsOn | null,
 ): Promise<{
   status: Fact["status"];
   citations: readonly ClassedCitation[];
@@ -233,9 +259,11 @@ async function withNewCitations(
   const same = { status: fact.status, citations: fact.citations, lostConfirmation: false };
   if (!isLive(fact)) return same;
   const { citations, taken } = takeCitations(fact.citations, { citations: offered }, new Set());
-  if (taken.length === 0) return same;
-  const correction = await correctionOf(ports, fact, { ...fact, citations });
-  const changed = await onFact(ports, ctx, { before: fact, correction, at: ports.clock.now() });
+  if (taken.length === 0 && restsOn === null) return same;
+  const correction =
+    taken.length === 0 ? null : await correctionOf(ports, fact, { ...fact, citations });
+  const write = { before: fact, correction, at: ports.clock.now() };
+  const changed = await onFact(ports, ctx, write, resting(restsOn));
   const status = changed ? "unconfirmed" : fact.status;
   return {
     status,
@@ -265,9 +293,11 @@ export async function publishFact(
   input: PublishFactInput,
 ): Promise<PublishOutcome> {
   const draft = scanned(ctx.project, input);
-  if (input.supersedes !== undefined) return correctOwn(ports, ctx, input.supersedes, draft);
-
+  if (input.supersedes !== undefined) {
+    return correctOwn(ports, ctx, input.supersedes, draft, input.rests_on);
+  }
   const citations = await classCitations(ports, ctx.caller, draft.citations);
+  const restsOn = restsOnIn(ctx, input.rests_on, ctx.project.key, citations);
   const text = { ...draft.text, citations };
   const vector = await embedInline(ports, text);
   const content = await contentOf(text);
@@ -280,7 +310,12 @@ export async function publishFact(
     session: ctx.session.id,
     full: await fullFor(ports, ctx.caller),
   };
-  const stored = await writeFact(ports, writer, { id: ports.ids.uuid(), content, vector });
+  const stored = await writeFact(ports, writer, {
+    id: ports.ids.uuid(),
+    content,
+    vector,
+    restsOn,
+  });
   // What a session published is judged, with a model, against what was held, once it is over. A
   // repeat in the same session arms it again: a call that failed after the fact was stored is sent
   // again, and that arming is the step it would otherwise never take.
@@ -291,7 +326,7 @@ export async function publishFact(
   const fact = stored.fact;
   const held = stored.created
     ? { status: fact.status, citations: fact.citations, lostConfirmation: false }
-    : await withNewCitations(ports, ctx, fact, citations);
+    : await published(ports, ctx, fact, citations, restsOn);
   const similar = near.filter((other) => other.id !== fact.id).slice(0, SIMILAR_LIMIT);
   return {
     id: fact.id,
@@ -305,6 +340,7 @@ export async function publishFact(
     ...(similar.length === 0
       ? {}
       : { similar: similar.map((other) => ({ id: other.id, claim: other.claim })) }),
+    ...restsNote(input.rests_on, { restsOn: fact.restsOn, citations: held.citations }),
     ...(await resultTail(ports, ctx, draft, fact.id)),
   };
 }

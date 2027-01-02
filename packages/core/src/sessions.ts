@@ -43,6 +43,8 @@ export interface ClientInfo {
    * the id its transport gave the connection the call came on. Null where neither is known.
    */
   readonly conversationId: string | null;
+  /** True for a client whose whole run ends at a command nobody allowed. */
+  readonly noCommands?: boolean;
 }
 
 /** The session a call belongs to, and whether this call's result is the one to carry its brief. */
@@ -99,6 +101,7 @@ export function newSession(
     refusedCalls: 0,
     calls: 0,
     briefedAt: null,
+    ranCheck: false,
     note: null,
     digestedAt: null,
     modelTokens: { input: 0, output: 0 },

@@ -7,6 +7,7 @@ file.
 
 - [For one session only](#for-one-session-only)
 - [What every session is told](#what-every-session-is-told)
+- [Work that is not done twice](#work-that-is-not-done-twice)
 - [The Claude Code plugin](#the-claude-code-plugin)
 - [The Codex plugin](#the-codex-plugin)
 - [The Grok plugin](#the-grok-plugin)
@@ -46,6 +47,31 @@ The dashboard says the same beside the switch and above the list. The list holds
 which of them fit. A fact you change is no longer on, and is on again only when you say so. To take
 a wish back, switch it off on its page, or press "Switch off" beside it in the list at the top of the
 Facts page; sessions already started keep what they were told.
+
+## Work that is not done twice
+
+When your agent works something out from your files, it stores which files it read beside the finding.
+When your next session asks the same, in this agent or another, it is first told that there is a
+finding, what it answers, and one command (`git diff`, or `find` in a folder that is no repository) that
+shows whether any of those files has changed, was added or is gone. If none has, the command prints a
+word, and for that word your agent is given the finding and answers from it. If one has, there is no
+word: your agent is not shown the old answer, and does the work again. The command only looks. Agents run
+it without asking you where they let such commands run, and ask you once where they do not. An agent that
+cannot run commands at all is given the finding marked as not checked. On the dashboard and in an export
+a finding is always whole. [Your data](your-data.md) says what is stored and when there is no such command.
+
+In a folder that is no repository the finding is of that folder and no other. In a copy of it, in a folder
+above or below it, or asked from elsewhere, your agent is told that there is a finding and where its files
+are, and works from the files you mean. There a file that was only touched, as a sync or a restore does,
+counts as changed, and the work is done again.
+
+The command shows that the files are the same, not that the finding was right the first time. And an
+agent that does not say which files it read leaves a finding that nothing can check: the next session is
+given it as any other fact.
+
+Grok is given the finding at once, marked as not checked, and without the command: an unattended
+`grok -p` ends, with no answer, at a command you did not allow beforehand. It usually looks at the files
+again.
 
 ## The Claude Code plugin
 

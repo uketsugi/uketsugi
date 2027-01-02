@@ -166,6 +166,7 @@ export function hostingCases(fixture: HostingFixture): void {
       refusedCalls: 0,
       calls: 1,
       briefedAt: null,
+      ranCheck: false,
       note: null,
       ...UNREAD,
     } satisfies Session;

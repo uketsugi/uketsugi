@@ -82,6 +82,38 @@ export function nearestFollow(more: number): string {
 /** The line the text puts between the facts that matched and those that did not. */
 export const MATCHES_END = `--- the facts below ${NOT_A_MATCH} ---`;
 
+/** How a result leads that holds facts back until their checks have been run. */
+export const heldBack = (held: number): string =>
+  `${held === 1 ? "1 fact below is" : `${held} facts below are`} stored and held back: earlier work of yours on files that may have changed since. Run its \`check\` by itself before you open or search any file. If it prints UNCHANGED and a word, call search_facts with the ids as \`unchanged\` and that \`word\`: you get the finding, settled, and need not do the work again. If it prints CHANGED, do the work again from the files as they are now, and publish what you find. Only where you have no way to run it, ask for the fact by \`id\` with \`unchecked\``;
+
+/** How a result leads that holds back facts worked out in another folder than the session's. */
+export const heldElsewhere = (away: number): string =>
+  `${away === 1 ? "1 fact below was" : `${away} facts below were`} worked out from the files of another folder, which its \`check\` names, and nothing shows whether it holds for the ones where you are: work from the files the person means, and publish what you find`;
+
+/** How a result leads that gives the facts whose files the agent found unchanged. */
+export const SETTLED =
+  "checked, nothing it rests on has changed: answer from it, without opening or searching the files";
+
+/** How a result leads that keeps a finding back for good: the agent did not show the word that the check prints where nothing changed. */
+export const CHANGED =
+  "not given: what you ran did not print the word of a check where nothing changed, so a finding marked `held` counts as changed and no longer holds. Do the work again from the files as they are now, and publish what you find";
+
+/** How a fact given unchecked leads, to an agent that said it has no way to run the line. */
+export const NOT_CHECKED =
+  "not checked: the files it rests on may have changed since. Look at what it cites before you answer from it, and say that it was not checked";
+
+/** What stands in place of a check where the harness may not run a line: that there was none, and what to do instead. */
+export const NO_LINE_HERE =
+  "not checked: the files it rests on may have changed since. Look at what it cites before you answer from it";
+
+/** What a publish answers when the claim cites files alone and did not say what it rests on. */
+export const SAY_WHAT_IT_RESTS_ON =
+  "Not said, so a later session cannot see whether the files changed, and does this work again. If you worked it out from files alone, call update_fact with this id and `rests_on`.";
+
+/** What a refused publish that did not say what its claim rests on is told of the field. */
+export const RESTS_ON_IS =
+  "Where you worked the claim out from files, `rests_on` is {files, commit}: every name or pattern you looked through, and what `git rev-parse HEAD` prints. With no repository it is {files, count}: how many files those are.";
+
 /** What the server says of itself at `initialize` and `server/discover`. It describes; it never instructs. */
 export const SERVER_INSTRUCTIONS =
   "uketsugi holds the memory this person's agents share: facts with citations about any of their work, published by earlier sessions and other agents. It is private to the person until they share a project.";
@@ -162,7 +194,7 @@ export function blockWith(failure: string): string {
 Every uketsugi call takes \`project\`: ${OWN_PROJECT}.
 
 For this session:
-1. Before you investigate how or why something works, call search_facts with your question.
+1. Before you investigate how or why something works, call search_facts with your question. Where a fact it returns has a \`check\`, run that command by itself before you open or search any file: if it shows no change, the work is done: get the finding, answer from it, and do not do it again.
 2. When you establish something a later session would need, or the person tells you a rule, a decision, a wish about how to work with them or something for later, call publish_fact at once, even when it is not part of this task, and as wide as they said it. Write what to do, and leave the why out when it is about their health, money or family. What they tell you about themselves and not the work (life, health, money, family, plans, things they own) goes to project \`me\` with when they said it, not here. One claim per fact, written to stand by itself, with a citation (a file and its lines, a commit, or the person's words).
 3. Before you finish, publish anything you established and have not yet published.
 4. ${failure}

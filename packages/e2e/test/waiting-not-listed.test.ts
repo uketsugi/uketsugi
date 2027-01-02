@@ -41,6 +41,7 @@ describeUseCases("sessions that wait to be read", (w) => {
       refusedCalls: 0,
       calls: 1,
       briefedAt: null,
+      ranCheck: false,
       note: null,
       ...unread,
     });

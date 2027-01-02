@@ -9,6 +9,7 @@ import {
   type ModelVector,
   type NewFact,
   type ReadScope,
+  type RestsOn,
   type StoredEvent,
   type UnitFacts,
   type VectorChange,
@@ -52,6 +53,7 @@ function factsIn(db: Db, scope: ReadScope) {
       "shownTo",
       "shownAt",
       "wishedHash",
+      "restsOn",
       "supersededBy",
       "createdAt",
       "updatedAt",
@@ -97,6 +99,8 @@ function textColumns(content: FactContent) {
     // New words are not what the author agreed to show, or to have every session told.
     ...NOT_SHOWN,
     wishedHash: null,
+    // Other words may rest on other files: who writes them says so again.
+    restsOn: null,
   };
 }
 
@@ -184,6 +188,7 @@ export class SqlUnitFacts extends UnitRepo implements UnitFacts {
         audienceId,
         project: fact.project,
         ...textColumns(content),
+        restsOn: fact.restsOn ? JSON.stringify(fact.restsOn) : null,
         vector: vectorUnder(fact.vector),
         status: "unconfirmed",
         author: fact.author,
@@ -230,6 +235,12 @@ export class SqlUnitFacts extends UnitRepo implements UnitFacts {
       .set({ shownHash: sql<Uint8Array>`content_hash`, shownTo: to, shownAt: at })
       .where(scoped(this.scope))
       .where("id", "=", anyUuid(found))
+      .execute();
+  }
+
+  async rest(id: string, restsOn: RestsOn): Promise<void> {
+    await this.one(id)
+      .set({ restsOn: JSON.stringify(restsOn) })
       .execute();
   }
 

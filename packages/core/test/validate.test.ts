@@ -26,6 +26,16 @@ describe("input contracts and failures", () => {
     expect(input.citations).toEqual(["a.ts:1"]);
   });
 
+  test("what a claim rests on is taken as the text of it, and text that is no object is refused", () => {
+    const publish = (rests_on: unknown) =>
+      validateInput("publish_fact", { project: "github.com/a/b", claim: "c", rests_on });
+    const input = publish('{"files":["log-*.txt"],"commit":"a9ec449"}');
+    expect(input.rests_on).toEqual({ files: ["log-*.txt"], commit: "a9ec449" });
+    for (const given of ["log-*.txt", "[1]", "null"]) {
+      expect(() => publish(given)).toThrow(/rests_on must be object/);
+    }
+  });
+
   test.each([
     ["publish_fact", { claim: "c", citations: ["a.ts:1"], detials: "d" }, "detials"],
     [
@@ -72,10 +82,21 @@ describe("input contracts and failures", () => {
       expect(parts).toMatchObject({ code: "invalid_input", retry: false });
       expect(parts.what).toContain("id must be string");
       expect(parts.next).toContain(
-        "update_fact takes: project, id, claim, detail, citations, confirm, flag.",
+        "update_fact takes: project, id, claim, detail, citations, rests_on, confirm, flag.",
       );
       expect(JSON.stringify(parts)).not.toContain("wrongvalue");
     }
+  });
+
+  test("a publish whose fields were guessed is told what `rests_on` is, unless it gave it", () => {
+    const guessed = { project: "github.com/a/b", fact: "c", citation: "a.ts:1" };
+    const rests_on = { files: ["a.ts"], commit: "a9ec449" };
+    const told = "`rests_on` is {files, commit}";
+    expect(refusalOf(() => validateInput("publish_fact", guessed))).toContain(told);
+    expect(refusalOf(() => validateInput("publish_fact", { ...guessed, rests_on }))).not.toContain(
+      told,
+    );
+    expect(refusalOf(() => validateInput("update_fact", guessed))).not.toContain(told);
   });
 
   test("a text over the limit its schema states is refused by its field and both lengths", () => {

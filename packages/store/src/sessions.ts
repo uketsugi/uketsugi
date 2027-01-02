@@ -142,6 +142,10 @@ export class SqlSessions extends ExtendedRepo implements SessionsRepo {
     await this.write(orgId, id, { briefedAt: at });
   }
 
+  async setRanCheck(orgId: string, id: string): Promise<void> {
+    await this.write(orgId, id, { ranCheck: true });
+  }
+
   async setNote(orgId: string, id: string, note: SessionNote): Promise<void> {
     await this.write(orgId, id, noteColumns(note));
   }

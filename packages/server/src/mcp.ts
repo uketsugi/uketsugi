@@ -80,10 +80,12 @@ function saidBy(server: Server, ctx: ServerContext): ClientInfo {
   const conversationId = CONVERSATION_ID_KEYS.map((key) => textOf(meta[key])).find(
     (id) => id !== null,
   );
+  const name = textOf(named?.name) ?? textOf(product) ?? "unknown";
   return {
-    name: textOf(named?.name) ?? textOf(product) ?? "unknown",
+    name,
     version: textOf(named?.version) ?? (named === undefined ? textOf(productVersion) : null),
     conversationId: conversationId ?? null,
+    noCommands: harnessOfClient(name)?.endsAtCommand === true,
   };
 }
 

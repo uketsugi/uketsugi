@@ -118,3 +118,26 @@ describe("a hook of Codex's, sent as a call of the tool hook", () => {
     expect(found.find((session) => session.conversationId === "thread-b")?.note).toBeNull();
   });
 });
+
+describe("a harness whose run ends at a command nobody allowed is given none to run", () => {
+  test.each([
+    ["grok-shell-uketsugi", false],
+    ["codex-mcp-client", true],
+    ["claude-code", true],
+  ])("%s: %s", async (name, checked) => {
+    const { agent } = await served();
+    const caller = await agent({ name, version: "1.0.0" });
+    const claim = "The hall is locked by the caretaker";
+    const rests_on = { files: ["keys/*.md"], commit: "a9ec449" };
+    const citations = ["keys/holders.md:3"];
+    await caller.callTool("publish_fact", { project: PROJECT, claim, citations, rests_on });
+    const found = await caller.callTool("search_facts", { project: PROJECT, query: claim });
+    // Held back only from whoever can run the line: the others are given the finding as it is.
+    expect(JSON.stringify(found).includes(claim)).toBe(!checked);
+    expect(JSON.stringify(found).includes("git diff --stat --exit-code a9ec449")).toBe(checked);
+    // Whoever is given no line is told that the finding was not checked.
+    expect(JSON.stringify(found).includes("not checked: the files it rests on may have")).toBe(
+      !checked,
+    );
+  });
+});

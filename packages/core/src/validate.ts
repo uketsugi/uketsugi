@@ -6,6 +6,7 @@
 import {
   API_REQUEST_SCHEMAS,
   LIMITS,
+  RESTS_ON_IS,
   TOOLS,
   type ApiRequests,
   type ToolInputs,
@@ -60,14 +61,38 @@ function withoutNul(tool: ToolName, input: Record<string, unknown>): Record<stri
     : input;
 }
 
-/** What agents send in place of the declared shape often enough to accept: one citation, a bare confirmation. */
+/** An object that came as the text of it, which is how Antigravity sends one; anything else is left for the schema to refuse. */
+function unquoted(value: unknown): unknown {
+  if (typeof value !== "string") return value;
+  try {
+    const read: unknown = JSON.parse(value);
+    return isRecord(read) ? read : value;
+  } catch {
+    return value;
+  }
+}
+
+/** What agents send in place of the declared shape often enough to accept: one citation, a bare confirmation, an object as text. */
 function lenient(args: Record<string, unknown>): Record<string, unknown> {
   const { citations, confirm } = args;
   return {
     ...args,
     ...(typeof citations === "string" || isRecord(citations) ? { citations: [citations] } : {}),
+    ...(typeof args.unchanged === "string" ? { unchanged: [args.unchanged] } : {}),
+    ...(typeof args.rests_on === "string" ? { rests_on: unquoted(args.rests_on) } : {}),
     ...(typeof confirm === "string" ? { confirm: { checked: confirm } } : {}),
   };
+}
+
+/**
+ * A publish that says what files its claim rests on and cites nothing is taken as citing them: the
+ * two are near enough that agents give the one for the other, and one refused twice gave up.
+ */
+function citesWhatItRestsOn(args: Record<string, unknown>): Record<string, unknown> {
+  const files = isRecord(args.rests_on) ? args.rests_on.files : undefined;
+  if (args.citations !== undefined || !Array.isArray(files)) return args;
+  const text = `Worked out from ${files.slice(0, 10).join(", ")}`;
+  return { ...args, citations: [{ kind: "observation", text }] };
 }
 
 /** A fault's place as a caller would write it: `confirm.checked`. A field the schema does not hold is named itself. */
@@ -150,9 +175,12 @@ export function validateInput<N extends ToolName>(tool: N, args: unknown): ToolI
     lenient(wellFormed(isRecord(args) ? args : {}) as Record<string, unknown>),
   );
   refuseLongCitations(input.citations);
-  if (validate(input)) return input;
+  const whole = tool === "publish_fact" ? citesWhatItRestsOn(input) : input;
+  if (validate(whole)) return whole;
   const what = `${tool} was called with arguments it does not accept`;
-  throw refusal(input, validate.errors ?? [], { what, next: takes(tool) });
+  // An agent that guessed the fields read of `rests_on` in the list alone, and sent the call again without it.
+  const rests = tool === "publish_fact" && input.rests_on === undefined ? ` ${RESTS_ON_IS}` : "";
+  throw refusal(input, validate.errors ?? [], { what, next: `${takes(tool)}${rests}` });
 }
 
 /** An `/api` request's query or JSON body as its contract accepts it, with its defaults filled in. */

@@ -109,6 +109,10 @@ export type PublishFactResult = Envelope & {
    * True when the fact was confirmed and the citation this publish added made it unconfirmed again: check it once more.
    */
   lost_confirmation?: boolean;
+  /**
+   * Present when a claim that cites files alone was stored without `rests_on`: what that leaves a later session unable to do, and how to add it.
+   */
+  rests_on?: string;
 };
 /**
  * What the scanner replaced before anything was stored: the field and the rule that matched, never the text.
@@ -399,6 +403,21 @@ export interface SearchFactsInput {
    */
   id?: string;
   /**
+   * In place of a query, with `word`: the ids of facts held back whose `check` you ran and saw print UNCHANGED. Gives the findings.
+   *
+   * @minItems 1
+   * @maxItems 50
+   */
+  unchanged?: string[];
+  /**
+   * What the checks of the facts in `unchanged` printed.
+   */
+  word?: string;
+  /**
+   * With `id`, where you have no way to run a command: gives a fact held back as it was stored, unchecked.
+   */
+  unchecked?: boolean;
+  /**
    * Adds the ranking's reasoning for the facts returned.
    */
   explain?: boolean;
@@ -459,6 +478,26 @@ export interface PublishFactInput {
   detail?: string;
   question?: string;
   /**
+   * Give it whenever you worked the claim out from files: a later session then gets one command that shows whether any of them changed, and need not do the work again. Publish the answer to the question as one such claim, whole (a total, every case found, that there is none), and not only pieces of it. Leave rests_on out where a web page, a person's word or a running system is part of what the claim rests on.
+   */
+  rests_on?: {
+    /**
+     * All you read or searched to reach the claim, not only the files that had the answer: where you searched a set, the set, by `*` or its folder (`letters/*.txt`), so that a file added to it is noticed. Paths are from the project's folder; in `me`, begin each with its folder's `file://` name.
+     *
+     * @minItems 1
+     * @maxItems 60
+     */
+    files: string[];
+    /**
+     * In a folder that is no repository: how many files that is, counted by a command (`ls letters/*.txt | wc -l`).
+     */
+    count?: number;
+    /**
+     * In a repository: the commit you are on (`git rev-parse HEAD`).
+     */
+    commit?: string;
+  };
+  /**
    * The id of your own fact that this one corrects.
    */
   supersedes?: string;
@@ -510,6 +549,18 @@ export interface UpdateFactInput {
         quote_cut?: string;
       }
   )[];
+  /**
+   * As for publish_fact. A new claim or detail clears what was stored: give it again.
+   */
+  rests_on?: {
+    /**
+     * @minItems 1
+     * @maxItems 60
+     */
+    files: string[];
+    count?: number;
+    commit?: string;
+  };
   /**
    * Records that you checked the fact against its source and it holds.
    */
@@ -816,6 +867,14 @@ export interface Fact {
   detail?: string;
   question?: string;
   citations: Citation[];
+  /**
+   * Your own fact's: one command that shows whether any file it rests on has changed since it was worked out. Absent where that was not said.
+   */
+  check?: string;
+  /**
+   * Present where a search holds the finding back until its `check` has been run: `claim` then says what it answers, not what was found.
+   */
+  held?: true;
   status: Status;
   flags: FlagKind[];
   trust: Trust;
@@ -1760,6 +1819,10 @@ export interface ApiFact {
    * The display id of the session a model wrote the fact from; null for a fact an agent published.
    */
   from_session: string | null;
+  /**
+   * The names of the files the fact was worked out from and how many they were, as its author's agent gave them. Only for the author; absent where the agent did not say.
+   */
+  rests_on?: string;
 }
 /**
  * `GET /api/facts/:id`.

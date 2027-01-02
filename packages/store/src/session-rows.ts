@@ -74,6 +74,7 @@ export const COLUMNS = [
   "refusedCalls",
   "calls",
   "briefedAt",
+  "ranCheck",
   "noteText",
   "noteFinal",
   "noteAt",

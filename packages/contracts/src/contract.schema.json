@@ -26,6 +26,22 @@
             "type": "string",
             "description": "One fact by its id, in place of a query. A superseded id also names the live fact."
           },
+          "unchanged": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "items": { "type": "string" },
+            "description": "In place of a query, with `word`: the ids of facts held back whose `check` you ran and saw print UNCHANGED. Gives the findings."
+          },
+          "word": {
+            "type": "string",
+            "maxLength": 2000,
+            "description": "What the checks of the facts in `unchanged` printed."
+          },
+          "unchecked": {
+            "type": "boolean",
+            "description": "With `id`, where you have no way to run a command: gives a fact held back as it was stored, unchecked."
+          },
           "explain": {
             "type": "boolean",
             "description": "Adds the ranking's reasoning for the facts returned."
@@ -149,6 +165,35 @@
             "type": "string",
             "maxLength": 2000
           },
+          "rests_on": {
+            "type": "object",
+            "description": "Give it whenever you worked the claim out from files: a later session then gets one command that shows whether any of them changed, and need not do the work again. Publish the answer to the question as one such claim, whole (a total, every case found, that there is none), and not only pieces of it. Leave rests_on out where a web page, a person's word or a running system is part of what the claim rests on.",
+            "properties": {
+              "files": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 60,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 500
+                },
+                "description": "All you read or searched to reach the claim, not only the files that had the answer: where you searched a set, the set, by `*` or its folder (`letters/*.txt`), so that a file added to it is noticed. Paths are from the project's folder; in `me`, begin each with its folder's `file://` name."
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "In a folder that is no repository: how many files that is, counted by a command (`ls letters/*.txt | wc -l`)."
+              },
+              "commit": {
+                "type": "string",
+                "pattern": "^[0-9a-fA-F]{7,40}$",
+                "description": "In a repository: the commit you are on (`git rev-parse HEAD`)."
+              }
+            },
+            "required": ["files"],
+            "additionalProperties": false
+          },
           "supersedes": {
             "type": "string",
             "description": "The id of your own fact that this one corrects."
@@ -260,6 +305,32 @@
                 }
               ]
             }
+          },
+          "rests_on": {
+            "type": "object",
+            "description": "As for publish_fact. A new claim or detail clears what was stored: give it again.",
+            "properties": {
+              "files": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 60,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 500
+                }
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "commit": {
+                "type": "string",
+                "pattern": "^[0-9a-fA-F]{7,40}$"
+              }
+            },
+            "required": ["files"],
+            "additionalProperties": false
           },
           "confirm": {
             "type": "object",
@@ -529,6 +600,10 @@
             "lost_confirmation": {
               "type": "boolean",
               "description": "True when the fact was confirmed and the citation this publish added made it unconfirmed again: check it once more."
+            },
+            "rests_on": {
+              "type": "string",
+              "description": "Present when a claim that cites files alone was stored without `rests_on`: what that leaves a later session unable to do, and how to add it."
             }
           },
           "required": ["id", "status", "created", "citations"]
@@ -3547,6 +3622,14 @@
             "$ref": "#/$defs/citation"
           }
         },
+        "check": {
+          "type": "string",
+          "description": "Your own fact's: one command that shows whether any file it rests on has changed since it was worked out. Absent where that was not said."
+        },
+        "held": {
+          "const": true,
+          "description": "Present where a search holds the finding back until its `check` has been run: `claim` then says what it answers, not what was found."
+        },
         "status": {
           "$ref": "#/$defs/status"
         },
@@ -3932,6 +4015,10 @@
         "from_session": {
           "type": ["string", "null"],
           "description": "The display id of the session a model wrote the fact from; null for a fact an agent published."
+        },
+        "rests_on": {
+          "type": "string",
+          "description": "The names of the files the fact was worked out from and how many they were, as its author's agent gave them. Only for the author; absent where the agent did not say."
         }
       },
       "required": [

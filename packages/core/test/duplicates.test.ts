@@ -23,6 +23,7 @@ function fact(id: string, changes: Partial<Fact> = {}): Fact {
     shownTo: null,
     shownAt: null,
     wishedHash: null,
+    restsOn: null,
     embedded: false,
     redactedAt: null,
   };

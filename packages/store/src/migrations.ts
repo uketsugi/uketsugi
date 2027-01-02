@@ -22,6 +22,7 @@ import { ADDED_0013 } from "./migrations/0013_added.ts";
 import { DELETES_BY_KEY_0014 } from "./migrations/0014_deletes_by_key.ts";
 import { GROUP_PROJECTS_0015 } from "./migrations/0015_group_projects.ts";
 import { WISHED_0016 } from "./migrations/0016_wished.ts";
+import { RESTS_ON_0017 } from "./migrations/0017_rests_on.ts";
 
 /**
  * Every migration, by the name it is recorded under. `0001_init.3` is the schema 0.1.0 released:
@@ -44,6 +45,7 @@ export const MIGRATIONS: Record<string, Migration> = {
   "0014_deletes_by_key": DELETES_BY_KEY_0014,
   "0015_group_projects": GROUP_PROJECTS_0015,
   "0016_wished": WISHED_0016,
+  "0017_rests_on": RESTS_ON_0017,
 };
 
 /** The table the store's own migrations are recorded in (Kysely's default). */

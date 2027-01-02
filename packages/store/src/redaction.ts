@@ -40,6 +40,7 @@ export async function redactFacts(db: Db, target: UnitTarget, id: string): Promi
       detail: null,
       question: null,
       citations: null,
+      restsOn: null,
       vector: null,
       contentHash: NO_HASH,
       claimHash: NO_HASH,

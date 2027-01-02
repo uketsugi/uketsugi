@@ -35,6 +35,18 @@ database's files, in its own log and in backups. The log is overwritten by newer
 clock, so in a memory that is written to little a copy can stay in it for a long time; a PostgreSQL
 server of your own keeps its log as that server is set to, and longer where it is archived or copied.
 
+**What a finding rests on.** When an agent works something out from files, it stores their names with the
+fact, and the commit in a repository, or how many there were and the time in a folder. Nothing of what is in
+the files is stored, and no fingerprint of it. A dated name or a single note is kept as all files of
+its kind in the folder (`2026-*.md` as `*.md`), so that the next one added shows. Your next session gets a
+command that asks your own file system or git whether any of them has changed; if none has, your agent
+answers from the fact and does not do the work again. That a session ran such a command is kept with the
+session, not what it printed. A session's closing note and a task are kept as they
+were written, and may repeat an older answer. The names are shown to you alone, also in a project you share: a colleague's agent is
+given the fact without them and without the command. A fact that rests on a web page or on what somebody
+said has no such command, and neither do files on another machine or in a copy of the folder; there your
+agent looks for itself, as it also does on a system whose `find` has no `-newerct`, such as Alpine.
+
 **Backing up.** `ukt backup` writes everything to one file while the server runs, and
 `ukt restore <file>` puts it back. The file holds all of the memory, so keep it as you would the
 memory itself. A backup still holds what you have deleted since.

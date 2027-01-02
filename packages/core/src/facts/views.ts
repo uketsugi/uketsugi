@@ -6,6 +6,7 @@
 import {
   EVERYONE_WORDS,
   MATCHES_END,
+  NO_LINE_HERE,
   NOTHING_FOUND,
   type ApiFact,
   type Citation,
@@ -15,14 +16,15 @@ import {
   type SearchFactsResult,
   type UpdateFactResult,
 } from "@uketsugi/contracts";
-import { liveHeads, nameOf, namesFor, scopeOf } from "../context.ts";
-import type { Caller, Fact } from "../domain.ts";
+import { liveHeads, nameOf, namesFor, scopeOf, type CallContext } from "../context.ts";
+import type { Caller, Fact, ProjectRef } from "../domain.ts";
 import type { CorePorts } from "../ports.ts";
 import { footer } from "../render.ts";
 import { audienceOf, canShare, groupOf, namedGroup, sharedWith } from "../sharing.ts";
 import { cannotConfirm, isAuthor, mayConfirm, mayCorrect } from "./may.ts";
 import { citationView } from "./citations.ts";
 import { mayHearQuote, type Hearing } from "./hearing.ts";
+import { checkOf, restsOnLine, type Check } from "./rests-on.ts";
 
 type ReadPorts = Pick<CorePorts, "store">;
 
@@ -53,18 +55,94 @@ export function wordsOf(fact: Fact & { readonly claim: string }, hearing: Hearin
 }
 
 /**
+ * What becomes of the checks of the reader's own facts. `first`: a fact that a line can check is
+ * held back until it has been run, since an agent shown the claim beside the check was seen to
+ * answer from it unchecked, and even after the check had failed. `beside`: the claim is whole and
+ * the check stands by it. `told`: the claim is whole and is said to be unchecked, for a harness that
+ * may not run a line. `said`: what the agent's check printed, which gives a fact whose word it
+ * holds and no other.
+ */
+export type Checks = "first" | "beside" | "told" | { readonly said: string };
+
+/** Where and when facts are read, and what becomes of their checks. */
+export interface ReadIn {
+  readonly project: ProjectRef;
+  readonly now: Date;
+  readonly checks: Checks;
+}
+
+/** Where a call reads facts. A harness whose run ends at a command nobody allowed is given no line, whatever the call asked. */
+export const readIn = (
+  { clock }: Pick<CorePorts, "clock">,
+  { project, noCommands }: Pick<CallContext, "project" | "noCommands">,
+  checks: Checks,
+): ReadIn => ({
+  project,
+  now: clock.now(),
+  checks: noCommands === true ? "told" : checks,
+});
+
+const FIGURE = /\d+(?:[.,]\d+)*/g;
+
+/** A question without the figures of the claim that answers it: agents were seen to write what they had found into what they had asked. */
+function withoutAnswer(question: string, claim: string): string {
+  const found = new Set(claim.match(FIGURE));
+  return question.replace(FIGURE, (figure) => (found.has(figure) ? "…" : figure));
+}
+
+/** What a search shows of a fact it holds back: the question it answers and where it looked, and nothing of what it found. */
+function heldWords(
+  { claim, question, citations }: ShownWords,
+  fact: Fact,
+  why = "until its check has been run",
+): ShownWords {
+  const files = fact.restsOn?.files.join(", ") ?? "files";
+  const asks = question === null ? `something in ${files}` : withoutAnswer(question, claim);
+  return {
+    claim: `[held back ${why}] It answers: ${asks}`,
+    detail: null,
+    question: null,
+    citations: citations.flatMap(({ kind, ref, class: trust }) =>
+      kind === "file" || kind === "commit" ? [{ kind, ref, class: trust }] : [],
+    ),
+  };
+}
+
+/** A fact's words as its check leaves them, with the check: held back where a line can check it and the reader has not shown what the line prints. */
+function asChecked(
+  words: ShownWords,
+  fact: Fact,
+  check: Check | null,
+  checks: Checks | undefined,
+): { words: ShownWords; check?: string; held?: true } {
+  if (check === null || checks === undefined) return { words };
+  const { says, line, words: printed, away } = check;
+  if (away === true) {
+    return { words: heldWords(words, fact, "as of another folder"), check: says, held: true };
+  }
+  if (line === undefined || printed === undefined) return { words, check: says };
+  if (checks === "first") return { words: heldWords(words, fact), check: says, held: true };
+  if (checks === "beside") return { words, check: says };
+  if (checks === "told") return { words, check: NO_LINE_HERE };
+  const { said } = checks;
+  return printed.some((word) => said.includes(word))
+    ? { words }
+    : { words: heldWords(words, fact), held: true };
+}
+
+/**
  * Facts as a result carries them to one reader: with their trust label, open flags, newest
  * confirmation, who wrote them (`you` for the reader's own), the session a model wrote them from
  * where one did, on a server with several people who can see them, and, for a superseded one, the
  * live fact at the head of its chain. A stub has no view. `heads` is `liveHeads` of the facts, for
- * a caller that has read it already.
+ * a caller that has read it already, and `here` the project they are read in and what becomes of their checks.
  */
 export async function factViews(
   ports: ReadPorts,
   reader: Caller,
   facts: readonly Fact[],
   heads?: ReadonlyMap<string, string>,
-  here?: string,
+  here?: ReadIn,
 ): Promise<FactView[]> {
   const scope = scopeOf(reader);
   const ids = facts.map((fact) => fact.id);
@@ -76,22 +154,37 @@ export async function factViews(
     heads ?? liveHeads(ports, scope, facts),
     digestedFrom(ports, reader, facts),
   ]);
+  const shown = new Map<string, string>();
+  /** The fact's check, in full the first time: what one piece of work found rests on the same files, and is checked once. */
+  const checkOnce = (fact: Fact): Check | null => {
+    const check =
+      here === undefined ? null : checkOf(fact, reader.principalId, here.project.key, here.now);
+    const first = check === null ? undefined : shown.get(check.says);
+    if (check !== null && first === undefined) shown.set(check.says, fact.id);
+    return check === null || first === undefined
+      ? check
+      : { ...check, says: `The one of ${first}.` };
+  };
   return facts.flatMap((fact) => {
     if (fact.claim === null) return [];
     const checks = confirmations.filter((entry) => entry.factId === fact.id);
     const newest = Math.max(...checks.map((entry) => entry.at.getTime()));
     const kinds = flags.filter((entry) => entry.factId === fact.id).map((entry) => entry.kind);
     const head = successors.get(fact.id);
-    const words = wordsOf({ ...fact, claim: fact.claim }, mayHearQuote(reader.principalId, fact));
+    const whole = wordsOf({ ...fact, claim: fact.claim }, mayHearQuote(reader.principalId, fact));
+    const { words, ...checked } = asChecked(whole, fact, checkOnce(fact), here?.checks);
     const from = fact.digestSession === null ? undefined : sessions.get(fact.digestSession);
     return [
       {
         id: fact.id,
-        ...(here === undefined || fact.project === here ? {} : { project: fact.project }),
+        ...(here === undefined || fact.project === here.project.key
+          ? {}
+          : { project: fact.project }),
         claim: words.claim,
         ...(words.detail === null ? {} : { detail: words.detail }),
         ...(words.question === null ? {} : { question: words.question }),
         citations: words.citations,
+        ...checked,
         status: fact.status,
         flags: [...new Set(kinds)],
         trust: fact.status === "confirmed" ? ("reviewed" as const) : ("unreviewed" as const),
@@ -104,6 +197,12 @@ export async function factViews(
       },
     ];
   });
+}
+
+/** The files a fact was worked out from, which only its author is shown: what their agent named is theirs. */
+function workedOutFrom(caller: Caller, fact: Fact): Pick<ApiFact, "rests_on"> {
+  if (fact.restsOn === null || !isAuthor(caller, fact)) return {};
+  return { rests_on: restsOnLine(fact.restsOn) };
 }
 
 /** Facts in the dashboard's shape, in the order given. A redacted fact is there as a stub, so the person sees it was. */
@@ -149,6 +248,7 @@ export async function apiFacts(
       updated_at: fact.updatedAt.toISOString(),
       confirmed_at: view?.confirmed_at ?? null,
       superseded_by: heads.get(fact.id) ?? null,
+      ...workedOutFrom(caller, fact),
     };
   });
 }
@@ -200,6 +300,7 @@ function factLines(fact: FactView): string[] {
     `${fact.id} · ${fact.project === undefined ? "" : `[from ${fact.project}] `}${oneLine(fact.claim)}`,
     ...(fact.detail === undefined ? [] : [`  ${fact.detail}`]),
     `  citations: ${fact.citations.map(citationLine).join("; ")}`,
+    ...(fact.check === undefined ? [] : [`  check: ${fact.check}`]),
     `  ${fact.trust} · ${fact.status}${flags} · ${byLine(fact)}${seen} · ${fact.updated_at}`,
   ];
 }
@@ -270,7 +371,8 @@ export function renderPublish(result: PublishFactResult): string {
     result.lost_confirmation === true
       ? ["was confirmed; the citation added made it unconfirmed again"]
       : [];
-  return [head, ...lost, ...writtenLines(result, result.citations, similar)].join("\n");
+  const rests = result.rests_on === undefined ? [] : [`rests_on: ${result.rests_on}`];
+  return [head, ...lost, ...rests, ...writtenLines(result, result.citations, similar)].join("\n");
 }
 
 export function renderUpdate(result: UpdateFactResult): string {

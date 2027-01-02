@@ -199,6 +199,8 @@ export interface Fact {
    * answer to the server's question or on the dashboard: it counts only while it equals `contentHash`.
    */
   readonly wishedHash: string | null;
+  /** What its author's agent worked it out from, when it was files alone and the agent said so. */
+  readonly restsOn: RestsOn | null;
   /**
    * The fact that replaced this one, when it is superseded: the next link of its chain, which may
    * be superseded in turn. The live fact at the chain's head is the store's `heads` to find.
@@ -215,6 +217,24 @@ export interface Fact {
   readonly digestSession: string | null;
   readonly createdAt: Date;
   readonly updatedAt: Date;
+}
+
+/** The files a fact was worked out from: names only, and never anything of their content. */
+export type RestsOn = {
+  /** Paths from the project's folder, where `*` stands for a set; in `me`, whole `file://` names. */
+  readonly files: readonly string[];
+} & (InRepository | InFolder);
+
+interface InRepository {
+  /** The commit they were read at. */
+  readonly commit: string;
+}
+
+interface InFolder {
+  /** How many files they were. */
+  readonly count: number;
+  /** ISO 8601, UTC: a moment before they were read. */
+  readonly since: string;
 }
 
 /** The text and derived keys of a fact, as a publish or an in-place correction writes them. */
@@ -457,6 +477,8 @@ export interface Session extends SessionKey {
   readonly calls: number;
   /** When a result carried the session's brief; null until one has. */
   readonly briefedAt: Date | null;
+  /** Whether it has said what a fact's check printed: a session that has is not one that cannot run a check. */
+  readonly ranCheck: boolean;
   /** The session's one note, if it has left one: a later note replaces an earlier. */
   readonly note: SessionNote | null;
   /** When a model last finished reading what the session left; null until one has. */

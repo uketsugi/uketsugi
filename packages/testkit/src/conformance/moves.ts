@@ -181,6 +181,7 @@ export function describeMoveConformance(name: string, harness: StoreHarness): vo
           refusedCalls: 0,
           calls: 1,
           briefedAt: null,
+          ranCheck: false,
           note: null,
           ...UNREAD,
         });

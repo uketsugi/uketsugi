@@ -54,6 +54,7 @@ export function previous(change: Partial<Session> = {}): Session {
     refusedCalls: 0,
     calls: 9,
     briefedAt: null,
+    ranCheck: false,
     note: null,
     digestedAt: null,
     modelTokens: { input: 0, output: 0 },

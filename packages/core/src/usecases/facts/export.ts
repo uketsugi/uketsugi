@@ -38,6 +38,7 @@ export function factSection(fact: ApiFact): string {
       const reason = citation.reason === undefined ? "" : `, ${citation.reason}`;
       return `  - \`${citation.ref}\` (${CITATION_WORD[citation.class]}${reason})`;
     }),
+    ...(fact.rests_on === undefined ? [] : [`- Worked out from: ${fact.rests_on}`]),
     `- Id: ${fact.id}`,
     "",
   ].join("\n");

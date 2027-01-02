@@ -26,6 +26,8 @@ export interface CallContext {
   readonly caller: Caller;
   readonly project: Project;
   readonly session: Session;
+  /** True where the client's whole run ends at a command nobody allowed: a result then gives it none to run. */
+  readonly noCommands?: boolean;
 }
 
 /**

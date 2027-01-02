@@ -3,6 +3,7 @@
  * its vector, the fact a correction names and what a correction is made of. Reads of the store
  * happen here before a unit opens; what happens inside one is in `place.ts`.
  */
+import type { PublishFactInput } from "@uketsugi/contracts";
 import {
   embedWithin,
   eventBy,
@@ -12,7 +13,15 @@ import {
   scopeOf,
   type CallContext,
 } from "../../context.ts";
-import type { Actor, Caller, Citation, ClassedCitation, Fact, FactContent } from "../../domain.ts";
+import type {
+  Actor,
+  Caller,
+  Citation,
+  ClassedCitation,
+  Fact,
+  FactContent,
+  RestsOn,
+} from "../../domain.ts";
 import {
   citationText,
   citedBy,
@@ -22,11 +31,12 @@ import {
   mapCitationText,
 } from "../../facts/citations.ts";
 import { isAuthor } from "../../facts/may.ts";
+import { restsOnOf } from "../../facts/rests-on.ts";
 import type { LiveFact } from "../../facts/duplicates.ts";
 import { forbidden, invalidInput, notFound, ToolFailure } from "../../failure.ts";
 import { claimHashOf, contentHashOf } from "../../hash.ts";
 import type { CorePorts, ModelVector } from "../../ports.ts";
-import { searchedWith } from "../../project.ts";
+import { parseProject, searchedWith } from "../../project.ts";
 import { scanFields, scanText, type Replacement } from "../../scan/scanner.ts";
 import type { UnitWrites, VectorChange } from "../../store-port.ts";
 import { extractIdentifiers } from "../../text/analyze.ts";
@@ -175,16 +185,6 @@ export async function flagCiting(
   }
 }
 
-/** The fact an id names, where the caller can see it and it is of the call's project; null otherwise. */
-export async function factInProject(
-  ports: Pick<CorePorts, "store">,
-  ctx: Pick<CallContext, "caller" | "project">,
-  id: string,
-): Promise<Fact | null> {
-  const fact = await ports.store.facts.get(scopeOf(ctx.caller), idOf(id));
-  return fact === null || fact.project !== ctx.project.key ? null : fact;
-}
-
 /** How a tool words the two refusals of a write's fact. */
 interface Refusals {
   absent(): ToolFailure;
@@ -315,4 +315,22 @@ export async function correctionOf(
 ): Promise<Correction> {
   const kept = embedTextOf(text) === embedTextOf(fact);
   return { content: await contentOf(text), vector: kept ? "kept" : await embedInline(ports, text) };
+}
+
+/** What a call says its claim rests on, as a fact of the project keeps it: names are read from that project's folder, wherever the call comes from. */
+export function restsOnIn(
+  ctx: CallContext,
+  given: PublishFactInput["rests_on"],
+  project: string,
+  citations: readonly ClassedCitation[],
+): RestsOn | null {
+  const cited = citations.map(({ citation }) => citation);
+  return restsOnOf(given, parseProject(project) ?? ctx.project, ctx.session.firstCallAt, cited);
+}
+
+/** What a write on a stored fact does besides: keep what the call says its claim rests on, when it says it. */
+export function resting(restsOn: RestsOn | null) {
+  return async (unit: UnitWrites, fact: Pick<Fact, "id">): Promise<void> => {
+    if (restsOn !== null) await unit.facts.rest(fact.id, restsOn);
+  };
 }
