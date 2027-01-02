@@ -3,7 +3,7 @@
  * and records it in `kysely_migration`. A released migration is never edited; a change is a new
  * one. The same migrations run on embedded and on server PostgreSQL.
  */
-import type { Kysely } from "kysely";
+import { sql, type Kysely } from "kysely";
 import { Migrator, type Migration } from "kysely/migration";
 import type { Db } from "./codec.ts";
 import { INIT_0001 } from "./migrations/0001_init.ts";
@@ -113,6 +113,29 @@ export async function migrate(
       { cause: error },
     );
   }
+  await analyzeUnseen(db);
+}
+
+/**
+ * Tells the planner what the tables hold, for those it has been told nothing about (a store just
+ * restored or loaded, before its autovacuum has run). It believes such a table empty, and plans
+ * each question a deleted record asks of the keys that point at it as a scan of that table: the
+ * work grows with the square of the number deleted (12,000 facts took 20 seconds, 3,000 took 1.4).
+ * Done here, outside any person's transaction, it takes its locks where nothing else is held; a
+ * table that has been analyzed and holds rows is left alone, so an open costs nothing on a store
+ * that is running.
+ */
+async function analyzeUnseen(db: Db | Kysely<unknown>): Promise<void> {
+  await sql`DO $$
+    DECLARE t regclass;
+    BEGIN
+      FOR t IN
+        SELECT c.oid::regclass FROM pg_class c
+        WHERE c.relkind = 'r' AND c.relnamespace = current_schema()::regnamespace AND c.reltuples <= 0
+      LOOP
+        EXECUTE format('ANALYZE %s', t);
+      END LOOP;
+    END $$`.execute(db);
 }
 
 /** Which migrations a database has applied and which it has yet to: an upgrade has both. */
