@@ -29,9 +29,23 @@ const LONGEST_NUMBER_RUN = 45;
  */
 const DIGITS_READ_EVERYWHERE = 3000;
 
-/** A word that says a number is a telephone number, written before it on its line. */
-const SAYS_TELEPHONE =
-  /(?:tel|phone|mobile|mob|cell|fax|call|ring|whatsapp|tlf|telefon|telefone|telefono|téléphone|tél)[\p{L}.]*\W{0,12}$/iu;
+/** The fewest digits of a number written beside a word that says telephone. */
+const LABELLED_FLOOR = 8;
+
+/**
+ * A word that says a number is a telephone number, written before it on its line. Between it and
+ * the number may stand a closed few words and nothing else: "nr", "no", "number", "nummer" and
+ * then "is" or "er" ("phone number is 20123456", not "phone order 20123456"), or the way a number
+ * is given to a person, a pronoun and "on", "at" or "på" ("call me on", "ring til mig på").
+ */
+const GIVEN_TO =
+  "(?:\\W{1,3}til)?\\W{1,3}(?:me|us|you|him|her|them|mig|dig|os|ham|hende|dem|meg|deg|oss|henne)\\W{1,3}(?:on|at|p[åa]|paa)";
+const SAYS_TELEPHONE = new RegExp(
+  "(?:(?:tel|phone|mobile|mob|cell|fax|sms|call|ring|whatsapp|tlf|telefon|telefone|telefono|téléphone|tél)[\\p{L}.]*" +
+    "(?:\\W{1,3}(?:nr|no|number|nummer)\\.?)?(?:\\W{1,3}(?:is|er))?" +
+    `(?:${GIVEN_TO})?|text${GIVEN_TO})\\W{0,12}$`,
+  "iu",
+);
 
 /** Runs of digits as long as a number that are something else: a date, a year and a serial, thousands, an SSN, an IP address. */
 const FIGURES = [
@@ -54,7 +68,8 @@ const FIGURES = [
  */
 function isWrittenNumber(text: string, span: Span, floor: number): boolean {
   const written = text.slice(span.start, span.end);
-  if (!/^\+|[ .\-(/]/.test(written) || !WRITTEN.test(written)) return false;
+  const bare = floor === LABELLED_FLOOR && /^\d{8,11}$/.test(written);
+  if (!(bare || /^\+|[ .\-(/]/.test(written)) || !WRITTEN.test(written)) return false;
   if (/[ .\-/]{2}|\D\d$/.test(written.replace(/[()]/g, ""))) return false;
   if (/[\p{L}\d_]$|\d[:.,]$/u.test(text.slice(Math.max(0, span.start - 2), span.start)))
     return false;
@@ -112,7 +127,7 @@ export function findPhoneNumbers(text: string): Span[] {
           ? [...COUNTRIES, ...EIGHT_DIGIT_COUNTRIES]
           : COUNTRIES;
       const span = { start: run.index, end: run.index + run[0].length };
-      found.push(...numbersIn(text, span, countries, labelled ? 8 : 9));
+      found.push(...numbersIn(text, span, countries, labelled ? LABELLED_FLOOR : 9));
     }
     return found;
   } finally {

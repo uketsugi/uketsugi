@@ -19,10 +19,9 @@ more happens. In a project you [share](sharing.md) with a group, a fact that hol
 until you show it from its page on the dashboard, and stays so if the project is shared after the fact
 was written. A phone number is known when it is written with its country code (`+45 20 12 34 56`) or in the way the
 larger countries write theirs. One of eight digits, as in Denmark, Norway, Singapore and Hong Kong, is known only
-when a word that says telephone (tel, phone, mobile, call, ring, tlf and the like) stands right before it: "tlf 20 12 34 56"
-holds the fact back, "can be reached on 20 12 34 56" does not. An e-mail address is always known. A phone number or an address in the web address, path or repository a fact cites holds it back the same way, whether it is written plainly or percent-encoded. What you show, the group reads as written; you can take it back. An address on a
-documentation domain such as `example.com` is not a contact. Facts stored before this release have
-already lost theirs: they were replaced when the fact was written, and nothing brings them back.
+beside a word that says telephone ("tlf 20 12 34 56", "tlf 20123456", "call me on 2012 3456"), not in an ordinary
+sentence ("reached on 20 12 34 56"). An e-mail address is always known. A phone number or an address in the web address, path or repository a fact cites holds it back the same way, whether it is written plainly or percent-encoded. What you show, the group reads as written; you can take it back. An address on a
+documentation domain such as `example.com` is not a contact.
 
 Contacts are still taken out of everything else: tasks, the closing notes of sessions, a fact's question,
 and every text a [language model](language-model.md) is given, whatever that text is made of. They

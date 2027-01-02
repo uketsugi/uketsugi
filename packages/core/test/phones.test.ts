@@ -121,3 +121,140 @@ describe("a text of many numbers", () => {
     });
   });
 });
+
+describe("a number of eight digits written without spaces", () => {
+  test.each([
+    "tlf 20123456",
+    "Mobile 20123456",
+    "Phone: 20123456",
+    "Tel.20123456",
+    "call 32123456 tonight",
+    "Telefon: 91234567",
+    "ring 91234567",
+    "WhatsApp - 91234567",
+    "Fax: 32123456",
+    "cell (+) 91234567",
+    "Mobil 51234567",
+    "tlf. nr. 20123456",
+    "Telefon nr: 91234567",
+    "phone number 20123456",
+    "my phone number is 2012345678",
+    "mobile no. 20123456",
+    "telefonnummer 20123456",
+    "mobilnummer er 20123456",
+  ])("is taken beside a word that says telephone: %s", (text) => {
+    expect(findPhoneNumbers(text)).toHaveLength(1);
+    expect(scanText(text).rules).toEqual(["phone"]);
+  });
+
+  test.each([
+    "Call me on 20123456",
+    "Call me on 07700900123",
+    "Call me on 07700 900123",
+    "ring mig på 20123456",
+    "ring til mig på 20 12 34 56",
+    "text her at 91234567",
+    "call us on 2012 3456",
+    "Ring meg på 91234567",
+    "tlf. nr. 20 12 34 56",
+    "Telefon nr: 91 23 45 67",
+    "phone number 2012 3456",
+    "my phone number is 2012 3456",
+    "mobile no. 20 12 34 56",
+    "telefonnummer 20 12 34 56",
+    "mobilnummer er 20 12 34 56",
+  ])("a closed few words may stand between: %s", (text) => {
+    expect(findPhoneNumbers(text)).toHaveLength(1);
+  });
+
+  test("a number of ten digits beside the word (eleven: see the British mobile above) is taken only as far as the library reads it", () => {
+    expect(findPhoneNumbers("Phone: 9876543210")).toHaveLength(1);
+  });
+
+  // Sixty sentences, written before the change: thirty with a number, thirty with none.
+  const PHONES = [
+    "tlf 20123456",
+    "tlf: 20123456",
+    "Tlf.: 20123456",
+    "Telefon 20123456",
+    "telefon: 91234567",
+    "Mobile 20123456",
+    "mobil 91234567",
+    "Mob: 51234567",
+    "Cell 91234567",
+    "Phone: 20123456",
+    "phone 32123456",
+    "Phone - 20123456",
+    "Tel: 20123456",
+    "Tel 91234567",
+    "call 20123456",
+    "Call 91234567",
+    "Ring 20123456",
+    "Fax 32123456",
+    "WhatsApp 91234567",
+    "whatsapp: 20123456",
+    "Kontakt Per, tlf 20123456.",
+    "Ring 91234567 i morgen",
+    "Hvis noget sker, tlf. 20123456, spørg efter Anne",
+    "Mobile 20123456 or mail me",
+    "Phone: 91234567; fax: 32123456",
+    "Call Per (mobile 20123456) today",
+    "tlf.20123456",
+    "Singapore office phone 91234567",
+  ];
+  const OTHERS = [
+    "order 20123456 shipped",
+    "order id: 20123456",
+    "released 20261231",
+    "call on 20261231",
+    "phone backup dated 20261231",
+    "tel 20261231",
+    "commit 20123456 fixed it",
+    "commit 1a2b3c4d",
+    "port 8080 and pid 20123456",
+    "pid: 12345678",
+    "listening on port 31337",
+    "amount 20123456 USD",
+    "ticket ABC-20123456",
+    "cell 2012345678901",
+    "ticket 20123456-1",
+    "invoice 20123456 paid",
+    "ring buffer 20123456 bytes",
+    "call stack depth 2012345",
+    "cell 20123456789012",
+    "phone 201234567890123",
+    "mobile 1234567",
+    "tlf 2012345",
+    "fax 20123456-20123457",
+    "see 20123456abc",
+    "v20123456",
+    "id_20123456 in call",
+    "call ab20123456",
+    "the year 20261231 is far off",
+    "call me at 20261231",
+    "call id 20123456789",
+    "mobile build 20261231235",
+
+    "tlf nrx 20123456",
+    "phone nox 20123456",
+    "ring him on build 20123456",
+    "text her order 20123456",
+    "text 20123456",
+    "call me on order 20123456",
+    "phone order no. 20123456",
+    "call ticket number 20123456",
+    "mobile release 20261231",
+    "phone order number is 20123456",
+    "tel invoice nr 20123456",
+    "fax order 91234567",
+    "call ref no 20123456 closed",
+    "cell batch number 20123456",
+    "ring commit 20123456",
+    "phone number 20261231",
+  ];
+  test("what is a number is seen, what is none is not", () => {
+    const missed = PHONES.filter((text) => findPhoneNumbers(text).length === 0);
+    const marked = OTHERS.filter((text) => findPhoneNumbers(text).length > 0);
+    expect({ missed, marked }).toEqual({ missed: [], marked: [] });
+  });
+});
