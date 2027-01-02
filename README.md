@@ -203,7 +203,7 @@ back.
 
 ## More
 
-- [Connecting an agent](docs/agents.md): the Claude Code, Codex and Grok plugins, agents run from a script, other
+- [Connecting an agent](docs/agents.md): the Claude Code, Codex, Antigravity and Grok plugins, agents run from a script, other
   agents
 - [Which project a session is in](docs/projects.md): a folder with no origin remote, a repository that
   was renamed

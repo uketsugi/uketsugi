@@ -15,7 +15,9 @@ once the session is over, and does three things:
 - It chooses what the next session is shown first, in a project with many facts.
 
 It can only read what an agent said where a plugin ([Claude Code's](agents.md#the-claude-code-plugin),
-[Codex's](agents.md#the-codex-plugin) or [Grok's](agents.md#the-grok-plugin)) sends it; in `grok -p` Grok runs no hook for a prompt, so there only the answer goes. For other sessions it compares the facts they recorded.
+[Codex's](agents.md#the-codex-plugin), [Antigravity's](agents.md#the-antigravity-plugin) or
+[Grok's](agents.md#the-grok-plugin)) sends it, and Grok's plugin may not send what you typed in your first session
+with a server. For other sessions it compares the facts they recorded.
 
 ## Naming one
 
@@ -58,8 +60,11 @@ page what each session did.
 
 Where the server has a model, your agent's plugin sends it what you type and the agent's final
 answer of every turn, with nothing for you to turn on. The server keeps the text for the model alone
-and deletes it once the model has read it; a session so short that everything said in it, by you and the agent together, is under 100 characters is deleted unread. How long a reading waits for the model, and what happens
-when it cannot be done, is in [Your data](your-data.md), under Closing notes.
+and deletes it once the model has read it. It reads
+when the session ends, when it has been quiet for ten minutes, or when you begin another in the same
+project; if all that is waiting then is under 100 characters, it is deleted unread. How long a reading
+waits for the model, and what happens when it cannot be done, is in [Your data](your-data.md), under
+Closing notes.
 
 **A password you type into a prompt is sent too**, and goes on to the provider unless it has a shape the
 server knows. It can also stay in a fact: a fact quotes the whole sentence it rests on.
