@@ -172,8 +172,8 @@ What to know before you rely on it:
 - **Agents do not always search**, although they are told to, least of all when asked to write
   something.
 - **Finding is not always using.** A later session uses an earlier answer once one command has shown
-  that the files behind it are unchanged. Grok is not given that command and usually reads the files
-  again, and the others sometimes do: [Work that is not done twice](docs/agents.md#work-that-is-not-done-twice).
+  that the files behind it are unchanged. Sometimes it reads the files again all the same:
+  [Work that is not done twice](docs/agents.md#work-that-is-not-done-twice).
 - **It has been used far more on code** than on other work.
 - **It has been used only with agents that run in a terminal**, and not tried with the Claude or
   ChatGPT apps.

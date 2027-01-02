@@ -215,7 +215,8 @@ async function run(
   if (project === null) return refuse();
   if (prepared.writes) await keepFolder(ports, caller, project.key);
   const { session, owesBrief } = await sessions.enter(caller, client, project.key, prepared.mark);
-  const ctx: CallContext = { caller, project, session, noCommands: client.noCommands === true };
+  const { endsAtCommand = false } = client;
+  const ctx: CallContext = { caller, project, session, endsAtCommand };
   const call = () => prepared.run(ports, ctx);
   return owesBrief ? withBrief(ports, pipeline, ctx, call) : call();
 }

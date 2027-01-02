@@ -76,21 +76,38 @@ export async function began(at: string): Promise<Date> {
   return new Date(second + 5 * 60_000);
 }
 
+/** By what a check says, what the same check says to Grok, whose line must come to the same. */
+const inGrok = new Map<string, string>();
+
 export function checkFor(given: Given, named: string, session: Date, here = named): string {
   const ref = project(named);
   const restsOn = restsOnOf(given, ref, session);
-  const check = checkOf(
-    { project: ref.key, restsOn, author: WHO, citations: FILE },
-    WHO,
-    project(here).key,
-    NOW,
+  const fact = { project: ref.key, restsOn, author: WHO, citations: FILE };
+  const [check, listed] = [false, true].map((only) =>
+    checkOf(fact, WHO, project(here).key, NOW, only),
   );
-  if (check === null) throw new Error("no check");
+  if (check == null || listed == null) throw new Error("no check");
+  inGrok.set(check.says, listed.says);
   return check.says;
 }
 
+/** What Grok is told of the same check. */
+export const grokFor = (...given: Parameters<typeof checkFor>): string =>
+  inGrok.get(checkFor(...given)) ?? "";
+
+/** What a check's line comes to, which Grok's line must come to as well, where it has one. */
+export function run(check: string, at: string) {
+  const ran = runAlone(check, at);
+  const listed = inGrok.get(check);
+  if (listed?.startsWith("Run ") === true) {
+    const { same, printed } = runAlone(listed, at);
+    if (same !== ran.same) throw new Error(`Grok's line says otherwise: ${printed}`);
+  }
+  return ran;
+}
+
 /** What the command of a check prints in each shell, and whether each says that nothing changed, with one word that the command itself does not show. None may say both, or neither. */
-export function run(check: string, at: string, path = process.env["PATH"]) {
+export function runAlone(check: string, at: string, path = process.env["PATH"]) {
   const [, command = "", machine] =
     /^Run `(.*)` by itself, .*? If that is only (?:(\S+), and )?UNCHANGED and a word, the files it rests on /s.exec(
       check,

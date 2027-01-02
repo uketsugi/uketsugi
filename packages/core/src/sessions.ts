@@ -44,7 +44,7 @@ export interface ClientInfo {
    */
   readonly conversationId: string | null;
   /** True for a client whose whole run ends at a command nobody allowed. */
-  readonly noCommands?: boolean;
+  readonly endsAtCommand?: boolean;
 }
 
 /** The session a call belongs to, and whether this call's result is the one to carry its brief. */

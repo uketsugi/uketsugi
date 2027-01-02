@@ -70,9 +70,10 @@ The command shows that the files are the same, not that the finding was right th
 agent that does not say which files it read leaves a finding that nothing can check: the next session is
 given it as any other fact.
 
-Grok is given the finding at once, marked as not checked, and without the command: an unattended
-`grok -p` ends, with no answer, at a command you did not allow beforehand. It usually looks at the files
-again.
+Grok is given a command of its own, made only of those it runs without asking you (`git diff`,
+`git ls-files`, `ls`, `grep`), because an unattended `grok -p` ends, with no answer, at any other. Where
+a finding in a folder that is no repository rests on patterns of several folders, or on patterns and
+single files together, there is no such command, and Grok is given the finding marked as not checked.
 
 ## The Claude Code plugin
 

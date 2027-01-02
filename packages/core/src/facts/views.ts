@@ -6,7 +6,6 @@
 import {
   EVERYONE_WORDS,
   MATCHES_END,
-  NO_LINE_HERE,
   NOTHING_FOUND,
   type ApiFact,
   type Citation,
@@ -58,28 +57,29 @@ export function wordsOf(fact: Fact & { readonly claim: string }, hearing: Hearin
  * What becomes of the checks of the reader's own facts. `first`: a fact that a line can check is
  * held back until it has been run, since an agent shown the claim beside the check was seen to
  * answer from it unchecked, and even after the check had failed. `beside`: the claim is whole and
- * the check stands by it. `told`: the claim is whole and is said to be unchecked, for a harness that
- * may not run a line. `said`: what the agent's check printed, which gives a fact whose word it
+ * the check stands by it. `said`: what the agent's check printed, which gives a fact whose word it
  * holds and no other.
  */
-export type Checks = "first" | "beside" | "told" | { readonly said: string };
+export type Checks = "first" | "beside" | { readonly said: string };
 
 /** Where and when facts are read, and what becomes of their checks. */
 export interface ReadIn {
   readonly project: ProjectRef;
   readonly now: Date;
   readonly checks: Checks;
+  readonly endsAtCommand: boolean;
 }
 
-/** Where a call reads facts. A harness whose run ends at a command nobody allowed is given no line, whatever the call asked. */
+/** Where a call reads facts. */
 export const readIn = (
   { clock }: Pick<CorePorts, "clock">,
-  { project, noCommands }: Pick<CallContext, "project" | "noCommands">,
+  { project, endsAtCommand = false }: Pick<CallContext, "project" | "endsAtCommand">,
   checks: Checks,
 ): ReadIn => ({
   project,
   now: clock.now(),
-  checks: noCommands === true ? "told" : checks,
+  checks,
+  endsAtCommand,
 });
 
 const FIGURE = /\d+(?:[.,]\d+)*/g;
@@ -123,7 +123,6 @@ function asChecked(
   if (line === undefined || printed === undefined) return { words, check: says };
   if (checks === "first") return { words: heldWords(words, fact), check: says, held: true };
   if (checks === "beside") return { words, check: says };
-  if (checks === "told") return { words, check: NO_LINE_HERE };
   const { said } = checks;
   return printed.some((word) => said.includes(word))
     ? { words }
@@ -158,7 +157,9 @@ export async function factViews(
   /** The fact's check, in full the first time: what one piece of work found rests on the same files, and is checked once. */
   const checkOnce = (fact: Fact): Check | null => {
     const check =
-      here === undefined ? null : checkOf(fact, reader.principalId, here.project.key, here.now);
+      here === undefined
+        ? null
+        : checkOf(fact, reader.principalId, here.project.key, here.now, here.endsAtCommand);
     const first = check === null ? undefined : shown.get(check.says);
     if (check !== null && first === undefined) shown.set(check.says, fact.id);
     return check === null || first === undefined

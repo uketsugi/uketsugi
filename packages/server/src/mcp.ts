@@ -85,7 +85,7 @@ function saidBy(server: Server, ctx: ServerContext): ClientInfo {
     name,
     version: textOf(named?.version) ?? (named === undefined ? textOf(productVersion) : null),
     conversationId: conversationId ?? null,
-    noCommands: harnessOfClient(name)?.endsAtCommand === true,
+    endsAtCommand: harnessOfClient(name)?.endsAtCommand === true,
   };
 }
 

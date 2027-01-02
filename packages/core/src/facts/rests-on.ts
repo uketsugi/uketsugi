@@ -10,10 +10,11 @@
  * that stands for a file: quoted, never first after a dash, its patterns read by `find` and by git
  * and not by the shell. It reads what the file system and git say of files, and writes nothing.
  */
-import type { PublishFactInput } from "@uketsugi/contracts";
+import { NO_LINE_HERE, type PublishFactInput } from "@uketsugi/contracts";
 import type { Citation, Fact, ProjectRef, RestsOn } from "../domain.ts";
 import { invalidInput, type ToolFailure } from "../failure.ts";
 import { scanText } from "../scan/scanner.ts";
+import { byList, type Listed } from "./listed-line.ts";
 
 type Given = NonNullable<PublishFactInput["rests_on"]>;
 type InRepository = Extract<RestsOn, { commit: string }>;
@@ -235,12 +236,17 @@ function leftOut(
     .find((path) => !files.some((set) => taken(set, path)));
 }
 
+/** A name as a program is given it. One that begins with a dash would be an option, so none stands bare. */
+const placedAt = (file: string): string =>
+  (file.startsWith("/") ? file : `./${file}`).replace(/\/+$/, "");
+
+/** Each name of a set that no other of them takes in. */
+const apartFromEach = (all: readonly string[]): string[] =>
+  all.filter((name) => !all.some((other) => covers(other, name)));
+
 /** The places `find` walks and which files there it takes: the names alone, or where one is a pattern a choice among what one walk meets, so that there is one count of them all. */
 function walk(files: readonly string[]): string {
-  // A name that begins with a dash would be an option, so none stands bare.
-  const placed = files.map((file) =>
-    (file.startsWith("/") ? file : `./${file}`).replace(/\/+$/, ""),
-  );
+  const placed = files.map(placedAt);
   // An agent's permission rules take a bracket in a place to walk for a pattern of the shell's.
   if (!placed.some((path) => /[*?[]/.test(path))) return placed.map(quoted).join(" ");
   const literal = placed.map((path) => {
@@ -326,17 +332,52 @@ function wordOf(restsOn: RestsOn, now: Date): Word {
  */
 function byTime(
   at: string,
-  all: readonly string[],
+  files: readonly string[],
   { count, since }: InFolder,
   word: Word,
 ): string {
-  const set = walk(all.filter((name) => !all.some((other) => covers(other, name))));
+  const set = walk(files);
   const time = `'${since.slice(0, 19).replace("T", " ")}Z'`;
   const newer = `-newerct ${time}`;
   const here = `find . -maxdepth 0 -samefile ${quoted(at)} \\( ! ${newer} -o -newermt ${time} \\) | grep -q .`;
   const asMany = `wc -l | grep -qx ' *${count}'`;
   const same = `find ${set} -type f ! ${newer} | ${asMany} && find ${set} ! -type d | ${asMany}`;
   return `${here} && ${same} && ${verdict(word)}; find ${set} \\( -type l -o -type f ${newer} \\)`;
+}
+
+/** What `ls` lists of a set and `grep` counts: whole files and folders, or the names of patterns in one folder. Null for a mixture of the two, which is no one list. */
+function listed(files: readonly string[]): Listed | null {
+  const placed = files.map(placedAt);
+  if (!placed.some(isPattern)) return { places: placed.map(quoted).join(" "), deep: true };
+  const apart = placed.map((path) => path.lastIndexOf("/"));
+  const [place = "", ...others] = new Set(placed.map((path, at) => path.slice(0, apart[at])));
+  const names = placed.map((path, at) => path.slice((apart[at] ?? 0) + 1));
+  if (others.length > 0 || isPattern(place) || !names.every(isPattern)) return null;
+  const read = names.map((name) =>
+    name
+      .replace(/[.+^(){[]/g, "\\$&")
+      .replace(/\*/g, ".*")
+      .replace(/\?/g, "."),
+  );
+  // In the quotes of the shell, as `quoted` writes one of them.
+  return {
+    places: quoted(place),
+    deep: false,
+    names: `(${read.join("|")})`.replace(/'/g, "'\\''"),
+  };
+}
+
+/** The line that checks a set of files in its folder; null where the harness runs only what is on its list and no such line can be made. */
+function lineInFolder(
+  at: string,
+  set: readonly string[],
+  restsOn: InFolder,
+  word: Word,
+  onlyListed: boolean,
+): string | null {
+  if (!onlyListed) return byTime(at, set, restsOn, word);
+  const list = listed(set);
+  return list === null ? null : `${byList(at, list, restsOn, quoted)} && ${verdict(word)}`;
 }
 
 /** What programs leave beside the files they ran, which nobody's claim rests on. */
@@ -347,9 +388,8 @@ const LEFT_BY_PROGRAMS = "-x __pycache__ -x node_modules";
  * keep, and the names that stand for no file, each of which it prints. `--stat` starts no program
  * that a repository or a person's settings name for showing differences.
  */
-function byCommit({ files: all, commit }: InRepository, word: Word): string {
-  const set = all
-    .filter((name) => !all.some((other) => covers(other, name)))
+function byCommit({ files: all, commit }: InRepository, word: Word, onlyListed: boolean): string {
+  const set = apartFromEach(all)
     .map((file) => {
       const name = file.replace(/\/+$/, "");
       if (name === ".") return ":(top)";
@@ -359,11 +399,13 @@ function byCommit({ files: all, commit }: InRepository, word: Word): string {
     })
     .map(quoted)
     .join(" ");
+  const none = (command: string, found: string) =>
+    onlyListed ? `${command} | grep -c ${found} | grep -qx 0` : `! ${command} | grep ${found}`;
   return [
     `git diff --stat --exit-code ${commit} -- ${set}`,
-    `! git ls-files -o ${LEFT_BY_PROGRAMS} -- ${set} | grep .`,
+    none(`git ls-files ${onlyListed ? "--others" : "-o"} ${LEFT_BY_PROGRAMS} -- ${set}`, "."),
     // Git's words for a name that stands for no file are in the person's language; the name is not.
-    `! git ls-files --error-unmatch -- ${set} 2>&1 | grep -e ':(top' -e ':/'`,
+    none(`git ls-files --error-unmatch -- ${set} 2>&1`, "-e ':(top' -e ':/'"),
     verdict(word),
   ].join(" && ");
 }
@@ -378,12 +420,16 @@ export interface Check {
   readonly away?: true;
 }
 
-/** A check that is a line to run. `machine` is the one it must be run on, when the reader's is not known. */
-function asked(command: string, { words }: Word, machine?: string): Check {
+/** A check that is a line to run. `on` is the machine it must be run on, when the reader's is not known, and the command that says which one it is. */
+function asked(
+  command: string,
+  { words }: Word,
+  on?: { readonly machine: string; readonly says: string },
+): Check {
   const [line, prints] =
-    machine === undefined
+    on === undefined
       ? [command, "UNCHANGED and a word"]
-      : [`uname -n; ${command}`, `${machine}, and UNCHANGED and a word`];
+      : [`${on.says}; ${command}`, `${on.machine}, and UNCHANGED and a word`];
   return {
     line,
     words,
@@ -408,7 +454,13 @@ function commonFolder(paths: readonly string[]): string {
  * session in a copy of it was given the finding for a line that had looked at the first folder,
  * so from elsewhere on the machine there is no line at all.
  */
-function inFolders(project: string, here: string, restsOn: InFolder, word: Word): Check {
+function inFolders(
+  project: string,
+  here: string,
+  restsOn: InFolder,
+  word: Word,
+  onlyListed: boolean,
+): Check {
   const { files } = restsOn;
   const whole = files.map((file) =>
     IN_FOLDER.exec(file.startsWith("file://") ? file : `${project}/${file}`),
@@ -430,11 +482,11 @@ function inFolders(project: string, here: string, restsOn: InFolder, word: Word)
   if (NO_NAME.test(at)) {
     return { says: "cannot be checked by a command: the name of its folder has signs in it" };
   }
-  return asked(
-    byTime(at, project === here && folder !== undefined ? files : paths, restsOn, word),
-    word,
-    reader === undefined ? machines.join(" and ") : undefined,
-  );
+  const set = apartFromEach(project === here && folder !== undefined ? files : paths);
+  const line = lineInFolder(at, set, restsOn, word, onlyListed);
+  if (line === null) return { says: NO_LINE_HERE };
+  const on = { machine: machines.join(" and "), says: onlyListed ? "hostname" : "uname -n" };
+  return asked(line, word, reader === undefined ? on : undefined);
 }
 
 /** The citations of a claim that files alone can settle; an observation is the agent's own word for how it read them. */
@@ -444,13 +496,14 @@ export const OF_FILES = new Set<Citation["kind"]>(["file", "commit", "observatio
  * How a reader in the project `here` sees whether anything the fact rests on has changed. Only
  * the person's own facts have one: the names in it are their own agents', and no one else's ever
  * reach a line that an agent of theirs is told to run. Null for a fact that does not say what it
- * rests on.
+ * rests on. `onlyListed`: the reader's harness runs the commands on its own list and ends at any other.
  */
 export function checkOf(
   fact: Pick<Fact, "project" | "restsOn" | "author" | "citations">,
   reader: string,
   here: string,
   now: Date,
+  onlyListed = false,
 ): Check | null {
   const { restsOn, project } = fact;
   if (restsOn === null || fact.author !== reader) return null;
@@ -458,9 +511,9 @@ export function checkOf(
     return { says: "cannot be checked by a command: it rests on more than files" };
   }
   const word = wordOf(restsOn, now);
-  if ("since" in restsOn) return inFolders(project, here, restsOn, word);
+  if ("since" in restsOn) return inFolders(project, here, restsOn, word, onlyListed);
   // A repository's files are where the reader is, or are not here to be looked at.
-  return project === here ? asked(byCommit(restsOn, word), word) : null;
+  return project === here ? asked(byCommit(restsOn, word, onlyListed), word) : null;
 }
 
 /** What is kept of the files a fact rests on, for its author to read. */

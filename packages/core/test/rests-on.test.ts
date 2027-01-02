@@ -30,6 +30,7 @@ import {
   began,
   checkFor,
   run,
+  runAlone,
 } from "./rests-on-fixtures.ts";
 
 /** All that an agent reads of a refusal, what to send next included. */
@@ -172,7 +173,7 @@ describe.concurrent.each(["in a folder", "in a repository"])("%s", (where) => {
     const bin = folder();
     writeFileSync(join(bin, "find"), fake, { mode: 0o755 });
     expect(run(check, at)).toMatchObject({ same: true });
-    expect(run(check, at, `${bin}:${process.env["PATH"]}`)).toMatchObject({ same: false });
+    expect(runAlone(check, at, `${bin}:${process.env["PATH"]}`)).toMatchObject({ same: false });
   });
 
   test("a name with a date, or of one note, is as wide as its kind", async () => {

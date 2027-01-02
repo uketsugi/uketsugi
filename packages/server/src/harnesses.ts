@@ -150,8 +150,8 @@ export interface Harness {
   /** Its plugin, where it has one. */
   readonly plugin?: PluginRow;
   /**
-   * Whether its whole run ends at a command nobody allowed, when nobody is at the terminal. Its
-   * agent is then given no command to run by a result, not even one that only looks.
+   * Whether its whole run ends at a command nobody allowed, when nobody is at the terminal. What a
+   * result gives its agent to run is then made of the commands it runs unasked, and of no other.
    */
   readonly endsAtCommand?: true;
   /**

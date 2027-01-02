@@ -119,25 +119,41 @@ describe("a hook of Codex's, sent as a call of the tool hook", () => {
   });
 });
 
-describe("a harness whose run ends at a command nobody allowed is given none to run", () => {
+describe("a harness whose run ends at a command nobody allowed is given a line of those it runs unasked", () => {
+  const MEASURED = "&& ! git ls-files -o";
+  const UNASKED = "&& git ls-files --others";
   test.each([
-    ["grok-shell-uketsugi", false],
-    ["codex-mcp-client", true],
-    ["claude-code", true],
-  ])("%s: %s", async (name, checked) => {
+    ["grok-shell-uketsugi", UNASKED, MEASURED],
+    ["codex-mcp-client", MEASURED, UNASKED],
+    ["antigravity-client", MEASURED, UNASKED],
+    ["claude-code", MEASURED, UNASKED],
+  ])("%s", async (name, given, other) => {
     const { agent } = await served();
     const caller = await agent({ name, version: "1.0.0" });
     const claim = "The hall is locked by the caretaker";
     const rests_on = { files: ["keys/*.md"], commit: "a9ec449" };
     const citations = ["keys/holders.md:3"];
     await caller.callTool("publish_fact", { project: PROJECT, claim, citations, rests_on });
-    const found = await caller.callTool("search_facts", { project: PROJECT, query: claim });
-    // Held back only from whoever can run the line: the others are given the finding as it is.
-    expect(JSON.stringify(found).includes(claim)).toBe(!checked);
-    expect(JSON.stringify(found).includes("git diff --stat --exit-code a9ec449")).toBe(checked);
-    // Whoever is given no line is told that the finding was not checked.
-    expect(JSON.stringify(found).includes("not checked: the files it rests on may have")).toBe(
-      !checked,
+    const found = JSON.stringify(
+      await caller.callTool("search_facts", { project: PROJECT, query: claim }),
     );
+    // Held back from every harness alike, until its line has been run.
+    expect(found).not.toContain(claim);
+    expect(found).toContain("git diff --stat --exit-code a9ec449");
+    expect(found).toContain(given);
+    expect(found).not.toContain(other);
+  });
+
+  test("where no such line can be made it is given the finding, as not checked", async () => {
+    const { agent } = await served();
+    const caller = await agent({ name: "grok-shell-uketsugi", version: "1.0.77" });
+    const project = "file://mini/home/ana/notes";
+    const claim = "The hall is locked by the caretaker";
+    const rests_on = { files: ["keys/*.md", "plan.toml"], count: 4 };
+    const call = { project, claim, citations: ["keys/holders.md:3"], rests_on };
+    await caller.callTool("publish_fact", call);
+    const found = JSON.stringify(await caller.callTool("search_facts", { project, query: claim }));
+    expect(found).toContain(claim);
+    expect(found).toContain("not checked: the files it rests on may have");
   });
 });
