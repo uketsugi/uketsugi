@@ -44,6 +44,7 @@ function harnessLines(harness: ConnectHarness): string[] {
         ? [
             "then install its plugin, which puts the block in place:",
             ...harness.plugin.install.split("\n"),
+            ...(harness.plugin.sends === undefined ? [] : [harness.plugin.sends]),
           ]
         : [block];
   // A plugin that adds neither the server nor the block comes after both, with what it asks of the person.

@@ -72,6 +72,8 @@ export interface PluginRow {
    * said before its lines and after the steps that add the server and put the block in place.
    */
   readonly only?: string;
+  /** Where it puts the block in place and does more: what it sends, said after its lines. */
+  readonly sends?: string;
   /**
    * Whether it works only where the harness sends a token that the person holds, which a server
    * whose harnesses sign in to it does not give: its hook has no sign-in to send, so that edition
@@ -313,7 +315,7 @@ export const HARNESSES: readonly Harness[] = [
       remove: "agy plugin uninstall {plugin}",
       addsServer: false,
       httpsOnly: false,
-      only: `The plugin gives every session the block as a standing rule, so nobody places it in a file, and it leaves the server your session's last message at the end of each turn as a closing note, which the next session in the project is shown. ${TURN_SENT} ${TURN_OFF} Its hooks read the server's address and token from the server you added to Antigravity, named {name}. ${ANTIGRAVITY_SIGNED_IN} Install it after adding the server.`,
+      sends: `It also leaves the server your session's last message at the end of each turn as a closing note, which the next session in the project is shown. ${TURN_SENT} ${TURN_OFF} Its hooks read the server's address and token from the server you added to Antigravity, named {name}. ${ANTIGRAVITY_SIGNED_IN}`,
       signedIn: {
         install:
           "d=$(mktemp -d) && curl -fsSL {zip} -o $d/p.zip && unzip -q $d/p.zip -d $d/{plugin} && agy plugin install $d/{plugin}",

@@ -142,6 +142,7 @@ function pluginOf(
     ...offered(row.offer, line),
     adds_server: row.addsServer,
     ...(row.only === undefined ? {} : { only: line(row.only) }),
+    ...(row.sends === undefined ? {} : { sends: line(row.sends) }),
   };
 }
 

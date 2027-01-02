@@ -3664,6 +3664,10 @@
             "only": {
               "type": "string",
               "description": "Said where the plugin adds neither the server nor the block: what it does and what it asks of the person, after the steps that add the server and put the block in place."
+            },
+            "sends": {
+              "type": "string",
+              "description": "Said where the plugin puts the block in place and does more: what it sends, and when, after the plugin's lines."
             }
           },
           "required": ["install", "remove", "adds_server"]

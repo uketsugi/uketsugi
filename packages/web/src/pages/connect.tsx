@@ -248,6 +248,7 @@ function WithPlugin({ harness, info }: { harness: ConnectHarness; info: ConnectI
               "The plugin gives every session the block as a standing rule, so nobody places it in a file. Install it after adding the server."}
           </p>
           <CodeBlock text={plugin.install} label={label} />
+          {plugin.sends === undefined ? null : <p>{plugin.sends}</p>}
         </>
       )}
       <p>{NOTE_WORDS}</p>

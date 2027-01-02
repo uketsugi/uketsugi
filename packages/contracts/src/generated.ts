@@ -1562,6 +1562,10 @@ export interface ConnectHarness {
      * Said where the plugin adds neither the server nor the block: what it does and what it asks of the person, after the steps that add the server and put the block in place.
      */
     only?: string;
+    /**
+     * Said where the plugin puts the block in place and does more: what it sends, and when, after the plugin's lines.
+     */
+    sends?: string;
   };
   /**
    * What adds the server to the harness: a shell command, the URL itself, or the text to put in a file. It carries the token where `needs_token` is true.

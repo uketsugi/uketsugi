@@ -1,3 +1,4 @@
+import { ANTIGRAVITY_SIGNED_IN } from "@uketsugi/contracts";
 import { connectInfo, SERVER_NAME } from "@uketsugi/server";
 import { expect, test } from "vitest";
 import { connectLines } from "../src/harness-lines.ts";
@@ -51,6 +52,10 @@ test("Antigravity's lines name its plugin, the way the README does, where the se
     "  agy plugin install /opt/uketsugi/plugins/antigravity",
   ]);
   expect(lines.join("\n")).not.toContain("GEMINI.md");
+  // What the plugin sends is said under its line, in the words the others use, and it is no "closing note, if you want" step.
+  expect(lines[at + 4]).toContain("Where a language model reads your sessions");
+  expect(lines[at + 4]).toContain(ANTIGRAVITY_SIGNED_IN);
+  expect(lines.slice(at, at + 6).join("\n")).not.toContain("if you want its closing note");
   expect(lines.join("\n")).toContain(
     "then type /uketsugi:activate in a session (for that session only; type /uketsugi:setup once instead, and every session uses the memory)",
   );
