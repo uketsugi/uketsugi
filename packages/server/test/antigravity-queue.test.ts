@@ -1,9 +1,11 @@
 /** The queue Antigravity's hooks hand their work to: every message is sent once and in order, and a helper that was killed stops nobody. */
-import { mkdir, writeFile } from "node:fs/promises";
+import { appendFile, chmod, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { eventually, startFakeServer } from "@uketsugi/testkit";
+import { eventually, startFakeServer, type Heard } from "@uketsugi/testkit";
 import { expect, test } from "vitest";
 import {
+  ANSWERED,
+  EARLIER,
   TOKEN,
   config,
   drained,
@@ -13,6 +15,7 @@ import {
   openScene,
   reads,
   setup,
+  type Setup,
 } from "./support/antigravity-hook.ts";
 
 openScene();
@@ -98,3 +101,99 @@ test("a ticket left by a hook killed before it wrote its process number stops th
   const took = await behind((data) => leftover(data));
   expect(took).toBeLessThan(12_000);
 }, 60_000);
+
+const step = (n: number, type: string, more: object) =>
+  JSON.stringify({ step_index: n, source: "MODEL", type, status: "DONE", ...more }) + "\n";
+
+/** The Stop of the turn, handed over while `hold` keeps the queue; what the server hears of it once `then` has been done. */
+async function stopHeard(
+  transcript: (file: string) => Promise<void>,
+  then: (on: Setup) => Promise<void>,
+) {
+  const stand = await startFakeServer(reads);
+  const on = await setup((url) => config(url, `Bearer ${TOKEN}`), stand);
+  try {
+    await transcript(on.file);
+    // A live process's ticket at the head: the turn's process waits for it, as it does behind an earlier message.
+    await leftover(on.data, process.pid);
+    await hook("Stop", on, given("Stop", on.file));
+    await then(on);
+    await eventually(() =>
+      expect(stand.received.map((one) => line(one).body["hook_event_name"])).toContain("Stop"),
+    );
+    await drained(on);
+    return line(
+      stand.received.find((one) => line(one).body["hook_event_name"] === "Stop") as Heard,
+    );
+  } finally {
+    await stand.close();
+  }
+}
+
+test("what a turn sends is what its hook read, though the conversation goes on before the process that sends it starts", async () => {
+  const sent = await stopHeard(
+    async () => undefined,
+    async (on) => {
+      // Antigravity writes the next prompt into the transcript as soon as it has it.
+      await appendFile(
+        on.file,
+        step(6, "USER_INPUT", { content: "<USER_REQUEST>\nnext\n</USER_REQUEST>" }),
+      );
+      await rm(join(on.data, "queue", "1000000001"), { recursive: true });
+    },
+  );
+  expect(sent.body["last_assistant_message"]).toBe(ANSWERED);
+});
+
+test("a very long answer is sent whole: nothing of it is in a command line or the environment", async () => {
+  const long = "word ".repeat(400_000);
+  const sent = await stopHeard(
+    (file) =>
+      writeFile(
+        file,
+        step(0, "USER_INPUT", { content: "<USER_REQUEST>\nx\n</USER_REQUEST>" }) +
+          step(1, "PLANNER_RESPONSE", { model: "m", content: long }),
+      ),
+    (on) => rm(join(on.data, "queue", "1000000001"), { recursive: true }),
+  );
+  expect(sent.body["last_assistant_message"]).toBe(long);
+});
+
+test("the answer is found where the last prompt lies far back, behind steps that are larger than the piece read first", async () => {
+  const sent = await stopHeard(
+    (file) =>
+      writeFile(
+        file,
+        step(0, "USER_INPUT", { content: "<USER_REQUEST>\nfirst\n</USER_REQUEST>" }) +
+          step(1, "PLANNER_RESPONSE", { model: "m", content: EARLIER }) +
+          step(2, "USER_INPUT", { content: "<USER_REQUEST>\nsecond\n</USER_REQUEST>" }) +
+          step(3, "GENERIC", { content: "x".repeat(3_000_000) }) +
+          step(4, "PLANNER_RESPONSE", { model: "m", content: ANSWERED }),
+      ),
+    (on) => rm(join(on.data, "queue", "1000000001"), { recursive: true }),
+  );
+  expect(sent.body["last_assistant_message"]).toBe(ANSWERED);
+}, 60_000);
+
+test("a hook hands its turn over without a wait where no earlier message is waiting", async () => {
+  const stand = await startFakeServer(reads);
+  const on = await setup((url) => config(url, `Bearer ${TOKEN}`), stand);
+  try {
+    // A `sleep` that says it was asked for: the process that sends waits with nothing else.
+    const bin = join(on.tmp, "bin");
+    const asked = join(on.tmp, "sleeps");
+    await mkdir(bin);
+    await writeFile(join(bin, "sleep"), `#!/bin/sh\necho "$@" >>${asked}\nexec /bin/sleep "$@"\n`);
+    await chmod(join(bin, "sleep"), 0o755);
+    const environment = { PATH: `${bin}:${process.env["PATH"] ?? ""}` };
+    for (let turn = 0; turn < 6; turn++) {
+      await hook("SessionStart", on, given("SessionStart", on.file), environment);
+      await drained(on);
+      await hook("Stop", on, given("Stop", on.file), environment);
+      await drained(on);
+    }
+    expect(await readFile(asked, "utf8").catch(() => "")).toBe("");
+  } finally {
+    await stand.close();
+  }
+});

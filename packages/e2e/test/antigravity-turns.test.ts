@@ -124,6 +124,8 @@ test("a fact comes out of a conversation in which nobody asked for anything to b
     };
     const noted = async () => (await notes()).map((one) => one.note.text);
     await eventually(async () => expect(await noted()).toEqual([ANSWERED]));
+    // The server keeps the note first and the turn's words after it, and a session is quiet from the last of them: the clock is moved once the turn's helper has its answer.
+    await eventually(() => expect(readdirSync(join(work, "data", "queue"))).toEqual([]));
     // Antigravity has no end to a session: the server reads it once it has been quiet.
     server.clock.advance(SESSION_IDLE_MS + 60_000);
     await eventually(() => expect(runner.askedFor("digest.extract")).toHaveLength(1));

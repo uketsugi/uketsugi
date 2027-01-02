@@ -18,7 +18,7 @@ export const EARLIER = "Hydrangea-earlier-turn-answer";
 export const STEP = "Walnut-intermediate-step-text";
 export const TYPED = 'Use "Postgres 16" here.\nPassword is hunter22, ü and \\ too.';
 export const ANSWERED = 'Noted: Postgres 16. See `db.ts:4` and "the\nplan".';
-export const scene = { root: "", project: "" };
+export const scene = { root: "", project: "", data: [] as string[] };
 
 /** Opens the scene's folders before the file's tests and removes them after. */
 export function openScene(): void {
@@ -27,7 +27,11 @@ export function openScene(): void {
     scene.project = join(scene.root, "project");
     await mkdir(scene.project);
   });
-  afterAll(() => rm(scene.root, { recursive: true, force: true }));
+  // The helpers a hook leaves write in the folders until they end: none is removed before.
+  afterAll(async () => {
+    await eventually(() => expect(scene.data.flatMap(waiting)).toEqual([]));
+    await rm(scene.root, { recursive: true, force: true });
+  });
 }
 
 /** `mcp_config.json` as `agy mcp add` writes it, with a server named uketsugi added with a token, or none. */
@@ -95,6 +99,7 @@ export async function setup(list: (url: string) => string, stand: { url: string 
   await mkdir(join(home, ".gemini/config"), { recursive: true });
   await writeFile(join(home, ".gemini/config/mcp_config.json"), list(stand.url));
   const data = await mkdtemp(join(scene.root, "data-"));
+  scene.data.push(data);
   const tmp = await mkdtemp(join(scene.root, "tmp-"));
   return { home, data, tmp, file: await transcript(home) };
 }
@@ -127,12 +132,10 @@ export function hook(
 }
 
 /** Until the helpers a hook left behind have ended, which is when nothing of theirs is written any more. */
-export const drained = (on: Setup) =>
-  eventually(() =>
-    expect(existsSync(join(on.data, "queue")) ? readdirSync(join(on.data, "queue")) : []).toEqual(
-      [],
-    ),
-  );
+const waiting = (data: string) =>
+  existsSync(join(data, "queue")) ? readdirSync(join(data, "queue")) : [];
+
+export const drained = (on: Setup) => eventually(() => expect(waiting(on.data)).toEqual([]));
 
 export const line = (heard: Heard) => ({
   path: `${heard.method} ${heard.path}`,

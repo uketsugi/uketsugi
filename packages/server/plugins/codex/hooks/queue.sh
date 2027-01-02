@@ -27,12 +27,6 @@ queued() {
   fi
   (
     if [ -n "$ukt_ticket" ]; then
-      # The hook writes this process's id in the ticket; the process does not start before it is there.
-      ukt_tries=0
-      until [ -s "$ukt_queue/$ukt_ticket/pid" ] || [ "$ukt_tries" -ge 50 ]; do
-        ukt_tries=$((ukt_tries + 1))
-        sleep 0.1
-      done
       ukt_seen=
       ukt_since=0
       while :; do
@@ -52,5 +46,5 @@ queued() {
     "$@" >/dev/null 2>&1
     if [ -n "$ukt_ticket" ]; then rm -rf "$ukt_queue/$ukt_ticket"; fi
   ) >/dev/null 2>&1 </dev/null &
-  if [ -n "$ukt_ticket" ]; then echo $! >"$ukt_queue/$ukt_ticket/pid" 2>/dev/null; fi
+  if [ -n "$ukt_ticket" ]; then { echo $! >"$ukt_queue/$ukt_ticket/pid"; } 2>/dev/null; fi
 }
