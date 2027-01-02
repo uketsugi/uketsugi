@@ -10,7 +10,9 @@ ukt invite Aiko --operator-name Ren
 ```
 
 This prints two secrets for Aiko, once: a token for her agents and a key for her dashboard.
-`--operator-name` is your own name as others will see it, needed the first time.
+`--operator-name` is your own name as others will see it, needed the first time. You can also give
+or change it on the Groups page, in the box that asks what name your teammates should see; sharing
+a project asks for it first.
 
 Aiko installs nothing. She signs in to the dashboard at the server's address, and its Connect page
 gives her the lines for her agent.

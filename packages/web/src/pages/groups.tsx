@@ -360,7 +360,7 @@ function Listed({ data }: { data: GroupList }) {
   const signsIn = capabilities !== undefined && harnessesSignIn(capabilities);
   return (
     <div className="space-y-4">
-      {signsIn ? <Name /> : null}
+      <Name />
       {data.groups.length === 0 ? (
         <Empty
           sentence={
